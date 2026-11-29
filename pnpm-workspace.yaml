@@ -1,4 +1,5 @@
 packages:
+- 'shogello'
 - 'moleroll'
 - 'flipbreak'
 - 'stepup'
