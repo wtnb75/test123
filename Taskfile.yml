@@ -14,7 +14,6 @@ vars:
   - minoclimb
   - bouncewave
   - moleroam
-    #- shogello
   ALL_GAMES:
     # Games only: entries with a / (shared packages under shared/) are not games.
     sh: sed -n "s/^- '\([^/]*\)'\$/\1/p" pnpm-workspace.yaml
@@ -28,6 +27,7 @@ vars:
   - stepup
   - flipbreak
   - moleroll
+  - shogello
   #- nonoedit
   #- editmin
   #- dutchcalc

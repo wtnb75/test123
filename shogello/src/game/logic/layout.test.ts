@@ -1,0 +1,147 @@
+import { describe, expect, it } from 'vitest';
+import { BOARD_SIZE, BUTTON_H, CELL, SCREEN_HEIGHT_MAX, SCREEN_HEIGHT_MIN, SCREEN_WIDTH } from '../params';
+import { BOARD_PX, cellAt, cellOrigin, gameLayout, rectCenter, rectContains, resultLayout, titleLayout } from './layout';
+
+const HEIGHTS = [SCREEN_HEIGHT_MIN, 792, 900, 1000, SCREEN_HEIGHT_MAX];
+
+describe('gameLayout', () => {
+    it('puts the board right under the HUD at the minimum height (740)', () => {
+        const l = gameLayout(740);
+        expect(l.boardX).toBe(18);
+        expect(l.boardY).toBe(110);
+        expect(l.action.y).toBe(740 - 20 - BUTTON_H);
+    });
+
+    it('centres the board between the HUD and the buttons on taller screens', () => {
+        expect(gameLayout(792).boardY).toBe(136); // (792 - 126 - 110 - 504) / 2 = 26 above 110
+        expect(gameLayout(1100).boardY).toBe(290);
+    });
+
+    it('keeps the board between the HUD and the button row for every allowed height', () => {
+        for (const h of HEIGHTS) {
+            const l = gameLayout(h);
+            expect(l.boardY).toBeGreaterThanOrEqual(110);
+            expect(l.boardY + BOARD_PX).toBeLessThanOrEqual(l.action.y);
+            expect(l.action.y + l.action.h).toBeLessThanOrEqual(h);
+        }
+    });
+
+    it('fits the board across the width: 9 cells of 56 plus margins of 18 make the 540 logical width', () => {
+        expect(BOARD_PX).toBe(504);
+        expect(CELL * BOARD_SIZE + 2 * gameLayout(740).boardX).toBe(SCREEN_WIDTH);
+    });
+
+    it('places the buttons in the bottom third of the screen', () => {
+        for (const h of HEIGHTS) expect(gameLayout(h).stone.y).toBeGreaterThanOrEqual((h * 2) / 3);
+    });
+
+    it('splits the promotion row into two buttons side by side that do not overlap', () => {
+        const l = gameLayout(792);
+        expect(l.promote.x + l.promote.w).toBeLessThan(l.keep.x);
+        expect(l.keep.x + l.keep.w).toBeLessThanOrEqual(l.action.x + l.action.w);
+        expect(l.promote.y).toBe(l.keep.y);
+        expect(l.promote.h).toBe(BUTTON_H);
+    });
+
+    it('makes the buttons at least 44px tall on screen at the 375px-wide scale (about 0.694)', () => {
+        expect(BUTTON_H * (375 / SCREEN_WIDTH)).toBeGreaterThanOrEqual(44);
+    });
+
+    it('keeps the three HUD lines inside the 110px HUD area, in order, with a gap above the board', () => {
+        const [a, b, c] = gameLayout(740).hudY;
+        expect(a).toBeLessThan(b);
+        expect(b).toBeLessThan(c);
+        // A 22px line is about 26px tall (13px each side of its centre): the last line must end clear of the board.
+        expect(c + 13).toBeLessThanOrEqual(110 - 8);
+        // The first line must not touch the top edge, and the lines must not overlap each other.
+        expect(a - 13).toBeGreaterThanOrEqual(0);
+        expect(b - a).toBeGreaterThanOrEqual(26);
+        expect(c - b).toBeGreaterThanOrEqual(26);
+    });
+});
+
+describe('cellAt and cellOrigin', () => {
+    const l = gameLayout(740);
+
+    it('finds the corner cells from points just inside the board', () => {
+        expect(cellAt(l, 18, 110)).toEqual({ x: 0, y: 0 });
+        expect(cellAt(l, 18 + 503, 110 + 503)).toEqual({ x: 8, y: 8 });
+    });
+
+    it('changes cell exactly at the 56px boundary', () => {
+        expect(cellAt(l, 18 + 55, 110)).toEqual({ x: 0, y: 0 });
+        expect(cellAt(l, 18 + 56, 110)).toEqual({ x: 1, y: 0 });
+    });
+
+    it('returns null outside the board on every side', () => {
+        expect(cellAt(l, 17, 200)).toBeNull();
+        expect(cellAt(l, 18 + 504, 200)).toBeNull();
+        expect(cellAt(l, 100, 109)).toBeNull();
+        expect(cellAt(l, 100, 110 + 504)).toBeNull();
+    });
+
+    it('gives the top-left corner of a cell, the inverse of cellAt', () => {
+        const o = cellOrigin(l, { x: 3, y: 5 });
+        expect(o).toEqual({ x: 18 + 3 * 56, y: 110 + 5 * 56 });
+        expect(cellAt(l, o.x, o.y)).toEqual({ x: 3, y: 5 });
+    });
+});
+
+describe('rect helpers', () => {
+    const r = { x: 10, y: 20, w: 30, h: 40 };
+
+    it('contains the top-left corner but not the right or bottom edge', () => {
+        expect(rectContains(r, 10, 20)).toBe(true);
+        expect(rectContains(r, 39, 59)).toBe(true);
+        expect(rectContains(r, 40, 30)).toBe(false);
+        expect(rectContains(r, 20, 60)).toBe(false);
+        expect(rectContains(r, 9, 30)).toBe(false);
+        expect(rectContains(r, 20, 19)).toBe(false);
+    });
+
+    it('finds the centre', () => {
+        expect(rectCenter(r)).toEqual({ x: 25, y: 40 });
+    });
+});
+
+describe('titleLayout', () => {
+    it('puts the START button in the bottom third and inside the screen for every height', () => {
+        for (const h of HEIGHTS) {
+            const b = titleLayout(h).button;
+            expect(b.y).toBeGreaterThanOrEqual((h * 2) / 3);
+            expect(b.y + b.h).toBeLessThanOrEqual(h);
+            expect(b.h).toBe(BUTTON_H);
+        }
+    });
+
+    it('lists the four help lines top to bottom under the name, clear of the top-left link area', () => {
+        const t = titleLayout(740);
+        expect(t.helpY).toHaveLength(4);
+        expect(t.helpY[0]).toBeGreaterThan(t.nameY);
+        for (let i = 1; i < 4; i++) expect(t.helpY[i] - t.helpY[i - 1]).toBe(34);
+        expect(t.nameY).toBeGreaterThan(60); // the "back to the list" link occupies the top-left corner
+        expect(t.helpY[3]).toBeLessThan(t.button.y);
+    });
+});
+
+describe('resultLayout', () => {
+    it('stacks the text, then the again button above the title button with a gap, all inside the screen', () => {
+        for (const h of HEIGHTS) {
+            const r = resultLayout(h);
+            expect(r.winnerY).toBeLessThan(r.reasonY);
+            expect(r.reasonY).toBeLessThan(r.countsY);
+            expect(r.countsY).toBeLessThan(r.pliesY);
+            expect(r.pliesY).toBeLessThan(r.again.y);
+            expect(r.again.y + r.again.h).toBeLessThan(r.title.y);
+            expect(r.title.y + r.title.h).toBeLessThanOrEqual(h);
+        }
+    });
+
+    it('puts both buttons in the bottom third', () => {
+        for (const h of HEIGHTS) {
+            const r = resultLayout(h);
+            expect(r.again.y).toBeGreaterThanOrEqual((h * 2) / 3 - 1);
+            expect(r.title.y).toBeGreaterThanOrEqual((h * 2) / 3);
+        }
+    });
+});

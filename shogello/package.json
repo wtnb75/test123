@@ -14,6 +14,16 @@
     "url": "https://github.com/wtnb75/test123/issues"
   },
   "homepage": "https://github.com/wtnb75/test123/blob/main/shogello/README.md",
+  "index": {
+    "title": "歩「ごめん、あっち側につくわ」",
+    "summary": "取らない、寝返らせる。挟めば敵も味方、ただし王を挟まれたら、その場で負けだ！ お前の駒、本当に信用できるか？",
+    "tags": [
+      "戦略",
+      "タッチ",
+      "マウス",
+      "キーボード"
+    ]
+  },
   "scripts": {
     "dev": "vite --config vite/config.dev.mjs",
     "build": "vite build --config vite/config.prod.mjs",
