@@ -5,11 +5,11 @@ status_spec: done
 status_impl: done
 status_test: done
 status_check: done
-status_qa: done
-status_balance: done
-status_publish: done
-status_codereview: done
-status_polish: done
+status_qa: pending
+status_balance: pending
+status_publish: pending
+status_codereview: pending
+status_polish: pending
 ---
 
 # ゲーム仕様書: Primtris（仮称）
@@ -62,7 +62,7 @@ Primtris（プリムトリス）
   - 次に落下する数値（NEXT 2件表示）
   - ボックス列（x2, x3, x5, x7, xN, P）
   - スコア、連続正解の表示（COMBO。連続が 2 回以上のときだけ）、各ボックス残留桁数/容量表示
-- Result Scene: スコア（合計）、スコアの内訳（置いた枚数・巻き添え・連続）、リトライ導線
+- Result Scene: スコア（合計）、スコアの内訳（置いた枚数・巻き添え・連続）、リトライ導線、タイトルへ戻る導線（TITLE ボタン）
 
 ## 画面イメージ（ワイヤー）
 
@@ -128,8 +128,17 @@ Primtris（プリムトリス）
 |                   STREAK +45                         |
 |                                                      |
 |                  [   RETRY   ]                       |
+|                                                      |
+|                  [   TITLE   ]                       |
 +------------------------------------------------------+
 ```
+
+#### Result の操作
+
+- RETRY（Enter・RETRY ボタン・ボタン以外の画面のどこかのタップ）: 選択中の桁数のまま `Game` を始める（`{ digitCount }` だけを渡す）。
+- TITLE（T キー・TITLE ボタンのタップ）: `Title` へ戻る。`Title` では、桁数の選択は残っている（「Title の操作」）。
+- TITLE ボタンは、RETRY ボタンの下に置く。中心 y = 高さ × `resultTitleY`（0.92）、幅 = 幅 × 0.68（RETRY と同じ）、高さ `resultTitleH`（72 px）、文字 `resultTitlePx`（26 px）。矩形（縁を含む）の中のタップは TITLE、外は RETRY。RETRY ボタンとは重ならず（RETRY の下端は y = 高さ × 0.8 + 36）、画面の下端に収まる（論理 960 で上端 847、下端 919）。実寸は、最小画面 375 × 550（縮小率 0.573）で、ボタンの高さ約 41 px・文字約 14.9 px。T キーで 44 px に届かない画面を補う。
+- 遷移（`Game` か `Title`）は最初の 1 回だけを受け付ける（同じフレームに複数の入力が届いても 1 回。先に処理された入力が勝つ）。
 
 補足:
 - Game Scene の各ボックス内表示は「残留している桁数字のリスト」を示す
@@ -228,6 +237,7 @@ Primtris（プリムトリス）
 | `collateralPoint` | 1 | 正解の投入で、巻き添えに消えた桁 1 個につく加点 |
 | `streakCap` | 5 | 連続加点の上限（連続 n 回目で `min(n − 1, streakCap)`。2 連続目から加わる）。初期値の根拠: 6 連続目で上限に届き、点が連続だけで膨らまないようにする。人の遊びでの手応えは測っていない（`game-balance` で調整） |
 | `comboFontPx` / `comboRight` / `comboTop` | 26 px / 516 px / 24 px | Game の COMBO 表示の文字の大きさと、右端・上端の位置（論理 540 × 960）。26 px は、最小画面の実寸で 14 px 以上にするため（主な情報） |
+| `resultTitleY` / `resultTitleH` / `resultTitlePx` | 高さ × 0.92 / 72 px / 26 px | Result の TITLE ボタンの中心の y・高さ・文字の大きさ（幅は RETRY と同じ 幅 × 0.68）。最小画面の実寸で、高さ約 41 px・文字約 14.9 px |
 | `resultBreakdownPx` / `resultBreakdownY` | 22 px / 高さ × 0.66 | Result の内訳 3 行の文字の大きさと中心の y。補助の文字として、最小画面の実寸で約 12.6 px（11 px 以上）。合計 `SCORE`（28 px）より小さい |
 | 容量（`boxCapacity`） | 桁数 2: 9 ／ 桁数 3: 8 ／ 桁数 4: 7（「難易度調整」） | ボックスの残留桁数の上限。桁数で決まる。測定（ボット: 正しい箱へ、確率 e で誤った箱へ。各 100 シード、上限 4000 枚、同じシード、ゲームと同じ数字の列）: 4 桁・e=5% は容量 12 で 4000 に届く 67/100（中央値 4000）、容量 7 で届く 0/100（中央値 231）。4 桁・e=10% は 12 で中央値 639、7 で中央値 64。3 桁・e=5% は 12 で届く 93/100、8 で届く 20/100（中央値 1695）。2 桁・e=5% は 12 で中央値 2808、9 で中央値 1981。人の難しさは測っていない |
 
@@ -320,6 +330,7 @@ Primtris（プリムトリス）
   - COMBO が `streak` ≧ 2 のときだけ `COMBO ×<streak>` で出て、0・1 では出ないこと。不正解・時間切れで消えること
   - Result が、`PLACED +a` / `COLLATERAL +b` / `STREAK +c` の 3 行を出し、a + b + c が `SCORE` に等しいこと。`COLLATERAL CLEAR` の文字が出ないこと
   - Result の既存の要素（GAME OVER・合計 SCORE・最終式・RETRY）の位置が変わらないこと
+  - Result の TITLE ボタン: 矩形（論理 540 × 960 で x = 86.4〜453.6、中心 y = 883.2・高さ 72 なので y = 847.2〜919.2）がキャンバスに収まり、RETRY の矩形（y 〜 804）・内訳（中心 y = 633.6）と重ならないこと。矩形の中（縁を含む）のタップは `title`、1 px 外は `retry`、画面の他の場所は `retry`。T キーは `title`、Enter は `retry`。同じフレームの 2 つの入力は先の 1 つだけが遷移すること。`Title` に戻っても桁数の選択が残ること
 
 ## 完了条件（受け入れ条件）
 - 仕様どおりに6分類ボックスへ投入判定が動作する
@@ -334,6 +345,7 @@ Primtris（プリムトリス）
 - スコアが「置いた枚数 + 巻き添え加点 + 連続加点」で計算され、Game の COMBO と Result の内訳が「画面・Scene 構成」「スコアルール」どおりに出る（テスト観点の手計算の例で確かめる）
 - 回帰（加点の追加で変えないもの）: 分類・正解判定・巻き添え消去の規則（消える桁の対応）・残留単位・容量と容量超過・待ち時間の式と時間切れの扱い・出題（数字の列）・入力操作・Title と桁数の選択・Result の遷移と RETRY・「ミスをしても続く」性質が変わらない。Game の既存の配置（COMBO を足した右上以外）と、Result の GAME OVER・合計 SCORE・最終式・RETRY の位置が変わらない。スコアは「投入完了数と一致」ではなくなる（意図した変更。置いた枚数は内訳の 1 行目に出る）。それ以外の既存のテストは書き換えずに通る
 - Result Scene がゲームオーバー時のみ表示される
+- Result の TITLE ボタン（または T キー）で `Title` に戻れ、桁数の選択が残っている。ボタン以外のタップ・RETRY ボタン・Enter は従来どおり `Game` を再開する（QA のスクリーンショットで、縦 390 × 844・375 × 550・PC 1280 × 720 の Result に TITLE が RETRY・内訳と重ならずに見えることを確認する）。TITLE を足しても、Result の GAME OVER・合計 SCORE・最終式・内訳・RETRY の位置と、`Game`・`Title` の挙動が変わらない（既存のテストが無変更で通る）
 - `npm run lint` / `npm run test` / `npm run test:coverage` / `npm run build` が通る
 - テストカバレッジ90%以上を満たす（未達時は不足ケースと補完計画を明示）
 
@@ -343,7 +355,7 @@ Primtris（プリムトリス）
 
 - 残りのバーの色と高さ、残り秒の文字の大きさ・色（残り 1 秒以下の強調を含む）、時間切れの落下の見た目（手動の投入と同じ動きでよい）
 - 純粋ロジックのファイル構成と関数の形（時間切れの判定は、正解判定とは別の純粋関数で持つ。加点の計算も、投入の結果と `streak` を受けて小計と次の `streak` を返す純粋関数にする）
-- COMBO の色・太さ・縁取り、Result の内訳 3 行の色、COMBO が変わるときの短い演出の有無（あっても入力を妨げない 0.3 秒未満のもの）
+- COMBO の色・太さ・縁取り、Result の内訳 3 行の色、Result の TITLE ボタンの塗り・文字の色（RETRY と見分けがつくこと。位置と大きさは表のとおり）、COMBO が変わるときの短い演出の有無（あっても入力を妨げない 0.3 秒未満のもの）
 
 ## 拡張
 
