@@ -53,7 +53,7 @@
 **Title・Result**
 
 - 「TAP TO START」「TAP FOR NEXT SET」「TAP TO RETRY」: 透明度を `promptPulseMin + (1 - promptPulseMin) * (1 + cos(2π * t / promptPulseMs)) / 2` で往復させる（t は Scene が始まってからの経過ms。t=0 で 1.0、`promptPulseMs/2` で `promptPulseMin`、`promptPulseMs` で 1.0）。`Result` では入力ロック中も動かす。
-- Result の見出し・SET・STAGE・TIME・促し文: 表示した瞬間から `resultFadeMs` で透明度が 0→1（直線）。促し文の透明度は、このフェード係数と上の点滅の値の積。入力ロック（`resultInputLockMs`）には影響しない。
+- Result の見出し・SET・STAGE・TIME・"TITLE" ボタン（縁と文字。点滅しない）・促し文: 表示した瞬間から `resultFadeMs` で透明度が 0→1（直線）。促し文の透明度は、このフェード係数と上の点滅の値の積。入力ロック（`resultInputLockMs`）には影響しない。
 
 ## ルール
 
