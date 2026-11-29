@@ -98,6 +98,8 @@ export const PARAMS = {
     promptPulseMs: 1600,
     promptPulseMin: 0.5,
     resultFadeMs: 300,
+    // "TITLE" button on the Result (docs/spec.md "Result"): centre y offset from the layout centre, size, text size (canvas px; every layout kind).
+    resultTitleButton: { dy: 240, w: 320, h: 100, size: 36 },
 
     // Title demo (see docs/spec.md "Title" > "デモ")
     demoStages: 2,

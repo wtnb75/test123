@@ -1,6 +1,8 @@
-import { GameObjects, Scene } from 'phaser';
+import { GameObjects, Input, Scene } from 'phaser';
+import { hslToHex } from '../logic/color';
 import { fadeAlpha, promptAlpha } from '../logic/effects';
 import type { Layout } from '../logic/layout';
+import { RESULT_TITLE_LABEL, resultTapTarget, resultTitleRect } from '../logic/resultButton';
 import type { RunSummary } from '../logic/run';
 import { setAfter } from '../logic/set';
 import { PARAMS } from '../params';
@@ -12,8 +14,12 @@ export class Result extends Scene {
     private lockMs = 0;
     private shownMs = 0;
     private faded = false;
+    private leaving = false;
+    private layout!: Layout;
     private backdrop!: GameObjects.Graphics;
     private lines: GameObjects.Text[] = [];
+    private titleBox!: GameObjects.Graphics;
+    private titleLabel!: GameObjects.Text;
 
     constructor() {
         super('Result');
@@ -24,6 +30,7 @@ export class Result extends Scene {
         this.lockMs = PARAMS.resultInputLockMs;
         this.shownMs = 0;
         this.faded = false;
+        this.leaving = false;
     }
 
     create() {
@@ -37,8 +44,12 @@ export class Result extends Scene {
             this.add.text(0, 0, `TIME ${s.score}`, style(34, '#ffffff')),
             this.add.text(0, 0, s.won ? 'TAP FOR NEXT SET' : 'TAP TO RETRY', style(36, '#ffffff')),
         ];
+        this.titleBox = this.add.graphics();
+        this.titleLabel = this.add.text(0, 0, RESULT_TITLE_LABEL, style(PARAMS.resultTitleButton.size, '#ffffff'));
         // start invisible so the first rendered frame never shows the texts before the fade-in begins
         for (const t of this.lines) t.setOrigin(0.5).setAlpha(0);
+        this.titleLabel.setOrigin(0.5).setAlpha(0);
+        this.titleBox.setAlpha(0);
 
         this.place(bindOrientation(this, (layout) => this.place(layout)));
         this.input.on('pointerdown', this.onPointerDown, this);
@@ -52,22 +63,37 @@ export class Result extends Scene {
         const last = this.lines.length - 1;
         if (!this.faded) {
             for (let i = 0; i < last; i++) this.lines[i].setAlpha(fade);
+            this.titleBox.setAlpha(fade);
+            this.titleLabel.setAlpha(fade);
             this.faded = fade >= 1; // the fixed lines are at full opacity from now on
         }
         this.lines[last].setAlpha(fade * promptAlpha(this.shownMs));
         this.shownMs += delta;
     }
 
-    private onPointerDown() {
-        if (this.lockMs > 0) return;
+    private onPointerDown(pointer: Input.Pointer) {
+        if (this.lockMs > 0 || this.leaving) return; // the first request wins
+        this.leaving = true;
+        if (resultTapTarget(this.layout.center, pointer.x, pointer.y) === 'title') {
+            this.scene.start('Title');
+            return;
+        }
         // Clearing a set moves on to the next one; a failed set is replayed (same pictures).
         this.scene.start('Game', setAfter(this.summary));
     }
 
     private place(layout: Layout) {
+        this.layout = layout;
         drawBackdrop(this.backdrop, layout.width, layout.height, MENU_HUE);
         const { x, y } = layout.center;
         const offsets = [-170, -80, -30, 20, 130];
         this.lines.forEach((t, i) => t.setPosition(x, y + offsets[i]));
+        const b = resultTitleRect(layout.center);
+        this.titleBox.clear();
+        this.titleBox.fillStyle(hslToHex(MENU_HUE, 0.45, 0.32), 1);
+        this.titleBox.fillRect(b.x, b.y, b.w, b.h);
+        this.titleBox.lineStyle(3, 0xdfe6f5, 1);
+        this.titleBox.strokeRect(b.x, b.y, b.w, b.h);
+        this.titleLabel.setPosition(b.cx, b.cy);
     }
 }
