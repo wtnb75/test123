@@ -1,0 +1,48 @@
+{
+  "name": "shogello",
+  "description": "Shogi x Othello: move shogi pieces on a 9x9 board and flip enemy pieces by sandwiching them, against a CPU.",
+  "version": "0.1.0",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wtnb75/test123.git"
+  },
+  "author": "Watanabe AI Takashi <wtnb75@gmail.com>",
+  "license": "MIT",
+  "licenseUrl": "http://www.opensource.org/licenses/mit-license.php",
+  "bugs": {
+    "url": "https://github.com/wtnb75/test123/issues"
+  },
+  "homepage": "https://github.com/wtnb75/test123/blob/main/shogello/README.md",
+  "index": {
+    "title": "歩「ごめん、あっち側につくわ」",
+    "summary": "取らない、寝返らせる。挟めば敵も味方、ただし王を挟まれたら、その場で負けだ！ お前の駒、本当に信用できるか？",
+    "tags": [
+      "戦略",
+      "タッチ",
+      "マウス",
+      "キーボード"
+    ]
+  },
+  "scripts": {
+    "dev": "vite --config vite/config.dev.mjs",
+    "build": "vite build --config vite/config.prod.mjs",
+    "lint": "eslint src --ext .ts",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "@eslint/js": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "eslint": "catalog:",
+    "typescript-eslint": "catalog:",
+    "vitest": "catalog:"
+  },
+  "dependencies": {
+    "phaser": "catalog:",
+    "terser": "catalog:",
+    "game-list-link": "workspace:*"
+  }
+}
