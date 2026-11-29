@@ -1,5 +1,13 @@
-import { Scene } from 'phaser';
+import { Input, Scene } from 'phaser';
 
+import {
+    RESULT_TITLE_PX,
+    resultKeyExit,
+    resultTapExit,
+    retryButtonRect,
+    titleButtonRect,
+    type ResultExit
+} from '../logic/resultButtons';
 import { breakdownText } from '../logic/scoring';
 
 interface ResultData {
@@ -76,21 +84,42 @@ export class Result extends Scene
             lineSpacing: 12
         }).setOrigin(0.5);
 
-        const retryButton = this.add.rectangle(width / 2, height * 0.8, width * 0.68, 72, 0x8ac926)
-            .setInteractive({ useHandCursor: true });
-        this.add.text(width / 2, height * 0.8, 'RETRY', {
+        const retry = retryButtonRect(width, height);
+        this.add.rectangle(retry.cx, retry.cy, retry.width, retry.height, 0x8ac926);
+        this.add.text(retry.cx, retry.cy, 'RETRY', {
             color: '#14213d',
             fontFamily: 'sans-serif',
             fontSize: '28px',
             fontStyle: 'bold'
         }).setOrigin(0.5);
 
-        const retry = () => {
-            this.scene.start('Game', { digitCount: this.digitCount });
+        const title = titleButtonRect(width, height);
+        this.add.rectangle(title.cx, title.cy, title.width, title.height, 0x3a4a6b)
+            .setStrokeStyle(2, 0xedf2f4);
+        this.add.text(title.cx, title.cy, 'TITLE', {
+            color: '#edf2f4',
+            fontFamily: 'sans-serif',
+            fontSize: `${RESULT_TITLE_PX}px`,
+            fontStyle: 'bold'
+        }).setOrigin(0.5);
+
+        // The first request wins: a second input in the same frame is ignored.
+        let leaving = false;
+        const leave = (exit: ResultExit) => {
+            if (leaving) return;
+            leaving = true;
+            if (exit === 'title') this.scene.start('Title');
+            else this.scene.start('Game', { digitCount: this.digitCount });
         };
 
-        retryButton.on('pointerdown', retry);
-        this.input.keyboard?.once('keydown-ENTER', retry);
-        this.input.once('pointerdown', retry);
+        this.input.once('pointerdown', (pointer: Input.Pointer) => {
+            leave(resultTapExit(width, height, pointer.x, pointer.y));
+        });
+        const onKey = (event: KeyboardEvent) => {
+            const exit = resultKeyExit(event.code);
+            if (exit) leave(exit);
+        };
+        this.input.keyboard?.on('keydown', onKey);
+        this.events.once('shutdown', () => this.input.keyboard?.off('keydown', onKey));
     }
 }
