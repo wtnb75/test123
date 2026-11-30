@@ -38,6 +38,7 @@
     "title-demo": "workspace:*"
   },
   "index": {
+    "name": "absorb",
     "title": "弾「ちょ、吸うなって！」",
     "summary": "避けるな、吸え！ 敵の弾を溜めに溜めて、まとめて撃ち返す。やられたらやり返す、利子つきで。",
     "tags": [

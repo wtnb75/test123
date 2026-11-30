@@ -38,6 +38,7 @@
     "title-demo": "workspace:*"
   },
   "index": {
+    "name": "digdle",
     "title": "素数「オレの正体、見破れるかな？」",
     "summary": "2〜6 桁の素数を言い当てろ。頼りは色のヒントだけ。素数と友達になれるかもしれない。",
     "tags": [

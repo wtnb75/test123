@@ -38,6 +38,7 @@
     "title-demo": "workspace:*"
   },
   "index": {
+    "name": "pushline",
     "title": "ブロック「押すなよ？ 絶対押すなよ？」",
     "summary": "ブロックをひたすら押して、一列そろえて消す。消せば消すほど、まだ押せる。",
     "tags": [

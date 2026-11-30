@@ -6,7 +6,8 @@
 // (the games after it; works in progress that are not on the top page). Games are given oldest first
 // (the order they were added to Taskfile.yml) and listed newest first.
 //
-// Each card is made from the game's package.json: the `index` field ({ title, summary, tags }) when present,
+// Each card is made from the game's package.json: the `index` field ({ name, title, summary, tags }) when present
+// (`name` is the game's name, `title` the subtitle (character + line), `summary` the one-line description),
 // otherwise the directory name and `description`. When the browser has a saved best record for a game
 // (`<game-dir>.best`, the shared/best-store shape), the page shows its `label` (and the date it was set) on that game's card.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -21,7 +22,8 @@ export const cardOf = (dir, root = '.') => {
     const info = pkg.index ?? {};
     return {
         dir,
-        title: info.title ?? dir,
+        name: info.name ?? dir,
+        title: info.title ?? '',
         summary: info.summary ?? pkg.description ?? '',
         tags: Array.isArray(info.tags) ? info.tags : [],
     };
@@ -61,9 +63,9 @@ export const formatBest = (best, year) => {
 const cardHtml = (card) => `      <li data-tags="${escapeHtml(JSON.stringify(card.tags))}" data-best-key="${escapeHtml(card.dir)}.best">
         <a href="${escapeHtml(card.dir)}/">
           <span class="head">
-            <span class="name">${escapeHtml(card.title)}</span>
+            <span class="name">${escapeHtml(card.name)}</span>
             <span class="path">/${escapeHtml(card.dir)}/</span>
-          </span>
+          </span>${card.title ? `\n          <span class="subtitle">${escapeHtml(card.title)}</span>` : ''}
           <span class="best" hidden></span>
           <span class="summary">${escapeHtml(card.summary)}</span>
           <span class="tags">${card.tags.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</span>
@@ -168,6 +170,13 @@ const STYLE = `
     .name {
       font-weight: 700;
       font-size: 1.1rem;
+    }
+
+    .subtitle {
+      color: var(--accent);
+      font-size: 0.92rem;
+      font-weight: 700;
+      line-height: 1.4;
     }
 
     .path {

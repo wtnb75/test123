@@ -37,6 +37,7 @@
     "title-demo": "workspace:*"
   },
   "index": {
+    "name": "SpotDiff",
     "title": "🔺「実は🟡でした」",
     "summary": "2 枚の絵の違いを、時間内に全部見つけろ。進むほど違いは小さく、目は疲れる。",
     "tags": [
