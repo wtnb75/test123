@@ -6,11 +6,11 @@ status_spec: done
 status_impl: done
 status_test: done
 status_check: done
-status_codereview: pending
-status_qa: pending
-status_polish: pending
-status_balance: pending
-status_publish: pending
+status_codereview: done
+status_qa: done
+status_polish: done
+status_balance: done
+status_publish: done
 ---
 
 # SpotDiff（間違い探し・仮称）
