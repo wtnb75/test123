@@ -5,11 +5,11 @@ status_spec: done
 status_impl: done
 status_test: done
 status_check: done
-status_qa: pending
-status_balance: pending
-status_publish: pending
-status_codereview: pending
-status_polish: pending
+status_qa: done
+status_balance: done
+status_publish: done
+status_codereview: done
+status_polish: done
 ---
 
 # ゲーム仕様書: Primtris（仮称）
