@@ -29,7 +29,7 @@ Run this skill as a step-by-step flow:
 ## Top-page card
 
 Check the top-page card data: the `index` field of
-`<game-dir>/package.json` (`{ title, summary, tags }`;
+`<game-dir>/package.json` (`{ name, title, summary, tags }`;
 `scripts/build-index.mjs` builds the card from it, falling back to the
 directory name and `description` when it is missing). Compare it with
 `docs/spec.md` and `README.md` (what the game is now, not what it was at
@@ -39,9 +39,12 @@ the prototype):
 - The card is a pitch, not a description: the point is the game's selling
   point in one playful line, like a game's catch copy. It is not the
   place for an earnest explanation (that is `README.md`'s job). The card
-  text is separate from the title screen's name; don't copy one to the
-  other.
-- `title`: `<main subject>「<one-line hook>」` — e.g. `モグラ「叩ける？」`,
+  text (`title`, `summary`) is separate from the title screen's name; don't
+  copy one to the other.
+- `name`: the game's name, shown as the card heading. Keep it the same as
+  the name on the title screen (and `<title>` in `index.html`). Without it
+  the card falls back to the directory name.
+- `title`: the card's subtitle, `<main subject>「<one-line hook>」` — e.g. `モグラ「叩ける？」`,
   `ミノ「ちょっと屋上行こうぜ」`, `地雷「オレを部屋に置くなよ！」`,
   `電卓「60 秒で支度しな！」`. The subject is what the player deals with (a
   mole, a mine); the hook is a line the subject itself says (or a

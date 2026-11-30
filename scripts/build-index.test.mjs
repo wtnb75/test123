@@ -2,7 +2,17 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LABS_PAGE, TOP_PAGE, formatBest, pageHtml, readBest, splitArgs, tagsOf } from './build-index.mjs';
 
-const card = (dir, tags, summary = '') => ({ dir, title: dir, summary, tags });
+const card = (dir, tags, summary = '') => ({ dir, name: dir, title: '', summary, tags });
+
+test('pageHtml shows the name as the heading and the title as the subtitle', () => {
+    const html = pageHtml([{ ...card('a', []), name: 'ゲーム名', title: '歩「やあ」' }], TOP_PAGE);
+    assert.match(html, /class="name">ゲーム名</);
+    assert.match(html, /class="subtitle">歩「やあ」</);
+});
+
+test('pageHtml omits the subtitle when the card has no title', () => {
+    assert.ok(!pageHtml([card('a', [])], TOP_PAGE).includes('<span class="subtitle">'));
+});
 
 test('tagsOf collects distinct tags in order of first appearance', () => {
     const cards = [card('a', ['パズル', 'タッチ']), card('b', ['タッチ', 'キーボード'])];

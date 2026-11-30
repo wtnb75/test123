@@ -38,6 +38,7 @@
     "title-demo": "workspace:*"
   },
   "index": {
+    "name": "Calc Rush",
     "title": "電卓「60 秒で支度しな！」",
     "summary": "足す？ 掛ける？ 迷っている間にも時間は減る。目標の数にピタッと合わせろ！",
     "tags": [

@@ -38,7 +38,7 @@ prompt = """Confirm the game has its own favicon: `cmp -s {{arg.package}}/public
 goto = "card"
 
 [states.card]
-prompt = """Check the top-page card data: the `index` field of `{{arg.package}}/package.json` (`{ title, summary, tags }`; see `SKILL.md` \"Top-page card\" for the conventions). Compare it with `docs/spec.md` and `README.md` (what the game is now, not what it was at the prototype). Missing: add it. Present but stale or off-convention: change it. Otherwise leave it alone (don't churn wording that is fine). On a post-publish revision re-check it too: an extension that adds a mode or an input method (or a balance change that alters the pitch) can make the card wrong, and the change belongs in this PR."""
+prompt = """Check the top-page card data: the `index` field of `{{arg.package}}/package.json` (`{ name, title, summary, tags }`; `name` is the game's name, the same as the title screen's, and the card heading; see `SKILL.md` \"Top-page card\" for the conventions). Compare it with `docs/spec.md` and `README.md` (what the game is now, not what it was at the prototype). Missing: add it. Present but stale or off-convention: change it. Otherwise leave it alone (don't churn wording that is fine). On a post-publish revision re-check it too: an extension that adds a mode or an input method (or a balance change that alters the pitch) can make the card wrong, and the change belongs in this PR."""
 
 [[states.card.choices]]
 label = "first"

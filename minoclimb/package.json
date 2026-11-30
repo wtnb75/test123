@@ -36,6 +36,7 @@
     "terser": "catalog:"
   },
   "index": {
+    "name": "MINOCLIMB",
     "title": "ミノ「ちょっと屋上行こうぜ」",
     "summary": "降ってくるミノをかわして、積もったミノをよじ登れ。てっぺんのゴールラインまで、いざ屋上へ！",
     "tags": [
