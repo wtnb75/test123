@@ -19,7 +19,7 @@ export function hudLines(state: GameState): HudLines {
         pieces: `あなた ${mine}  vs  CPU ${theirs}`,
         turn: `${state.plies}/${MOVE_LIMIT} 手  ${who}`.trimEnd(),
         turnHighlight: state.outcome === null && state.turn === 0,
-        stones: `石の残り  あなた ${state.stock[0]} / CPU ${state.stock[1]}`,
+        stones: `持ち石  あなた ${state.stock[0]} / CPU ${state.stock[1]}`,
     };
 }
 
@@ -42,6 +42,7 @@ export function reasonText(outcome: Outcome, mine: number, theirs: number): stri
     if (outcome.reason === 'limit') return `手数制限（${mine} 対 ${theirs}）`;
     const won = outcome.winner === 0;
     if (outcome.reason === 'king') return won ? '王を寝返らせた' : '王を寝返らされた';
+    if (outcome.reason === 'taken') return won ? '王を取った' : '王を取られた';
     return won ? '相手に動かせる駒がない' : 'あなたに動かせる駒がない';
 }
 

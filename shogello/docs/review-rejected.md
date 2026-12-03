@@ -9,3 +9,6 @@
 - `src/game/scenes/Game.ts`（`paintPiece`）: 角丸の半径 6・縁の色・枠の太さが直書き — 理由: 見た目の細部（spec の実装裁量）。駒の大きさを変える予定はなく、`PIECE_INSET` と別の値であることに問題はない
 - `src/game/logic/effects.test.ts`・`flow.test.ts`: `Set` の確認や「新しいセル」の確認が、直前の確認と重なっている — 理由: 冗長だが無害。spec のテスト観点（動かしたマスと寝返ったマスは重ならない）を、そのまま読める形で残す
 - `src/game/logic/layout.ts`: HUD の行の位置・Title / Result の縦位置・ボタンの間隔が `params.ts` に無い — 理由: 見た目の配置（spec の実装裁量）で、ゲームバランスに関わる数値ではない。画面レイアウトの数値は `layout.ts` に置く方針
+- `src/game/logic/rules.test.ts`: `MOVE_LIMIT` が 100 であることを固定するテストは、手数制限を短くすると落ちる — 理由: spec のテスト観点が値を挙げていて、意図しない変更を捕まえるためのもの。値を変えるときは spec と一緒に直す
+- `package.json`（`description`）: 駒取りと寝返りの並びが「取ると寝返る」とも読める — 理由: プレイヤーに表示されない開発向けの一行で、README と spec はルールを正確に書いている
+- `docs/backlog.md`（`flip-effects`）: 「王を寝返らせたときの演出」が王を取る決着を含まない — 理由: 寝返りの演出のカードで、対象を広げるかは着手するときに決める

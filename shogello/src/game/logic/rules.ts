@@ -2,19 +2,20 @@ import { MOVE_LIMIT, STONE_STOCK } from '../params';
 import { type Board, type Cell, cloneBoard, countPieces, createBoard, opponent, type Owner, type Piece } from './board';
 import { allMoves, flippedBy, type Move } from './moves';
 
-export type EndReason = 'king' | 'limit' | 'stuck';
+/** `king`: the king was flipped. `taken`: the king was captured. */
+export type EndReason = 'king' | 'taken' | 'limit' | 'stuck';
 
 export interface Outcome {
     /** Who won; a draw only happens at the move limit with equal piece counts. */
     winner: Owner | 'draw';
     reason: EndReason;
-    /** The flipped king's cell when the game ended by `king`. */
+    /** The cell of the fallen king when the game ended by `king` or `taken`. */
     kingCell: Cell | null;
 }
 
 export interface GameState {
     board: Board;
-    /** Stones left, per owner. */
+    /** Stones in hand, per owner (a capture adds one). */
     stock: [number, number];
     turn: Owner;
     /** Moves played so far, both sides together (a stone placement counts). */
@@ -32,9 +33,15 @@ export function newGame(): GameState {
     return { board: createBoard(), stock: [STONE_STOCK, STONE_STOCK], turn: 0, plies: 0, outcome: null };
 }
 
+/** How the opponent's king fell with this move, and where. */
+interface FallenKing {
+    reason: 'king' | 'taken';
+    kingCell: Cell;
+}
+
 /** The result of the game when `mover` has just moved and the board is `board`; null while it goes on. */
-function judge(board: Board, mover: Owner, plies: number, stock: [number, number], kingCell: Cell | null): Outcome | null {
-    if (kingCell) return { winner: mover, reason: 'king', kingCell };
+function judge(board: Board, mover: Owner, plies: number, stock: [number, number], fallen: FallenKing | null): Outcome | null {
+    if (fallen) return { winner: mover, ...fallen };
     if (plies >= MOVE_LIMIT) {
         const mine = countPieces(board, 0);
         const theirs = countPieces(board, 1);
@@ -60,17 +67,20 @@ export function applyMove(state: GameState, move: Move): MoveResult {
         board[move.from.y][move.from.x] = null;
         if (move.promote) piece.promoted = true;
     }
+    // A taken piece leaves the board and becomes one stone in the mover's hand, whatever it was.
+    const taken = board[move.to.y][move.to.x];
+    if (taken) stock[mover] += 1;
     board[move.to.y][move.to.x] = piece;
     const flips = flippedBy(board, move.to.x, move.to.y, mover);
-    let kingCell: Cell | null = null;
+    let fallen: FallenKing | null = taken?.kind === 'K' ? { reason: 'taken', kingCell: move.to } : null;
     for (const c of flips) {
         const target = board[c.y][c.x]!;
-        if (target.kind === 'K') kingCell = c;
+        if (target.kind === 'K') fallen = { reason: 'king', kingCell: c };
         board[c.y][c.x] = { ...target, owner: mover };
     }
     const plies = state.plies + 1;
     return {
-        state: { board, stock, turn: opponent(mover), plies, outcome: judge(board, mover, plies, stock, kingCell) },
+        state: { board, stock, turn: opponent(mover), plies, outcome: judge(board, mover, plies, stock, fallen) },
         flips,
     };
 }

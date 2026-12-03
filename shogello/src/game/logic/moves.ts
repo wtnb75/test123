@@ -67,8 +67,8 @@ function wouldBeStuck(piece: Piece, y: number): boolean {
 }
 
 /**
- * Every move of the piece at (x, y). Pieces never capture, so a destination must be empty and a sliding piece
- * stops before the first piece. A promotable move comes as two moves (promote or not); one that would leave the
+ * Every move of the piece at (x, y). A destination is an empty cell or an enemy piece (which is then taken);
+ * a sliding piece goes no further than the first piece it meets. A promotable move comes as two moves (promote or not); one that would leave the
  * piece stuck comes only as the promoting move.
  */
 export function movesOf(board: Board, x: number, y: number): Move[] {
@@ -80,11 +80,11 @@ export function movesOf(board: Board, x: number, y: number): Move[] {
         for (const [dx, dy] of steps) {
             let tx = x + dx;
             let ty = y + dy;
-            while (inBoard(tx, ty) && board[ty][tx] === null) {
+            while (inBoard(tx, ty) && board[ty][tx]?.owner !== piece.owner) {
                 const mayPromote = canPromote(piece) && (inPromotionZone(piece.owner, ty) || inPromotionZone(piece.owner, y));
                 if (!(mayPromote && wouldBeStuck(piece, ty))) out.push({ from, to: { x: tx, y: ty }, promote: false });
                 if (mayPromote) out.push({ from, to: { x: tx, y: ty }, promote: true });
-                if (!slide) break;
+                if (!slide || board[ty][tx] !== null) break;
                 tx += dx;
                 ty += dy;
             }

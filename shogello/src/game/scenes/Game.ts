@@ -458,7 +458,7 @@ export class Game extends Scene {
             const enabled = this.accepting() && stoneEnabled(this.view());
             this.drawButton(g, this.layout.stone, enabled ? COLOR.button : COLOR.buttonDim, false);
             this.stoneLabel
-                .setText(this.ix.phase === 'stone' ? 'マスを選ぶ（再タップで取消）' : `石を打つ（残り ${this.state.stock[0]}）`)
+                .setText(this.ix.phase === 'stone' ? 'マスを選ぶ（再タップで取消）' : `石を打つ（持ち石 ${this.state.stock[0]}）`)
                 .setColor(enabled ? COLOR.text : COLOR.dim);
         }
     }

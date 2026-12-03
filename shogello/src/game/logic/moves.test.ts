@@ -11,6 +11,13 @@ const sorted = (cells: string[]) => [...cells].sort();
 const lone = (ch: string, x: number, y: number) => boardFrom(rowsWith({ [`${x},${y}`]: ch }));
 
 describe('initial position', () => {
+    it('offers no capture to either side', () => {
+        const board = createBoard();
+        for (const owner of [0, 1] as const) {
+            expect(allMoves(board, owner, 10).filter((m) => board[m.to.y][m.to.x] !== null)).toEqual([]);
+        }
+    });
+
     it('gives each side 30 legal moves and no stone placement', () => {
         const board = createBoard();
         expect(allMoves(board, 0, 10)).toHaveLength(30);
@@ -102,16 +109,35 @@ describe('movement of a lone piece in the middle (4,4)', () => {
 });
 
 describe('blocking and edges', () => {
-    it('never moves onto an occupied cell (no capture), friend or enemy', () => {
-        const b = boardFrom(rowsWith({ '4,4': 'P', '4,3': 'p' }));
-        expect(movesOf(b, 4, 4)).toEqual([]);
-        const c = boardFrom(rowsWith({ '4,4': 'P', '4,3': 'G' }));
-        expect(movesOf(c, 4, 4)).toEqual([]);
+    it('moves onto an enemy piece, stone or king, but never onto an own piece or stone', () => {
+        for (const enemy of ['p', 'o', 'k']) {
+            expect(dests(boardFrom(rowsWith({ '4,4': 'K', '4,3': enemy })), 4, 4)).toContain('4,3');
+        }
+        for (const own of ['G', 'O']) {
+            expect(movesOf(boardFrom(rowsWith({ '4,4': 'P', '4,3': own })), 4, 4)).toEqual([]);
+        }
     });
 
-    it('stops a sliding piece just before the first piece on its line', () => {
-        const b = boardFrom(rowsWith({ '4,4': 'R', '4,2': 'p', '6,4': 'G' }));
-        expect(dests(b, 4, 4)).toEqual(sorted(['4,3', '4,5', '4,6', '4,7', '4,8', '3,4', '2,4', '1,4', '0,4', '5,4']));
+    it('lets the CPU move onto a player piece and not onto its own', () => {
+        expect(dests(boardFrom(rowsWith({ '4,4': 'p', '4,5': 'G' })), 4, 4)).toEqual(['4,5']);
+        expect(movesOf(boardFrom(rowsWith({ '4,4': 'p', '4,5': 'g' })), 4, 4)).toEqual([]);
+    });
+
+    it('lets a sliding piece reach a first enemy but nothing beyond it, and stop before a first own piece', () => {
+        const b = boardFrom(rowsWith({ '4,4': 'R', '4,2': 'p', '4,1': 'p', '6,4': 'G' }));
+        expect(dests(b, 4, 4)).toEqual(
+            sorted(['4,2', '4,2+', '4,3', '4,5', '4,6', '4,7', '4,8', '3,4', '2,4', '1,4', '0,4', '5,4']),
+        );
+    });
+
+    it('lets a knight capture only where it lands', () => {
+        const b = boardFrom(rowsWith({ '4,4': 'N', '4,3': 'p', '3,2': 'p', '5,2': 'G' }));
+        expect(dests(b, 4, 4)).toEqual(['3,2', '3,2+']);
+    });
+
+    it('keeps forced and optional promotion on a capturing move', () => {
+        expect(dests(boardFrom(rowsWith({ '4,1': 'P', '4,0': 'k' })), 4, 1)).toEqual(['4,0+']);
+        expect(dests(boardFrom(rowsWith({ '4,3': 'P', '4,2': 'p' })), 4, 3)).toEqual(['4,2', '4,2+']);
     });
 
     it('lets a knight jump over a piece standing in front of it', () => {

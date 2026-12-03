@@ -37,7 +37,7 @@ export interface Step {
 /** What the player's side sees when deciding. */
 export interface View {
     board: Board;
-    /** Stones the player has left. */
+    /** Stones in the player's hand. */
     stock: number;
 }
 

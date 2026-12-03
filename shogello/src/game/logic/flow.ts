@@ -13,7 +13,7 @@ export function flowAfter(state: GameState): Flow {
 /** Board input is taken only on the player's turn, and not while the rotate notice covers the screen. */
 export const acceptsBoardInput = (flow: Flow, noticeShown: boolean): boolean => flow === 'idle' && !noticeShown;
 
-/** The keyboard cursor starts on the player's king: the middle column of the player's back row. */
+/** Where the keyboard cursor first appears: the middle of the bottom row, wherever the king is. */
 export const CURSOR_START: Cell = { x: (BOARD_SIZE - 1) / 2, y: BOARD_SIZE - 1 };
 
 /** Shows the cursor for the first time: at CURSOR_START, as a new cell (the constant is never handed out). */

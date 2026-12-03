@@ -246,7 +246,7 @@ function oracleFlips(board: Board, x: number, y: number, mover: Owner): string[]
 }
 
 describe('seeded random games (oracle and invariants)', () => {
-    const stats = { games: 0, plies: 0, drops: 0, promotions: 0, flipMoves: 0, king: 0, limit: 0, stuck: 0, draws: 0 };
+    const stats = { games: 0, plies: 0, drops: 0, captures: 0, promotions: 0, flipMoves: 0, king: 0, taken: 0, limit: 0, stuck: 0, draws: 0 };
 
     it('keeps every rule invariant over 300 random games, and the games really cover the rules', () => {
         for (let seed = 1; seed <= 300; seed++) {
@@ -263,9 +263,11 @@ describe('seeded random games (oracle and invariants)', () => {
                 if (JSON.stringify(before) !== beforeJson) expect.fail(`seed ${seed}: input state mutated`);
                 const mover = before.turn;
 
-                // Occupancy: a move keeps the piece count, a stone adds one.
+                // Occupancy: a move keeps the piece count (a capture removes one), a stone adds one.
                 const total = (b: Board) => b.flat().filter((p) => p !== null).length;
-                if (total(after.board) !== total(before.board) + (m.from === null ? 1 : 0)) {
+                const taken = before.board[m.to.y][m.to.x];
+                if (taken && (m.from === null || taken.owner === mover)) expect.fail(`seed ${seed}: illegal capture`);
+                if (total(after.board) !== total(before.board) + (m.from === null ? 1 : 0) - (taken ? 1 : 0)) {
                     expect.fail(`seed ${seed} ply ${before.plies}: piece count changed wrongly`);
                 }
                 // Flips equal the independent oracle, computed on the board after placing the piece.
@@ -295,18 +297,22 @@ describe('seeded random games (oracle and invariants)', () => {
                 }
                 // Turn, count, stock.
                 if (after.turn !== opponent(mover) || after.plies !== before.plies + 1) expect.fail(`seed ${seed}: turn/plies`);
-                const expectedStock = before.stock.map((n, i) => (i === mover && m.from === null ? n - 1 : n));
+                const gain = (m.from === null ? -1 : 0) + (taken ? 1 : 0);
+                const expectedStock = before.stock.map((n, i) => (i === mover ? n + gain : n));
                 if (after.stock.join() !== expectedStock.join()) expect.fail(`seed ${seed}: stock`);
                 // The result matches what the rules say.
                 const kingFlipped = flips.some((c) => before.board[c.y][c.x]!.kind === 'K');
                 if (kingFlipped !== (after.outcome?.reason === 'king')) expect.fail(`seed ${seed}: king result mismatch`);
-                if (!kingFlipped && after.plies >= MOVE_LIMIT && after.outcome?.reason !== 'limit') {
+                const kingTaken = taken?.kind === 'K';
+                if (kingTaken !== (after.outcome?.reason === 'taken')) expect.fail(`seed ${seed}: king capture mismatch`);
+                if (!kingFlipped && !kingTaken && after.plies >= MOVE_LIMIT && after.outcome?.reason !== 'limit') {
                     expect.fail(`seed ${seed}: no limit result at ply ${after.plies}`);
                 }
                 if (after.outcome?.reason === 'limit' && after.plies !== MOVE_LIMIT) expect.fail(`seed ${seed}: early limit`);
 
                 stats.plies++;
                 if (m.from === null) stats.drops++;
+                if (taken) stats.captures++;
                 if (m.promote) stats.promotions++;
                 if (flips.length > 0) stats.flipMoves++;
                 s = after;
@@ -320,9 +326,103 @@ describe('seeded random games (oracle and invariants)', () => {
         expect(stats.drops).toBeGreaterThan(0);
         expect(stats.promotions).toBeGreaterThan(0);
         expect(stats.flipMoves).toBeGreaterThan(0);
+        expect(stats.captures).toBeGreaterThan(0);
         expect(stats.king).toBeGreaterThan(0);
-        // Random play ends by king flip or at the move limit (a "stuck" ending does not occur in random play;
+        expect(stats.taken).toBeGreaterThan(0);
+        // Random play ends by a fallen king or at the move limit (a "stuck" ending does not occur in random play;
         // it is pinned by the dedicated cases above), and draws are rare but possible.
         expect(stats.limit).toBeGreaterThan(0);
+    });
+});
+
+describe('applyMove: capturing', () => {
+    it('puts the mover on the taken cell, empties the origin and adds one stone to the mover only', () => {
+        const s = stateWith({ '4,5': 'G', '4,4': 'p', '0,8': 'K', '8,0': 'k' });
+        const { state, flips } = applyMove(s, move(4, 5, 4, 4));
+        expect(state.board[4][4]).toEqual({ kind: 'G', promoted: false, owner: 0 });
+        expect(state.board[5][4]).toBeNull();
+        expect(state.stock).toEqual([STONE_STOCK + 1, STONE_STOCK]);
+        expect(countPieces(state.board, 1)).toBe(1);
+        expect(flips).toEqual([]);
+        expect(state.outcome).toBeNull();
+    });
+
+    it('gives the CPU the stone when the CPU captures', () => {
+        const s = stateWith({ '4,4': 'g', '4,5': 'P', '0,8': 'K', '8,0': 'k' }, { turn: 1 });
+        expect(applyMove(s, move(4, 4, 4, 5)).state.stock).toEqual([STONE_STOCK, STONE_STOCK + 1]);
+    });
+
+    it('turns a taken promoted piece or stone into exactly one stone', () => {
+        const promoted = stateWith({ '4,5': 'G', '4,4': 'r', '0,8': 'K', '8,0': 'k' });
+        promoted.board[4][4]!.promoted = true;
+        expect(applyMove(promoted, move(4, 5, 4, 4)).state.stock).toEqual([STONE_STOCK + 1, STONE_STOCK]);
+        const stone = stateWith({ '4,5': 'G', '4,4': 'o', '0,8': 'K', '8,0': 'k' });
+        expect(applyMove(stone, move(4, 5, 4, 4)).state.stock).toEqual([STONE_STOCK + 1, STONE_STOCK]);
+    });
+
+    it('trades the bishops from the opening: no flip, 11 stones against 10, 20 pieces against 19', () => {
+        let s = applyMove(newGame(), move(2, 6, 2, 5)).state;
+        s = applyMove(s, move(6, 2, 6, 3)).state;
+        const options = movesOf(s.board, 1, 7).filter((m) => m.to.x === 7 && m.to.y === 1);
+        expect(options.map((m) => m.promote).sort()).toEqual([false, true]);
+        const { state, flips } = applyMove(s, move(1, 7, 7, 1));
+        expect(flips).toEqual([]);
+        expect(state.stock).toEqual([11, 10]);
+        expect([countPieces(state.board, 0), countPieces(state.board, 1)]).toEqual([20, 19]);
+        expect(movesOf(state.board, 6, 0).some((m) => m.to.x === 7 && m.to.y === 1)).toBe(true);
+    });
+
+    it('judges the flips on the board after the capture', () => {
+        const s = stateWith({ '4,8': 'R', '4,4': 'p', '4,3': 'p', '4,2': 'G', '0,8': 'K', '8,0': 'k' });
+        const { state, flips } = applyMove(s, move(4, 8, 4, 4));
+        expect(cells(flips)).toEqual(['4,3']);
+        expect(state.board[4][4]).toEqual({ kind: 'R', promoted: false, owner: 0 });
+        expect(state.board[3][4]!.owner).toBe(0);
+        expect(state.stock).toEqual([STONE_STOCK + 1, STONE_STOCK]);
+    });
+
+    it('lets a side without stones place the one it has just captured on its next turn', () => {
+        const s = stateWith({ '4,6': 'G', '4,5': 'p', '0,3': 'p', '0,2': 'K', '8,0': 'k' }, { stock: [0, 10] });
+        expect(allMoves(s.board, 0, s.stock[0]).some((m) => m.from === null)).toBe(false);
+        let next = applyMove(s, move(4, 6, 4, 5)).state;
+        expect(next.stock[0]).toBe(1);
+        next = applyMove(next, move(8, 0, 8, 1)).state;
+        expect(allMoves(next.board, 0, next.stock[0])).toContainEqual(drop(0, 4));
+        expect(applyMove(next, drop(0, 4)).state.stock[0]).toBe(0);
+    });
+
+    it('wins at once by taking the king, framing the destination', () => {
+        const s = stateWith({ '4,5': 'G', '4,4': 'k', '0,8': 'K', '8,0': 'p' });
+        expect(applyMove(s, move(4, 5, 4, 4)).state.outcome).toEqual({ winner: 0, reason: 'taken', kingCell: { x: 4, y: 4 } });
+    });
+
+    it('wins for the CPU when it takes the player king', () => {
+        const s = stateWith({ '4,4': 'g', '4,5': 'K', '0,0': 'k', '8,8': 'P' }, { turn: 1 });
+        expect(applyMove(s, move(4, 4, 4, 5)).state.outcome).toEqual({ winner: 1, reason: 'taken', kingCell: { x: 4, y: 5 } });
+    });
+
+    it('lets taking the king win on the move that reaches the move limit', () => {
+        const s = stateWith({ '4,5': 'G', '4,4': 'k' }, { plies: MOVE_LIMIT - 1 });
+        expect(applyMove(s, move(4, 5, 4, 4)).state.outcome?.reason).toBe('taken');
+    });
+
+    it('counts only the pieces on the board at the move limit, never the stones in hand', () => {
+        const s = stateWith({ '4,6': 'P', '4,2': 'p' }, { plies: MOVE_LIMIT - 1, stock: [30, 0] });
+        expect(applyMove(s, move(4, 6, 4, 5)).state.outcome?.winner).toBe('draw');
+    });
+
+    it('decides the move limit on the counts after the capture', () => {
+        const s = stateWith({ '4,6': 'P', '4,5': 'p', '0,0': 'k', '0,8': 'K' }, { plies: MOVE_LIMIT - 1 });
+        expect(applyMove(s, move(4, 6, 4, 5)).state.outcome).toEqual({ winner: 0, reason: 'limit', kingCell: null });
+    });
+
+    it('is not stuck while the next side can still capture', () => {
+        const s = stateWith({ '4,5': 'G', '4,3': 'p' }, { stock: [STONE_STOCK, 0] });
+        expect(applyMove(s, move(4, 5, 4, 4)).state.outcome).toBeNull();
+    });
+
+    it('starts every game with 10 stones a side and a limit of 100 moves', () => {
+        expect(newGame().stock).toEqual([10, 10]);
+        expect(MOVE_LIMIT).toBe(100);
     });
 });
