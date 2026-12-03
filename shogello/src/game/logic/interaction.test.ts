@@ -190,3 +190,36 @@ describe('phase stone', () => {
         expect(step(mode, { kind: 'choose', promote: false }, withDrop)).toEqual({ next: mode, commit: null });
     });
 });
+
+describe('capturing', () => {
+    // The player pawn at (4,6) has one move only: taking the CPU pawn in front of it.
+    const onlyCapture = view({ '4,6': 'P', '4,5': 'p' });
+
+    it('selects a piece whose only move is a capture and highlights the enemy cell', () => {
+        const { next } = step(IDLE, cell(4, 6), onlyCapture);
+        expect(next.phase).toBe('selected');
+        expect(next.targets.map((m) => m.to)).toEqual([{ x: 4, y: 5 }]);
+    });
+
+    it('commits the capture when the highlighted enemy piece is tapped', () => {
+        const selected = step(IDLE, cell(4, 6), onlyCapture).next;
+        expect(step(selected, cell(4, 5), onlyCapture)).toEqual({
+            next: IDLE,
+            commit: { from: { x: 4, y: 6 }, to: { x: 4, y: 5 }, promote: false },
+        });
+    });
+
+    it('asks whether to promote when a capture may promote', () => {
+        const zone = view({ '4,3': 'S', '4,2': 'p' });
+        const selected = step(IDLE, cell(4, 3), zone).next;
+        const { next, commit } = step(selected, cell(4, 2), zone);
+        expect(commit).toBeNull();
+        expect(next.phase).toBe('promote');
+    });
+
+    it('deselects on a tap on an enemy piece that cannot be taken', () => {
+        const board = view({ '4,6': 'P', '4,5': 'p', '0,0': 'k' });
+        const selected = step(IDLE, cell(4, 6), board).next;
+        expect(step(selected, cell(0, 0), board)).toEqual({ next: IDLE, commit: null });
+    });
+});

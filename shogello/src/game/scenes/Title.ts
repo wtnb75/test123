@@ -5,10 +5,10 @@ import { FONT_SUB, FONT_TITLE, MOVE_LIMIT } from '../params';
 import { addButton, addLabel, applyScreenSize, COLOR, onKeyDown, RotateGuard, SceneExit, screenSizeChanged } from './ui';
 
 const HELP_LINES = [
-    '将棋の駒を動かして、相手の駒を挟もう',
-    '挟んだ駒は取らずに、自分の駒に寝返る',
-    '寝返りが出るマスには、石も打てる',
-    `王を寝返らせたら勝ち（${MOVE_LIMIT} 手で駒数勝負）`,
+    '将棋の駒を動かして、相手の駒を取ろう',
+    '取った駒は石になって、持ち石が増える',
+    '挟むと寝返る。寝返るマスには石も打てる',
+    `王を取るか寝返らせたら勝ち（${MOVE_LIMIT} 手で駒数勝負）`,
 ];
 
 export class Title extends Scene {

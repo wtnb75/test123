@@ -49,7 +49,7 @@ function oracleMoves(board: Board, x: number, y: number): string[] {
     const out: string[] = [];
     for (let ty = 0; ty < BOARD_SIZE; ty++) {
         for (let tx = 0; tx < BOARD_SIZE; tx++) {
-            if (board[ty][tx] !== null) continue;
+            if (board[ty][tx]?.owner === piece.owner) continue;
             const dx = tx - x;
             const f = piece.owner === 0 ? y - ty : ty - y; // forward is positive for both sides
             const kind = reaches(piece, dx, f);
@@ -85,7 +85,7 @@ const implMoves = (board: Board, x: number, y: number): string[] =>
         .sort();
 
 describe('piece movement against an independent oracle, on boards reached by random play', () => {
-    const stats = { boards: 0, pieces: 0, promoting: 0, forced: 0, promotedPieces: 0, slides: 0, blockedSlides: 0 };
+    const stats = { boards: 0, pieces: 0, promoting: 0, forced: 0, promotedPieces: 0, slides: 0, blockedSlides: 0, captures: 0 };
 
     it('agrees on every piece of every position of 60 seeded games', () => {
         for (let seed = 1; seed <= 60; seed++) {
@@ -104,6 +104,7 @@ describe('piece movement against an independent oracle, on boards reached by ran
                         if (expected.join('|') !== actual.join('|')) {
                             expect.fail(`seed ${seed} ply ${s.plies} ${p.kind}@${x},${y}: impl ${actual} != oracle ${expected}`);
                         }
+                        if (movesOf(s.board, x, y).some((m) => s.board[m.to.y][m.to.x] !== null)) stats.captures++;
                         if (expected.some((m) => m.endsWith('+'))) stats.promoting++;
                         if (expected.length > 0 && expected.every((m) => m.endsWith('+'))) stats.forced++;
                         if (['R', 'B', 'L'].includes(p.kind) || (p.promoted && ['R', 'B'].includes(p.kind))) {
@@ -124,6 +125,7 @@ describe('piece movement against an independent oracle, on boards reached by ran
         expect(stats.forced).toBeGreaterThan(0);
         expect(stats.promotedPieces).toBeGreaterThan(0);
         expect(stats.blockedSlides).toBeGreaterThan(0);
+        expect(stats.captures).toBeGreaterThan(0);
     });
 });
 

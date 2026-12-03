@@ -25,7 +25,15 @@ export const PROMOTE_ZONE = 3;
 
 export const CPU_FLIP_SCORE = 10;
 export const CPU_PROMOTE_SCORE = 3;
+/** For a move that flips the opponent's king, or takes it. */
 export const CPU_KING_FLIP_SCORE = 1000;
+// The CPU's value of a taken piece. A promoted piece adds the bonus to its original kind's value.
+export const CPU_CAPTURE_PAWN = 5;
+export const CPU_CAPTURE_MINOR = 10; // lance, knight
+export const CPU_CAPTURE_GENERAL = 15; // silver, gold
+export const CPU_CAPTURE_MAJOR = 25; // bishop, rook
+export const CPU_CAPTURE_PROMOTED_BONUS = 5;
+export const CPU_CAPTURE_STONE = 5;
 export const CPU_JITTER = 0.1;
 export const CPU_THINK_MS = 400;
 

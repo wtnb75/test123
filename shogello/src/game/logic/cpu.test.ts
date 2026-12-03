@@ -36,23 +36,26 @@ describe('scoreMove', () => {
 });
 
 describe('chooseMove', () => {
-    it('picks the move that flips the player king over every other move', () => {
-        // No stones left, so the only king-flipping move is the gold stepping back to (4,5).
-        const s = stateWith({ '4,3': 'p', '4,4': 'K', '4,6': 'g', '0,0': 'k', '8,2': 'p' }, { turn: 1, stock: [10, 0] });
-        const m = chooseMove(s, mid)!;
-        expect(m.from).toEqual({ x: 4, y: 6 });
-        expect(m.to).toEqual({ x: 4, y: 5 });
+    it('picks a move that fells the player king over every other move', () => {
+        // The king can be flipped (gold to (4,5)) or taken (pawn from (4,3)); either wins. Taking the rook at
+        // (8,6) is worth more than one flip, so only the king score puts a winning move first.
+        const s = stateWith(
+            { '4,3': 'p', '4,4': 'K', '4,6': 'g', '0,0': 'k', '8,5': 'g', '8,6': 'R' },
+            { turn: 1, stock: [10, 0] },
+        );
+        const outcome = applyMove(s, chooseMove(s, mid)!).state.outcome;
+        expect(outcome).toMatchObject({ winner: 1, kingCell: { x: 4, y: 4 } });
     });
 
-    it('takes the king flip even when another move flips more pieces', () => {
-        // The gold stepping back flips only the king (10 + 1000). A stone at (3,1) would flip two pieces (20).
+    it('fells the king even when another move flips more pieces', () => {
+        // Winning by the king scores at least 1000. A stone at (3,1) would flip two pieces (20).
         const s = stateWith(
             { '4,3': 'p', '4,4': 'K', '4,6': 'g', '0,0': 'k', '0,1': 'o', '1,1': 'P', '2,1': 'P' },
             { turn: 1, stock: [10, 1] },
         );
         for (const v of [0, 0.5, 0.99]) {
             const m = chooseMove(s, () => v)!;
-            expect(applyMove(s, m).state.outcome?.reason).toBe('king');
+            expect(applyMove(s, m).state.outcome).toMatchObject({ winner: 1, kingCell: { x: 4, y: 4 } });
         }
     });
 
@@ -137,5 +140,50 @@ describe('chooseMove', () => {
         expect(moves.some((m) => !m.promote)).toBe(true);
         // Only the king moves of 'k' and the silver compete; the best-scored move is a promoting silver move.
         expect(chooseMove(s, mid)!.promote).toBe(true);
+    });
+});
+
+describe('scoreMove: captures', () => {
+    const take = (target: string, promoted = false) => {
+        // The CPU gold at (4,4) takes the player piece at (4,5); nothing flips and row 5 is outside its zone.
+        const s = stateWith({ '4,4': 'g', '4,5': target, '0,0': 'k' }, { turn: 1 });
+        s.board[5][4]!.promoted = promoted;
+        return scoreMove(s, { from: { x: 4, y: 4 }, to: { x: 4, y: 5 }, promote: false });
+    };
+
+    it('values the taken piece by its kind', () => {
+        expect(['P', 'L', 'N', 'S', 'G', 'B', 'R', 'O'].map((k) => take(k))).toEqual([5, 10, 10, 15, 15, 25, 25, 5]);
+    });
+
+    it('adds the promoted bonus to a taken promoted piece', () => {
+        expect(['P', 'L', 'N', 'S', 'B', 'R'].map((k) => take(k, true))).toEqual([10, 15, 15, 20, 30, 30]);
+    });
+
+    it('scores a taken king as the king score alone', () => {
+        expect(take('K')).toBe(CPU_KING_FLIP_SCORE);
+    });
+
+    it('adds the promotion score to a promoting capture of the king', () => {
+        const s = stateWith({ '4,5': 's', '4,6': 'K', '0,0': 'k' }, { turn: 1 });
+        const m: Move = { from: { x: 4, y: 5 }, to: { x: 4, y: 6 }, promote: true };
+        expect(scoreMove(s, m)).toBe(CPU_KING_FLIP_SCORE + CPU_PROMOTE_SCORE);
+    });
+
+    it('adds the flips to the value of the capture', () => {
+        const s = stateWith({ '4,0': 'r', '4,4': 'P', '4,5': 'P', '4,6': 'g', '0,0': 'k' }, { turn: 1 });
+        expect(scoreMove(s, { from: { x: 4, y: 0 }, to: { x: 4, y: 4 }, promote: false })).toBe(5 + CPU_FLIP_SCORE);
+    });
+});
+
+describe('chooseMove: captures', () => {
+    it('takes the rook rather than the pawn', () => {
+        // The rook is on the side that is scanned later, so equal values would pick the pawn.
+        const s = stateWith({ '4,4': 'g', '3,4': 'R', '4,5': 'P', '0,0': 'k' }, { turn: 1, stock: [10, 0] });
+        for (const v of [0, 0.5, 0.99]) expect(chooseMove(s, () => v)!.to).toEqual({ x: 3, y: 4 });
+    });
+
+    it('takes the king over taking a rook', () => {
+        const s = stateWith({ '4,4': 'g', '4,5': 'K', '0,3': 'r', '0,5': 'R', '8,0': 'k' }, { turn: 1, stock: [10, 0] });
+        for (const v of [0, 0.5, 0.99]) expect(applyMove(s, chooseMove(s, () => v)!).state.outcome?.reason).toBe('taken');
     });
 });

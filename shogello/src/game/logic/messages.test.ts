@@ -11,7 +11,7 @@ describe('hudLines', () => {
             pieces: 'あなた 20  vs  CPU 20',
             turn: '0/100 手  あなたの番',
             turnHighlight: true,
-            stones: '石の残り  あなた 10 / CPU 10',
+            stones: '持ち石  あなた 10 / CPU 10',
         });
     });
 
@@ -19,7 +19,7 @@ describe('hudLines', () => {
         const s = { ...newGame(), turn: 1 as const, plies: 37, stock: [4, 9] as [number, number] };
         const lines = hudLines(s);
         expect(lines.turn).toBe('37/100 手  CPU の番');
-        expect(lines.stones).toBe('石の残り  あなた 4 / CPU 9');
+        expect(lines.stones).toBe('持ち石  あなた 4 / CPU 9');
     });
 
     it('counts stones as pieces', () => {
@@ -60,6 +60,11 @@ describe('reasonText', () => {
     it('words a king flip from the winner side', () => {
         expect(reasonText(outcome(0, 'king'), 5, 6)).toBe('王を寝返らせた');
         expect(reasonText(outcome(1, 'king'), 5, 6)).toBe('王を寝返らされた');
+    });
+
+    it('words a captured king from the winner side, apart from a flipped one', () => {
+        expect(reasonText(outcome(0, 'taken'), 5, 6)).toBe('王を取った');
+        expect(reasonText(outcome(1, 'taken'), 5, 6)).toBe('王を取られた');
     });
 
     it('words a stuck opponent from the winner side', () => {
