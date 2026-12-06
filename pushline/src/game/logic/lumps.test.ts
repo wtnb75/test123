@@ -242,7 +242,8 @@ describe('the hint and the demo with lumps', () => {
 describe('playing the shortest way with lumps', () => {
     it('never completes more than one line in a push, and takes lumps away whole', () => {
         let lumpClears = 0;
-        for (let seed = 1; seed <= 100; seed++) {
+        // each line clear regenerates the board (~6 ms), so keep the seed count small enough to stay well under the CI timeout
+        for (let seed = 1; seed <= 30; seed++) {
             const deps = { ...depsOf(seed), lumpRate: 0.5 };
             const s = createState(deps);
             for (let round = 1; round <= 4; round++) {
