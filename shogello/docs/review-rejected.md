@@ -12,3 +12,8 @@
 - `src/game/logic/rules.test.ts`: `MOVE_LIMIT` が 100 であることを固定するテストは、手数制限を短くすると落ちる — 理由: spec のテスト観点が値を挙げていて、意図しない変更を捕まえるためのもの。値を変えるときは spec と一緒に直す
 - `package.json`（`description`）: 駒取りと寝返りの並びが「取ると寝返る」とも読める — 理由: プレイヤーに表示されない開発向けの一行で、README と spec はルールを正確に書いている
 - `docs/backlog.md`（`flip-effects`）: 「王を寝返らせたときの演出」が王を取る決着を含まない — 理由: 寝返りの演出のカードで、対象を広げるかは着手するときに決める
+- `src/game/scenes/ui.ts`（`addChoice`）: `addButton` の押す・離す・外れる処理を写していて、片方だけ直したときにずれる。`pointerupoutside` も無い — 理由: `addButton` は押した見た目まで絡んでいて、共通化は別の変更。`pointerout` と `wasCanceled` で取り消しは足りる
+- `src/game/logic/cpu.ts`（`kingInDanger`）: 候補ごとに `applyMove`（内部で `judge` が手を作る）と `allMoves` で、手の生成が 2 回になり遅い — 理由: 初期局面から中盤までの 45 局面で、「ふつう」の 1 手は中央値 約 3ms、最大 約 10ms（PC）で、目安の 1 秒（スマホ）に十分収まる。早い打ち切りを足すと読みにくくなる
+- `src/game/logic/cpu.test.ts`: 検証用の `canFellKing` が `applyMove` と `judge` を共有しているので、`judge` の誤りは両方に出る — 理由: `judge` と `applyMove` は `rules.test.ts` が、手で数えた値で確かめている
+- `src/game/scenes/ui.ts`（`SceneExit.leaving`）: 単体テストが無い — 理由: Scene の糊付けで、START のあとに矢印キーを押しても強さが変わらないことは QA で確かめる
+- `src/game/scenes/Title.ts`: ローカルの別名 `const accepting = this.accepting` が冗長 — 理由: 無害な書き方の好みで、直しても挙動は変わらない

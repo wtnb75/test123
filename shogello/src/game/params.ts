@@ -34,6 +34,8 @@ export const CPU_CAPTURE_GENERAL = 15; // silver, gold
 export const CPU_CAPTURE_MAJOR = 25; // bishop, rook
 export const CPU_CAPTURE_PROMOTED_BONUS = 5;
 export const CPU_CAPTURE_STONE = 5;
+/** CPU "normal": subtracted from a move after which the opponent can take or flip its king. Below `CPU_KING_FLIP_SCORE`. */
+export const CPU_KING_DANGER_SCORE = 800;
 export const CPU_JITTER = 0.1;
 export const CPU_THINK_MS = 400;
 
