@@ -1,5 +1,5 @@
 schema = 1
-start = "begin"
+start = "prereq"
 
 [args.package]
 required = true
@@ -10,6 +10,23 @@ always = [
   "Never lower the coverage threshold in `vitest.config.ts` (or `scaffold/vitest.base.mjs`) and never add per-game `coverage.exclude` entries for code that can be unit tested.",
   "Never delete an existing test, loosen its assertion or change its expected value to make a change pass, unless the spec changed that behavior (then update it to the new spec value and say so in the summary).",
 ]
+
+[states.prereq]
+prompt = "Check `status_impl` (`task game:status PACKAGE={{arg.package}} STAGE=impl`). If it is not `done`, send the user back to `game-impl` first."
+
+[[states.prereq.choices]]
+label = "ready"
+when = "`status_impl` is `done`"
+goto = "begin"
+
+[[states.prereq.choices]]
+label = "not_impl"
+when = "`status_impl` is not `done`"
+goto = "need_impl"
+
+[states.need_impl]
+prompt = "Tell the user to run `game-impl` first. Do not change any status. Stop."
+end = true
 
 [states.begin]
 prompt = "Run `task game:status:set PACKAGE={{arg.package}} STAGE=test VALUE=in_progress`. Then decide whether this is a small revision (`SKILL.md` \"Small revisions\"): a delta of one rule or one pure module. A revision that touches more than one module, a Scene, or the input handling is not small."
@@ -54,8 +71,18 @@ max_visits = 5
 on_exceed = "shortfall_plan"
 
 [states.shortfall_plan]
-prompt = "Write up for the user the shortfall (which metric, how far) and a concrete plan to close it (AGENTS.md 6: don't claim done at a coverage gap without explaining why and what's next)."
+prompt = "Write up for the user the shortfall (which metric, how far) and a concrete plan to close it (AGENTS.md 6: don't claim done at a coverage gap without explaining why and what's next). Ask the user whether to go on with the shortfall: `game-check` still requires 90%, so it will stop there until the plan is carried out."
+gate = true
+
+[[states.shortfall_plan.choices]]
+label = "accepted"
+when = "The user accepts the shortfall and the plan, and wants to go on to the review"
 goto = "review"
+
+[[states.shortfall_plan.choices]]
+label = "stop"
+when = "The user wants the shortfall closed before going on"
+goto = "blocked"
 
 [states.logic_check]
 prompt = "Decide whether the game has a logic-heavy module (a solver, generator or rules engine: a few hundred lines of pure logic, not Scenes or rendering glue, not a trivial helper). The 90% gate only proves code was executed, not that it is right (`SKILL.md` \"Logic-heavy modules\")."

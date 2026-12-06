@@ -42,6 +42,7 @@ goto = "confirm_dirty"
 
 [states.confirm_dirty]
 prompt = "Tell the user what is uncommitted and ask whether to carry it into the new branch."
+gate = true
 
 [[states.confirm_dirty.choices]]
 label = "proceed"

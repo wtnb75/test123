@@ -72,10 +72,25 @@ goto = "core_decision"
 [[states.feedback.choices]]
 label = "settled"
 when = "The user says it is settled"
+goto = "confirm_settled"
+
+[states.confirm_settled]
+prompt = "Ask the user explicitly whether the core loop is settled and the prototype may be wrapped up. Only the user's answer counts, not your own impression that it works."
+gate = true
+
+[[states.confirm_settled.choices]]
+label = "settled"
+when = "The user confirmed the loop is settled"
 goto = "stop_server"
+
+[[states.confirm_settled.choices]]
+label = "not_yet"
+when = "The user wants to keep playing and tuning"
+goto = "feedback"
 
 [states.core_decision]
 prompt = "Ask the user: change the core mechanic and re-prototype, or go back to `game-idea` and stop this stage?"
+gate = true
 
 [[states.core_decision.choices]]
 label = "remake"

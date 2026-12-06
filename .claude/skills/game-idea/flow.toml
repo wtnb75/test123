@@ -61,19 +61,11 @@ end = true
 [states.memo_add]
 prompt = """Check the idea against the existing list first: if the same idea is already in Inbox / 候補 / 見送り, say so and do not add a duplicate (if it is in 見送り, show the reason and ask whether to bring it back to Inbox).
 Otherwise add one line under **Inbox**: `- <ひとこと>（YYYY-MM-DD）`. Take the user's words as given: don't develop, trim or rank here. Ask back only if the line can't be understood later (e.g. a bare title with no hint of what the game is)."""
-
-[[states.memo_add.choices]]
-label = "added"
-when = "A line was added to Inbox, or an idea was brought back from 見送り"
-goto = "memo_more"
-
-[[states.memo_add.choices]]
-label = "duplicate"
-when = "The idea is already listed and the user does not want it brought back"
 goto = "memo_more"
 
 [states.memo_more]
 prompt = "Ask whether the user has another memo in this session. Several memos in one session go in one PR."
+gate = true
 
 [[states.memo_more.choices]]
 label = "more"
@@ -136,7 +128,11 @@ goto = "fix_review"
 prompt = "Fix what the self-review found (ask the user only if it needs an answer), then run the review again."
 goto = "review"
 max_visits = 2
-on_exceed = "summary"
+on_exceed = "blocked"
+
+[states.blocked]
+prompt = "The self-review still fails after two fix rounds. Report which checklist items fail and ask the user how to proceed. Do not hand off to `game-init`."
+end = true
 
 [states.summary]
 prompt = """Summarize the agreed concept in a few sentences, including the `<game-dir>` name (approving the summary approves the name). Get explicit confirmation from the user before proceeding.
