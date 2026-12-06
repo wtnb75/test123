@@ -1,5 +1,5 @@
 schema = 1
-start = "begin"
+start = "prereq"
 
 [args.package]
 required = true
@@ -9,6 +9,23 @@ always = [
   "The game directory is `{{arg.package}}` (passed with `--arg package=<game-dir>`; the caller, or `task game:detect` confirmed with the user, decides it). Run every command inside `{{arg.package}}` unless it is a `task` command.",
   "Never claim success with a failing gate (AGENTS.md 7). Fix root causes; never disable a check.",
 ]
+
+[states.prereq]
+prompt = "Check `status_test` (`task game:status PACKAGE={{arg.package}} STAGE=test`). If it is not `done`, send the user back to `game-test` first."
+
+[[states.prereq.choices]]
+label = "ready"
+when = "`status_test` is `done`"
+goto = "begin"
+
+[[states.prereq.choices]]
+label = "not_test"
+when = "`status_test` is not `done`"
+goto = "need_test"
+
+[states.need_test]
+prompt = "Tell the user to run `game-test` first. Do not change any status. Stop."
+end = true
 
 [states.begin]
 prompt = """Run `task game:status:set PACKAGE={{arg.package}} STAGE=check VALUE=in_progress`.

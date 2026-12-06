@@ -145,6 +145,7 @@ goto = "ask_unrelated"
 
 [states.ask_unrelated]
 prompt = "Ask the user what to do with the unrelated changes. Then go on, or stop and reset `status_publish` with `task game:status:set PACKAGE={{arg.package}} STAGE=publish VALUE=in_progress`."
+gate = true
 
 [[states.ask_unrelated.choices]]
 label = "proceed"
@@ -166,12 +167,30 @@ when = "The commit, push and PR (or the push to the existing PR) succeeded"
 goto = "completion"
 
 [[states.commit_pr.choices]]
+label = "pr_failed"
+when = "The commit and push succeeded but `gh pr create` failed (no PR exists yet)"
+goto = "pr_retry"
+
+[[states.commit_pr.choices]]
 label = "failed"
-when = "The commit, push or PR failed, or the user stopped it"
+when = "The commit or push failed, or the user stopped it"
+goto = "revert_status"
+
+[states.pr_retry]
+prompt = """The branch is pushed but no PR is open. Check `gh pr list --head <branch>` first (the PR may exist after all), then retry `gh pr create` once with the same title and body. Do not revert `status_publish` yet: the pushed commit already carries `done`."""
+
+[[states.pr_retry.choices]]
+label = "opened"
+when = "The PR is open (found, or created on the retry)"
+goto = "completion"
+
+[[states.pr_retry.choices]]
+label = "failed"
+when = "The PR still cannot be opened"
 goto = "revert_status"
 
 [states.revert_status]
-prompt = "Run `task game:status:set PACKAGE={{arg.package}} STAGE=publish VALUE=in_progress` and tell the user what failed. Never leave `done` on a branch whose PR is not open. Stop."
+prompt = "Run `task game:status:set PACKAGE={{arg.package}} STAGE=publish VALUE=in_progress` and tell the user what failed (if the commit with `done` was already pushed, say so: the next publish run must fix that commit before opening the PR). Never leave `done` on a branch whose PR is not open. Stop."
 end = true
 
 [states.completion]

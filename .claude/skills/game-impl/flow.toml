@@ -23,7 +23,11 @@ goto = "reread"
 [[states.begin.choices]]
 label = "not_spec"
 when = "`status_spec` is not `done`"
-goto = "to_spec"
+goto = "need_spec"
+
+[states.need_spec]
+prompt = "Tell the user the spec is not done yet (first write or a revision in progress): run `game-spec` first. Do not change any status. Stop."
+end = true
 
 [states.reread]
 prompt = """Re-read the spec fully (`{{arg.package}}/docs/spec.md` and its linked files): it is the source of truth for scope. If what is being asked diverges from the spec, stop and route back to `game-spec` first (AGENTS.md: 仕様変更時は spec.md を先に更新)."""
@@ -171,6 +175,7 @@ goto = "offer_check"
 
 [states.offer_check]
 prompt = "Offer the manual check and wait for the user's answer."
+gate = true
 
 [[states.offer_check.choices]]
 label = "ok"

@@ -142,7 +142,7 @@ goto = "review_both"
 [[states.combined.choices]]
 label = "partial"
 when = "The answer covered only part of the three questions (e.g. the look only): ask the other ones before marking balance and publish done"
-goto = "combined"
+goto = "ask_rest"
 
 [[states.combined.choices]]
 label = "look_changes"
@@ -150,6 +150,25 @@ when = "The user wants changes to the look"
 goto = "propose"
 
 [[states.combined.choices]]
+label = "tuning"
+when = "The user wants tuning"
+goto = "to_balance"
+
+[states.ask_rest]
+prompt = "Ask only the questions of the combined confirmation that the user has not answered yet (do not repeat the ones already answered). Keep asking until all three are answered or the user asks for changes."
+gate = true
+
+[[states.ask_rest.choices]]
+label = "all_yes"
+when = "All three questions are now answered yes"
+goto = "review_both"
+
+[[states.ask_rest.choices]]
+label = "look_changes"
+when = "The user wants changes to the look"
+goto = "propose"
+
+[[states.ask_rest.choices]]
 label = "tuning"
 when = "The user wants tuning"
 goto = "to_balance"
@@ -210,5 +229,5 @@ Run `task game:status:set PACKAGE={{arg.package}} STAGE=polish VALUE=done`. Then
 end = true
 
 [states.blocked]
-prompt = "The self-review still fails after two fix rounds. Report which checklist items fail and ask the user how to proceed. Do not mark `polish` done."
+prompt = "The self-review still fails after two fix rounds. Report which checklist items fail and ask the user how to proceed. Do not mark `polish` done (nor `balance`, if you came from the combined confirmation)."
 end = true

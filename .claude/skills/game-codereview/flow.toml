@@ -51,9 +51,15 @@ Afterwards check `git status`: if files changed anyway, tell the user which find
 goto = "triage_prep"
 
 [states.review_next]
-prompt = """Round 2 or later (at most one more round after round 2 for the `high` level, none for size S; the flow enforces the limit). Invoke `code-review` at level `medium`, as a re-review of the previous round's fix diff only (name the files and what each fix did). Pass the same arguments as in round 1 (READ-ONLY, rejected lines, and everything rejected so far)."""
+prompt = """Round 2 or later, `high` level only (at most one more round after round 2; the flow enforces the limit). Invoke `code-review` at level `medium`, as a re-review of the previous round's fix diff only (name the files and what each fix did). Pass the same arguments as in round 1 (READ-ONLY, rejected lines, and everything rejected so far)."""
 goto = "triage_prep"
 max_visits = 2
+on_exceed = "open_items"
+
+[states.review_next_s]
+prompt = """Round 2, size-S revision (the only extra round for size S; the flow enforces the limit). Invoke `code-review` at level `medium`, as a re-review of the previous round's fix diff only (name the files and what each fix did). Pass the same arguments as in round 1 (READ-ONLY, rejected lines, and everything rejected so far)."""
+goto = "triage_prep"
+max_visits = 1
 on_exceed = "open_items"
 
 [states.triage_prep]
@@ -139,12 +145,17 @@ max_visits = 3
 on_exceed = "blocked"
 
 [states.continue_check]
-prompt = """Decide whether another round runs. A round whose findings are all rejected (or `no findings`) ends the loop. The last allowed round is round 3, or round 2 for a size-S revision."""
+prompt = """This round made fixes and the gate passes: decide whether another round runs. The last allowed round is round 3 at the `high` level, or round 2 for a size-S revision (the level chosen in `scope`)."""
 
 [[states.continue_check.choices]]
 label = "next_round"
-when = "This round made fixes and the last allowed round has not been used yet"
+when = "The level is `high`, this round made fixes and round 3 has not been used yet"
 goto = "review_next"
+
+[[states.continue_check.choices]]
+label = "next_round_s"
+when = "The revision is size S and only round 1 has run"
+goto = "review_next_s"
 
 [[states.continue_check.choices]]
 label = "limit"

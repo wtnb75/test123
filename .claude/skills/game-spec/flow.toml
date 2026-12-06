@@ -32,7 +32,7 @@ goto = "set_in_progress"
 [[states.classify.choices]]
 label = "post_publish"
 when = "A revision while `status_publish` is `done`"
-goto = "new_branch"
+goto = "branch_check"
 
 [[states.classify.choices]]
 label = "clarify"
@@ -44,8 +44,26 @@ label = "split"
 when = "Moving existing text out of `docs/spec.md` verbatim into split files"
 goto = "split_branch"
 
+[states.branch_check]
+prompt = "A post-publish revision needs a new branch. Check whether its name was already agreed: anything coming from `game-extend` or a 着手可 card carries the agreed branch name, which is the confirmation."
+
+[[states.branch_check.choices]]
+label = "agreed"
+when = "The branch name was agreed in `game-extend` or on a 着手可 card"
+goto = "new_branch"
+
+[[states.branch_check.choices]]
+label = "confirm"
+when = "No branch name was agreed (e.g. a fix found in `game-qa` / `game-check`, or a `game-balance` pass)"
+goto = "confirm_branch"
+
+[states.confirm_branch]
+prompt = "Propose `<type>` (`fix` for a bug found in `game-qa`/`game-check`, `balance` for a `game-balance` tuning pass, `feat` for a new mechanic/stage/feature, `refactor` for a restructuring with no player-visible change) and a short kebab-case slug, and ask the user to confirm them."
+gate = true
+goto = "new_branch"
+
 [states.new_branch]
-prompt = """A post-publish revision needs a new, distinctly-named branch, not a reuse of the old `feat/{{arg.package}}`. Pick `<type>` (`fix` for a bug found in `game-qa`/`game-check`, `balance` for a `game-balance` tuning pass, `feat` for a new mechanic/stage/feature, `refactor` for a restructuring with no player-visible change) and a short kebab-case slug. For anything coming from `game-extend` or a 着手可 card, the branch name agreed there is the confirmation; otherwise confirm type and slug with the user rather than assuming.
+prompt = """A post-publish revision needs a new, distinctly-named branch, not a reuse of the old `feat/{{arg.package}}`, named `<type>/{{arg.package}}-<slug>` with the type and slug agreed in the previous step.
 `git fetch origin && git checkout --no-track -b <type>/{{arg.package}}-<slug> origin/main` (not `git checkout main`).
 If that branch name already exists, don't reuse or overwrite it silently: pick a different slug or append `-2`, `-3`, ... and tell the user."""
 goto = "set_in_progress"
@@ -120,7 +138,7 @@ when = "A question the agreement does not answer remains, or the draft goes beyo
 goto = "approve"
 
 [states.approve]
-prompt = """Show the user the draft together with the review result (blockers fixed, questions answered, remaining should/nit) and, for a first write, the `docs/backlog.md` draft. Get explicit approval: this is a design document other steps depend on, not a formality."""
+prompt = """Show the user the draft together with the review result (blockers fixed, questions answered, remaining should/nit; and any blocker the review still reports after the fix rounds, stated plainly) and, for a first write, the `docs/backlog.md` draft. Get explicit approval: this is a design document other steps depend on, not a formality."""
 gate = true
 
 [[states.approve.choices]]
