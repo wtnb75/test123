@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOARD_SIZE, BUTTON_H, CELL, SCREEN_HEIGHT_MAX, SCREEN_HEIGHT_MIN, SCREEN_WIDTH } from '../params';
+import { BOARD_MARGIN, BOARD_SIZE, BUTTON_H, CELL, SCREEN_HEIGHT_MAX, SCREEN_HEIGHT_MIN, SCREEN_WIDTH } from '../params';
 import { BOARD_PX, cellAt, cellOrigin, gameLayout, rectCenter, rectContains, resultLayout, titleLayout } from './layout';
 
 const HEIGHTS = [SCREEN_HEIGHT_MIN, 792, 900, 1000, SCREEN_HEIGHT_MAX];
@@ -112,6 +112,42 @@ describe('titleLayout', () => {
             expect(b.y + b.h).toBeLessThanOrEqual(h);
             expect(b.h).toBe(BUTTON_H);
         }
+    });
+
+    it('puts the two strength buttons side by side right above START with a 16px gap', () => {
+        for (const h of HEIGHTS) {
+            const t = titleLayout(h);
+            expect(t.button.y).toBe(h - 162); // START itself did not move
+            expect(t.weak.y).toBeGreaterThanOrEqual((h * 2) / 3); // both rows are in the bottom third
+            for (const b of [t.weak, t.normal]) {
+                expect(b.y).toBe(h - 242);
+                expect(b.y + b.h).toBe(h - 178);
+                expect(b.h).toBe(BUTTON_H);
+                expect(t.button.y - (b.y + b.h)).toBe(16);
+            }
+            expect(t.weak.x).toBe(BOARD_MARGIN);
+            expect(t.weak.w).toBe(t.button.w / 2);
+            expect(t.normal.x).toBe(t.weak.x + t.weak.w);
+            expect(t.normal.x + t.normal.w).toBe(t.button.x + t.button.w);
+        }
+    });
+
+    it('keeps the last help line (five lines at most) above the strength buttons and the buttons on screen', () => {
+        for (const h of HEIGHTS) {
+            const t = titleLayout(h);
+            const helpTop = Math.round(h * 0.38);
+            expect(helpTop + 4 * 34 + 17).toBeLessThan(t.weak.y); // the fifth line's bottom: 434 < 498 at 740
+            expect(t.weak.y).toBeGreaterThan(t.nameY);
+        }
+        expect(Math.round(740 * 0.38) + 4 * 34 + 17).toBe(434);
+        expect(titleLayout(740).weak.y).toBe(498);
+    });
+
+    it('keeps the strength buttons wide enough to tap at 375px (about 174 x 44 on screen)', () => {
+        const scale = 375 / SCREEN_WIDTH;
+        const t = titleLayout(792);
+        expect(t.weak.w * scale).toBeGreaterThan(170);
+        expect(t.weak.h * scale).toBeGreaterThanOrEqual(44);
     });
 
     it('lists the four help lines top to bottom under the name, clear of the top-left link area', () => {

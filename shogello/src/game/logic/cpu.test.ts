@@ -3,7 +3,7 @@ import { CPU_FLIP_SCORE, CPU_KING_FLIP_SCORE, CPU_PROMOTE_SCORE } from '../param
 import { chooseMove, scoreMove } from './cpu';
 import { boardFrom, rowsWith, seeded, stateFrom } from './fixtures';
 import { allMoves, type Move } from './moves';
-import { applyMove, newGame } from './rules';
+import { applyMove, type GameState, newGame } from './rules';
 
 const stateWith = (c: Record<string, string>, over = {}) => stateFrom(boardFrom(rowsWith(c)), over);
 const drop = (x: number, y: number): Move => ({ from: null, to: { x, y }, promote: false });
@@ -173,6 +173,181 @@ describe('scoreMove: captures', () => {
         const s = stateWith({ '4,0': 'r', '4,4': 'P', '4,5': 'P', '4,6': 'g', '0,0': 'k' }, { turn: 1 });
         expect(scoreMove(s, { from: { x: 4, y: 0 }, to: { x: 4, y: 4 }, promote: false })).toBe(5 + CPU_FLIP_SCORE);
     });
+});
+
+/** Independent oracle: whether the side to move in `s` has a move after which some king has fallen (taken or flipped). */
+const canFellKing = (s: GameState): boolean =>
+    allMoves(s.board, s.turn, s.stock[s.turn]).some((m) => applyMove(s, m).state.outcome?.kingCell != null);
+
+/** Whether `move` leaves the mover's king open to a reply (a move that ends the game never does). */
+const leavesKingOpen = (s: GameState, move: Move): boolean => {
+    const after = applyMove(s, move).state;
+    return after.outcome === null && canFellKing(after);
+};
+
+const sameMove = (a: Move, b: Move) =>
+    a.from?.x === b.from?.x && a.from?.y === b.from?.y && a.to.x === b.to.x && a.to.y === b.to.y && a.promote === b.promote;
+
+describe('chooseMove at normal: the CPU keeps its own king safe', () => {
+    // CPU king (4,0) behind its gold (4,1); the player's rook (4,8) looks up the empty file; the player's pawn (3,2)
+    // can only be taken by the gold (diagonally forward), which opens the file.
+    const rookLine = () =>
+        stateWith({ '4,0': 'k', '4,1': 'g', '3,2': 'P', '4,8': 'R', '0,8': 'K' }, { turn: 1, stock: [0, 0] });
+    const goldTakesPawn: Move = { from: { x: 4, y: 1 }, to: { x: 3, y: 2 }, promote: false };
+
+    it('weak takes the pawn with the gold even though the rook then takes the king', () => {
+        const s = rookLine();
+        expect(scoreMove(s, goldTakesPawn)).toBe(5);
+        expect(sameMove(chooseMove(s, mid, 'weak')!, goldTakesPawn)).toBe(true);
+        expect(sameMove(chooseMove(s, mid)!, goldTakesPawn)).toBe(true); // weak is the default
+        expect(leavesKingOpen(s, goldTakesPawn)).toBe(true);
+    });
+
+    it('normal does not take the pawn when the rook could then take the king', () => {
+        const s = rookLine();
+        for (const v of [0, 0.5, 0.99]) {
+            const m = chooseMove(s, () => v, 'normal')!;
+            expect(sameMove(m, goldTakesPawn)).toBe(false);
+            expect(leavesKingOpen(s, m)).toBe(false);
+        }
+    });
+
+    it('normal avoids every gold move that leaves the file, but not the one that stays on it', () => {
+        const s = rookLine();
+        const off = (x: number, y: number): Move => ({ from: { x: 4, y: 1 }, to: { x, y }, promote: false });
+        for (const [x, y] of [[3, 1], [5, 1], [3, 2], [5, 2]]) expect(leavesKingOpen(s, off(x, y))).toBe(true);
+        expect(leavesKingOpen(s, off(4, 2))).toBe(false); // still between the rook and the king
+        // normal never plays one of the four, whatever the random numbers are.
+        for (const v of [0, 0.25, 0.5, 0.75, 0.99]) {
+            const m = chooseMove(s, () => v, 'normal')!;
+            for (const [x, y] of [[3, 1], [5, 1], [3, 2], [5, 2]]) expect(sameMove(m, off(x, y))).toBe(false);
+        }
+    });
+
+    it('normal draws the same random numbers as weak (two per legal move)', () => {
+        const s = rookLine();
+        const count = (level: 'weak' | 'normal') => {
+            let n = 0;
+            chooseMove(s, () => {
+                n += 1;
+                return 0.5;
+            }, level);
+            return n;
+        };
+        expect(count('normal')).toBe(count('weak'));
+        expect(count('weak')).toBe(2 * allMoves(s.board, 1, 0).length);
+    });
+
+    // CPU king (4,0) and silver (5,0) in a row, the player's pawn at (6,0): a stone at (3,0) flips both.
+    // The gold (0,0) can take the pawn (0,1) for 5; nothing of the CPU's reaches the pawn at (6,0).
+    const rowFlip = (playerStones: number) =>
+        stateWith(
+            { '4,0': 'k', '5,0': 's', '0,0': 'g', '6,0': 'P', '0,1': 'P', '0,8': 'K' },
+            { turn: 1, stock: [playerStones, 0] },
+        );
+    const goldTakesPawn2: Move = { from: { x: 0, y: 0 }, to: { x: 0, y: 1 }, promote: false };
+
+    it('normal counts the player stone placements as replies that flip the king', () => {
+        const s = rowFlip(1);
+        expect(sameMove(chooseMove(s, mid, 'weak')!, goldTakesPawn2)).toBe(true);
+        expect(leavesKingOpen(s, goldTakesPawn2)).toBe(true); // the stone at (3,0) flips the king and the silver
+        for (const v of [0, 0.5, 0.99]) {
+            const m = chooseMove(s, () => v, 'normal')!;
+            expect(leavesKingOpen(s, m)).toBe(false);
+        }
+    });
+
+    it('normal sees the king flip only when the stone is available: with no stones it takes the pawn like weak', () => {
+        const s = rowFlip(0);
+        expect(leavesKingOpen(s, goldTakesPawn2)).toBe(false);
+        expect(sameMove(chooseMove(s, mid, 'normal')!, goldTakesPawn2)).toBe(true);
+        expect(sameMove(chooseMove(s, mid, 'weak')!, goldTakesPawn2)).toBe(true);
+    });
+
+    it('normal treats moving the king next to the pawn diagonal as dangerous (flip by a stone at (4,2))', () => {
+        const s = rowFlip(1);
+        const kingTo51: Move = { from: { x: 4, y: 0 }, to: { x: 5, y: 1 }, promote: false };
+        const kingTo30: Move = { from: { x: 4, y: 0 }, to: { x: 3, y: 0 }, promote: false };
+        expect(leavesKingOpen(s, kingTo51)).toBe(true);
+        expect(leavesKingOpen(s, kingTo30)).toBe(false);
+        // The flip by a stone on a diagonal is counted by normal as well: it never steps onto (5,1).
+        for (const v of [0, 0.25, 0.5, 0.75, 0.99]) expect(sameMove(chooseMove(s, () => v, 'normal')!, kingTo51)).toBe(false);
+    });
+
+    it('normal still fells the player king although its own king would be open afterwards', () => {
+        // Gold (4,6) flips the king at (4,4) with the pawn (4,3). The CPU king (0,0) is open to the rook (0,8) in
+        // any case, but the winning move ends the game, so it is never counted as dangerous (and keeps its 1000).
+        const s = stateWith(
+            { '4,3': 'p', '4,4': 'K', '4,6': 'g', '0,0': 'k', '0,8': 'R', '8,5': 'g', '8,6': 'R' },
+            { turn: 1, stock: [10, 0] },
+        );
+        for (const v of [0, 0.5, 0.99]) {
+            const m = chooseMove(s, () => v, 'normal')!;
+            expect(applyMove(s, m).state.outcome).toMatchObject({ winner: 1, kingCell: { x: 4, y: 4 } });
+        }
+    });
+
+    it('normal picks the best of the dangerous moves when every move is dangerous, and never returns null', () => {
+        // The lone CPU king (0,0) must move; rooks at (8,0), (0,8) and (1,8) each take it on its next square
+        // ((1,0), (0,1) and (1,1)). Only the move onto (1,1) takes something (the pawn there, 5 points).
+        const s = stateWith(
+            { '0,0': 'k', '1,1': 'P', '8,0': 'R', '0,8': 'R', '1,8': 'R', '8,8': 'K' },
+            { turn: 1, stock: [0, 0] },
+        );
+        const moves = allMoves(s.board, 1, 0);
+        expect(moves).toHaveLength(3);
+        expect(moves.every((m) => leavesKingOpen(s, m))).toBe(true);
+        for (const v of [0, 0.5, 0.99]) {
+            const m = chooseMove(s, () => v, 'normal')!;
+            expect(m.to).toEqual({ x: 1, y: 1 }); // 5 - 800 is still the highest of the three
+        }
+    });
+
+    it('normal does not judge a move that ends the game by the move limit', () => {
+        // The ply count after this move reaches the limit: no reply exists, so the king is not "open".
+        // The gold takes the pawn at (3,2) (5 points), which would open the rook's file; but the move ends the game.
+        const s = stateWith(
+            { '4,0': 'k', '4,1': 'g', '3,2': 'P', '4,8': 'R', '0,8': 'K' },
+            { turn: 1, stock: [0, 0], plies: 99 },
+        );
+        const takePawn: Move = { from: { x: 4, y: 1 }, to: { x: 3, y: 2 }, promote: false };
+        expect(applyMove(s, takePawn).state.outcome?.reason).toBe('limit');
+        expect(leavesKingOpen(s, takePawn)).toBe(false);
+        // The same move one ply earlier does not end the game, and then normal avoids it.
+        expect(leavesKingOpen({ ...s, plies: 50 }, takePawn)).toBe(true);
+        // Scored like weak: no danger subtraction on a move that ended the game.
+        expect(sameMove(chooseMove(s, mid, 'normal')!, takePawn)).toBe(true);
+        expect(sameMove(chooseMove({ ...s, plies: 50 }, mid, 'normal')!, takePawn)).toBe(false);
+    });
+
+    it('returns null for normal as well when there is no legal move', () => {
+        const s = stateWith({ '4,8': 'p', '4,0': 'K' }, { turn: 1, stock: [10, 0] });
+        expect(chooseMove(s, mid, 'normal')).toBeNull();
+    });
+
+    it('over random positions normal never opens its king when a safe move exists, and weak sometimes does', () => {
+        let withChoice = 0;
+        let weakOpened = 0;
+        const rand = seeded(11);
+        for (let game = 0; game < 4; game++) {
+            let s = newGame();
+            for (let ply = 0; ply < 70 && !s.outcome; ply++) {
+                const moves = allMoves(s.board, s.turn, s.stock[s.turn]);
+                if (s.turn === 1 && ply >= 6) {
+                    const safe = moves.filter((m) => !leavesKingOpen(s, m));
+                    if (safe.length > 0 && safe.length < moves.length) {
+                        withChoice += 1;
+                        const normal = chooseMove(s, seeded(ply), 'normal')!;
+                        if (leavesKingOpen(s, normal)) expect.fail(`normal opened its king at game ${game} ply ${ply}`);
+                        if (leavesKingOpen(s, chooseMove(s, seeded(ply), 'weak')!)) weakOpened += 1;
+                    }
+                }
+                s = applyMove(s, moves[Math.floor(rand() * moves.length)]).state;
+            }
+        }
+        expect(withChoice).toBeGreaterThan(0);
+        expect(weakOpened).toBeGreaterThan(0);
+    }, 120000);
 });
 
 describe('chooseMove: captures', () => {

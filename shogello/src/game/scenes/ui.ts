@@ -100,6 +100,44 @@ export function addButton(
     scene.events.once('shutdown', () => scene.input.off('pointerupoutside', dropOutside));
 }
 
+/**
+ * A tappable choice (one of a pair): the same accept / cancel rules as `addButton` (without the pressed look);
+ * it only shows whether it is the chosen one.
+ * Returns a function that sets the look (chosen = bright with a yellow frame, otherwise dim).
+ */
+export function addChoice(
+    scene: Scene,
+    rect: Rect,
+    label: string,
+    onPress: () => void,
+    accepting: () => boolean = () => true,
+): (chosen: boolean) => void {
+    const cx = rect.x + rect.w / 2;
+    const cy = rect.y + rect.h / 2;
+    const box = scene.add.rectangle(cx, cy, rect.w - 4, rect.h, COLOR.buttonDim);
+    const text = addLabel(scene, cx, cy, label, FONT_BUTTON, COLOR.dim);
+    const zone = scene.add.zone(cx, cy, rect.w, rect.h).setInteractive({ useHandCursor: true });
+    let downId: number | null = null;
+    zone.on('pointerdown', (p: Input.Pointer) => {
+        if (!accepting()) return;
+        if (!p.wasTouch && !p.leftButtonDown()) return;
+        downId = p.id;
+    });
+    zone.on('pointerup', (p: Input.Pointer) => {
+        const pressed = downId === p.id;
+        downId = null;
+        if (pressed && !p.wasCanceled && accepting()) onPress();
+    });
+    zone.on('pointerout', () => {
+        downId = null;
+    });
+    return (chosen) => {
+        box.setFillStyle(chosen ? COLOR.button : COLOR.buttonDim);
+        box.setStrokeStyle(chosen ? 4 : 0, 0xffe066);
+        text.setColor(chosen ? COLOR.text : COLOR.sub);
+    };
+}
+
 /** Depth of the rotate notice: above everything else. */
 const PROMPT_DEPTH = 1000;
 
@@ -150,6 +188,11 @@ export class SceneExit {
     private left = false;
 
     constructor(private readonly scene: Scene) {}
+
+    /** Whether the Scene is already on its way out. */
+    get leaving(): boolean {
+        return this.left;
+    }
 
     to(key: string, data: object = {}): void {
         if (this.left) return;

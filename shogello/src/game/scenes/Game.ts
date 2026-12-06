@@ -5,6 +5,7 @@ import { popTargets } from '../logic/effects';
 import { acceptsBoardInput, type Flow, flowAfter, moveCursor, showCursor } from '../logic/flow';
 import { IDLE, type Input, type Interaction, step, stoneEnabled } from '../logic/interaction';
 import { type GameLayout, cellAt, cellOrigin, gameLayout, rectCenter, rectContains, type Rect } from '../logic/layout';
+import { CPU_LEVEL_KEY, parseLevel } from '../logic/level';
 import { endMessage, hudLines } from '../logic/messages';
 import { type Move, movesOf } from '../logic/moves';
 import { applyMove, type GameState, newGame } from '../logic/rules';
@@ -137,6 +138,7 @@ export class Game extends Scene {
                 outcome: { get: () => this.state.outcome },
                 stock: { get: () => this.state.stock },
                 guard: { get: () => this.guard.active },
+                level: { get: () => parseLevel(this.registry.get(CPU_LEVEL_KEY)) },
                 size: { get: () => ({ w: this.scale.gameSize.width, h: this.scale.gameSize.height }) },
                 cellCenter: {
                     value: (x: number, y: number) => {
@@ -306,7 +308,7 @@ export class Game extends Scene {
     }
 
     private cpuTurn() {
-        const move = chooseMove(this.state, Math.random);
+        const move = chooseMove(this.state, Math.random, parseLevel(this.registry.get(CPU_LEVEL_KEY)));
         if (move) this.play(move);
     }
 
