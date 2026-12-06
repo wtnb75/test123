@@ -25,3 +25,8 @@
 - `src/game/logic/best.ts`: ほかのゲームと同じ形の `recordRun` / `titleBestText` を共有パッケージに寄せるべき — 理由: ゲームをまたぐリファクタリングで、この変更の目的（stepup の記録）の外。バックログ向き
 - `src/game/scenes/Title.ts`: import の並び順、静的なラベルの途中での記録の読み込み — 理由: 見た目だけの指摘で、仕様どおり（Title に入るたびに読む）
 - `src/game/logic/physics.test.ts` の「上昇中は通り抜ける」: `vy >= 0` の条件を確かめていない — 理由: 上昇中は前の足が上面以上にあれば新しい足は上面に届かないので、`vy >= 0` が無くても結果が変わらない（等価変異。変異チェックで確認済み）
+- `src/game/logic/sim.ts` の `judge(s, fatalHit = false)`: 既定値が「当たりなし」で、旧来の `judge(s)` が弾を見ない — 理由: `judge` は `stepSim` からだけ呼ぶ内部関数で、弾の判定は `resolveHits` に移した（仕様どおり）。引数を必須にすると取り残し・クリアの既存テストが全部変わるだけで、得るものが無い
+- `src/game/logic/sim.test.ts` の「致命的な当たりが優先」2 件が `judge(s, true)` の短絡しか見ない — 理由: 優先順位は `lives.test.ts` の `stepSim` 経由のテスト（致命的・非致命 × クリア・取り残し 4 通り）で押さえている。この 2 件は `judge` 単体の確認
+- `src/game/logic/lives.test.ts` の配置・パラメータのテストが定数を直書きで固定している — 理由: 仕様のパラメータ表の値を固定するのが目的（`game-balance` で変えるときは仕様と一緒に直す）。実際の描画の大きさは QA のスクリーンショットで確かめる
+- `src/game/scenes/Game.ts` の import の並び（`HIT_*` と `HINT_*`）: lint は通っていて、並び順の規則は無い — 理由: 見た目だけの指摘
+- `src/game/logic/effects.ts` の `invulnAlpha`: 残り時間の浮動小数の引き算で、点滅の切り替えが 0.1 s の境界で 1 フレームずれうる — 理由: 見えない差（60 fps で 1 フレーム）。仕様のテストも境界を避けて区間の真ん中で確かめている

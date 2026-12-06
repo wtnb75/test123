@@ -144,8 +144,9 @@ describe('stepSim', () => {
         expect(s.outcome).toBe('left-behind');
     });
 
-    it('ends with hit when a bullet touches the player', () => {
+    it('ends with hit when a bullet touches the player on the last life', () => {
         const s = noBullets(createSim(528));
+        s.lives = 1;
         s.field.bullets.push(bulletOn(s));
         stepSim(s, 0, 0, 1 / 60, idle);
         expect(s.outcome).toBe('hit');
@@ -167,21 +168,19 @@ describe('end conditions', () => {
         expect(isCleared({ ...base, onGround: false }, -1736)).toBe(false);
     });
 
-    it('prefers hit over clear in the same frame', () => {
+    it('prefers a fatal hit over clear in the same frame', () => {
         const s = createSim(528);
         s.player.y = s.goalY;
         s.player.onGround = true;
         expect(judge(s)).toBe('clear');
-        s.field.bullets.push(bulletOn(s));
-        expect(judge(s)).toBe('hit');
+        expect(judge(s, true)).toBe('hit');
     });
 
-    it('prefers hit over left-behind in the same frame', () => {
+    it('prefers a fatal hit over left-behind in the same frame', () => {
         const s = createSim(528);
         s.player.y = 528 + PLAYER_H + 5;
         expect(judge(s)).toBe('left-behind');
-        s.field.bullets.push(bulletOn(s));
-        expect(judge(s)).toBe('hit');
+        expect(judge(s, true)).toBe('hit');
     });
 
     it('prefers left-behind over clear in the same frame', () => {

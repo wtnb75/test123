@@ -2,6 +2,7 @@ import {
     BEST_TITLE_GAP,
     BUTTON_H,
     GOAL_METERS,
+    LIVES,
     RESULT_BEST_Y,
     RESULT_BUTTON1_FROM_BOTTOM,
     RESULT_BUTTON2_FROM_BOTTOM,
@@ -56,6 +57,12 @@ export const HINT_LINES = ['左右にスワイプで移動', 'タップ: ジャ�
 
 /** `137 / 200 m`: the climbed height (already truncated and capped) against the goal. */
 export const hudText = (shownMeters: number): string => `${shownMeters} / ${GOAL_METERS} m`;
+
+/** The life display: LIVES hearts, the first `lives` of them kept and the rest lost (always LIVES in all). */
+export function livesDisplay(lives: number): { kept: string; lost: string } {
+    const kept = Math.max(0, Math.min(LIVES, lives));
+    return { kept: '♥'.repeat(kept), lost: '♥'.repeat(LIVES - kept) };
+}
 
 /** The texts of Result for an outcome and the shown height. */
 export function resultTexts(outcome: Outcome, shownMeters: number) {

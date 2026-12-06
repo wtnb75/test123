@@ -1,4 +1,14 @@
-import { GOAL_H, GOAL_METERS, GOAL_VIEW_MARGIN, PLATFORM_H, PLAYER_H, PX_PER_METER, START_Y_RATIO } from '../params';
+import {
+    GOAL_H,
+    GOAL_METERS,
+    GOAL_VIEW_MARGIN,
+    INVULN_SEC,
+    LIVES,
+    PLATFORM_H,
+    PLAYER_H,
+    PX_PER_METER,
+    START_Y_RATIO,
+} from '../params';
 import { type BulletField, bulletHitsPlayer, createBulletField, stepBullets } from './bullets';
 import { meters, scrollSpeed } from './difficulty';
 import {
@@ -25,6 +35,10 @@ export interface Sim {
     player: Player;
     platforms: Platform[];
     field: BulletField;
+    /** Lives left; the run ends with a `hit` when a hit takes the last one. */
+    lives: number;
+    /** Seconds of invulnerability left after a hit (bullets pass through while it is above 0). */
+    invuln: number;
     outcome: Outcome | null;
 }
 
@@ -43,6 +57,8 @@ export function createSim(height: number): Sim {
         player: createPlayer(startY),
         platforms: [createWidePlatform('ground', startY, PLATFORM_H), createWidePlatform('goal', goalY, GOAL_H)],
         field: createBulletField(),
+        lives: LIVES,
+        invuln: 0,
         outcome: null,
     };
 }
@@ -55,25 +71,45 @@ export const isCleared = (player: Player, goalY: number): boolean => player.onGr
 /** The head is below the bottom edge of the view. */
 export const isLeftBehind = (player: Player, viewBottom: number): boolean => player.y - PLAYER_H > viewBottom;
 
-/** The end condition that holds now, by priority hit > left-behind > clear; null while playing. */
-export function judge(s: Sim): Outcome | null {
-    if (s.field.bullets.some((b) => bulletHitsPlayer(b, s.player))) return 'hit';
+/**
+ * Hit check of a frame. Not invulnerable and touching a bullet: every touching bullet is removed and one life is
+ * lost; a life that remains starts the invulnerability. Returns true when the hit took the last life.
+ */
+export function resolveHits(s: Sim): boolean {
+    if (s.invuln > 0) return false;
+    let touched = false;
+    const bullets = s.field.bullets;
+    for (let i = bullets.length - 1; i >= 0; i--) {
+        if (!bulletHitsPlayer(bullets[i], s.player)) continue;
+        bullets.splice(i, 1);
+        touched = true;
+    }
+    if (!touched) return false;
+    s.lives = Math.max(0, s.lives - 1);
+    if (s.lives > 0) s.invuln = INVULN_SEC;
+    return s.lives === 0;
+}
+
+/** The end condition that holds now, by priority fatal hit > left-behind > clear; null while playing. */
+export function judge(s: Sim, fatalHit = false): Outcome | null {
+    if (fatalHit) return 'hit';
     if (isLeftBehind(s.player, s.viewTop + s.height)) return 'left-behind';
     if (isCleared(s.player, s.goalY)) return 'clear';
     return null;
 }
 
 /**
- * One frame of play in the spec's order: actions, timers, scroll, player, highest point, bullets, end check.
+ * One frame of play in the spec's order: actions, timers, scroll, player, highest point, bullets, hits, end check.
  * `dir` is the move direction (-1..1), `actions` the button presses since the last frame. No-op after the end.
  */
 export function stepSim(s: Sim, dir: number, actions: number, dt: number, rng: () => number): void {
     if (s.outcome) return;
     for (let i = 0; i < actions; i++) pressAction(s.player, s.platforms);
     tickTimers(s.player, s.platforms, dt);
+    s.invuln = Math.max(0, s.invuln - dt);
     s.viewTop = Math.max(s.goalY - GOAL_VIEW_MARGIN, s.viewTop - scrollSpeed(simMeters(s)) * dt);
     stepPlayer(s.player, dir, dt, s.platforms, s.viewTop);
     s.highestFeetY = Math.min(s.highestFeetY, s.player.y);
     stepBullets(s.field, dt, s.viewTop, s.height, simMeters(s), rng);
-    s.outcome = judge(s);
+    s.outcome = judge(s, resolveHits(s));
 }
