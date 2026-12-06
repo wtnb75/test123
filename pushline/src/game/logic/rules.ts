@@ -1,13 +1,13 @@
 // The rules of one run: state, moves, line clears, undo and the outcome of a tap.
 import { PARAMS } from '../params';
 import { topUpFixed } from './fixed';
-import { colFull, DIR_LIST, DIRS, emptyGrid, inBounds, rowFull, widenGrid } from './grid';
+import { canPush, colFull, DIR_LIST, DIRS, emptyGrid, inBounds, isLump, isMovable, LINK_DELTA, pushUnit, rowFull, widenGrid } from './grid';
 import { findPath } from './path';
 import { minClearMoves } from './solve';
 import { generateBlocks } from './spawn';
 import {
-    EMPTY, FIXED, MOVABLE,
-    type Deps, type Dir, type LineRef, type MoveResult, type Snapshot, type State, type TapOutcome,
+    EMPTY, FIXED,
+    type Deps, type Dir, type LineRef, type MoveResult, type Pt, type Snapshot, type State, type TapOutcome,
 } from './types';
 
 /** Initial board: character at the bottom centre, fixed blocks topped up, one generation. */
@@ -25,7 +25,7 @@ export function createState(deps: Deps): State {
         bonusCount: 0,
     };
     topUpFixed(state, deps.rng);
-    generateBlocks(state, deps.rng, [], deps.now);
+    generateBlocks(state, deps.rng, [], deps.now, [], deps.lumpRate);
     state.shortest = measureShortest(state);
     return state;
 }
@@ -44,7 +44,7 @@ const snapshot = (state: State): Snapshot => ({
     py: state.py,
 });
 
-/** Moves one cell (pushing a movable block when it is in the way). Blocked moves change nothing. */
+/** Moves one cell (pushing a movable block or lump when it is in the way). Blocked moves change nothing. */
 export function move(state: State, dir: Dir, deps: Deps): MoveResult {
     const res: MoveResult = {
         moved: false, pushed: false, clearedRows: [], clearedCols: [], cleared: [], pruned: [], spawned: [], relocated: [], recovered: 0, bonus: false,
@@ -56,17 +56,13 @@ export function move(state: State, dir: Dir, deps: Deps): MoveResult {
     const ny = state.py + d.y;
     if (!inBounds(grid, nx, ny) || grid[ny][nx] === FIXED) return res;
 
-    const pushing = grid[ny][nx] === MOVABLE;
-    const bx = nx + d.x;
-    const by = ny + d.y;
-    if (pushing && (!inBounds(grid, bx, by) || grid[by][bx] !== EMPTY)) return res;
+    const pushing = isMovable(grid[ny][nx]);
+    if (pushing && !canPush(grid, nx, ny, d)) return res;
 
     const before = snapshot(state);
-    let dest: { x: number; y: number } | null = null;
+    let dests: Pt[] = [];
     if (pushing) {
-        grid[by][bx] = MOVABLE;
-        grid[ny][nx] = EMPTY;
-        dest = { x: bx, y: by };
+        dests = pushUnit(grid, nx, ny, d);
         res.pushed = true;
     }
     state.px = nx;
@@ -75,8 +71,8 @@ export function move(state: State, dir: Dir, deps: Deps): MoveResult {
     state.spent += 1;
     res.moved = true;
 
-    if (dest && (rowFull(grid, dest.y) || colFull(grid, dest.x))) {
-        clearLines(state, dest, res, deps);
+    if (dests.some((c) => rowFull(grid, c.y) || colFull(grid, c.x))) {
+        clearLines(state, dests, res, deps);
     } else {
         state.history.push(before);
         if (state.history.length > (deps.maxUndo ?? PARAMS.maxUndo)) state.history.shift();
@@ -85,14 +81,23 @@ export function move(state: State, dir: Dir, deps: Deps): MoveResult {
     return res;
 }
 
-/** Clears the completed row/column through `dest`, then refills: fixed top-up, then new movable blocks. */
-function clearLines(state: State, dest: { x: number; y: number }, res: MoveResult, deps: Deps): void {
+/**
+ * Clears the completed rows/columns through the cells a push moved into, then refills: fixed top-up, then
+ * new movable blocks. A lump with a cell in a cleared line vanishes whole (its other cell too).
+ */
+function clearLines(state: State, dests: Pt[], res: MoveResult, deps: Deps): void {
     const { grid } = state;
-    if (rowFull(grid, dest.y)) res.clearedRows.push(dest.y);
-    if (colFull(grid, dest.x)) res.clearedCols.push(dest.x);
+    dests.forEach((c) => {
+        if (rowFull(grid, c.y) && !res.clearedRows.includes(c.y)) res.clearedRows.push(c.y);
+        if (colFull(grid, c.x) && !res.clearedCols.includes(c.x)) res.clearedCols.push(c.x);
+    });
     const wipe = (x: number, y: number) => {
-        if (grid[y][x] !== EMPTY) res.cleared.push({ x, y, kind: grid[y][x] });
+        const kind = grid[y][x];
+        if (kind === EMPTY) return;
+        res.cleared.push({ x, y, kind });
         grid[y][x] = EMPTY;
+        const link = isLump(kind) ? LINK_DELTA[kind] : undefined;
+        if (link) wipe(x + link.x, y + link.y);
     };
     res.clearedRows.forEach((y) => grid[y].forEach((_, x) => wipe(x, y)));
     res.clearedCols.forEach((x) => grid.forEach((_, y) => wipe(x, y)));
@@ -116,7 +121,7 @@ function clearLines(state: State, dest: { x: number; y: number }, res: MoveResul
         ...res.clearedCols.map((index) => ({ horizontal: false, index })),
     ];
     res.spawned.push(...topUpFixed(state, deps.rng));
-    const spawn = generateBlocks(state, deps.rng, avoid, deps.now, res.spawned);
+    const spawn = generateBlocks(state, deps.rng, avoid, deps.now, res.spawned, deps.lumpRate);
     res.spawned.push(...spawn.added);
     res.pruned.push(...spawn.removed);
     res.relocated.push(...spawn.relocated);
@@ -150,13 +155,9 @@ export function tapOutcome(state: State, x: number, y: number): TapOutcome {
         const path = findPath(state.grid, state.px, state.py, x, y);
         return path ? { kind: 'walk', path } : { kind: 'fail' };
     }
-    if (cell === MOVABLE) {
+    if (isMovable(cell)) {
         const dir = DIR_LIST.find((d) => state.px + DIRS[d].x === x && state.py + DIRS[d].y === y);
-        if (dir) {
-            const bx = x + DIRS[dir].x;
-            const by = y + DIRS[dir].y;
-            if (inBounds(state.grid, bx, by) && state.grid[by][bx] === EMPTY) return { kind: 'push', dir };
-        }
+        if (dir && canPush(state.grid, x, y, DIRS[dir])) return { kind: 'push', dir };
     }
     return { kind: 'fail' };
 }

@@ -1,58 +1,70 @@
 // The easy-board floor and the relocation of fixed blocks (docs/spec/board-generation.md "簡単さの下限",
 // "押せないブロックの置き直し"). Pure functions over a grid; the generator in spawn.ts decides when to use them.
 import { PARAMS } from '../params';
-import { cloneGrid, DIR_LIST, DIRS, fullLineExists, inBounds, key, pick, reachableFrom } from './grid';
-import { EMPTY, FIXED, MOVABLE, type Grid, type Pt, type Relocation, type Rng } from './types';
+import { cloneGrid, DIR_LIST, DIRS, fullLineExists, inBounds, isMovable, key, pick, reachableFrom, unitAt } from './grid';
+import { EMPTY, FIXED, type Grid, type Pt, type Relocation, type Rng } from './types';
 
 /** (A) The fewest moves a board may need to clear a line, for a given target. */
 export const floorMoves = (target: number): number => Math.max(PARAMS.floorMin, target - PARAMS.floorGap);
 
 /**
- * Whether pushing `block` alone (every other block is a wall; the character only walks) can complete a
- * line. A line is complete the way the rules say: only the row and the column through the cell the block
- * was pushed into count, other blocks are filled cells, and the character's cell is empty.
+ * Whether pushing `unit` alone (a single block, or both cells of a lump; every other block is a wall; the
+ * character only walks) can complete a line. A line is complete the way the rules say: only the row and the
+ * column through the cells the unit was pushed into count, other blocks are filled cells, and the
+ * character's cell is empty. `unit[0]` is the anchor (the cell the search tracks); the others follow it.
  */
-function clearsAlone(grid: Grid, px: number, py: number, block: Pt): boolean {
+function clearsAlone(grid: Grid, px: number, py: number, unit: Pt[]): boolean {
     const rows = grid.length;
     const cols = grid[0].length;
     const cells = rows * cols;
-    const enc = (x: number, y: number, bx: number, by: number) => (y * cols + x) * cells + by * cols + bx;
-    const free = (x: number, y: number) => grid[y][x] === EMPTY || (x === block.x && y === block.y);
-    const filled = (x: number, y: number, tx: number, ty: number) =>
-        (x === tx && y === ty) || (grid[y][x] !== EMPTY && !(x === block.x && y === block.y));
-    const completes = (tx: number, ty: number): boolean => {
-        let row = true;
-        for (let x = 0; x < cols && row; x++) row = filled(x, ty, tx, ty);
-        if (row) return true;
-        let col = true;
-        for (let y = 0; y < rows && col; y++) col = filled(tx, y, tx, ty);
-        return col;
+    const offsets = unit.map((c) => ({ x: c.x - unit[0].x, y: c.y - unit[0].y }));
+    const enc = (x: number, y: number, ax: number, ay: number) => (y * cols + x) * cells + ay * cols + ax;
+    // a wall: any block that is not part of the unit (the unit's own start cells count as empty)
+    const wall = (x: number, y: number) => grid[y][x] !== EMPTY && !unit.some((c) => c.x === x && c.y === y);
+    const onUnit = (x: number, y: number, ax: number, ay: number) =>
+        offsets.some((o) => ax + o.x === x && ay + o.y === y);
+    const completes = (ax: number, ay: number): boolean => {
+        const filled = (x: number, y: number) => wall(x, y) || onUnit(x, y, ax, ay);
+        return offsets.some((o) => {
+            const tx = ax + o.x;
+            const ty = ay + o.y;
+            let row = true;
+            for (let x = 0; x < cols && row; x++) row = filled(x, ty);
+            let col = true;
+            for (let y = 0; y < rows && col; y++) col = filled(tx, y);
+            return row || col;
+        });
     };
 
     const seen = new Uint8Array(cells * cells);
-    const queue: number[] = [enc(px, py, block.x, block.y)];
+    const queue: number[] = [enc(px, py, unit[0].x, unit[0].y)];
     seen[queue[0]] = 1;
     for (let head = 0; head < queue.length; head++) {
-        const s = queue[head];
-        const pos = Math.floor(s / cells);
-        const at = s % cells;
+        const st = queue[head];
+        const pos = Math.floor(st / cells);
+        const at = st % cells;
         const x = pos % cols;
         const y = Math.floor(pos / cols);
-        const bx = at % cols;
-        const by = Math.floor(at / cols);
+        const ax = at % cols;
+        const ay = Math.floor(at / cols);
         for (const dir of DIR_LIST) {
             const nx = x + DIRS[dir].x;
             const ny = y + DIRS[dir].y;
             if (!inBounds(grid, nx, ny)) continue;
             let next: number;
-            if (nx === bx && ny === by) {
-                const tx = bx + DIRS[dir].x;
-                const ty = by + DIRS[dir].y;
-                if (!inBounds(grid, tx, ty) || !free(tx, ty)) continue;
-                if (completes(tx, ty)) return true;
-                next = enc(nx, ny, tx, ty);
-            } else if (free(nx, ny)) {
-                next = enc(nx, ny, bx, by);
+            if (onUnit(nx, ny, ax, ay)) {
+                const tax = ax + DIRS[dir].x;
+                const tay = ay + DIRS[dir].y;
+                const fits = offsets.every((o) => {
+                    const tx = tax + o.x;
+                    const ty = tay + o.y;
+                    return inBounds(grid, tx, ty) && !wall(tx, ty);
+                });
+                if (!fits) continue;
+                if (completes(tax, tay)) return true;
+                next = enc(nx, ny, tax, tay);
+            } else if (!wall(nx, ny)) {
+                next = enc(nx, ny, ax, ay);
             } else {
                 continue;
             }
@@ -65,11 +77,15 @@ function clearsAlone(grid: Grid, px: number, py: number, block: Pt): boolean {
     return false;
 }
 
-/** (B) True when some single movable block clears a line on its own (the board is "too easy"). */
+/** (B) True when some single movable unit (a block or a lump) clears a line on its own (the board is "too easy"). */
 export function hasSingleBlockClear(grid: Grid, px: number, py: number): boolean {
     for (let y = 0; y < grid.length; y++) {
         for (let x = 0; x < grid[0].length; x++) {
-            if (grid[y][x] === MOVABLE && clearsAlone(grid, px, py, { x, y })) return true;
+            if (!isMovable(grid[y][x])) continue;
+            const unit = unitAt(grid, x, y);
+            // a lump is tried once, from its first cell in reading order
+            if (unit.length === 2 && (unit[1].y < y || (unit[1].y === y && unit[1].x < x))) continue;
+            if (clearsAlone(grid, px, py, unit)) return true;
         }
     }
     return false;

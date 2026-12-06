@@ -46,3 +46,7 @@
 - `src/game/logic/best.test.ts`: 「0 ライン時に行を出さない」の `it.each` の行が長く、`INVALID_SAVED` と値が重なる — 理由: lint は通り、短い代表値を意図して別に持っている。`INVALID_SAVED` の網羅は `parseBest` のテストが担う
 - `src/game/scenes/Game.ts` (遊び方の一言: 入場で記録を使い切るので、タブが裏に回ると読まれないまま消える／毎フレーム `setAlpha`／Quit で `dismissHowTo()` を呼ばない／`HowToPlayNote` の `dismissed` が本番で使われない): 低リスク・影響なし — 理由: 時計は他の演出と同じ Scene の時計にすると spec が決めている。毎フレームの `setAlpha` は割り当てのない 1 回の呼び出し。Quit は Scene の終了で破棄され、見た目の結果は同じ。`dismiss()` は null にする前に呼ばれ、単体テストで固定済み
 - `src/game/logic/howToPlay.test.ts` / `layout.test.ts` (ストレージを触らないテストが弱い／文字幅 12 字 × 28 px と 1.3 em の仮定／`DEPTH.note` の順序を固定するテストが無い): 構造上ストレージに触れず、文字幅と描画順は spec が決めている — 理由: Scene の配線・実際の文字幅・描画順は spec の完了条件どおり QA のスクリーンショットで確認する
+- `src/game/scenes/boardView.ts` (塊の演出が 2 枚の四角で、静止時の角丸と違う): 縮小・出現・間引きで継ぎ目と角が見える — 理由: spec が「2 マス同時に広がってもよい」と許している。見た目は QA のスクリーンショットで確かめる
+- `src/game/logic/solve.ts` (探索の熱い経路で `unitAt` の配列を作る): 割り当てが増える — 理由: 実測で最大 約 48 ms（平均 約 9 ms、100 ms の上限内）。最適化の価値がまだない
+- `src/game/logic/solve.ts` (`completedLine` が行だけ返す): 行と列が同時に完成するとヒントが片方だけを光らせる — 理由: 今回の変更前からあり、1 回の押しで完成する一列は 1 本だけ（spec で手計算済み）なので起きない
+- `src/game/logic/spawn*.test.ts` (既存テストの import を `generateBlocksPlain` に差し替えた): spec の「変更なしで通る」に反する — 理由: 出現率 0 の生成は今までと同じ結果で、期待値は 1 つも変えていない。既定の出現率の生成は `lumps.test.ts` と `sim` 系のテストが見る

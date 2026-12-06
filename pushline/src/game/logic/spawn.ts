@@ -2,7 +2,9 @@
 // by walking and pushing, and the optimum is not shorter than the score-based target.
 import { PARAMS } from '../params';
 import { floorMoves, hasSingleBlockClear, relocateFixed } from './floor';
-import { cloneGrid, DIR_LIST, DIRS, fullLineExists, inBounds, key, pick, reachableFrom } from './grid';
+import {
+    canPush, cloneGrid, DIR_LIST, DIRS, fullLineExists, inBounds, isLump, isMovable, key, linkToward, pick, pushUnit, reachableFrom, unitAt,
+} from './grid';
 import { minClearMoves, targetSolve } from './solve';
 import {
     EMPTY, FIXED, MOVABLE,
@@ -41,15 +43,26 @@ export const eligibleLines = (state: State, avoid: LineRef[]): Line[] =>
         !avoid.some((a) => a.horizontal === l.horizontal && a.index === l.index)
         && !l.cells.some((p) => p.x === state.px && p.y === state.py));
 
-/** Step 1: remove random movable blocks until only `keepLeftover` remain; returns what was removed. */
+/**
+ * Step 1: remove random movable units (a single block, or a whole lump) until only `keepLeftover` remain;
+ * returns the removed cells (both cells of a lump).
+ */
 function thin(grid: Grid, rng: Rng): KindPt[] {
-    const movables: Pt[] = [];
-    grid.forEach((row, y) => row.forEach((cell, x) => { if (cell === MOVABLE) movables.push({ x, y }); }));
+    const units: Pt[][] = [];
+    const seenCells = new Set<string>();
+    grid.forEach((row, y) => row.forEach((cell, x) => {
+        if (!isMovable(cell) || seenCells.has(key(x, y))) return;
+        const unit = unitAt(grid, x, y);
+        unit.forEach((q) => seenCells.add(key(q.x, q.y)));
+        units.push(unit);
+    }));
     const removed: KindPt[] = [];
-    while (movables.length > PARAMS.keepLeftover) {
-        const [p] = movables.splice(Math.floor(rng() * movables.length), 1);
-        grid[p.y][p.x] = EMPTY;
-        removed.push({ ...p, kind: MOVABLE });
+    while (units.length > PARAMS.keepLeftover) {
+        const [unit] = units.splice(Math.floor(rng() * units.length), 1);
+        unit.forEach((q) => {
+            removed.push({ ...q, kind: grid[q.y][q.x] });
+            grid[q.y][q.x] = EMPTY;
+        });
     }
     return removed;
 }
@@ -76,12 +89,13 @@ function makePlan(grid: Grid, line: Line, c: Pt, s: 1 | -1): Plan | null {
     const feeder = { x: c.x - d.x, y: c.y - d.y };
     const start = { x: c.x - 2 * d.x, y: c.y - 2 * d.y };
     if (!inBounds(grid, feeder.x, feeder.y) || !inBounds(grid, start.x, start.y)) return null;
-    if (grid[feeder.y][feeder.x] === FIXED || grid[start.y][start.x] !== EMPTY) return null;
+    // the feeder is pushed alone into `c`: a fixed block cannot be, and a lump would drag its other cell along
+    if (grid[feeder.y][feeder.x] === FIXED || isLump(grid[feeder.y][feeder.x]) || grid[start.y][start.x] !== EMPTY) return null;
     return { line, c, feeder, start };
 }
 
 /** Steps 1-7 of one attempt. Returns the resulting candidate, or null when the attempt is discarded. */
-function attempt(state: State, base: Grid, rng: Rng, avoid: LineRef[], steps: number): Candidate | null {
+function attempt(state: State, base: Grid, rng: Rng, avoid: LineRef[], steps: number, lumpRate: number): Candidate | null {
     const g = cloneGrid(base);
     const removed = thin(g, rng);
 
@@ -96,10 +110,12 @@ function attempt(state: State, base: Grid, rng: Rng, avoid: LineRef[], steps: nu
 
     // Blocks placed in this attempt are the only ones the reverse walk may pull.
     const fresh = new Set<string>();
+    const placed: Pt[] = [];
     const put = (p: Pt) => {
         if (g[p.y][p.x] === EMPTY) {
             g[p.y][p.x] = MOVABLE;
             fresh.add(key(p.x, p.y));
+            placed.push(p);
         }
     };
 
@@ -117,6 +133,13 @@ function attempt(state: State, base: Grid, rng: Rng, avoid: LineRef[], steps: nu
         reserved.add(key(p.x, p.y));
     }
     line.cells.forEach((p) => { if (!(p.x === c.x && p.y === c.y)) put(p); });
+    // lumps (docs/spec/linked-blocks.md "盤面の生成と塊"): the blocks placed so far, the feeder not among them
+    if (lumpRate > 0) {
+        const taboo = new Set<string>([key(c.x, c.y), key(start.x, start.y), key(feeder.x, feeder.y), key(state.px, state.py)]);
+        placed.forEach((p) => {
+            if (rng() < lumpRate) linkLump(g, p, taboo, rng, fresh);
+        });
+    }
     put(feeder);
     if (fullLineExists(g)) return null;
 
@@ -137,14 +160,8 @@ function attempt(state: State, base: Grid, rng: Rng, avoid: LineRef[], steps: nu
         const ax = vx + e.x;
         const ay = vy + e.y;
         const onPlayer = vx === state.px && vy === state.py;
-        const pullable = inBounds(g, ax, ay) && g[ay][ax] === MOVABLE && fresh.has(key(ax, ay)) && !onPlayer;
-        if (pullable && rng() < PARAMS.scramblePullProb) {
-            g[ay][ax] = EMPTY;
-            fresh.delete(key(ax, ay));
-            g[vy][vx] = MOVABLE;
-            fresh.add(key(vx, vy));
-            pulls++;
-        }
+        const pullable = inBounds(g, ax, ay) && isMovable(g[ay][ax]) && fresh.has(key(ax, ay)) && !onPlayer;
+        if (pullable && rng() < PARAMS.scramblePullProb && pullUnit(g, ax, ay, e, fresh)) pulls++;
         vx = bx;
         vy = by;
         done++;
@@ -153,6 +170,33 @@ function attempt(state: State, base: Grid, rng: Rng, avoid: LineRef[], steps: nu
     if (pulls < PARAMS.scrambleMinPulls || g[state.py][state.px] !== EMPTY) return null;
     if (!reachableFrom(g, state.px, state.py).has(key(vx, vy))) return null;
     return { grid: g, removed, moves: [] };
+}
+
+/**
+ * Makes the fresh block at `p` a lump: a new block on a random empty neighbour that is not in `taboo`, linked
+ * to it. Nothing happens when no neighbour qualifies.
+ */
+function linkLump(g: Grid, p: Pt, taboo: ReadonlySet<string>, rng: Rng, fresh: Set<string>): void {
+    const spots = DIR_LIST.map((d) => ({ x: p.x + DIRS[d].x, y: p.y + DIRS[d].y }))
+        .filter((q) => inBounds(g, q.x, q.y) && g[q.y][q.x] === EMPTY && !taboo.has(key(q.x, q.y)));
+    if (spots.length === 0) return;
+    const q = pick(spots, rng);
+    g[p.y][p.x] = linkToward(p, q);
+    g[q.y][q.x] = linkToward(q, p);
+    fresh.add(key(q.x, q.y));
+}
+
+/**
+ * Reverse of a push: the unit at (ax, ay) moves one cell back along `e` (a lump moves whole). Not done, and
+ * false returned, when a cell it would move into is off the board or taken by another block.
+ */
+export function pullUnit(g: Grid, ax: number, ay: number, e: Pt, fresh: Set<string>): boolean {
+    const back = { x: -e.x, y: -e.y };
+    if (!canPush(g, ax, ay, back)) return false;
+    const before = unitAt(g, ax, ay);
+    before.forEach((q) => fresh.delete(key(q.x, q.y)));
+    pushUnit(g, ax, ay, back).forEach((q) => fresh.add(key(q.x, q.y)));
+    return true;
 }
 
 /** Step 10: every single-push arrangement, one picked at random (no decoys, no reverse play). */
@@ -214,6 +258,7 @@ interface Search {
     target: number;
     floor: number;
     steps: number;
+    lumpRate: number;
     startedAt: number;
     rounds: number;
     /** The board the attempts start from: the real one, then the relocated ones. */
@@ -266,7 +311,7 @@ function runRound(s: Search, k: number): Judged | null {
             break;
         }
         s.tried++;
-        const cand = attempt(s.state, s.base, s.rng, s.avoid, s.steps);
+        const cand = attempt(s.state, s.base, s.rng, s.avoid, s.steps, s.lumpRate);
         if (!cand) continue;
         const j = judge(s, cand);
         if (j.klass === IDEAL) return j;
@@ -317,12 +362,14 @@ export function generateBlocks(
     avoid: LineRef[],
     now: () => number,
     fresh: readonly Pt[] = [],
+    lumpRate: number = PARAMS.lumpRate,
 ): SpawnResult {
     const target = targetSolve(state.score);
     const search: Search = {
         state, rng, avoid, now, target,
         floor: floorMoves(target),
         steps: target + PARAMS.scrambleExtraSteps,
+        lumpRate,
         startedAt: now(),
         rounds: 1 + PARAMS.relocateMax,
         base: state.grid,

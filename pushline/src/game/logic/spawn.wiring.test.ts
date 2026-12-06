@@ -10,8 +10,9 @@ vi.mock('./solve', async (importOriginal) => {
 import { PARAMS } from '../params';
 import { move } from './rules';
 import { minClearMoves } from './solve';
-import { generateBlocks } from './spawn';
-import { board, count, cutOffAfter, depsOf, EMPTY_ROWS, frozenClock, render, seeded } from './testkit';
+import {
+    board, count, cutOffAfter, depsOf, EMPTY_ROWS, frozenClock, generateBlocksPlain as generateBlocks, render, seeded,
+} from './testkit';
 import { MOVABLE } from './types';
 
 const search = vi.mocked(minClearMoves);

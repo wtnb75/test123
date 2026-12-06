@@ -1,8 +1,15 @@
-/** 0 = empty, 1 = movable block, 2 = fixed block. The player is never stored in the grid. */
-export type Cell = 0 | 1 | 2;
+/**
+ * 0 = empty, 1 = single movable block, 2 = fixed block, 3-6 = one cell of a linked pair (a "lump", also
+ * movable) whose other cell lies up / down / left / right of it. The player is never stored in the grid.
+ */
+export type Cell = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 export const EMPTY: Cell = 0;
 export const MOVABLE: Cell = 1;
 export const FIXED: Cell = 2;
+export const LINK_UP: Cell = 3;
+export const LINK_DOWN: Cell = 4;
+export const LINK_LEFT: Cell = 5;
+export const LINK_RIGHT: Cell = 6;
 
 export type Dir = 'up' | 'down' | 'left' | 'right';
 export type Grid = Cell[][];
@@ -54,6 +61,8 @@ export interface Deps {
     maxUndo?: number;
     /** Line count at which the board grows (default PARAMS.growLines); the Title demo passes Infinity. */
     growLines?: number;
+    /** Chance that a newly placed movable block becomes a lump (default PARAMS.lumpRate). */
+    lumpRate?: number;
 }
 
 /** What one accepted move changed, for the Scene to play effects for. */
@@ -64,7 +73,7 @@ export interface MoveResult {
     clearedCols: number[];
     /** Blocks that vanished with a cleared line (movable and fixed). */
     cleared: KindPt[];
-    /** Leftover movable blocks thinned out while spawning. */
+    /** Leftover movable blocks thinned out while spawning (both cells of a lump). */
     pruned: KindPt[];
     /** Blocks that newly appeared (fixed top-up and spawned movable blocks). */
     spawned: KindPt[];

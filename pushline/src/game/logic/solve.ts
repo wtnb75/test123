@@ -1,6 +1,6 @@
 import { PARAMS } from '../params';
-import { cloneGrid, colFull, DIR_LIST, DIRS, inBounds, rowFull } from './grid';
-import { EMPTY, FIXED, MOVABLE, type Dir, type Grid, type LineRef } from './types';
+import { canPush, cloneGrid, completedLine, DIR_LIST, DIRS, inBounds, isMovable, pushUnit } from './grid';
+import { FIXED, type Dir, type Grid, type LineRef } from './types';
 
 /** Required optimum (moves to the first clear) of a newly generated board at a given score. */
 export const targetSolve = (score: number): number =>
@@ -50,17 +50,11 @@ function search(
                 const ny = cur.y + DIRS[dir].y;
                 if (!inBounds(cur.grid, nx, ny) || cur.grid[ny][nx] === FIXED) continue;
                 let g = cur.grid;
-                if (g[ny][nx] === MOVABLE) {
-                    const bx = nx + DIRS[dir].x;
-                    const by = ny + DIRS[dir].y;
-                    if (!inBounds(g, bx, by) || g[by][bx] !== EMPTY) continue;
+                if (isMovable(g[ny][nx])) {
+                    if (!canPush(g, nx, ny, DIRS[dir])) continue;
                     g = cloneGrid(g);
-                    g[by][bx] = MOVABLE;
-                    g[ny][nx] = EMPTY;
-                    if (rowFull(g, by) || colFull(g, bx)) {
-                        const line: LineRef = rowFull(g, by) ? { horizontal: true, index: by } : { horizontal: false, index: bx };
-                        return { depth, path: trackPath ? pathTo(cur, dir) : null, line };
-                    }
+                    const line = completedLine(g, pushUnit(g, nx, ny, DIRS[dir]));
+                    if (line) return { depth, path: trackPath ? pathTo(cur, dir) : null, line };
                 }
                 const k = encode(g, nx, ny);
                 if (seen.has(k)) continue;

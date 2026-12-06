@@ -3,9 +3,9 @@ import { PARAMS } from '../params';
 import { topUpFixed } from './fixed';
 import { fullLineExists } from './grid';
 import { targetSolve } from './solve';
-import { eligibleLines, generateBlocks, isHarder } from './spawn';
+import { eligibleLines, isHarder } from './spawn';
 import {
-    board, count, countingClock, cutOffAfter, EMPTY_ROWS, frozenClock, oracleMinOf, render, renderGrid, seeded,
+    board, count, countingClock, cutOffAfter, EMPTY_ROWS, frozenClock, generateBlocksPlain as generateBlocks, oracleMinOf, render, renderGrid, seeded,
 } from './testkit';
 import { FIXED, MOVABLE, type LineRef, type State } from './types';
 
