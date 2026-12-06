@@ -126,3 +126,6 @@
 - `scenes/Game.ts`（暗転の間に STAGE をキャンセルすると暗転が続く）— 理由: キャンセルは何も変えない（spec「操作仕様」）。`promptAndStartStage` はキャンセルで `startStage` を呼ばない
 - `scenes/Game.ts`（`keepClearing()` の戻り値を使っていない）— 理由: `startStage` は必ず `play` に戻してから返すので失敗しない。戻り値はテストと将来の呼び出し側のため
 - `core/floorFade.ts`（`FADE_LABEL_SIZE` が画面の大きさで変わらない）— 理由: spec が 48 px の固定と決めている（`B101F` でも幅 320 px に収まる）。4 つの画面の大きさは QA で確かめる
+- `core/gravePanel.ts`（`graveWithBlankRows` が空行を手で組み立て、`graveArt` の `wall` / `stone` と別に持つ）— 理由: spec が空行の文字列を決めていて、テストがその列を固定している。石の形を変えるときは spec とテストが先に変わる
+- `core/gravePanel.ts`（`graveBlankRowCount` / `graveWithBlankRows` が `rows[0].text.length` を全行の幅とみなす）— 理由: `graveArt` はすべての行を同じ長さに埋める。`gravePlateWidth` も同じ前提
+- `core/gravePanel.ts`（空行の数が、描画した文字の幅ではなく、基準の文字幅から予測した幅で決まる）— 理由: 差はサブピクセルで、上限は使える高さで頭打ちになり、はみ出さない。spec も `kw` と同じ値と決めている

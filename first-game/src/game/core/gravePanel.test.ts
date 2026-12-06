@@ -4,7 +4,9 @@ import {
   centerText,
   graveArt,
   graveArtHeight,
+  graveBlankRowCount,
   graveCauseOf,
+  graveWithBlankRows,
   graveRowHeight,
   graveRowParts,
   graveLocked,
@@ -405,15 +407,119 @@ describe('gravePanelLayout', () => {
     expect([layout.variant, layout.fontPx, layout.rowHeight, layout.height]).toEqual(['C', 18, 23, 115]);
   });
 
-  it('on 375x550 (282 px available) is B at font 17 / row 21 (168 px); with the band at 92 (262 px) still B', () => {
+  it('on 375x550 (282 px available) is B at font 17 / row 21, 13 rows = 273 px with blank rows; with the band at 92 (262 px) still B', () => {
     const layout = gravePanelLayout(375, 550, 72, info());
-    expect([layout.variant, layout.fontPx, layout.rowHeight, layout.height]).toEqual(['B', 17, 21, 168]);
+    expect([layout.variant, layout.fontPx, layout.rowHeight, layout.height]).toEqual(['B', 17, 21, 273]);
     expect(gravePanelLayout(375, 550, 92, info({ record: true })).variant).toBe('B');
   });
 
-  it('on 390x844 it is B at font 18 / row 23 (184 px): tall enough for A, but the screen is under 436 px wide', () => {
+  it('on 390x844 it is B at font 18 / row 23 (19 rows = 437 px with blank rows): tall enough for A, but the screen is under 436 px wide', () => {
     const layout = gravePanelLayout(390, 844, 72, info());
-    expect([layout.variant, layout.fontPx, layout.rowHeight, layout.height]).toEqual(['B', 18, 23, 184]);
+    expect([layout.variant, layout.fontPx, layout.rowHeight, layout.height]).toEqual(['B', 18, 23, 437]);
+  });
+
+  describe('variant B grows taller with blank wall rows (docs/spec/game-over.md "変形 B の縦長（空行）")', () => {
+    const rowsOf = (w: number, h: number, i: GraveInfo, band = 72) => gravePanelLayout(w, h, band, i);
+    const blankRow = `    |${' '.repeat(22)}|`.padEnd(32);
+
+    it('390x844: 11 blank rows without a record, 10 with one, both 19 rows = 437 px', () => {
+      const none = rowsOf(390, 844, info());
+      const rec = rowsOf(390, 844, info({ record: true }));
+      expect([none.rows.length, none.height, none.rows.filter((r) => r.text === blankRow).length]).toEqual([19, 437, 11]);
+      expect([rec.rows.length, rec.height, rec.rows.filter((r) => r.text === blankRow).length]).toEqual([19, 437, 10]);
+    });
+
+    it('375x550: 5 / 4 blank rows (13 rows = 273 px); 320x568: 8 / 7 (16 rows = 288 px)', () => {
+      expect(rowsOf(375, 550, info()).rows.filter((r) => r.text === blankRow).length).toBe(5);
+      expect(rowsOf(375, 550, info({ record: true })).rows.filter((r) => r.text === blankRow).length).toBe(4);
+      const small = rowsOf(320, 568, info());
+      expect([small.rows.length, small.height, small.fontPx, small.rowHeight]).toEqual([16, 288, 14, 18]);
+      expect(rowsOf(320, 568, info({ record: true })).rows.length).toBe(16);
+    });
+
+    it('435x500: 1 blank row without a record and none with one (usable height 246 is the limit)', () => {
+      const none = rowsOf(435, 500, info());
+      const rec = rowsOf(435, 500, info({ record: true }));
+      expect([none.variant, none.fontPx, none.rowHeight, none.rows.length]).toEqual(['B', 20, 25, 9]);
+      expect([rec.variant, rec.rows.length]).toEqual(['B', 9]);
+    });
+
+    it('puts the blank rows right under the score / record row and above the ground, every row equally long', () => {
+      const layout = rowsOf(390, 844, info({ record: true }));
+      const base = graveArt('B', info({ record: true }));
+      expect(layout.rows[7].text).toBe(base[7].text);
+      expect(layout.rows[7].accent).toEqual(base[7].accent);
+      expect(layout.rows.slice(8, 18).every((r) => r.text === blankRow && r.accent === null)).toBe(true);
+      expect(layout.rows[18].text).toBe(base[8].text);
+      expect(new Set(layout.rows.map((r) => r.text.length))).toEqual(new Set([32]));
+      expect(layout.rows.filter((r) => r.accent).length).toBe(1);
+    });
+
+    it('keeps the bottom, the scale and the variant as before; the top grows upward but stays under the band', () => {
+      const layout = rowsOf(390, 844, info());
+      expect(layout.bottom).toBeCloseTo(844 * 0.72 - 34, 6);
+      expect(layout.top).toBeCloseTo(layout.bottom - 437, 6);
+      expect(layout.top).toBeGreaterThanOrEqual(72 + 8);
+      expect([layout.k.toFixed(3), layout.platePadX]).toEqual(['1.313', 10]);
+    });
+
+    it('leaves variants A and C alone', () => {
+      expect(rowsOf(1280, 720, info()).rows).toHaveLength(12);
+      expect(rowsOf(667, 310, info()).rows).toHaveLength(5);
+      expect(rowsOf(667, 310, info({ record: true })).rows).toHaveLength(6);
+    });
+
+    it('pads a blank row to a wider art (7-digit score, 33 characters)', () => {
+      const layout = rowsOf(390, 844, info({ stageNo: 1234568, high: 1234567 }));
+      expect(new Set(layout.rows.map((r) => r.text.length))).toEqual(new Set([33]));
+      expect(layout.rows.some((r) => r.text === `    |${' '.repeat(22)}|`.padEnd(33))).toBe(true);
+    });
+  });
+
+  describe('graveBlankRowCount', () => {
+    const scale = (fontPx: number, rowHeight: number, platePadX: number) => ({ k: 1, fontPx, rowHeight, platePadX });
+    const rows = (n: number) => Array.from({ length: n }, () => ({ text: ' '.repeat(32), accent: null }));
+
+    it('is limited by the width ratio when the usable height is generous (390x844: 438.72 / 23 -> 19 - 8 = 11)', () => {
+      expect(graveBlankRowCount(rows(8), 493.68, scale(18, 23, 10))).toBe(11);
+      expect(graveBlankRowCount(rows(9), 493.68, scale(18, 23, 10))).toBe(10);
+    });
+
+    it('is limited by the usable height when that is smaller (375x550: 282 / 21 -> 13 - 8 = 5)', () => {
+      expect(graveBlankRowCount(rows(8), 282, scale(17, 21, 9))).toBe(5);
+    });
+
+    it('is 0 when no spare row fits, and never negative', () => {
+      expect(graveBlankRowCount(rows(8), 8 * 25, scale(20, 25, 11))).toBe(0);
+      expect(graveBlankRowCount(rows(8), 100, scale(20, 25, 11))).toBe(0);
+    });
+
+    it('counts an exact multiple as a whole row (276 / 23 = 12), and one px short as one row less', () => {
+      expect(graveBlankRowCount(rows(8), 276, scale(18, 23, 10))).toBe(4);
+      expect(graveBlankRowCount(rows(8), 275, scale(18, 23, 10))).toBe(3);
+    });
+
+    it('scales the character width injected at the base font (charWidth 9 at 14 px)', () => {
+      // plate = 32 * 9 * 18 / 14 + 20 = 390.28; * 1.2 = 468.34; floor(468.34 / 23) = 20 -> 12 blank rows
+      expect(graveBlankRowCount(rows(8), 600, scale(18, 23, 10), 9)).toBe(12);
+    });
+  });
+
+  describe('graveWithBlankRows', () => {
+    it('returns the same rows for 0 or a negative count', () => {
+      const rows = graveArt('B', info());
+      expect(graveWithBlankRows(rows, 0)).toBe(rows);
+      expect(graveWithBlankRows(rows, -1)).toBe(rows);
+      expect(graveWithBlankRows([], 3)).toEqual([]);
+    });
+
+    it('inserts the count of blank rows before the last (ground) row', () => {
+      const rows = graveArt('B', info());
+      const out = graveWithBlankRows(rows, 2);
+      expect(out).toHaveLength(rows.length + 2);
+      expect(out[out.length - 1]).toBe(rows[rows.length - 1]);
+      expect(out.slice(0, rows.length - 1)).toEqual(rows.slice(0, -1));
+    });
   });
 
   it('on 1920x1080 it is A at font 32 / row 54 (648 px); on 768x1024 A at 25 / 42 (504 px); phones 375x667, 360x640 and 320x568 are B', () => {
