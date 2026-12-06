@@ -33,6 +33,8 @@ const EPSILON = 1e-9;
 export const GRAVE_GAP = 12;
 /** Smallest distance between the HUD band's bottom and the art's top for a variant to count as fitting. */
 export const GRAVE_TOP_MARGIN = 8;
+/** Variant B's art grows at most to this multiple of its plate's width (blank rows fill the rest, see `graveBlankRowCount`). */
+export const GRAVE_TALL_RATIO = 1.2;
 /** The rectangle behind the art: left and right margin, colour and opacity. */
 export const GRAVE_PLATE_PAD_X = 8;
 export const GRAVE_PLATE_COLOR = 0x0a1f2f;
@@ -242,6 +244,27 @@ export const graveScale = (
   };
 };
 
+/**
+ * How many blank wall rows variant B gets (docs/spec/game-over.md "変形 B の縦長（空行）"): the art may grow up to
+ * min(usable height, plate width x `GRAVE_TALL_RATIO`); `rows` is the art before the blank rows, `charWidth` one
+ * character's width at the base font size (px), `scale` the size chosen for it.
+ */
+export const graveBlankRowCount = (rows: GraveRow[], available: number, scale: GraveScale, charWidth: number = GRAVE_CHAR_WIDTH): number => {
+  const plateWidth = (rows[0]?.text.length ?? 0) * ((charWidth * scale.fontPx) / GRAVE_ART_FONT) + 2 * scale.platePadX;
+  const cap = Math.min(available, plateWidth * GRAVE_TALL_RATIO);
+  return Math.max(0, Math.floor(cap / scale.rowHeight + EPSILON) - rows.length);
+};
+
+/** Variant B's rows with `count` blank wall rows inserted above the last (ground) row. */
+export const graveWithBlankRows = (rows: GraveRow[], count: number): GraveRow[] => {
+  if (count <= 0 || rows.length === 0) {
+    return rows;
+  }
+  const width = rows[0].text.length;
+  const blank: GraveRow = { text: `${' '.repeat(GRAVE_GROUND_EXTRA)}|${' '.repeat(GRAVE_INNER)}|`.padEnd(width), accent: null };
+  return [...rows.slice(0, -1), ...Array.from({ length: count }, () => blank), rows[rows.length - 1]];
+};
+
 export type GravePanelLayout = GraveScale & {
   variant: GraveVariant;
   rows: GraveRow[];
@@ -266,8 +289,10 @@ export const gravePanelLayout = (
   const bottom = retryTop - GRAVE_GAP;
   const available = bottom - (bandBottom + GRAVE_TOP_MARGIN);
   const variant = graveVariantFor(available, info.record, width, charWidth);
-  const rows = graveArt(variant, info);
-  const scale = graveScale(variant, rows, available, width, charWidth);
+  const baseRows = graveArt(variant, info);
+  const scale = graveScale(variant, baseRows, available, width, charWidth);
+  const rows =
+    variant === 'B' ? graveWithBlankRows(baseRows, graveBlankRowCount(baseRows, available, scale, charWidth)) : baseRows;
   const artHeight = graveArtHeight(rows, scale.rowHeight);
   const top = bottom - artHeight;
   const rowCenterY = rows.map((_, i) => top + (i + 0.5) * scale.rowHeight);
