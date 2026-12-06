@@ -40,6 +40,14 @@ CPU は 1 手読みで、寝返る数と取る駒の価値が高い手を選び�
 | S | 石を打つモードに入る / 出る |
 | Enter | Result で「もう一度」 |
 
+## Ludii でも遊べる
+
+ルールを、ゲーム記述言語 [Ludii](https://ludii.games) の記述として `docs/shogello.lud` に置いている。Ludii の Player を起動して、`File` > `Load Game from File` でこのファイルを選ぶと、このゲームの盤のルールで 2 人対戦ができる（Ludii 1.3.14 のコンパイラと、`docs/spec.md` のテスト観点にそった局面の照合で確認した。Ludii の画面での見た目は未確認）。
+
+- 入っているのは盤のルール（駒の動き・成り・取る・寝返り・石・勝敗）だけ。CPU・画面・操作は含まない
+- 先手 P1 が下側（ブラウザ版のあなた）、P2 が上側（CPU）
+- ルールを変えたときは、`docs/spec.md` と `docs/shogello.lud` の両方を更新する
+
 ## 開発
 
 ```sh
