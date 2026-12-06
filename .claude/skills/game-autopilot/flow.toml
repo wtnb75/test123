@@ -1,0 +1,213 @@
+schema = 1
+start = "survey"
+
+[args.package]
+default = ""
+
+[args.n]
+default = "1"
+
+[notes]
+always = [
+  "Inputs: `PACKAGE` = `{{arg.package}}` (empty = choose the game below; if given, use it as is and only choose the card). `N` = `{{arg.n}}` cards to run one after another, each of a different game, each with its own branch and PR; with N > 1 only 着手可 cards are taken.",
+  "Never in autopilot: merge, publish a dev server, delete anything but its own throwaway files, touch other games' directories. Merging is `game-playtest`'s job.",
+  "Language: talk to the user in Japanese.",
+]
+
+[states.survey]
+prompt = """Look at the work in flight first (the backlog on `origin/main` still lists a card while a PR that implements it is open).
+1. `git fetch --prune origin` (without `--prune`, deleted branches linger as stale `origin/*` refs).
+2. List the work in flight from three places:
+   - open PRs: `gh pr list --state open --json number,title,headRefName,files`
+   - branches checked out in other worktrees: `git worktree list --porcelain`. Skip this session's own worktree and the one on `main`, and a branch whose PR is merged or closed (`gh pr list --state all --head <branch> --json state`). What it touches is `git diff --name-only origin/main...<branch>` plus the uncommitted files (`git -C <path> status --porcelain`).
+   - remote branches with no PR: `git branch -r --list 'origin/feat/*' 'origin/fix/*' 'origin/balance/*' 'origin/refactor/*'`, minus the heads of those PRs. Don't judge a branch by its `ahead` count (a squash merge makes a merged branch look ahead).
+3. Sort each game by what that work touches:
+   - **busy**: it touches `<game-dir>/` beyond `docs/backlog.md` (a branch name `<type>/<game-dir>-<slug>` counts too), or a `shared/<name>` the game depends on (`"<name>": "workspace:*"` in its `package.json`), or `scaffold/`. Skipped as a whole, not card by card.
+   - **backlog pending**: the only thing touched under `<game-dir>/` is `docs/backlog.md` (a backlog PR from `game-backlog` or `game-extend MODE=pin`). Held out too, but not in flight: one merge brings those games back. Note the PR number.
+   - Changes only to repo-level `docs/`, `.claude/`, `AGENTS.md`, `Taskfile.yml`, `pnpm-lock.yaml` are ignored.
+4. Candidates = games with `next=complete` in `task game:dashboard` (`status_publish: done`, nothing pending), minus the busy and backlog-pending ones, and minus those with no `docs/backlog.md` or an empty one. If `PACKAGE` was given, the only candidate is that game (if it is busy or held out, say so).
+5. Cards left out earlier in this run (a `moved_skip` below) are not taken again: keep a list of them (game, card, why) and exclude those cards. The list also goes into the final report."""
+max_visits = 30
+on_exceed = "report_done"
+
+[[states.survey.choices]]
+label = "candidates"
+when = "At least one candidate game remains"
+goto = "pick_card"
+
+[[states.survey.choices]]
+label = "held_out"
+when = "No candidate remains, or most candidates (or the game the user named) are held out by a backlog PR that would bring them back when merged"
+goto = "recommend_merge"
+
+[[states.survey.choices]]
+label = "none"
+when = "No candidate and nothing a backlog PR would bring back (all complete games busy or without a backlog)"
+goto = "no_candidate"
+
+[states.recommend_merge]
+prompt = """Say first that a backlog PR holds out most candidates (or the named game) and recommend merging it (「#N をマージすると <games> が候補に戻ります」). It is docs-only. Ask the user whether they merged it (or tell you to)."""
+gate = true
+
+[[states.recommend_merge.choices]]
+label = "merged"
+when = "The user merged it or told you to go on; fetch again and re-pick"
+goto = "survey"
+
+[[states.recommend_merge.choices]]
+label = "stop"
+when = "The user does not want to merge now"
+goto = "no_candidate"
+
+[states.no_candidate]
+prompt = """There is no candidate. Say why (all complete games are busy, held out by a backlog PR, or have no backlog). Offer `game-backlog` for a game without a backlog, or `game-playtest` for an open PR waiting to be played. A busy game is touched only if the user insists, and then after the PR that makes it busy is merged. Stop."""
+end = true
+
+[states.pick_card]
+prompt = """Pick the card from `docs/backlog.md` on `origin/main`:
+- within a game: the top-most card with `状態: 着手可`; if it has none, the **top card** (not allowed when N > 1: take 着手可 cards only);
+- among the games: if any candidate has a 着手可 card, pick one of those games at random (`shuf -n1`); otherwise pick one of all candidates at random.
+Then tell the user in one block: the game and card (タイトル, 種別, 規模, 着手可 or not), the work in flight and which games it made busy, the backlog PRs that hold games out, and the candidates left. The choice is a proposal: if the user wants another card or game, take the next one they name (or re-pick). Don't ask for approval here; the card is confirmed later."""
+
+[[states.pick_card.choices]]
+label = "pinned"
+when = "The chosen card has `状態: 着手可`"
+goto = "a_stale"
+
+[[states.pick_card.choices]]
+label = "not_pinned"
+when = "The chosen card is not 着手可 (N = 1)"
+goto = "b_pin"
+
+[[states.pick_card.choices]]
+label = "no_pinned_card"
+when = "N > 1 and no 着手可 card is available (or the pinned cards ran out)"
+goto = "report_done"
+
+[states.a_stale]
+prompt = """Route A (pinned earlier): the card's `合意` holds what `game-extend` steps 1-10 agreed; don't ask it again.
+Check that it is not stale. The card records the commit it was agreed against (`基準 <sha>`): `git diff --stat <sha> origin/main -- <game-dir>/src <game-dir>/docs/spec.md <game-dir>/docs/spec`.
+- empty: go on.
+- not empty: read that diff against the agreement (the elements, Scenes and numbers it names, and its 変えないもの). If it touches none of them, go on and say so in the summary. If it does, the premise moved."""
+
+[[states.a_stale.choices]]
+label = "fresh"
+when = "The diff is empty, or it touches nothing the agreement names"
+goto = "a_prepare"
+
+[[states.a_stale.choices]]
+label = "moved_ask"
+when = "The premise moved, N = 1 and the user did not say to run without asking"
+goto = "a_settle"
+
+[[states.a_stale.choices]]
+label = "moved_skip"
+when = "The premise moved and (N > 1 or the user said not to ask): leave this card, add it (game, card, why) to the list of left-out cards so `survey` does not pick it again, and say why in the report"
+goto = "survey"
+
+[states.a_settle]
+prompt = """Ask the user the one or two questions that settle the moved premise (as `game-extend` step 3 does for a stale card). Add the answers to the agreement summary."""
+gate = true
+goto = "a_prepare"
+
+[states.a_prepare]
+prompt = """Read the spec (`docs/spec.md` and its linked files) and `README.md`, as `game-extend` step 1 (the chain needs them, the user doesn't).
+Check the branch name in the agreement is still free (`git branch -a --list '*<game-dir>-<slug>*'`; if taken, append `-2`)."""
+
+[[states.a_prepare.choices]]
+label = "ask"
+when = "The invocation did not already say to run without asking (「確認なしで」, 「着手可を N 件流して」, N > 1)"
+goto = "a_approval"
+
+[[states.a_prepare.choices]]
+label = "no_ask"
+when = "The invocation said to run without asking, or N > 1: the invocation approves the autopilot and the card's `合意` approves the extension"
+goto = "record"
+
+[states.a_approval]
+prompt = { file = "prompts/agreement.md" }
+gate = true
+goto = "record"
+
+[states.b_pin]
+prompt = """Route B (the card is not pinned). Pin down one card with `game-extend`: invoke it with `PACKAGE`, `CALLER=autopilot` and `CARD=<chosen card>` (it then returns after step 9 and confirms the card in step 2 instead of offering the whole backlog) ; follow it as written (its steps 1-9: understand the game, pick exactly one, one question at a time, classify, "must not change", size, spec place, branch name, `game-review STAGE=extend`). Several rounds of questions are expected: this is where the user's attention is spent. Don't skip or shorten a question because autopilot follows.
+Prefer a card that fits one PR: if the card is size L, cut it down with the user as `game-extend` step 6 says. Autopilot never starts on something that needs restructuring the user hasn't agreed to."""
+
+[[states.b_pin.choices]]
+label = "agreed"
+when = "The extension is pinned down and fits one PR"
+goto = "b_approval"
+
+[[states.b_pin.choices]]
+label = "build_later"
+when = "The user would rather build it later: end with `game-extend`'s \"Pin only\" exit (the agreement goes into the card; nothing is built now)"
+goto = "pin_only"
+
+[states.pin_only]
+prompt = "Follow `game-extend`'s \"Pin only\" exit: write the agreement into the card (`状態: 着手可`, `合意`, `基準`). Build nothing. Stop."
+end = true
+
+[states.b_approval]
+prompt = { file = "prompts/agreement.md" }
+gate = true
+
+[[states.b_approval.choices]]
+label = "approved"
+when = "The user approved both the extension and the autopilot"
+goto = "record"
+
+[[states.b_approval.choices]]
+label = "extension_only"
+when = "The user approved the extension but not the autopilot"
+goto = "normal_handoff"
+
+[[states.b_approval.choices]]
+label = "build_later"
+when = "The user would rather build it later"
+goto = "pin_only"
+
+[states.normal_handoff]
+prompt = "Stop here and hand over to `game-spec` as `game-extend` does (normal mode, no `.autopilot.md`). Stop."
+end = true
+
+[states.record]
+prompt = { file = "prompts/autopilot_file.md" }
+goto = "handoff"
+
+[states.handoff]
+prompt = """Invoke `game-spec` with the summary, as `game-extend` does. From here the stage skills find the file and run in autopilot (`SKILL.md` \"Autopilot rules\"); `game-next` keeps dispatching until the PR is open or a stage stops. The user can withdraw at any time (「止めて」, 「ここからは確認して」): remove the file (`git clean -fX -- <game-dir>/.autopilot.md`) and the stages ask as usual."""
+
+[[states.handoff.choices]]
+label = "pr_open"
+when = "The chain reached the publish stage and the PR is open"
+goto = "completion"
+
+[[states.handoff.choices]]
+label = "stopped"
+when = "A stage stopped (spec gap or deviation from the agreement, a gate or QA failure beyond the agreed scope or failing twice, a second purpose, or an external asset / new dependency / `Taskfile.yml` `GAMES` change)"
+goto = "stopped"
+
+[states.stopped]
+prompt = """Before ending the turn, write the stage, the reason and the question under 「止まった理由」 in `<game-dir>/.autopilot.md`. Tell the user which stage stopped and why, and that answering resumes the chain (`game-next`): when they answer, add the answer to 「拡張の内容」, empty 「止まった理由」 again, and resume without a second approval. A stop ends the whole run (N > 1 too): the working tree holds the unfinished work, so don't start another card over it. Report the PRs opened so far, the card that stopped and its question, and how many cards were left."""
+end = true
+
+[states.completion]
+prompt = """The PR is open. Remove the agreement file (`git clean -fX -- <game-dir>/.autopilot.md`). Report in Japanese, in one short block: the PR URL; what was added; what was skipped (polish, balance) and the automated-play numbers if any; 「未対応の指摘」 if any; the gate results. Remember this card's line (game, card, PR URL) for the final report."""
+
+[[states.completion.choices]]
+label = "more"
+when = "N > 1 and fewer than N cards have been run"
+goto = "next_card"
+
+[[states.completion.choices]]
+label = "finish"
+when = "N = 1, or N cards have been run"
+goto = "report_done"
+
+[states.next_card]
+prompt = "Nothing is carried from one card to the next. Go back to choosing: fetch again (the PR just opened makes its game busy, so the next card is another game's); the next card gets its own branch from `origin/main` and its own PR. Take 着手可 cards only."
+goto = "survey"
+
+[states.report_done]
+prompt = """Report in Japanese. For N > 1: one line per card (game, card, PR URL or why it was left), and say how many 着手可 cards were missing (`game-extend MODE=pin` makes more). Then offer `game-playtest` for the PR(s); don't start it unasked: the playtest decides the feel and the merge."""
+end = true
