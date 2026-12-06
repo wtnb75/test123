@@ -11,6 +11,7 @@ export const PARAMS = {
     grownCols: 6,
     grownCellSize: 66,
     cellInset: 4,
+    lumpRadius: 10,
     playerStartX: 2,
     playerStartY: 5,
 
@@ -38,6 +39,8 @@ export const PARAMS = {
     solveNodeCap: 60000,
     decoys: 2,
     keepLeftover: 2,
+    // chance that a newly placed movable block becomes a lump of two (docs/spec/linked-blocks.md)
+    lumpRate: 0.2,
     // easy-board floor and relocation of fixed blocks (docs/spec/board-generation.md)
     floorMin: 5,
     floorGap: 2,

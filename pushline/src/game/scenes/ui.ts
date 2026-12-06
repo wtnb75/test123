@@ -10,6 +10,8 @@ export const COLORS = {
     bg: 0x10161f,
     empty: 0x1e2a3a,
     movable: 0xf2b134,
+    /** A lump of two movable blocks: the same family as `movable`, a deeper orange. */
+    lump: 0xe07b24,
     fixed: 0x5b6270,
     fixedMark: 0x2a2f3a,
     player: 0x4fd1c5,

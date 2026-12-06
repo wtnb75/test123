@@ -7,8 +7,7 @@ import { topUpFixed } from './fixed';
 import * as floor from './floor';
 import { key } from './grid';
 import * as solve from './solve';
-import { generateBlocks } from './spawn';
-import { board, count, countingClock, EMPTY_ROWS, render, renderGrid, seeded, singleClearOracle } from './testkit';
+import { board, count, countingClock, EMPTY_ROWS, generateBlocksPlain as generateBlocks, render, renderGrid, seeded, singleClearOracle } from './testkit';
 import { EMPTY, FIXED, MOVABLE, type Grid, type LineRef, type State } from './types';
 
 vi.mock('./floor', async (orig) => {

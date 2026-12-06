@@ -3,7 +3,8 @@ import { PARAMS } from '../params';
 import { cellSizeOf, type Layout } from '../logic/layout';
 import { stalePopKeys } from '../logic/pops';
 import { NEXT_EFFECT_MS, spawnDelayMs, STAGING_END_MS } from '../logic/staging';
-import { FIXED, MOVABLE, type Cell, type Grid, type KindPt, type MoveResult, type Pt } from '../logic/types';
+import { CELL_CHARS, isLump, LINK_DELTA } from '../logic/grid';
+import { FIXED, LINK_DOWN, LINK_LEFT, LINK_RIGHT, LINK_UP, type Cell, type Grid, type KindPt, type MoveResult, type Pt } from '../logic/types';
 import { COLORS, DEPTH } from './ui';
 
 /** A block popping in at a cell; once an input completed it, `done` is set and `mark` holds a fixed block's cross. */
@@ -22,9 +23,26 @@ export interface BoardState {
     py: number;
 }
 
-/** The board as ASCII rows (`.` empty, `o` movable, `x` fixed, `@` the character) for the dev QA snapshot. */
+/** The fill of a block kind. */
+const fillOf = (kind: Cell): number => (kind === FIXED ? COLORS.fixed : isLump(kind) ? COLORS.lump : COLORS.movable);
+
+/**
+ * The rectangle a block cell fills, inside its cell. A lump cell reaches over the cell edge towards its
+ * other cell, so the two cells draw as one block (no gap between them).
+ */
+export function blockBox(origin: Pt, cell: number, kind: Cell): { x: number; y: number; w: number; h: number } {
+    const inset = PARAMS.cellInset;
+    const box = { x: origin.x + inset, y: origin.y + inset, w: cell - 2 * inset, h: cell - 2 * inset };
+    if (kind === LINK_LEFT) { box.x -= inset; box.w += inset; }
+    if (kind === LINK_RIGHT) box.w += inset;
+    if (kind === LINK_UP) { box.y -= inset; box.h += inset; }
+    if (kind === LINK_DOWN) box.h += inset;
+    return box;
+}
+
+/** The board as ASCII rows (`.` empty, `o` single, `x` fixed, `v ^ > <` lump cells, `@` the character) for the dev QA snapshot. */
 export const qaRows = (state: BoardState): string[] =>
-    state.grid.map((row, y) => row.map((c, x) => (x === state.px && y === state.py ? '@' : '.ox'[c])).join(''));
+    state.grid.map((row, y) => row.map((c, x) => (x === state.px && y === state.py ? '@' : CELL_CHARS[c])).join(''));
 
 /**
  * The board and the block effects played on it (a cleared line glowing and shrinking, then thinned-out
@@ -98,17 +116,38 @@ export class BoardView {
 
     render(state: BoardState): void {
         const size = this.cell;
-        const inset = PARAMS.cellInset;
         const g = this.graphics.clear();
-        state.grid.forEach((row, y) => row.forEach((cell, x) => {
-            const shown = this.popping.get(`${x},${y}`)?.done === false ? 0 : cell;
+        const shownAt = (x: number, y: number): Cell =>
+            (this.popping.get(`${x},${y}`)?.done === false ? 0 : state.grid[y][x]);
+        state.grid.forEach((row, y) => row.forEach((_, x) => {
+            const shown = shownAt(x, y);
             const o = this.cellOrigin(x, y);
-            const color = shown === MOVABLE ? COLORS.movable : shown === FIXED ? COLORS.fixed : COLORS.empty;
-            g.fillStyle(color).fillRect(o.x + inset, o.y + inset, size - 2 * inset, size - 2 * inset);
+            if (isLump(shown) && this.drawLump(g, o, shown, shownAt, x, y)) return;
+            const box = blockBox(o, size, shown);
+            g.fillStyle(shown === 0 ? COLORS.empty : fillOf(shown)).fillRect(box.x, box.y, box.w, box.h);
             if (shown === FIXED) this.drawCross(g, o);
         }));
         const p = this.cellOrigin(state.px, state.py);
         this.dot.setPosition(p.x + size / 2, p.y + size / 2);
+    }
+
+    /**
+     * A lump whose two cells are both shown is one rounded rectangle, drawn from its first cell (the left or
+     * upper one); returns true when this cell is handled (drawn, or left to the other cell). A lump with one
+     * cell still popping in draws each shown cell as a plain half instead (returns false).
+     */
+    private drawLump(
+        g: GameObjects.Graphics, o: Pt, kind: Cell, shownAt: (x: number, y: number) => Cell, x: number, y: number,
+    ): boolean {
+        const d = LINK_DELTA[kind];
+        if (!d || !isLump(shownAt(x + d.x, y + d.y))) return false;
+        if (kind === LINK_LEFT || kind === LINK_UP) return true; // the other cell draws the whole lump
+        const inset = PARAMS.cellInset;
+        const size = this.cell;
+        const w = (kind === LINK_RIGHT ? 2 : 1) * size - 2 * inset;
+        const h = (kind === LINK_DOWN ? 2 : 1) * size - 2 * inset;
+        g.fillStyle(COLORS.lump).fillRoundedRect(o.x + inset, o.y + inset, w, h, PARAMS.lumpRadius);
+        return true;
     }
 
     /** The cross that marks a fixed block, at the cell whose corner is `o`. */
@@ -142,14 +181,14 @@ export class BoardView {
      * Until then the leftovers and the old cells are drawn as they were: the grid is already updated.
      */
     playBlockEffects(res: MoveResult): void {
-        const color = (kind: number) => (kind === FIXED ? COLORS.fixed : COLORS.movable);
+        const color = (kind: Cell) => fillOf(kind);
         res.cleared.forEach((p) => this.glowAndShrink(p, color(p.kind))); // each cell once, even at a row/column crossing
         res.relocated.forEach((m) => {
             const r = this.shrinkAway({ ...m.from, kind: FIXED }, color(FIXED), NEXT_EFFECT_MS);
             this.relocating.add(r);
         });
         res.pruned.forEach((p) => {
-            const r = this.blockRect(p, COLORS.movable, DEPTH.ghost);
+            const r = this.blockRect(p, fillOf(p.kind), DEPTH.ghost);
             this.scene.tweens.chain({
                 targets: r,
                 tweens: [
@@ -265,10 +304,9 @@ export class BoardView {
     }
 
     private blockRect(p: KindPt, fill: number, depth: number): GameObjects.Rectangle {
-        const o = this.cellOrigin(p.x, p.y);
-        const size = this.cell - 2 * PARAMS.cellInset;
+        const box = blockBox(this.cellOrigin(p.x, p.y), this.cell, p.kind);
         const rect = this.scene.add
-            .rectangle(o.x + this.cell / 2, o.y + this.cell / 2, size, size, fill)
+            .rectangle(box.x + box.w / 2, box.y + box.h / 2, box.w, box.h, fill)
             .setDepth(depth);
         this.effects.add(rect);
         return rect;
