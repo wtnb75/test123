@@ -1,0 +1,142 @@
+schema = 1
+start = "begin"
+
+[args.package]
+default = ""
+
+[notes]
+always = [
+  "Game directory given: `{{arg.package}}` (empty = not given). Below `<game-dir>` is the game in play.",
+  "This is a conversation, not an implementation step: no deliverable file is touched and no `status_*` key is written here. Ask one question at a time and recommend an answer for each.",
+  "`shared/title-demo/README.md` is the source of truth for how the demo is built (`DemoDirector`, `TitleDemoRunner`, the spec template, the \"real game in the background\" pattern and its pitfalls); read it before the first question. This skill decides this game's choices.",
+  "Talk to the user in Japanese.",
+]
+
+[states.begin]
+prompt = "Check whether a game directory was given."
+
+[[states.begin.choices]]
+label = "given"
+when = "A game directory was given"
+goto = "precheck"
+
+[[states.begin.choices]]
+label = "ask"
+when = "No game directory was given"
+goto = "choose_game"
+
+[states.choose_game]
+prompt = "Run `task game:dashboard`, list the games with `next=complete`, and ask the user to pick one. The answer is `<game-dir>`."
+gate = true
+goto = "precheck"
+
+[states.precheck]
+prompt = """Check `status_publish` (`task game:status PACKAGE=<game-dir> STAGE=publish`) and whether the game already has a Title and a demo (`title-demo` in its `package.json` and a `docs/spec/title-demo.md`). A change to an existing demo is a `game-extend` / `game-polish` change, not this skill."""
+
+[[states.precheck.choices]]
+label = "ok"
+when = "`status_publish` is `done` and the game has no Title with a demo"
+goto = "understand"
+
+[[states.precheck.choices]]
+label = "absent"
+when = "`status_publish` is `absent` (no progress frontmatter): out of scope, the user can handle it manually"
+goto = "stop_out"
+
+[[states.precheck.choices]]
+label = "unfinished"
+when = "`status_publish` is not `done` and a post-publish revision is unfinished: finish it via `game-next` first"
+goto = "stop_out"
+
+[[states.precheck.choices]]
+label = "has_demo"
+when = "The game already has `title-demo` in its `package.json` and a `docs/spec/title-demo.md`"
+goto = "stop_out"
+
+[states.stop_out]
+prompt = "Tell the user why this skill does not apply (out of scope, unfinished revision, or the game already has a Title and a demo) and where to go instead. Stop."
+end = true
+
+[states.understand]
+prompt = """Understand the game. Read its spec (`docs/spec.md` and linked files), `README.md`, `docs/backlog.md` and `src/game/main.ts`. Find out and note, because they decide the work:
+- the Scenes and the first one (is there already a Title? what does it hold: selections such as difficulty or mode make the layout hard);
+- how the screen size is decided (fixed, or computed from the window at Scene start, in which case the Title must decide it the same way);
+- whether the game's Scene reads `this.time.now` (a Title in front of it leaves that clock stale: calc1's lost first-round time);
+- how much of the rules is pure logic a bot can drive without Phaser."""
+goto = "method"
+
+[states.method]
+prompt = """Choose the method. Offer these three with their cost and a recommendation, and let the user choose:
+- **Replay-style demo** (a reduced board redrawn by the Title, a bot picking moves; first-game, pushline, spotdiff, primtris, digdle, calc1): needs a bot over the game's pure logic and a drawing of the board in the Title; cost S-M; the demo's look is its own drawing.
+- **The real game in the background** (a `Game` subclass played by a bot; absorb): needs hooks in the `Game` Scene and a bot over the World; cost M-L; the look is exactly the game's. Only for real-time games whose Scene can run without input.
+- **Title without demo**: just the Title (name, START, controls); cost S. Right when the game is a tool, or the demo would cost more than it shows.
+If the game has no Title, say that the new Title and the demo are one change here (as digdle, calc1 and absorb were), unless the Title alone is already worth a PR; ask which. The step ends at the user's answer."""
+gate = true
+goto = "layout"
+max_visits = 4
+on_exceed = "too_long"
+
+[states.layout]
+prompt = """Lay out the Title for the smallest screens, before anything else is designed. Work out, by hand, a table of game size -> scale factor -> positions for at least: iPhone SE Safari portrait 375 x 550, landscape 667 x 310, phone portrait 390 x 844, PC 1280 x 720, and the border where a demo no longer fits (1 px either side). Say what happens when the demo does not fit (hidden, or the layout changes). Text and the START button get small on the smallest screens: say how small, and that Space / Enter also start.
+Keep the Title's texts and button and the demo in separate regions by default (name on top, the demo shrunk into a framed window, START below). Laying the demo behind the texts is only for a Title with little text, and then the layout table gets a row "what overlaps the demo?" with the answer. A Title that had only a name, a description and START must not end up with text on top of a moving demo (minoclimb: the user asked for a window after the background layout was built).
+The new Title calls `showGameListLink(this)` in `create()` (a link back to the game list, shown on the Title only; see `shared/game-list-link/README.md`) and keeps the top-left area (a 24px pill with a 44px tap area, inside the safe area) free in the layout table. A Title that is rebuilt (rotation, restart) still shows it, because `create()` runs again."""
+
+[[states.layout.choices]]
+label = "with_demo"
+when = "The chosen method is the replay-style demo or the real game in the background"
+goto = "bot"
+
+[[states.layout.choices]]
+label = "no_demo"
+when = "The chosen method is the Title without demo"
+goto = "must_not_change"
+
+[states.bot]
+prompt = """The bot. Rules of thumb from `shared/title-demo/README.md`: a pure function of the game's state; random numbers injected or none; it must look alive (not still, not repeating the same move: a roaming target in real-time games, a few wrong moves in puzzle games); a quality bar written as properties (survives the whole run, shows the key move N times, covers the screen) rather than a demonstration.
+Before recommending a bot, try a first draft: a throwaway Vitest file (not a deliverable; remove it with `git clean`) that plays the game's pure logic for about 40 seeds and prints survival and the key counts. Put the measured numbers into the summary. "No file is touched" means no deliverable files."""
+goto = "must_not_change"
+
+[states.must_not_change]
+prompt = """Decide what must not change: the game's rules, scoring, difficulty, controls and their feel; the existing transitions (Game -> Result -> Game); the time the player gets once START is pressed, however long they stayed on the Title. Any existing behavior that *will* change (the first Scene, the start of the game) is agreed as such."""
+goto = "size"
+
+[states.size]
+prompt = """Check the size. If it does not fit one PR (a new Title, a demo method that needs a big restructuring of the Game Scene, a selection UI that must be redesigned), cut it down: the Title first, the demo as the next cycle. If the existing `Game` Scene has to be restructured beyond small hooks, say so and get agreement."""
+goto = "spec_place"
+
+[states.spec_place]
+prompt = """Where it goes in the spec: always `docs/spec/title-demo.md` (the template is in `shared/title-demo/README.md`), plus the Scene table and the `## 拡張` line in `docs/spec.md`. Branch slug `title-demo`, so the branch is `feat/<game-dir>-title-demo`. Check it does not collide: `git fetch --prune origin`, then `git branch -a --list '*<game-dir>-title-demo*'`."""
+goto = "review"
+
+[states.review]
+prompt = """Run `game-review STAGE=title PACKAGE=<game-dir>` (a self-review) and fix what is already agreed; ask the gaps in one batch."""
+goto = "summary"
+
+[states.summary]
+prompt = """Summarize the agreement in one block and get explicit approval: method and why, the Title's content, the layout table's headline numbers, the bot's behavior and quality bar, what must not change, spec location and branch slug, and what is left for later (back to Title from the result screen, a demo for selections, ...)."""
+gate = true
+max_visits = 4
+on_exceed = "too_long"
+
+[[states.summary.choices]]
+label = "approved"
+when = "The user approved the summary"
+goto = "handoff"
+
+[[states.summary.choices]]
+label = "revise"
+when = "The user wants a different method"
+goto = "method"
+
+[[states.summary.choices]]
+label = "revise_layout"
+when = "The user wants changes to the layout or to what must not change"
+goto = "layout"
+
+[states.handoff]
+prompt = { file = "prompts/handoff.md" }
+end = true
+
+[states.too_long]
+prompt = "The dialogue went round more than four times without an agreement. Tell the user where it is stuck and stop; nothing was written."
+end = true

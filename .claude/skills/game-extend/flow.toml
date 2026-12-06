@@ -1,0 +1,285 @@
+schema = 1
+start = "begin"
+
+[args.package]
+default = ""
+
+[args.mode]
+default = ""
+
+[args.caller]
+default = ""
+
+[args.card]
+default = ""
+
+[notes]
+always = [
+  "Inputs: `PACKAGE` = `{{arg.package}}` (`all` = pin sweep; empty = ask), `MODE` = `{{arg.mode}}` (`pin` = agree now, build later; also when the user says so: 「詰めるだけ」「着手可にしておいて」), `CALLER` = `{{arg.caller}}` (`autopilot` = called by `game-autopilot` for steps 1-9: it replaces the final approval by its own combined one), `CARD` = `{{arg.card}}` (a starting card chosen by the caller; step 2 then confirms it instead of offering the whole backlog).",
+  "This is a conversation, not an implementation step: no files are touched and no `status_*` key is written here, except the backlog card in pin mode. Ask one question at a time.",
+  "One change, one purpose; one PR per game change (AGENTS.md).",
+]
+
+[notes.common]
+sweep_skip = "In a pin sweep the user can say 「飛ばす」 at any point of a game's turn: leave that card as it is (not pinned, nothing written) and go to the next game. A card whose premise is stale, or that needs a decision the user wants to sleep on, is skipped the same way; put what was learned into the card's メモ so the next session starts from it."
+
+[states.begin]
+prompt = """Decide how this run starts.
+- `PACKAGE=all` (or 「全部のゲーム」, or no `PACKAGE` in a grooming session with `MODE=pin`): pin sweep, the top card of every game in turn.
+- A game given: check it.
+- No game and not a sweep: run `task game:dashboard`, list the games with `next=complete` (`task game:detect` doesn't return completed games), and ask the user to pick one."""
+
+[[states.begin.choices]]
+label = "sweep"
+when = "Pin sweep (`PACKAGE=all`, `MODE=pin`)"
+goto = "sweep_queue"
+
+[[states.begin.choices]]
+label = "given"
+when = "A game is given"
+goto = "precheck"
+
+[[states.begin.choices]]
+label = "ask_game"
+when = "No game given and not a sweep"
+goto = "choose_game"
+
+[states.choose_game]
+prompt = "Show the games with `next=complete` and ask the user to pick one."
+gate = true
+goto = "precheck"
+
+[states.precheck]
+prompt = """Requires `status_publish: done` (`task game:status PACKAGE=<game-dir> STAGE=publish`).
+- `done`: proceed.
+- `absent` (no progress frontmatter, a game from before tracking): out of scope for this workflow, same as `game-next`; the user can handle the extension manually.
+- `pending` / `in_progress`: check whether the spec already went through a post-publish revision (a `<type>/<game-dir>-<slug>` branch exists, or `status_spec` shows a revision). If so, there is an unfinished revision; otherwise the game hasn't shipped yet."""
+
+[[states.precheck.choices]]
+label = "done"
+when = "`status_publish` is `done`"
+goto = "understand"
+
+[[states.precheck.choices]]
+label = "absent"
+when = "`status_publish` is `absent`"
+goto = "out_of_scope"
+
+[[states.precheck.choices]]
+label = "unfinished"
+when = "Not `done`, and a post-publish revision is unfinished"
+goto = "finish_revision"
+
+[[states.precheck.choices]]
+label = "not_shipped"
+when = "Not `done`, and the game hasn't shipped yet"
+goto = "ship_first"
+
+[states.out_of_scope]
+prompt = "Tell the user the game predates progress tracking and is out of scope for this workflow; they can handle the extension manually. Stop."
+end = true
+
+[states.finish_revision]
+prompt = "Tell the user there is an unfinished revision: finish it via `game-next` first. Stop."
+end = true
+
+[states.ship_first]
+prompt = "Tell the user to ship the MVP first (adding to it now widens the MVP, which `game-idea` works to keep small) and point them back to `game-next`. Stop."
+end = true
+
+[states.understand]
+prompt = """Step 1. Understand the current game. Read the whole spec (`docs/spec.md` and every `docs/spec/*.md` linked from its `## 拡張` section; see `game-spec` "Spec layout"), focusing on コンセプト, コアループ, 非MVP範囲 and the パラメータ表, plus `README.md`. Optionally play it once with `game-qa`'s Docker+Playwright setup and look at the screenshots; skip this if the user has played it recently. In a sweep, read this game's spec now (not all specs up front)."""
+goto = "pick"
+
+[states.pick]
+prompt = """Step 2. Pick exactly one. Offer the cards of `<game-dir>/docs/backlog.md` (on `origin/main`) in their order (top card first: it's the user's agreed next-up) plus any idea the user brings, and have the user choose **one**. If `CARD` was given, confirm it instead of offering the whole backlog.
+- In pin mode, offer only the cards that are not 着手可 yet (say which ones already are). An idea the user brings that is not in the backlog becomes a new card first (the `game-backlog` card format, 出どころ: ユーザー, placed where the user says), then is pinned like any other.
+- If there is no backlog, or it is empty, or the user wants fresh ideas, run `game-backlog` first and come back.
+- If they want several, split them and say which ones are left for later cycles."""
+notes = ["sweep_skip"]
+
+[[states.pick.choices]]
+label = "picked"
+when = "Exactly one card or idea is chosen"
+goto = "pin_down"
+
+[[states.pick.choices]]
+label = "need_backlog"
+when = "No backlog, an empty one, or the user wants fresh ideas"
+goto = "run_backlog"
+
+[[states.pick.choices]]
+label = "skip"
+when = "Pin sweep and the user says 「飛ばす」"
+goto = "sweep_next"
+
+[states.run_backlog]
+prompt = "Run `game-backlog` for this game, then come back to picking."
+goto = "pick"
+max_visits = 3
+on_exceed = "end_no_card"
+
+[states.end_no_card]
+prompt = "No usable card came out of the backlog. Report that and stop."
+end = true
+
+[states.pin_down]
+prompt = """Step 3. Pin it down, one question at a time (a question that depends on the previous answer). Independent design choices the user can decide in any order (up to four) may go in one batch, each with a recommendation. A backlog card's 狙い, コアループへの効き方, 種別 and 規模 are the starting draft: confirm or revise them rather than asking from scratch.
+Before the first question, check the card's premise (what is "stuck", the numbers it cites) against the current spec: a card written before a later spec change can be stale. If it is, say so and restate the problem in plain text first; don't build the choices on the old premise. A card that is already `状態: 着手可` has these answers in its `合意`: check it against the current spec (its `基準` commit, as `game-autopilot` route A step 1 does), show it, and ask only for what moved.
+Settle:
+- what is added, concretely;
+- why: what feels missing or dull in the current game (a concrete problem, not "more content");
+- how it affects the core loop: deepen the existing loop or widen it with something beside it;
+- controls added or changed (or explicitly none);
+- when the addition goes onto an existing Scene: how many px of the canvas height the new element gets after the existing elements keep their places, and what existing text/elements may be removed or moved to make room, as a to-scale sketch (px), not ratios;
+- the direction for looks and for initial numbers (game-spec fills in the パラメータ表; game-balance tunes it later)."""
+notes = ["sweep_skip"]
+
+[[states.pin_down.choices]]
+label = "done"
+when = "All of the above is settled"
+goto = "classify"
+
+[[states.pin_down.choices]]
+label = "skip"
+when = "Pin sweep and the user says 「飛ばす」, or the premise is stale or needs a decision the user wants to sleep on (note what was learned in the card's メモ)"
+goto = "sweep_next"
+
+[states.classify]
+prompt = """Step 4. Classify it: *presentation-only* (effects, UI, result screens; no rule, score or gameplay number changes) or *gameplay* (anything else). Say which; a presentation-only extension may settle polish, balance and the PR in one confirmation later (`game-polish` "Presentation-only revisions")."""
+goto = "must_not_change"
+
+[states.must_not_change]
+prompt = """Step 5. Decide what must not change. List the existing controls feel, rules, scoring and difficulty this extension must leave alone. Anything existing that *will* change is agreed explicitly as an intended change.
+If the extension changes how hard the game is (generation, spawn, scoring, recovery), compare the old and the new with a bot over seeded runs before asking for approval, and say which "unchanged" numbers the result puts in doubt: they are an intended retune now, not a surprise in `game-balance`.
+If the extension joins two places in the game's space (leaving one area through an edge, door or portal and arriving in another; maps, levels, screens or scroll regions that link up), also work the join out by hand before asking for approval: pick at least two exit directions or edges, write the cell/position the player leaves from and the one they arrive at, and show the arrival is where the walk leads (the same edge or the matching one, the same facing). Put that small example in the summary; `game-spec` copies it into テスト観点. Skip this when nothing joins places."""
+notes = ["sweep_skip"]
+goto = "size"
+
+[states.size]
+prompt = """Step 6. Check the size. If it doesn't fit one PR (e.g. a new mode plus a stage set plus new UI at once), cut it down to the smallest step, as `game-idea` does for an MVP (in a sweep with size L: cut the first one-PR step out as its own card and pin that; the rest stays as the remaining card). If existing code has to be restructured to fit it, say so and get agreement. If `docs/spec.md` is over 400 lines, offer to split it first."""
+
+[[states.size.choices]]
+label = "fits"
+when = "It fits one PR and no spec split is needed (or the user declined the split)"
+goto = "spec_place"
+
+[[states.size.choices]]
+label = "split_spec"
+when = "`docs/spec.md` is over 400 lines and the user agreed to split it first"
+goto = "split_first"
+
+[states.split_first]
+prompt = "Stop this flow here and run the split via `game-spec` (its `split.md`); then come back and start `game-extend` again."
+end = true
+
+[states.spec_place]
+prompt = """Step 7. Decide where it goes in the spec, by the `game-spec` "Spec layout" rule: an element with its own rules, parameters and screens goes in a new `docs/spec/<slug>.md`; a change to an existing element or a small addition edits `docs/spec.md` in place."""
+goto = "branch_name"
+
+[states.branch_name]
+prompt = """Step 8. Propose a branch name `<type>/<game-dir>-<slug>` (short kebab-case slug). `<type>` is `feat` for anything the player can see or feel; `refactor` for a card that only restructures code or adds a measurement, with no player-visible change (the PR title then says `refactor(...)` too). Check it doesn't collide with an existing local or remote branch: `git fetch --prune origin` first (otherwise `origin/*` keeps branches deleted after their merge and reports a collision that is not there), then `git branch -a --list '*<game-dir>-<slug>*'`."""
+goto = "review"
+
+[states.review]
+prompt = """Step 9. Run `game-review STAGE=extend PACKAGE=<game-dir>` (a self-review against its checklist) and fix what you can from what's already agreed; gaps that need the user's answer (e.g. the must-not-change list) are asked together in one batch."""
+
+[[states.review.choices]]
+label = "to_caller"
+when = "`CALLER` is `autopilot`: it replaces the final approval by its own combined one"
+goto = "return_to_autopilot"
+
+[[states.review.choices]]
+label = "summarize"
+when = "`CALLER` is not `autopilot`"
+goto = "summary"
+
+[states.return_to_autopilot]
+prompt = "Steps 1-9 are done. Hand the agreement (what is added and why, core loop effect, controls, presentation-only or gameplay, must-not-change list, spec place, branch name, candidates left for later) back to `game-autopilot`, which shows it with its agreement block and asks once. Do not ask for approval here. Stop."
+end = true
+
+[states.summary]
+prompt = """Step 10. Summarize the agreement in one block: what is added and why, core loop effect, controls, presentation-only or gameplay, what must not change, where it goes in the spec, branch name, and the candidates left for later. Get explicit approval."""
+notes = ["sweep_skip"]
+gate = true
+
+[[states.summary.choices]]
+label = "approved_handoff"
+when = "Approved, and not pin mode"
+goto = "handoff_spec"
+
+[[states.summary.choices]]
+label = "approved_pin"
+when = "Approved, and pin mode (`MODE=pin`, or a pin sweep)"
+goto = "pin_write"
+
+[[states.summary.choices]]
+label = "revise"
+when = "The user wants changes"
+goto = "pin_down"
+
+[[states.summary.choices]]
+label = "skip"
+when = "Pin sweep and the user says 「飛ばす」"
+goto = "sweep_next"
+
+[states.handoff_spec]
+prompt = """Invoke `game-spec` with `PACKAGE=<game-dir>` and pass the summary from step 10. `game-spec` treats it as a post-publish revision: new `<type>/<game-dir>-<slug>` branch from `origin/main`, spec revision (see its "Revisions coming from `game-extend`"), downstream stages reset to `pending`. From there `game-next` drives the chain as usual. In this mode this skill touches no files. The candidates the user didn't pick go into the summary's "left for later" list; `game-spec` records them in `<game-dir>/docs/backlog.md` on the new branch (and removes the one being implemented)."""
+end = true
+
+[states.pin_write]
+prompt = { file = "prompts/pin_card.md" }
+goto = "pin_commit"
+
+[states.pin_commit]
+prompt = """Commit the card as soon as it is approved (a local commit, so a long session cannot lose it) on the docs-only branch, from `origin/main`: `docs/<game-dir>-backlog`, one `docs/backlog-<slug>` branch for several games, or `docs/backlog-pin-<YYYYMMDD>` in a sweep. Only `docs/backlog.md` files change. Pin only means nothing is built, no feature branch is made, no `status_*` key changes. Several cards pinned in one session, of one game or of several, go in **one** PR: push and open it once, when there are no more cards."""
+
+[[states.pin_commit.choices]]
+label = "next_game"
+when = "Pin sweep and more games are queued (go on without asking whether to continue; the user ends the sweep by saying 「ここまで」)"
+goto = "sweep_next"
+
+[[states.pin_commit.choices]]
+label = "more_cards"
+when = "Single-game pin and the user has more cards to pin"
+goto = "pick"
+
+[[states.pin_commit.choices]]
+label = "finish"
+when = "The sweep queue is done or the user stopped it, or the user has no more cards"
+goto = "pin_pr"
+
+[states.pin_pr]
+prompt = """Run `game-review STAGE=backlog` for the games touched (open the PR as `game-backlog` step 5 does), push once and open the one docs-only PR. Report: the cards pinned (game / card / branch name), the games skipped and why, the games not reached (sweep). Recommend merging the PR now (it is docs-only, and `game-autopilot` holds a game out while a backlog PR for it is open), then offer `game-autopilot` (`N=<number pinned>` for a sweep); don't start it unasked."""
+end = true
+
+[states.sweep_queue]
+prompt = """Pin sweep, build the queue. `git fetch --prune origin`; the games with `next=complete` (`task game:dashboard`) that have a non-empty `docs/backlog.md` on `origin/main`. Leave out, and list with the reason:
+- games with work in flight (found as `game-autopilot` "Choosing the game and card" steps 1-2 do: open PRs, other worktrees, remote branches): the open PR may change the spec the agreement would rest on;
+- games held by an open backlog PR (recommend merging it first, then they join the queue);
+- games that already have a 着手可 card (one waiting card per game is enough).
+The card of each game is its **top card**."""
+goto = "sweep_show"
+
+[states.sweep_show]
+prompt = """Show the queue once, as a table (ゲーム / カード / 種別 / 規模), in dashboard order unless the user names another. The user may drop games, reorder, or name a different card for a game. Don't ask anything else here."""
+gate = true
+goto = "sweep_next"
+
+[states.sweep_next]
+prompt = """Pin sweep, next game. Mark the game just finished or skipped, then take the next one in the queue and announce it in one line (`3/14 mazetd: <カード>`). Same questions as the single-game dialogue, nothing shortened because more games follow. If the queue is exhausted, or the user said 「ここまで」, there is no next game."""
+
+[[states.sweep_next.choices]]
+label = "turn"
+when = "A game is left in the queue and the user hasn't ended the sweep"
+goto = "precheck"
+
+[[states.sweep_next.choices]]
+label = "end"
+when = "The queue is exhausted or the user ended the sweep, and at least one card was committed"
+goto = "pin_pr"
+
+[[states.sweep_next.choices]]
+label = "nothing"
+when = "The sweep ended with no card pinned"
+goto = "end_no_card"

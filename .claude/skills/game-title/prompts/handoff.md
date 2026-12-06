@@ -1,0 +1,7 @@
+Invoke `game-spec` with `PACKAGE=<game-dir>` and the summary from the approval step. It is a post-publish revision, classified **presentation-only**: polish, balance and the PR confirmation come as one question later (`game-polish` "Presentation-only revisions"). The candidates the user did not pick go into the summary's "left for later" list; `game-spec` records them in `<game-dir>/docs/backlog.md`.
+
+Add these to the hand-over so they land in the spec (as 完了条件 / テスト観点 and a "must not change" list), because the downstream stages read only the spec:
+
+- **test**: the bot and the layout are pure logic. Hand-worked examples for every branch of the bot and every row of the layout table, the quality properties over seeded runs (count what you claim: releases the bot pressed, not automatic ones), the run clock as a timeline of times. The game's existing tests are not changed.
+- **codereview**: clean-up after restarts (the demo rebuilt five times leaves the same number of listeners and timers; Title's keys and captures released on shutdown), no change to the normal path (`Game` → `GameOver` → `Game`), the Scene's clock not derived from `time.now`.
+- **qa**: `scripts/qa/title-viewports.mjs` (add `"fresh": true` where the size is decided at Title start) and `scripts/qa/title-start.mjs` (START by Enter / Space / click after a long idle, the game starts from its start; the demo's cycle), plus the usual phone / PC shots and the shared build. Offer the user a check on a real device (`scripts/qa/share.sh`, AGENTS.md 9.1): the demo's motion is judged by eye.

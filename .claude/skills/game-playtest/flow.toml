@@ -1,0 +1,217 @@
+schema = 1
+start = "begin"
+
+[args.pr]
+default = ""
+
+[notes]
+always = [
+  "PR number given: `{{arg.pr}}` (empty = not given). Below, `<n>` is the PR number in play and `<game-dir>` the one game it changes.",
+  "The user asking for this skill is the request to publish the dev server (AGENTS.md 9.1). The tunnel URL has no authentication: give it only to the user.",
+  "Every exit (merged, not wanted, blocked) stops the tunnel and the dev server with `scripts/qa/down.sh <game-dir> [port]`, unless the user wants to keep playing.",
+  "Talk to the user in Japanese.",
+]
+
+[states.begin]
+prompt = """Check that `cloudflared` is installed (`command -v cloudflared`; it is used by `scripts/qa/share.sh`)."""
+
+[[states.begin.choices]]
+label = "have_pr"
+when = "`cloudflared` exists and a PR number was given"
+goto = "identify"
+
+[[states.begin.choices]]
+label = "no_pr"
+when = "`cloudflared` exists and no PR number was given"
+goto = "choose_pr"
+
+[[states.begin.choices]]
+label = "no_cloudflared"
+when = "`command -v cloudflared` prints nothing"
+goto = "no_tunnel"
+
+[states.no_tunnel]
+prompt = "Tell the user `cloudflared` is missing and stop. Don't look for another tunnel service."
+end = true
+
+[states.choose_pr]
+prompt = """Run `gh pr list --state open --json number,title,headRefName,statusCheckRollup`. Keep the PRs whose branch looks like `<type>/<game-dir>[-slug]` with `<type>` one of `feat`, `fix`, `balance`, `refactor`. Show them oldest first with the CI state, and ask which one to play (several PRs waiting is normal after `game-autopilot` runs: they are played one after another). The answer is the PR number `<n>`."""
+gate = true
+goto = "identify"
+
+[states.identify]
+prompt = """Derive `<game-dir>` from the changed files: `gh pr diff <n> --name-only`."""
+
+[[states.identify.choices]]
+label = "one_game"
+when = "All changed files fall under the directory of exactly one game"
+goto = "checkout"
+
+[[states.identify.choices]]
+label = "not_for_skill"
+when = "The changed files touch several games, or no game directory"
+goto = "not_for_skill"
+
+[states.not_for_skill]
+prompt = "Tell the user this PR touches several games or none, so it is not for this skill. Stop."
+end = true
+
+[states.checkout]
+prompt = """Check out the PR branch: `gh pr checkout <n>`. Run `pnpm install` if the lockfile or the game's `package.json` changed. Read `<game-dir>/docs/spec.md` (and the files it links) for what the PR changes, and the PR body (`gh pr view <n>`)."""
+
+[[states.checkout.choices]]
+label = "ok"
+when = "`gh pr checkout <n>` succeeded"
+goto = "check_state"
+
+[[states.checkout.choices]]
+label = "other_worktree"
+when = "`gh pr checkout` refused because the branch is checked out in another worktree"
+goto = "blocked"
+
+[states.check_state]
+prompt = """Check the state before asking anyone to play: `gh pr checks <n>` and `gh pr view <n> --json mergeable,mergeStateStatus`."""
+max_visits = 6
+on_exceed = "blocked"
+
+[[states.check_state.choices]]
+label = "green"
+when = "Every check passed and `mergeable` is `MERGEABLE`"
+goto = "publish"
+
+[[states.check_state.choices]]
+label = "problem"
+when = "A check failed, or `mergeable` is `CONFLICTING`"
+goto = "report_problem"
+
+[states.report_problem]
+prompt = """Report the failing CI or the conflict to the user first; don't send someone to play a PR that CI already rejects. A conflict is fixed by merging `origin/main` into the branch only if the user says so. Failing CI is not fixed here."""
+
+[[states.report_problem.choices]]
+label = "fix_conflict"
+when = "The problem is a conflict and the user said to merge `origin/main` into the branch"
+goto = "fix_conflict"
+
+[[states.report_problem.choices]]
+label = "give_up"
+when = "CI is failing, or the user did not say to fix the conflict"
+goto = "blocked"
+
+[states.fix_conflict]
+prompt = "Merge `origin/main` into the PR branch, resolve the conflict, run the game's lint and test, and push to the PR branch."
+goto = "check_state"
+
+[states.publish]
+prompt = """Publish: run `scripts/qa/share.sh <game-dir> [port]`; its last stdout line is the URL. Give the user:
+- the URL;
+- one line on what the PR changes;
+- a short checklist of what to try: the new element; the 「変えないもの」 from the spec / PR body, so regressions get noticed; small-screen layout if the UI changed;
+- from an autopilot PR's body, what it left open (「未対応の指摘」, the numbers untried by hand with the automated-play numbers if it has them, anything QA could not confirm) as things to look at, and say that any of them can be kept as a backlog card when merging.
+If the user would rather serve it from their own terminal, `task share:branch BRANCH=<branch>` does the same from a temporary worktree (interactive, runs until Ctrl-C, so it is theirs to run, not yours).
+This step ends at the message; the next state waits for the answer."""
+goto = "verdict"
+
+[states.verdict]
+prompt = """Wait for the user's verdict on the version they played, and act on their words. A vague "いい感じ" is not a merge instruction: ask once."""
+gate = true
+
+[[states.verdict.choices]]
+label = "ok"
+when = "The user said OK in clear words (\"OK\", \"マージして\", \"いいよ\")"
+goto = "backlog_cards"
+
+[[states.verdict.choices]]
+label = "changes"
+when = "The user gave change requests"
+goto = "requests"
+
+[[states.verdict.choices]]
+label = "not_wanted"
+when = "The user does not want this PR"
+goto = "not_wanted"
+
+[states.not_wanted]
+prompt = "Stop the tunnel and the dev server (`scripts/qa/down.sh <game-dir> [port]`), leave the PR open, and say what is left. Closing the PR needs its own instruction."
+end = true
+
+[states.backlog_cards]
+prompt = """Before merging, handle what the PR left open (listed at publish time). Once the PR is merged its body is no longer read, so whatever the user wants kept is added now as cards to `<game-dir>/docs/backlog.md` (the `game-backlog` card format, 出どころ: テストプレイ / コードレビュー) in one docs-only commit on the PR branch, and pushed. If the user named none, add nothing and list them in the merge report instead; don't ask a second time."""
+goto = "recheck"
+
+[states.recheck]
+prompt = """Re-run the checks: `gh pr checks <n>` (wait for CI again if you pushed in the previous state) and `gh pr view <n> --json mergeable,mergeStateStatus`."""
+
+[[states.recheck.choices]]
+label = "ready"
+when = "Every check passed and `mergeable` is `MERGEABLE`"
+goto = "merge"
+
+[[states.recheck.choices]]
+label = "problem"
+when = "A check failed or the PR is not mergeable"
+goto = "report_problem"
+
+[states.merge]
+prompt = """Run `gh pr merge <n> --squash --delete-branch`. If it reports only a local checkout/branch cleanup problem (common in worktrees), confirm with `gh pr view <n> --json state` that it is `MERGED` and carry on."""
+
+[[states.merge.choices]]
+label = "merged"
+when = "`gh pr view <n> --json state` shows `MERGED`"
+goto = "after_merge"
+
+[[states.merge.choices]]
+label = "failed"
+when = "The state is not `MERGED`"
+goto = "blocked"
+
+[states.after_merge]
+prompt = """Stop the tunnel (`scripts/qa/down.sh <game-dir> [port]`) and report the merged PR. Go through the checklist in `SKILL.md` before reporting. Then, in one line: if other game PRs are still open, name the next one (oldest first) and offer to go straight on to it; if none is left, offer `game-autopilot` (next backlog card) or `game-next`."""
+
+[[states.after_merge.choices]]
+label = "next_pr"
+when = "Other game PRs are open and the user says yes to the next one (don't re-list)"
+goto = "identify"
+
+[[states.after_merge.choices]]
+label = "done"
+when = "No other game PR is open, or the user does not want to go on"
+goto = "finished"
+
+[states.finished]
+prompt = "Nothing is left to do in this skill. End."
+end = true
+
+[states.requests]
+prompt = """Reflect the requests on the same PR; don't open a new branch or PR. Write the requests as a short numbered list and classify each: look-only, numbers, or rules/behavior. Split anything not obviously one change; if a part is a different purpose from the PR's, say it belongs to a later PR and leave it out."""
+goto = "agreement"
+max_visits = 10
+on_exceed = "blocked"
+
+[states.agreement]
+prompt = """The user's requests in this conversation are the agreement for their content, so the **Autopilot** rules of `game-autopilot` apply to this loop. Turn them on the way `game-autopilot` does: write `<game-dir>/.autopilot.md` (the format of its "Record and hand off") with the numbered requests as 「拡張の内容」, the PR's branch, and 承認: テストプレイの注文."""
+goto = "chain"
+
+[states.chain]
+prompt = """Run the normal chain on the PR's branch: `game-spec` revision (tell it the branch is the open PR's, so it does not create another), then `game-next`. The spec approval, codereview triage and publish confirmation are not asked again; a gap in the requests still stops and asks. Numbers the user asks to change are changed as asked; no other tuning, and no automated-play run unless they ask for one."""
+
+[[states.chain.choices]]
+label = "done"
+when = "The chain reached the publish stage"
+goto = "push_pr"
+
+[[states.chain.choices]]
+label = "stopped"
+when = "A stage stopped on a gap in the requests, a gate failure or a second purpose"
+goto = "blocked"
+
+[states.push_pr]
+prompt = """`game-publish` here means: commit, push to the existing branch, and update the PR title/body if the content changed (`gh api -X PATCH repos/<owner>/<repo>/pulls/<n> -F body=@<file>`; `gh pr edit` fails here). No `gh pr create`. Then remove the agreement file: `git clean -fX -- <game-dir>/.autopilot.md`."""
+goto = "reload_notice"
+
+[states.reload_notice]
+prompt = """The dev server picks up the change. If the tunnel was stopped, run `scripts/qa/share.sh <game-dir> [port]` again (the URL changes). Tell the user to reload the same URL and what to look at."""
+goto = "verdict"
+
+[states.blocked]
+prompt = """Stop the tunnel and the dev server (`scripts/qa/down.sh <game-dir> [port]`) unless the user wants to keep playing. Report what blocked (CI, conflict, checkout in another worktree, stopped stage or failed merge) and what the user can do next. Don't merge."""
+end = true
