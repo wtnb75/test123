@@ -1,6 +1,6 @@
 ---
 name: game-playtest
-description: Use when the user wants to play an open game PR before merging it — picks the PR, publishes its dev server through a tunnel, waits for the user's verdict, squash-merges on OK, and reflects change requests on the same PR branch until it is OK.
+description: Use when the user wants to play an open game PR before merging it — picks the PR, publishes its dev server through a tunnel, waits for the user's verdict, on OK asks the user to merge on GitHub and checks the result, and reflects change requests on the same PR branch until it is OK.
 allowed-tools: Bash(deskil --version), Bash(deskil flow:*)
 ---
 
@@ -30,11 +30,15 @@ Run this skill as a step-by-step flow:
   they are played one after another.
 - Needs `cloudflared` (see `scripts/qa/share.sh`).
 
+The user merges on GitHub; the agent never runs `gh pr merge`. Only PRs
+from this repository are taken (never a fork).
+
 ## Checklist (before reporting a merge)
 
-- The PR merged was the one the user played, at the head commit they played
-  (no push after the last verdict that they haven't seen — except the
-  docs-only backlog commit before the merge).
+- The PR merged was the one the user played, at the head commit that was
+  shown to them when they were asked to merge (the flow compares it with
+  the PR's head afterwards; the docs-only backlog commit before it is
+  expected).
 - What the PR body left open is either a backlog card now or named in the
   merge report.
 - CI was green and the PR mergeable at the moment of the merge.

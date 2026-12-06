@@ -9,6 +9,7 @@ always = [
   "PR number given: `{{arg.pr}}` (empty = not given). Below, `<n>` is the PR number in play and `<game-dir>` the one game it changes.",
   "The user asking for this skill is the request to publish the dev server (AGENTS.md 9.1). The tunnel URL has no authentication: give it only to the user.",
   "Every exit (merged, not wanted, blocked) stops the tunnel and the dev server with `scripts/qa/down.sh <game-dir> [port]`, unless the user wants to keep playing.",
+  "The agent never runs `gh pr merge`: the user merges on GitHub (the merge button). The agent only prepares the PR and checks the result.",
   "Talk to the user in Japanese.",
 ]
 
@@ -35,22 +36,31 @@ prompt = "Tell the user `cloudflared` is missing and stop. Don't look for anothe
 end = true
 
 [states.choose_pr]
-prompt = """Run `gh pr list --state open --json number,title,headRefName,statusCheckRollup`. Keep the PRs whose branch looks like `<type>/<game-dir>[-slug]` with `<type>` one of `feat`, `fix`, `balance`, `refactor`. Show them oldest first with the CI state, and ask which one to play (several PRs waiting is normal after `game-autopilot` runs: they are played one after another). The answer is the PR number `<n>`."""
+prompt = """Run `gh pr list --state open --json number,title,headRefName,statusCheckRollup,isCrossRepository`. Keep only the PRs with `isCrossRepository` false (never a fork) whose branch looks like `<type>/<game-dir>[-slug]` with `<type>` one of `feat`, `fix`, `balance`, `refactor`. Show them oldest first with the CI state, and ask which one to play (several PRs waiting is normal after `game-autopilot` runs: they are played one after another). The answer is the PR number `<n>`."""
 gate = true
 goto = "identify"
 
 [states.identify]
-prompt = """Derive `<game-dir>` from the changed files: `gh pr diff <n> --name-only`."""
+prompt = """Check that the PR is from this repository, not a fork: `gh pr view <n> --json isCrossRepository`. Then derive `<game-dir>` from the changed files: `gh pr diff <n> --name-only`."""
 
 [[states.identify.choices]]
 label = "one_game"
-when = "All changed files fall under the directory of exactly one game"
+when = "`isCrossRepository` is false and all changed files fall under the directory of exactly one game"
 goto = "checkout"
 
 [[states.identify.choices]]
 label = "not_for_skill"
 when = "The changed files touch several games, or no game directory"
 goto = "not_for_skill"
+
+[[states.identify.choices]]
+label = "from_fork"
+when = "`isCrossRepository` is true (the PR comes from a fork)"
+goto = "fork_pr"
+
+[states.fork_pr]
+prompt = "Tell the user the PR comes from a fork, so this skill will not check it out or run its code. Stop."
+end = true
 
 [states.not_for_skill]
 prompt = "Tell the user this PR touches several games or none, so it is not for this skill. Stop."
@@ -152,16 +162,35 @@ when = "A check failed or the PR is not mergeable"
 goto = "report_problem"
 
 [states.merge]
-prompt = """Run `gh pr merge <n> --squash --delete-branch`. If it reports only a local checkout/branch cleanup problem (common in worktrees), confirm with `gh pr view <n> --json state` that it is `MERGED` and carry on."""
+prompt = """The PR is ready. Run `gh pr view <n> --json url,headRefOid` and record `headRefOid` as the played head. Tell the user the PR URL and that head (short SHA), and ask them to merge it on GitHub (the merge button; squash is the repo's usual choice). Do not merge it yourself. The step ends at the user's answer that they merged it, or that they will not."""
+gate = true
 
 [[states.merge.choices]]
+label = "user_merged"
+when = "The user says they merged the PR"
+goto = "verify_merged"
+
+[[states.merge.choices]]
+label = "not_merging"
+when = "The user does not merge it now"
+goto = "blocked"
+
+[states.verify_merged]
+prompt = """Run `gh pr view <n> --json state,headRefOid`. Compare `state` with `MERGED` and `headRefOid` with the head recorded in the previous state."""
+
+[[states.verify_merged.choices]]
 label = "merged"
-when = "`gh pr view <n> --json state` shows `MERGED`"
+when = "`state` is `MERGED` and `headRefOid` equals the recorded head"
 goto = "after_merge"
 
-[[states.merge.choices]]
-label = "failed"
-when = "The state is not `MERGED`"
+[[states.verify_merged.choices]]
+label = "head_moved"
+when = "`state` is `MERGED` but `headRefOid` differs from the recorded head (something was pushed after the user played)"
+goto = "blocked"
+
+[[states.verify_merged.choices]]
+label = "not_merged"
+when = "`state` is not `MERGED`"
 goto = "blocked"
 
 [states.after_merge]
@@ -213,5 +242,5 @@ prompt = """The dev server picks up the change. If the tunnel was stopped, run `
 goto = "verdict"
 
 [states.blocked]
-prompt = """Stop the tunnel and the dev server (`scripts/qa/down.sh <game-dir> [port]`) unless the user wants to keep playing. Report what blocked (CI, conflict, checkout in another worktree, stopped stage or failed merge) and what the user can do next. Don't merge."""
+prompt = """Stop the tunnel and the dev server (`scripts/qa/down.sh <game-dir> [port]`) unless the user wants to keep playing. Report what blocked (CI, conflict, checkout in another worktree, stopped stage, the user not merging, a PR not merged, or a head that moved after the user played: name the extra commits) and what the user can do next. Don't merge."""
 end = true
