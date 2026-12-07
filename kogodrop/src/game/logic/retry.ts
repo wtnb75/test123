@@ -86,11 +86,12 @@ export const resultTexts = (isRetry: boolean, missedCount: number): ResultTexts 
 });
 
 // The review button counts missed words (deduplicated by id), the same N as the
-// retry button; with none missed it offers reviewing every question instead.
-export const resultReviewLabel = (missedCount: number, totalCount: number): string =>
+// retry button; with none missed it offers reviewing every word instead, counted
+// once per id (the correct words, deduplicated), not once per question.
+export const resultReviewLabel = (missedCount: number, correctWordCount: number): string =>
     missedCount > 0
         ? `間違えた単語を復習する (${missedCount}語)`
-        : `全単語を復習する (${totalCount}語)`;
+        : `全単語を復習する (${correctWordCount}語)`;
 
 export const reviewRetryLabel = (missedCount: number): string => `間違えた語を再挑戦 (${missedCount}語)`;
 
