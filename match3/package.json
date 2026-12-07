@@ -34,7 +34,8 @@
     "best-store": "workspace:*",
     "game-list-link": "workspace:*",
     "phaser": "catalog:",
-    "terser": "catalog:"
+    "terser": "catalog:",
+    "title-demo": "workspace:*"
   },
   "index": {
     "name": "3マッチパズル",

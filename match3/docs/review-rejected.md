@@ -14,7 +14,7 @@
 - `src/game/logic/board.ts` の `shuffleBoard`: `kinds` が省略可の引数で、盤面と種類を 4 か所で同期させている — 理由: 省略可にしたのは、既存のテスト・呼び出しを変えないため（呼び出し元は `Round` の 1 か所）。盤面と種類を 1 つの型にまとめる作り直しは、今回の目的の外。
 - `src/game/logic/special.ts` の `findRuns`: `findMatches`（`board.ts`）と並びの走査が重複している — 理由: 両者が一致することをテストで固定している。既存の `findMatches` を書き換えるのは今回の目的の外。
 - `src/game/logic/special.ts` の `groupRuns`: グループの配列を毎回複製していて二次の計算量 — 理由: 盤面は 64 マスで、体感できない。
-- `src/game/scenes/Game.ts` の `COLOURED_KINDS`: 種類の一覧が `Kind` と別に手書き — 理由: (色, 種類) のテクスチャ名が 25 通りで重ならないことをテストで固定していて、足し忘れは QA の画像で見える。
+- `src/game/scenes/gemTextures.ts` の `COLOURED_KINDS`: 種類の一覧が `Kind` と別に手書き — 理由: (色, 種類) のテクスチャ名が 25 通りで重ならないことをテストで固定していて、足し忘れは QA の画像で見える。
 - `src/game/logic/autoplay.test.ts`: max ボットが候補ごとに `tryFirst` を 2 回呼ぶ — 理由: テスト全体で約 3 秒で、直す価値が無い。
 - `src/game/logic/hint.ts` の `findHint`: 段が消える数より優先されるので、特殊な石を作る手より下の段の 3 個消しを指す — 理由: 合意した基準（下の段 → 消える数 → 探索の順）そのもの。見直すなら spec の改訂で、PR のテストプレイで確かめる。
 - `src/game/logic/hint.ts` の `swapIn`: 交換の複製が `swapCells` / `Round.swapStones` と 3 つになる — 理由: 共通化は `board.ts` と `round.ts` を触る整理で、この変更の目的の外。
@@ -26,3 +26,4 @@
 - `src/game/logic/shape.ts` と `Game.ts`: 円の内側の判定（サンプル）と円の半径 `CELL ÷ 2 − GEM_INSET` が 2 か所にある — 理由: 半径は同じ定数 `GEM_INSET` から求めていて、ずれる経路が無い。判定の関数の共通化は見た目の目的の外。
 - `src/game/scenes/ui.ts` / `shape.ts`: 石の見た目の定数が `params.ts`・`ui.ts` の `STYLE.wheelRim`・`shape.ts` の内部定数に分かれている — 理由: spec は輪郭の寸法（四角の一辺・星の内半径など）を「目安」と実装裁量にしていて、守る条件（40 × 40 に収まる・面積 0.6 以上）はテストで固定している。
 - `src/game/logic/hint.test.ts`: オラクルのテストの下限（`states` など）が種 1〜12 に依存する — 理由: 空振りを防ぐための下限で、余裕を持たせてある。種や生成の変更で落ちたときは、下限を見直すきっかけになる。
+- `src/game/logic/demo.ts` の `play`: 成立しない手のとき `steps` が空のまま Scene が交換の絵を残す — 理由: ボットは成立する手（`planClear` が消去を返す交換）だけを選ぶので到達しない。単体テストで「成立しない手は `moved: false`」を固定している。

@@ -100,9 +100,32 @@ export const PANEL_PAD = 3;
 export const PANEL_RADIUS = 10;
 export const BUTTON_W = 180;
 export const BUTTON_H = 52;
-export const TITLE_BUTTON_FROM_BOTTOM = 130;
-export const TITLE_BLOCK_H = 240;
-export const TITLE_BLOCK_GAP = 24;
+
+// ---- Title and its demo (docs/spec/title-demo.md) -------------------------------------------------------
+export const TITLE_NAME_Y = 66;
+export const TITLE_SUB_Y = 100;
+/** The centre of the three help lines, the best line and START, counted up from the screen's bottom. */
+export const TITLE_HELP_FROM_BOTTOM = [167, 143, 119] as const;
+export const TITLE_BEST_FROM_BOTTOM = 93;
+export const TITLE_BUTTON_FROM_BOTTOM = 48;
+/** The demo window sits between these (top y, and the bottom counted up from the screen's bottom). */
+export const DEMO_TOP = 116;
+export const DEMO_BOTTOM_FROM_BOTTOM = 182;
+export const DEMO_SIDE_MARGIN = 24;
+/** The gap between the window's edge and the 8 x 8 board (each side). */
+export const DEMO_PAD = 4;
+export const DEMO_CELL_MIN = 20;
+export const DEMO_CELL_MAX = 40;
+/** Moves one demo run plays before the board is rebuilt. */
+export const DEMO_MOVES_PER_RUN = 8;
+export const DEMO_WAIT_MS = 1000;
+/** Before a move the demo's frame rests this long on each stone it passes (the decoys, then the chosen stone). */
+export const DEMO_THINK_MS = 450;
+export const DEMO_DECOYS = 2;
+/** A pause after the replay of a move, before the next one (also after the last move of a run). */
+export const DEMO_HOLD_MS = 600;
+export const DEMO_FADE_MS = 300;
+
 export const RESULT_BUTTON_W = 156;
 export const RESULT_BUTTON_GAP = 16;
 export const RESULT_BUTTON_FROM_BOTTOM = 70;
