@@ -39,12 +39,15 @@ const crushedCount = (hesitate: boolean): number => {
     return crushed;
 };
 
+// Each simulation takes ~20 s on a loaded CI runner (the default testTimeout is 20 s), so give it generous headroom.
+const SLOW_TEST_TIMEOUT_MS = 90_000;
+
 describe('the hesitating drop over 200 seeded demo runs (docs/spec.md 躊躇の節)', () => {
     it('crushes at most 46 of the 200 runs with the hesitating drop (the measured value)', () => {
         expect(crushedCount(true)).toBeLessThanOrEqual(46);
-    });
+    }, SLOW_TEST_TIMEOUT_MS);
 
     it('the baseline without the pause crushes 51 of the same 200 runs (characterization of the pre-pause measurement)', () => {
         expect(crushedCount(false)).toBe(51);
-    });
+    }, SLOW_TEST_TIMEOUT_MS);
 });
