@@ -28,6 +28,8 @@ export const DEMO_HESITATE_SLIDE_MS = 150;
 export const DEMO_BOX_HEIGHT = 140;
 export const DEMO_REGION_GAP = 12;
 export const DEMO_HINT_Y_RATIO = 0.92;
+/** Title operation hint size in px (docs/spec/title-demo.md `demoHintFontPx`). */
+export const DEMO_HINT_FONT_PX = 20;
 
 // The Title's own element positions the demo sits between (docs/spec.md "Title"): ratios of the screen height.
 export const SELECTOR_Y_RATIO = 0.38;

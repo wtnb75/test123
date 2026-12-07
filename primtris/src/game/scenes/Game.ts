@@ -17,6 +17,15 @@ import {
     type Difficulty,
     type QueueState
 } from '../logic/primtris';
+import {
+    LOG_FONT_PX,
+    LOG_LIMIT,
+    LOG_LINE_SPACING,
+    NEXT_FONT_PX,
+    countFittingItems,
+    logBottomLimit,
+    logTop
+} from '../logic/logLayout';
 import { applyDrop, comboLabel, createScoreTally, totalScore, type ScoreTally } from '../logic/scoring';
 import { remainingSeconds, stepWait, waitMs } from '../logic/timer';
 import { BoxesView, type BoxesViewStyle } from './boxesView';
@@ -40,7 +49,6 @@ const GAME_BOX_STYLE: Omit<BoxesViewStyle, 'top'> = {
     capacityOffset: BOX_REGION_HEIGHT - 34,
     capacityFont: 18
 };
-const LOG_LIMIT = 4;
 const FACTOR_POPUP_DURATION_MS = 2000;
 const NORMAL_DROP_COMMIT_MS = 140;
 const GAME_OVER_DROP_COMMIT_MS = 520;
@@ -76,6 +84,10 @@ export class Game extends Scene
     private keyboardStep = 0;
     private logLines: string[] = [];
     private logText!: GameObjects.Text;
+    /** Hidden text with the log's style, used to measure one item's rendered height. */
+    private logMeasure!: GameObjects.Text;
+    private logTop = 0;
+    private logBottomLimit = 0;
     private nextText!: GameObjects.Text;
     private queue!: QueueState;
     private tally: ScoreTally = createScoreTally();
@@ -218,7 +230,7 @@ export class Game extends Scene
         this.nextText = this.add.text(24, 116, 'NEXT: -- --', {
             color: '#d7e3fc',
             fontFamily: 'sans-serif',
-            fontSize: '24px'
+            fontSize: `${NEXT_FONT_PX}px`
         });
 
         this.currentValueText = this.add.text(width / 2, this.currentY, '', {
@@ -239,13 +251,18 @@ export class Game extends Scene
 
         this.waitBar = this.add.graphics();
 
-        this.logText = this.add.text(24, height - 260, '', {
+        const logStyle = {
             color: '#d7e3fc',
             fontFamily: 'monospace',
-            fontSize: '18px',
-            lineSpacing: 8,
+            fontSize: `${LOG_FONT_PX}px`,
+            lineSpacing: LOG_LINE_SPACING,
             wordWrap: { width: width - 48 }
-        });
+        };
+        // Behind the falling number and the factor popup (they stay at depth 0).
+        this.logText = this.add.text(24, logTop(height), '', logStyle).setDepth(-1);
+        this.logMeasure = this.add.text(0, 0, '', logStyle).setVisible(false);
+        this.logTop = logTop(height);
+        this.logBottomLimit = logBottomLimit(height, BOX_REGION_HEIGHT);
 
         this.boxesView = new BoxesView(
             this,
@@ -512,7 +529,10 @@ export class Game extends Scene
     {
         this.logLines.unshift(line);
         this.logLines = this.logLines.slice(0, LOG_LIMIT);
-        this.logText.setText(this.logLines.join('\n'));
+
+        const heights = this.logLines.map((item) => this.logMeasure.setText(item).height);
+        const shown = countFittingItems(heights, LOG_LINE_SPACING, this.logTop, this.logBottomLimit);
+        this.logText.setText(this.logLines.slice(0, shown).join('\n'));
     }
 
     private refreshUi ()
