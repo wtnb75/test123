@@ -19,19 +19,39 @@ export interface FallResult {
     crushed: boolean;
 }
 
+/** Slack for floating point error when the body's center sits exactly on a column boundary. */
+const CENTER_SLACK = 1e-9;
+
+/** True when the cell at column `left`, rows [top, top + 1) overlaps the player's rectangle (touching does not count). */
+const cellOverlapsBody = (left: number, top: number, pl: Player): boolean =>
+    pl.x < left + 1 && pl.x + P.PLAYER_W > left && pl.y < top + 1 && feetY(pl) > top;
+
 /** True when any cell of the piece overlaps the player's rectangle (touching edges do not count). */
 export const pieceCrushesPlayer = (piece: Piece, pl: Player): boolean =>
-    piece.cells.some(({ c, r }) => {
+    piece.cells.some(({ c, r }) => cellOverlapsBody(piece.col + c, piece.y + r, pl));
+
+/**
+ * The crush test of a mino that is still falling (docs/spec/falling-side-wall.md): a cell overlaps the body AND the
+ * body's center is inside the cell's column (left edge included, right edge not). A body that only reaches into the
+ * cell with its edge is not crushed. The landing position keeps using `pieceCrushesPlayer` (any overlap).
+ */
+export const pieceCrushesBody = (piece: Piece, pl: Player): boolean => {
+    const center = pl.x + P.PLAYER_W / 2 + CENTER_SLACK;
+    return piece.cells.some(({ c, r }) => {
         const left = piece.col + c;
-        const top = piece.y + r;
-        return pl.x < left + 1 && pl.x + P.PLAYER_W > left && pl.y < top + 1 && feetY(pl) > top;
+        return cellOverlapsBody(left, piece.y + r, pl) && left <= center && center < left + 1;
     });
+};
 
 /**
  * Drops the piece by DROP_SPEED * dt in sub-steps of at most SUBSTEP_MAX cells, so it can't tunnel.
  * The crush test runs at every sub-step and at the clamped landing position; a crush wins over a lock.
+ * `sideWall` false is the old rule (any overlap while falling crushes), kept as a test baseline.
  */
-export const stepPiece = (grid: Grid, piece: Piece, dt: number, player: Player): FallResult => {
+export const stepPiece = (
+    grid: Grid, piece: Piece, dt: number, player: Player, sideWall = true,
+): FallResult => {
+    const crushes = sideWall ? pieceCrushesBody : pieceCrushesPlayer;
     let y = piece.y;
     let remaining = P.DROP_SPEED * dt;
     for (;;) {
@@ -48,7 +68,7 @@ export const stepPiece = (grid: Grid, piece: Piece, dt: number, player: Player):
         y = newY;
         remaining -= step;
         const moved = { ...piece, y };
-        if (pieceCrushesPlayer(moved, player)) return { piece: moved, lockedRow: null, crushed: true };
+        if (crushes(moved, player)) return { piece: moved, lockedRow: null, crushed: true };
         if (remaining <= 1e-9) return { piece: moved, lockedRow: null, crushed: false };
     }
 };
