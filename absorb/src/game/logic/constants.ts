@@ -119,6 +119,11 @@ export const START_GO_DURATION = 0.5;
 export const START_GO_SCALE = 1.3;
 export const START_GO_RING_MAX_RADIUS = 220;
 export const START_GO_RING_WIDTH = 8;
+/** Release preview: a thin ring this far outside the hit radius marks an enemy the current stock would finish. */
+export const PREVIEW_RING_MARGIN = 4;
+export const PREVIEW_RING_WIDTH = 2;
+export const PREVIEW_RING_COLOR = 0xfff59d;
+export const PREVIEW_RING_ALPHA = 0.9;
 /** The HUD fades in over the first START_HUD_FADE seconds of ready. */
 export const START_HUD_FADE = 0.4;
 

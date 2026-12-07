@@ -28,4 +28,7 @@
 - `logic/world.ts`（`ReleaseGroup.level` が省略可で、`releaseScore` の既定値 1 が欠落を隠す）— 理由: 既存のテストが `level` なしの group を手で作っている。最初の撃破で必ず設定され、撃破のある解放は `recordKill` を通る 1 経路だけ
 - `logic/world.ts`（`chainClock` が `elapsed` と別の時計）— 理由: `elapsed` は `ending` で止まるが、`ending` の間も撃破と窓の経過は続く（spec/chain.md）。表示が窓の経過で消えるため、`ending` でも進む時計が要る
 - `scenes/Game.ts`（`drawChain` の `shownChain` / `shownChainBoss` のキャッシュ）— 理由: `shownScore`・`shownBossHp` など既存の HUD と同じ書き方。非表示になる経路は 1 か所で、リスタートの `create` でも -1 に戻している
+- `scenes/Game.ts`（`drawPreviewRing` が敵ごとに `previewHits.includes` で線形に探す）— 理由: 敵は多くても十数体、印の付く敵はその一部で、1 フレーム数十回の比較。Set や敵ごとの旗を持つと、除去時の同期が増える
+- `logic/previewFx.test.ts`（定数の値を確かめるテストが同じ値の写しになっている）— 理由: spec の「テスト観点」が定数の値（4px・2px・色・不透明度）を単体テストで確かめると定めている
+- `scenes/Game.ts`（`playing` のときだけ解放プレビューを計算するガードを単体テストが守らない）— 理由: Scene の描画の配線で、spec が `ready`・`ending`・リスタートで輪が出ないことを QA のスクリーンショットで確かめると定めている（AGENTS 4.5: Scene の配線は単体テストの対象外）
 - `scenes/DemoGame.ts`（`__qaDemo` が `items`・`fieldRadius`・`powerupElapsed` を出さない）— 理由: Demo は 1 回の走りが 40 秒で、carrier の初出現（70 秒）に届かず、アイテムは出ない（spec/powerup.md に明記）。`__qa` は `world` ごと出しているので、QA は必要なら読める
