@@ -23,3 +23,7 @@
 - `src/game/logic/panel.ts`（`pickPanelColumn` の Set + every を、連続した空き列の 1 回の走査にする案）: 理由: 機能に影響が無く、列は 7 本で小さい
 - `src/game/scenes/Game.ts`（QA 用にお題・トレイを固定する手段が無い）: 理由: `game-qa` の段階で、DEV 専用の手段を足すか手順を決める
 - `src/game/scenes/Game.ts` の `spawn`（手がかり用の縁 2 つと光を全部の文字に作る。遅延生成の案）: 理由: 作るのは 650 ms に 1 回だけ（プール化を見送った理由と同じ）。遅延生成は複雑さを増やすわりに得が小さい
+- `src/game/logic/words.ts`（BANANA・BALLOON など、同じ綴りが重なる語で、パネルの first-fit が詰まって完成しないことがある）: 理由: 以前のリスト（APPLE・GREEN・FLOWER など）にもある既存の規則で、spec が「より良い置き方は探さない」と決めている。語の追加の範囲を超える。遊んで気になれば別の変更で扱う
+- `src/game/logic/words.test.ts`（spec の表を読んで `WORDS` と突き合わせるテストが無い）: 理由: Markdown の表のパースに依存すると、書き方の変更で壊れる。表とコードの一致は、spec と impl のレビューで機械的に確かめている
+- `docs/spec.md` 完了条件（60 seed の bot の数字と 375 × 550 のスクリーンショットの証拠がまだ無い）: 理由: balance と qa の段階の仕事で、PR 本文に載せる。codereview の時点では未実施で正しい
+- `docs/spec.md` 完了条件（固定の乱数値で語を選ぶテストが、リストの増加でずれる可能性）: 理由: 全テストが通っていて、ずれたものは無い
