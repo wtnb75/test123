@@ -56,6 +56,15 @@ export function hpBarTop(centerY: number, radius: number): number {
     return Math.max(centerY - radius - HP_BAR_GAP, BOARD_RECT.y + HP_BAR_BOARD_MARGIN);
 }
 
+/**
+ * Font size that makes text of `widthAtMax` px (measured at `maxSize`) fit in `limit` px:
+ * `maxSize` when it already fits, otherwise scaled down, but never below `minSize`.
+ */
+export function fittedFontSize(widthAtMax: number, maxSize: number, minSize: number, limit: number): number {
+    if (widthAtMax <= limit) return maxSize;
+    return Math.max(minSize, (maxSize * limit) / widthAtMax);
+}
+
 export function cellCenterX(col: number): number {
     return BOARD_RECT.x + col * CELL + CELL / 2;
 }

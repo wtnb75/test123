@@ -3,6 +3,15 @@
 export const CANVAS_W = 540;
 export const CANVAS_H = 960;
 export const HUD_H = 88;
+// Centers (y) and font sizes of the three HUD rows: status, message, next-wave preview (build phase only).
+export const HUD_STATUS_Y = 22;
+export const HUD_MESSAGE_Y = 52;
+export const HUD_PREVIEW_Y = 74;
+export const HUD_STATUS_FONT = 24;
+export const HUD_MESSAGE_FONT = 20;
+export const HUD_PREVIEW_FONT = 20;
+// The preview may shrink to fit the width, but stays at 14 px on screen at 390 wide (scale 0.72): 14 / 0.72 = 19.44.
+export const HUD_PREVIEW_FONT_MIN = 19.5;
 export const BG_COLOR = 0x14202b;
 
 export const GRID_COLS = 9;
