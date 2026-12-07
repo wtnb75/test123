@@ -7,7 +7,6 @@ import {
     LIVES,
     PHYSICS_DT,
     RESULT_DELAY,
-    SCORE_BLOCK,
     STAGE_COUNT,
     STALL_SPEED,
     STALL_TIME,
@@ -56,6 +55,10 @@ export interface FrameEvents {
     result: ResultData | null;
     /** Indices (in `world.blocks`) of the blocks broken this frame, in the order they broke. */
     brokenBlocks: number[];
+    /** Points each of those blocks gave, in the same order (SCORE_BLOCK times the chain multiplier). */
+    blockPoints: number[];
+    /** The chain multiplier each of those blocks scored with, in the same order (1..CHAIN_MAX). */
+    blockChain: number[];
     /** Indices (in `world.bumpers`) of the bumpers hit this frame, each once, in ascending order. */
     hitBumpers: number[];
     /** Balls lost this frame (0 or 1). */
@@ -78,9 +81,21 @@ export class GameSession {
     private acc = 0;
     /** Seconds each ball has sat still (docs/spec/multiball.md "詰まりの救済"); a ball not in the map counts 0. */
     private readonly stalls = new Map<Ball, number>();
-    private readonly events: FrameEvents = { launched: false, result: null, brokenBlocks: [], hitBumpers: [], ballsLost: 0 };
+    private readonly events: FrameEvents = {
+        launched: false,
+        result: null,
+        brokenBlocks: [],
+        blockPoints: [],
+        blockChain: [],
+        hitBumpers: [],
+        ballsLost: 0,
+    };
     private readonly sink: StepSink = {
-        block: (i) => void this.events.brokenBlocks.push(i),
+        block: (i, points, multiplier) => {
+            this.events.brokenBlocks.push(i);
+            this.events.blockPoints.push(points);
+            this.events.blockChain.push(multiplier);
+        },
         bumper: (i) => {
             if (!this.events.hitBumpers.includes(i)) this.events.hitBumpers.push(i);
         },
@@ -112,6 +127,8 @@ export class GameSession {
         ev.launched = false;
         ev.result = null;
         ev.brokenBlocks.length = 0;
+        ev.blockPoints.length = 0;
+        ev.blockChain.length = 0;
         ev.hitBumpers.length = 0;
         ev.ballsLost = 0;
         const dt = Math.min(deltaMs / 1000, FRAME_DT_MAX);
@@ -149,6 +166,7 @@ export class GameSession {
         if (launch) {
             this.world.ball.vx = 0;
             this.world.ball.vy = -launchSpeed(this.charge);
+            this.world.ball.chain = 0;
         }
         this.cancelCharge();
         return launch;
@@ -159,7 +177,7 @@ export class GameSession {
         while (this.acc >= PHYSICS_DT) {
             this.acc -= PHYSICS_DT;
             const ev = stepWorld(this.world, input.left, input.right, PHYSICS_DT, this.sink);
-            this.score += ev.blocks * SCORE_BLOCK + ev.bumpers * BUMPER_SCORE;
+            this.score += ev.blockPoints + ev.bumpers * BUMPER_SCORE;
             if (ev.blocks > 0) this.blocksVersion += 1;
             if (ev.drained) {
                 this.loseBall();

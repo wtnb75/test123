@@ -56,6 +56,8 @@ export const STAGE_COUNT = 5;
 export const LIVES = 3;
 export const SCORE_BLOCK = 100;
 export const BUMPER_SCORE = 10;
+/** The chain multiplier tops out here: the k-th block a ball breaks in a row scores SCORE_BLOCK * min(k, CHAIN_MAX). */
+export const CHAIN_MAX = 5;
 export const CLEAR_PAUSE = 1.0; // s
 export const RESULT_DELAY = 0.8; // s
 // Special blocks and the multiball (docs/spec/multiball.md)
