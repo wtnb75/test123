@@ -46,12 +46,21 @@ describe('getDifficultyParams', () => {
         }
     });
 
-    it('30秒以降: 出現間隔は6秒で、形は横一列・V字（回帰）', () => {
+    it('30秒以降: 出現間隔は6秒のまま（回帰）', () => {
         for (const t of [30, 60, 120, 300]) {
-            const p = getDifficultyParams(t);
-            expect(p.formationIntervalSec).toBe(6);
-            expect(p.formationShapes).toEqual(['row', 'v']);
+            expect(getDifficultyParams(t).formationIntervalSec).toBe(6);
         }
+    });
+
+    it('編隊の形の候補は、30秒でくの字・60秒で波状・120秒で包囲が加わる（境界は経過時間 >= 境界）', () => {
+        const row = ['row', 'v'];
+        expect(getDifficultyParams(29.99).formationShapes).toEqual(row);
+        expect(getDifficultyParams(30).formationShapes).toEqual([...row, 'diagonal']);
+        expect(getDifficultyParams(59.99).formationShapes).toEqual([...row, 'diagonal']);
+        expect(getDifficultyParams(60).formationShapes).toEqual([...row, 'diagonal', 'wave']);
+        expect(getDifficultyParams(119.99).formationShapes).toEqual([...row, 'diagonal', 'wave']);
+        expect(getDifficultyParams(120).formationShapes).toEqual([...row, 'diagonal', 'wave', 'siege']);
+        expect(getDifficultyParams(300).formationShapes).toEqual([...row, 'diagonal', 'wave', 'siege']);
     });
 
     it('30秒以降の弾速・弾種・機数・撃つ間隔は従来のまま（回帰）', () => {

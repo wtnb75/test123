@@ -36,6 +36,18 @@ export const FORMATION_INTERVAL_EARLY_SEC = 4;
 export const FORMATION_INTERVAL_SEC = 6;
 export const ENEMY_SPEED = 80;
 
+// Formation shapes added after the row and the V (docs/spec/formations.md)
+export const FORMATION_SPACING = 52;
+export const FORMATION_START_Y = -20;
+export const DIAGONAL_SPEED_X = 40;
+export const DIAGONAL_STEP_X = (FORMATION_SPACING * DIAGONAL_SPEED_X) / ENEMY_SPEED;
+export const WAVE_AMPLITUDE = 40;
+export const WAVE_FREQ_HZ = 0.5;
+export const WAVE_PHASE_STEP = Math.PI / 3;
+export const SIEGE_SPEED_X = 60;
+export const SIEGE_MARGIN_X = 20;
+export const SIEGE_STEP_Y = FORMATION_SPACING;
+
 // Solo enemies (rush / stop-and-fire), added on top of the formations
 export const SOLO_ENEMY_START_SEC = 30;
 export const SOLO_ENEMY_INTERVAL_SEC = 12;

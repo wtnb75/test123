@@ -1,6 +1,9 @@
-import { ENEMY_RADIUS, ENEMY_SPEED, GAME_HEIGHT, GAME_WIDTH } from './constants';
+import { ENEMY_RADIUS, ENEMY_SPEED, FORMATION_SPACING, FORMATION_START_Y, GAME_HEIGHT, GAME_WIDTH } from './constants';
 import { getDifficultyParams, type BulletType, type DifficultyParams } from './difficulty';
-import { advanceFormationTimer, calcRowFormation, calcVFormation, pickFormationType } from './formation';
+import {
+    advanceFormationTimer, calcDiagonalFormation, calcRowFormation, calcSiegeFormation, calcVFormation,
+    pickFormationType, waveX, wavePhase, type FormationShip, type FormationType
+} from './formation';
 import { angleTo, angleToVec, calcNWayAngles } from './physics';
 import {
     advanceStopper, isRushGone, isStopperGone, rushVelocity,
@@ -24,6 +27,8 @@ export type EnemyState = {
     holdLeft: number;     // seconds left of the stop (stoppers only)
     fireTimer: number;
     bulletType: BulletType;
+    /** Wave-formation ships only: x follows baseX plus a sine of the seconds since the ship appeared. */
+    wave?: { baseX: number; phase: number; age: number };
 };
 
 export type BulletState = {
@@ -73,8 +78,6 @@ export type EnemyMovedHook = (enemy: Readonly<EnemyState>) => boolean;
 
 export type StepResult = { aborted: boolean; events: FieldEvents };
 
-const FORMATION_SPACING = 52;
-const FORMATION_START_Y = -20;
 const FORMATION_CENTER_MARGIN = 80;
 const FORMATION_GONE_MARGIN = 40;
 const BULLET_GONE_MARGIN = 20;
@@ -123,27 +126,48 @@ function addBullet(state: FieldState, x: number, y: number, vx: number, vy: numb
     state.events.spawnedBullets.push(added);
 }
 
-/** Spawns a formation: random calls are the shape, then the center x, then one first-fire time per ship. */
+/** The ships of a formation of this shape. Draws the direction / first side of a diagonal / siege formation. */
+function formationShips(
+    shape: FormationType, count: number, centerX: number, rand: () => number
+): { ships: FormationShip[]; waveBaseX?: number[] } {
+    if (shape === 'diagonal') {
+        const direction = rand() < 0.5 ? -1 : 1;
+        return { ships: calcDiagonalFormation(count, centerX, FORMATION_START_Y, direction) };
+    }
+    if (shape === 'siege') return { ships: calcSiegeFormation(count, rand() < 0.5) };
+    const plain = shape === 'v'
+        ? calcVFormation(count, centerX, FORMATION_START_Y, FORMATION_SPACING)
+        : calcRowFormation(count, centerX, FORMATION_START_Y, FORMATION_SPACING);
+    const ships = plain.map((pos, i) => ({
+        x: shape === 'wave' ? waveX(pos.x, wavePhase(i), 0) : pos.x, y: pos.y, vx: 0, vy: ENEMY_SPEED
+    }));
+    return { ships, waveBaseX: shape === 'wave' ? plain.map((pos) => pos.x) : undefined };
+}
+
+/**
+ * Spawns a formation: random calls are the shape, then the center x, then the direction (diagonal) or
+ * the first side (siege) if the shape has one, then one first-fire time per ship.
+ */
 function spawnFormation(state: FieldState, params: DifficultyParams, rand: () => number): void {
-    const useV = pickFormationType(params.formationShapes, rand()) === 'v';
+    const shape = pickFormationType(params.formationShapes, rand());
     const centerX = betweenInt(rand(), FORMATION_CENTER_MARGIN, GAME_WIDTH - FORMATION_CENTER_MARGIN);
-    const positions = useV
-        ? calcVFormation(params.formationSize, centerX, FORMATION_START_Y, FORMATION_SPACING)
-        : calcRowFormation(params.formationSize, centerX, FORMATION_START_Y, FORMATION_SPACING);
-    const bulletType: BulletType = useV ? 'aimed' : 'straight';
-    for (const pos of positions) {
+    const { ships, waveBaseX } = formationShips(shape, params.formationSize, centerX, rand);
+    const bulletType: BulletType = shape === 'v' ? 'aimed' : 'straight';
+    ships.forEach((ship, i) => {
         addEnemy(state, {
             kind: 'formation',
-            x: pos.x,
-            y: pos.y,
-            vx: 0,
-            vy: ENEMY_SPEED,
+            x: ship.x,
+            y: ship.y,
+            vx: ship.vx,
+            vy: ship.vy,
             phase: 'descend',
             holdLeft: 0,
             fireTimer: FIRST_FIRE_BASE_SEC + rand() * FIRST_FIRE_RANGE_SEC,
-            bulletType
+            bulletType,
+            // only wave ships carry the key, so the other shapes' enemies are exactly as before
+            ...(waveBaseX ? { wave: { baseX: waveBaseX[i], phase: wavePhase(i), age: 0 } } : {})
         });
-    }
+    });
 }
 
 /** Spawns a solo enemy above the top edge; the x takes one random call. */
@@ -222,7 +246,12 @@ export function stepField(state: FieldState, input: StepInput, onEnemyMoved?: En
             if (advanceStopper(enemy, dt)) enemy.fireTimer = rand() * STOP_FIRST_FIRE_RANGE_SEC;
             if (enemy.phase === 'hold') updateEnemyFire(state, enemy, params, input);
         } else {
-            enemy.x += enemy.vx * dt;
+            if (enemy.wave) {
+                enemy.wave.age += dt;
+                enemy.x = waveX(enemy.wave.baseX, enemy.wave.phase, enemy.wave.age);
+            } else {
+                enemy.x += enemy.vx * dt;
+            }
             enemy.y += enemy.vy * dt;
             if (enemy.kind === 'formation') updateEnemyFire(state, enemy, params, input);
         }

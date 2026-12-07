@@ -47,7 +47,7 @@ export function getDifficultyParams(elapsedSec: number): DifficultyParams {
             bulletTypes: ['straight', 'aimed', 'nway3', 'spread8'],
             formationSize: 4,
             fireIntervalSec: 1.4,
-            formationShapes: ['row', 'v'],
+            formationShapes: ['row', 'v', 'diagonal'],
             formationIntervalSec: FORMATION_INTERVAL_SEC
         };
     } else if (elapsedSec < 120) {
@@ -56,7 +56,7 @@ export function getDifficultyParams(elapsedSec: number): DifficultyParams {
             bulletTypes: ['straight', 'aimed', 'nway3', 'nway5', 'spread8', 'fast'],
             formationSize: 5,
             fireIntervalSec: 1.1,
-            formationShapes: ['row', 'v'],
+            formationShapes: ['row', 'v', 'diagonal', 'wave'],
             formationIntervalSec: FORMATION_INTERVAL_SEC
         };
     } else {
@@ -65,7 +65,7 @@ export function getDifficultyParams(elapsedSec: number): DifficultyParams {
             bulletTypes: ['straight', 'aimed', 'nway3', 'nway5', 'spread8', 'fast'],
             formationSize: 5,
             fireIntervalSec: 0.8,
-            formationShapes: ['row', 'v'],
+            formationShapes: ['row', 'v', 'diagonal', 'wave', 'siege'],
             formationIntervalSec: FORMATION_INTERVAL_SEC
         };
     }

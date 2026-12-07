@@ -1,5 +1,4 @@
 - `src/game/scenes/Game.ts` spawnFormation: recomputes elapsedSec / getDifficultyParams already computed in update — 理由: 出現フレームだけの小さな重複で挙動は同じ。従来の書き方
-- `src/game/scenes/Game.ts` spawnFormation: FormationType を `useV` の 2 択に潰している — 理由: 新しい編隊は `formations` カードで足す。いまは推測での拡張になる
 - `src/game/scenes/Game.ts` update: 編隊タイマー（dt）と段階（time.now）の時計のずれ — 理由: 従来から同じ作り。タブが止まると Phaser も止まる
 - `src/game/core/difficulty.ts`: 各段階のオブジェクトリテラルの繰り返し — 理由: 従来と同じ書き方。1 変更 1 目的を守る
 - `src/game/core/visuals.ts`: 直下弾の橙が通常の爆発の橙と同じ — 理由: 直下弾は従来の橙のまま、爆発の色も従来のまま、が spec の合意（変えないもの）
@@ -24,4 +23,7 @@
 - `src/game/scenes/Game.ts` applyExplosions: `EXPLOSION_COLORS` が爆発ごとに作られる — 理由: 移す前も爆発ごとに作っていた。要素 4 個で、コストは測れない（nit）
 - `src/game/core/minefield.ts` explode: 引数が 7 個で、文脈を 1 つの object にまとめたい — 理由: 整理は今回の目的（挙動を変えずに移す）の外。次の拡張で引数が増えたときに見直す（nit）
 - `src/game/scenes/Game.ts` mineViews: core のリストと同期が要り、通知されない除去があると描画物が残る — 理由: 今は地雷の除去がすべて爆発として通知される。除去の規則を足す拡張で、その spec と一緒に見直す
+- `src/game/core/formation.ts` calcDiagonalFormation / calcSiegeFormation: 横一列・V字と違い、間隔・速度・画面幅を引数でなく定数から読み、`formation.ts` が `constants.ts` に依存する — 理由: 数値は spec のパラメータ表の定数で、引数にすると呼び出しが増えるだけ。既存の 2 関数の書き換えは別件（nit）
+- `src/game/core/minefield.test.ts`: 新しい形の機を地雷で消したときのアイテム抽選の `Math.random` の順・回数のテストが無い — 理由: 地雷の爆発・アイテムの抽選は敵機の形に依存しない（x・y だけを見る）。既存の新旧比較が敵機の並びで押さえている
+- `src/game/core/field.ts` spawnFormation: くの字の向きが中心 x と独立で、画面の端から横に出ていく編隊が出る（後ろの機の最初の弾も画面外で消える） — 理由: spec の合意どおり（向きは乱数で決める。難しさは自動プレイで確かめて PR に載せる）。挙動を変える提案なので、PR 本文の「未対応の指摘」に残した
 - `src/game/core/minefield.ts` onTouchBurst: 更新の途中で Scene に処理を渡すコールバックが脆い — 理由: spec が実装裁量として委ねた形で、`stepField` の中断フックと同じ作り。Scene は field を触らない
