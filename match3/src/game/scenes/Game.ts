@@ -7,13 +7,9 @@ import {
     FONT_HUD_VALUE,
     FONT_NOTICE,
     FONT_POP,
-    GEM_INSET,
-    GEM_SHINE_ALPHA,
     HINT_DELAY_MS,
     HINT_HALF_MS,
     HINT_SCALE,
-    MARK_OUTLINE,
-    MARK_THICKNESS,
     PANEL_PAD,
     PANEL_RADIUS,
     POP_MS,
@@ -24,13 +20,12 @@ import {
     SHUFFLE_NOTICE_MS,
     SWAP_MS,
 } from '../params';
-import { RAINBOW, type Kind, type Pos } from '../logic/board';
+import { type Kind, type Pos } from '../logic/board';
 import { findHint } from '../logic/hint';
 import { cellAt, initialInput, isBoardKey, pressKey, swipe, swipeFrom, tapStone, touchOutside } from '../logic/input';
 import { boardRect, cellCenter, hudLayout, type HudLayout, type Rect } from '../logic/layout';
 import { Round, type NextState, type Step } from '../logic/round';
 import { centerOf, clampPopup, hudBest, movesWarning, popupLines, popupScale } from '../logic/score';
-import { gemShape, markSpec, shapeOutline, shinePlacement, type Mark, type Pt } from '../logic/shape';
 import { gemKey } from '../logic/special';
 import {
     applyScreenSize,
@@ -45,15 +40,13 @@ import {
     STYLE,
     UI_FONT,
 } from './ui';
+import { makeGemTextures } from './gemTextures';
 
 /** The notice's background colour as `r, g, b` (from COLOR.noticeBg), for the Text style's CSS colour. */
 const NOTICE_RGB = [COLOR.noticeBg >> 16, (COLOR.noticeBg >> 8) & 0xff, COLOR.noticeBg & 0xff].join(', ');
 
 type Phase = 'idle' | 'swapping' | 'resolving' | 'shuffling' | 'ending';
 type Gem = GameObjects.Image;
-
-/** The kinds that keep their colour; the colour stone has its own texture. */
-const COLOURED_KINDS: Kind[] = ['normal', 'lineRow', 'lineCol', 'bomb'];
 
 /** Dev-only QA flag (`?qashuffle`); constant false in the production bundle. */
 let qaForceShuffle = import.meta.env.DEV && new URLSearchParams(window.location.search).has('qashuffle');
@@ -88,7 +81,7 @@ export class Game extends Scene {
 
     /** The stone textures are drawn once here (no files to load), so `create` only builds the scene. */
     preload() {
-        this.makeTextures();
+        makeGemTextures(this);
     }
 
     create() {
@@ -206,60 +199,6 @@ export class Game extends Scene {
     }
 
     // ---- building --------------------------------------------------------------------------------------
-
-    /**
-     * One texture per (colour, kind): the colour's silhouette (circle, square, triangle, diamond, hexagon or star;
-     * docs/spec.md "石の形") with a highlight, plus the mark of a special stone (a bar for a line, a ring for a
-     * bomb) inside it, and one colour wheel for the colour stone. Made once and kept for the whole page.
-     */
-    private makeTextures() {
-        const make = (key: string, draw: (g: GameObjects.Graphics) => void) => {
-            if (this.textures.exists(key)) return;
-            const g = this.add.graphics();
-            draw(g);
-            g.generateTexture(key, CELL, CELL);
-            g.destroy();
-        };
-        const mid = CELL / 2;
-        COLOR.gems.forEach((color, i) => {
-            const shape = gemShape(i);
-            for (const kind of COLOURED_KINDS) {
-                make(gemKey(i, kind), (g) => {
-                    const shine = shinePlacement(shape);
-                    this.fillOutline(g, color, shapeOutline(shape));
-                    g.fillStyle(0xffffff, GEM_SHINE_ALPHA).fillCircle(shine.x, shine.y, shine.r);
-                    this.drawMark(g, markSpec(shape, kind));
-                });
-            }
-        });
-        make(gemKey(RAINBOW, 'rainbow'), (g) => {
-            const radius = mid - GEM_INSET;
-            const slice = (Math.PI * 2) / COLOR.gems.length;
-            COLOR.gems.forEach((color, i) => {
-                const from = -Math.PI / 2 + i * slice;
-                g.fillStyle(color, 1).slice(mid, mid, radius, from, from + slice, false).fillPath();
-            });
-            g.lineStyle(STYLE.wheelRim, COLOR.mark, 1).strokeCircle(mid, mid, radius - STYLE.wheelRim / 2);
-        });
-    }
-
-    /** Fills a silhouette as one path (separate triangles leave faint seams where their edges meet). */
-    private fillOutline(g: GameObjects.Graphics, color: number, outline: readonly Pt[]) {
-        g.fillStyle(color, 1).fillPoints(outline as Pt[], true);
-    }
-
-    /** The white mark (with a dark outline, so it reads on every colour) of a line or bomb stone; null for none. */
-    private drawMark(g: GameObjects.Graphics, mark: Mark | null) {
-        if (mark === null) return;
-        if (mark.type === 'bar') {
-            const out = MARK_OUTLINE;
-            g.fillStyle(COLOR.markOutline, 1).fillRect(mark.x - out, mark.y - out, mark.w + 2 * out, mark.h + 2 * out);
-            g.fillStyle(COLOR.mark, 1).fillRect(mark.x, mark.y, mark.w, mark.h);
-        } else {
-            g.lineStyle(MARK_THICKNESS + 2 * MARK_OUTLINE, COLOR.markOutline, 1).strokeCircle(mark.x, mark.y, mark.r);
-            g.lineStyle(MARK_THICKNESS, COLOR.mark, 1).strokeCircle(mark.x, mark.y, mark.r);
-        }
-    }
 
     /** The plate behind the board: it shows where the board is. */
     private buildPanel() {

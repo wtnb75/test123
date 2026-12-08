@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { boardRect, cellCenter, groupTop, hudLayout, resultLayout, titleLayout } from './layout';
+import { BUTTON_H } from '../params';
+import { boardRect, cellCenter, demoWindow, groupTop, hudLayout, resultLayout, titleLayout } from './layout';
 
 describe('groupTop / boardRect (docs/spec.md "配置" 手計算)', () => {
     it.each([
@@ -42,26 +43,72 @@ describe('hudLayout', () => {
     });
 });
 
-describe('titleLayout (docs/spec.md "Title" 手計算)', () => {
-    it('H = 528: block top 54, name 84, best 274, START centre 398', () => {
-        const t = titleLayout(528);
-        expect(t.blockTop).toBe(54);
-        expect(t.nameY).toBe(84);
-        expect(t.subY).toBe(124);
-        expect(t.helpY).toEqual([174, 198, 222]);
-        expect(t.bestY).toBe(274);
-        expect(t.buttonY).toBe(398);
+describe('titleLayout (docs/spec/title-demo.md "Title の配置" 手計算)', () => {
+    it.each([
+        [528, [361, 385, 409], 435, 480],
+        [779, [612, 636, 660], 686, 731],
+        [520, [353, 377, 401], 427, 472],
+    ])('H = %i: help lines %j, best %i, START centre %i; name 66 and subtitle 100 never move', (h, help, best, button) => {
+        const t = titleLayout(h);
+        expect(t.nameY).toBe(66);
+        expect(t.subY).toBe(100);
+        expect(t.helpY).toEqual(help);
+        expect(t.bestY).toBe(best);
+        expect(t.buttonY).toBe(button);
     });
 
-    it('H = 779: block top 179, best 399, START centre 649', () => {
-        const t = titleLayout(779);
-        expect(t.blockTop).toBe(179);
-        expect(t.bestY).toBe(399);
-        expect(t.buttonY).toBe(649);
+    it('puts the START top at H - 74', () => {
+        for (const h of [520, 528, 779]) expect(titleLayout(h).buttonY - BUTTON_H / 2).toBe(h - 74);
     });
 
-    it('keeps at least 16 from the top on a very short screen', () => {
-        expect(titleLayout(300).blockTop).toBe(16);
+    it('keeps the name below the "← ゲーム一覧" tap area: its top (centre 66 - 22) is 44', () => {
+        expect(titleLayout(528).nameY - 22).toBe(44);
+    });
+
+    it('carries the demo window of the same height', () => {
+        expect(titleLayout(528).demo).toEqual(demoWindow(528));
+    });
+});
+
+describe('demoWindow (docs/spec/title-demo.md 手計算の表)', () => {
+    it.each([
+        // H, cell, side, x, y
+        [528, 27, 224, 68, 119],
+        [779, 38, 312, 24, 200],
+        [520, 26, 216, 72, 119],
+        [466, 20, 168, 96, 116],
+    ])('H = %i: cell %i, side %i, left %i, top %i', (h, cell, side, x, y) => {
+        expect(demoWindow(h)).toEqual({ cell, side, x, y, boardX: x + 4, boardY: y + 4 });
+    });
+
+    it('is not placed one pixel below the smallest cell: H = 465 gives a cell of 19', () => {
+        expect(demoWindow(465)).toBeNull();
+    });
+
+    it('never exceeds the width limit (312) on the tallest screen, H = 800: cell 38, top 211', () => {
+        const w = demoWindow(800);
+        expect(w?.side).toBe(312);
+        expect(w?.y).toBe(211);
+    });
+
+    it('stays inside its range and keeps 6 or more from the texts above and below, for every H from 520 to 800', () => {
+        for (let h = 520; h <= 800; h++) {
+            const w = demoWindow(h);
+            if (!w) expect.fail(`no window at H = ${h}`);
+            const t = titleLayout(h);
+            if (w.y < 116 || w.y + w.side > h - 182) expect.fail(`H = ${h}: window ${w.y}..${w.y + w.side} is out of range`);
+            if (w.y - (t.subY + 10) < 6) expect.fail(`H = ${h}: window touches the subtitle`);
+            if (t.helpY[0] - 9 - (w.y + w.side) < 6) expect.fail(`H = ${h}: window touches the help lines`);
+            if (w.x < 24 || w.cell < 20 || w.cell > 40) expect.fail(`H = ${h}: bad window ${JSON.stringify(w)}`);
+        }
+    });
+
+    it('keeps the help lines, the best line and START apart for every H from 520 to 800', () => {
+        for (let h = 520; h <= 800; h++) {
+            const t = titleLayout(h);
+            if (t.helpY[2] + 9 > t.bestY - 11) expect.fail(`H = ${h}: help and best overlap`);
+            if (t.bestY + 11 > t.buttonY - 26) expect.fail(`H = ${h}: best and START overlap`);
+        }
     });
 });
 
