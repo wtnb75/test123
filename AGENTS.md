@@ -200,6 +200,7 @@ spec.md は会話の文脈を知らない実装者がそれだけで実装でき
 - ユーザーが別のマシンやスマートフォンで dev サーバーの動作を見たいときは、`scripts/qa/share.sh <game-dir> [port]` で Cloudflare Quick Tunnel を張る（`cloudflared` が必要。アカウント・設定は不要で、実行のたびにランダムな `https://*.trycloudflare.com` の URL が払い出される）
 - dev サーバーに認証は無い。URL を知っていれば誰でも開けるため、エージェントが自動で公開せず、ユーザーが望んだときだけ実行して URL を渡す。確認が終わったら `scripts/qa/down.sh <game-dir> [port]` でトンネルと dev サーバーを止める
 - ユーザーが自分の端末で、いまのチェックアウトを変えずに、リモートのブランチ（PR）のゲームを共有したいときは `task share:branch [BRANCH=<branch>]`（一時的なワークツリーで `share.sh` を実行する。対話式で、Ctrl-C まで動き続けるので、エージェントは実行せず、ユーザーに案内する）
+- 共有せず手元で動かすだけなら `task dev:branch [BRANCH=<branch>] [PORT=<port>]`（同じくブランチを選び、一時的なワークツリーで `pnpm run dev` を実行する。localhost のみ、既定ポート 8080。Ctrl-C でワークツリーを片付ける。これも対話式なので、ユーザーに案内する）
 - `.trycloudflare.com` の Host を許可するのは、`share.sh` が起動した dev サーバー（環境変数 `SHARE_TUNNEL=1`。`scaffold/vite/config.dev.mjs` の `server.allowedHosts`）だけ。普通の `npm run dev` で起動済みのサーバーには許可が入っていないので、`share.sh` は止めて再実行するよう案内して終了する。他のトンネルサービスを使う場合は、そのドメインを許可に足す必要がある
 
 ## 10. 開発ワークフロー（Claude Code スキル）
