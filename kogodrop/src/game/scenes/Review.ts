@@ -25,7 +25,8 @@ export class Review extends Scene {
     init(data: ReviewData) {
         // The record may hold a word twice; the list shows each missed word once.
         this.wrongEntries = uniqueEntries(data.wrongEntries ?? []);
-        this.correctEntries = data.correctEntries ?? [];
+        // Same for correct words: a word answered correctly in several laps is listed once.
+        this.correctEntries = uniqueEntries(data.correctEntries ?? []);
         this.config = data.config ?? { langMode: { tile: 'kogo', slot: 'jp' }, difficulty: 'normal', questionCount: 20 };
         this.isRetry = data.isRetry ?? false;
     }

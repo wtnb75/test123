@@ -212,8 +212,28 @@ describe('resultReviewLabel', () => {
         expect(resultReviewLabel(1, 20)).toBe('間違えた単語を復習する (1語)');
     });
 
-    it('offers reviewing every question, with the question count, when no word is missed', () => {
+    it('offers reviewing every word, with the correct word count, when no word is missed', () => {
         expect(resultReviewLabel(0, 20)).toBe('全単語を復習する (20語)');
+    });
+
+    it('counts a word answered correctly in several laps once, not once per question', () => {
+        // 3 questions over 2 distinct words: a, b, a (all correct)
+        const rec = [a, b, a].reduce(
+            (r, e) => recordAnswer(r, e, true),
+            { wrongEntries: [], correctEntries: [] } as ReturnType<typeof recordAnswer>
+        );
+        expect(rec.correctEntries).toHaveLength(3);
+        const k = uniqueEntries(rec.correctEntries).length;
+        expect(k).toBe(2);
+        expect(resultReviewLabel(0, k)).toBe('全単語を復習する (2語)');
+    });
+
+    it('keeps the first occurrence and the first-correct order when deduplicating correct words', () => {
+        const rec = [b, a, b, a].reduce(
+            (r, e) => recordAnswer(r, e, true),
+            { wrongEntries: [], correctEntries: [] } as ReturnType<typeof recordAnswer>
+        );
+        expect(ids(uniqueEntries(rec.correctEntries))).toEqual(['b', 'a']);
     });
 
     it('counts a word missed twice once, the same N as the retry button', () => {
@@ -224,9 +244,11 @@ describe('resultReviewLabel', () => {
     });
 
     it('falls back to the review-all label when the only missed word was answered correctly later', () => {
-        // 2 questions: a wrong, then a correct (incorrect count is 1, missed words are 0)
+        // 2 questions: a wrong, then a correct (incorrect count is 1, missed words are 0, one distinct correct word)
         const r = recordAnswer(recordAnswer({ wrongEntries: [], correctEntries: [] }, a, false), a, true);
-        expect(resultReviewLabel(uniqueEntries(r.wrongEntries).length, 2)).toBe('全単語を復習する (2語)');
+        expect(
+            resultReviewLabel(uniqueEntries(r.wrongEntries).length, uniqueEntries(r.correctEntries).length)
+        ).toBe('全単語を復習する (1語)');
     });
 });
 
