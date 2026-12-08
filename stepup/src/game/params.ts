@@ -115,6 +115,16 @@ export const PLATFORM_GROW_S = 0.1;
 export const PLATFORM_BLINK_WARN_S = 0.5;
 export const PLATFORM_BLINK_S = 0.1;
 export const PLATFORM_BLINK_ALPHA = 0.15;
+// Lives (docs/spec/lives.md)
+export const LIVES = 3;
+export const INVULN_SEC = 1.5;
+export const INVULN_BLINK_S = 0.1;
+export const INVULN_BLINK_ALPHA = 0.3;
+export const HIT_SHAKE_MS = 120;
+export const HIT_SHAKE_INTENSITY = 0.004;
+export const LIVES_X_MARGIN = 8;
+export const LIVES_Y = 6;
+export const FONT_LIVES = 18;
 export const WARN_PULSE_S = 0.3;
 export const WARN_PULSE_PERIOD = 0.15;
 export const WARN_PULSE_SCALE = 0.25;

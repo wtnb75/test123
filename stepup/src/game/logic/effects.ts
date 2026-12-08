@@ -11,6 +11,9 @@ import {
     ENDING_BLINK_S,
     GOAL_BLINK_ALPHA,
     GOAL_METERS,
+    INVULN_BLINK_ALPHA,
+    INVULN_BLINK_S,
+    INVULN_SEC,
     LAND_PUFF_MIN_VY,
     PLATFORM_BLINK_ALPHA,
     PLATFORM_BLINK_S,
@@ -63,6 +66,18 @@ export type PlayerLook = 'normal' | 'red';
 /** The player's colour: red and normal in turn after a `hit`; normal otherwise. */
 export function playerLook(outcome: Outcome | null, t: number): PlayerLook {
     return outcome === 'hit' && blinkIsEven(t) ? 'red' : 'normal';
+}
+
+/** Opacity of the player while invulnerable: full and faint in turn; full when not invulnerable. */
+export function invulnAlpha(invulnLeft: number): number {
+    if (invulnLeft <= 0) return 1;
+    const t = INVULN_SEC - invulnLeft;
+    return Math.floor(t / INVULN_BLINK_S) % 2 === 0 ? 1 : INVULN_BLINK_ALPHA;
+}
+
+/** The small shake of a hit that leaves lives: lives dropped and the run goes on (a run that ends has its own cue). */
+export function shouldHitShake(livesBefore: number, livesAfter: number, outcome: Outcome | null): boolean {
+    return livesAfter < livesBefore && outcome === null;
 }
 
 /** Opacity of the goal platform while it blinks after a `clear`. */

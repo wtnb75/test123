@@ -14,11 +14,16 @@ import {
     DT_MAX,
     FONT_HINT,
     FONT_HUD,
+    FONT_LIVES,
     GOAL_VIEW_MARGIN,
     HINT_OFFSET_1,
+    HIT_SHAKE_INTENSITY,
+    HIT_SHAKE_MS,
     HINT_OFFSET_2,
     HUD_X,
     HUD_Y,
+    LIVES_X_MARGIN,
+    LIVES_Y,
     PLAYER_H,
     PLAYER_W,
     PUFF_MAX,
@@ -36,6 +41,7 @@ import {
     dangerAlpha,
     endingDangerAlpha,
     goalBlinkAlpha,
+    invulnAlpha,
     moveEvents,
     platformDrawWidth,
     platformEffectAlpha,
@@ -43,9 +49,10 @@ import {
     pulsedWarnTriangle,
     puffOffsets,
     puffParams,
+    shouldHitShake,
     warnPulseScale,
 } from '../logic/effects';
-import { HINT_LINES, hudText } from '../logic/layout';
+import { HINT_LINES, hudText, livesDisplay } from '../logic/layout';
 import { createSim, simMeters, stepSim, type Sim } from '../logic/sim';
 import { combineDir, TouchTracker } from '../logic/touch';
 import {
@@ -80,6 +87,11 @@ export class Game extends Scene {
     private overlay!: GameObjects.Graphics;
     private warnLayer!: GameObjects.Graphics;
     private hud!: GameObjects.Text;
+    /** The hearts still kept and the hearts lost, side by side at the top right. */
+    private heartsKept!: GameObjects.Text;
+    private heartsLost!: GameObjects.Text;
+    /** Lives shown now (the hearts are redrawn only when it changes). */
+    private shownLives = -1;
     /** Button presses since the last frame; applied at the start of the next update. */
     private pending = 0;
     /** Seconds spent in `ending` (the frozen screen before Result). */
@@ -120,6 +132,18 @@ export class Game extends Scene {
             .text(HUD_X, HUD_Y, hudText(0), { fontFamily: UI_FONT, fontSize: `${FONT_HUD}px`, color: COLOR.text })
             .setScrollFactor(0)
             .setDepth(DEPTH.hud);
+        const heartStyle = { fontFamily: UI_FONT, fontSize: `${FONT_LIVES}px` };
+        this.heartsLost = this.add
+            .text(SCREEN_WIDTH - LIVES_X_MARGIN, LIVES_Y, '', { ...heartStyle, color: COLOR.livesLost })
+            .setOrigin(1, 0)
+            .setScrollFactor(0)
+            .setDepth(DEPTH.hud);
+        this.heartsKept = this.add
+            .text(0, LIVES_Y, '', { ...heartStyle, color: COLOR.livesKept })
+            .setOrigin(1, 0)
+            .setScrollFactor(0)
+            .setDepth(DEPTH.hud);
+        this.shownLives = -1;
 
         this.guard = new RotateGuard(this, () => {
             // Whatever the fingers were doing is over: no stuck swipe, no half-made tap.
@@ -161,12 +185,14 @@ export class Game extends Scene {
                         platforms: this.sim.platforms.length,
                         bullets: this.sim.field.bullets.length,
                         warns: this.sim.field.warns.length,
+                        lives: this.sim.lives,
+                        invuln: this.sim.invuln,
                     }),
                 },
             });
             Object.assign(qa, {
                 press: () => this.pending++,
-                // Put a bullet on the player (ends the run with a hit on the next frame).
+                // Put a bullet on the player (costs a life on the next frame; ends the run only on the last life).
                 hit: () => {
                     const p = this.sim.player;
                     this.sim.field.bullets.push({ x: p.x, y: p.y - 10, vx: 0, vy: 0 });
@@ -232,8 +258,13 @@ export class Game extends Scene {
             this.pending = 0;
             const p = this.sim.player;
             const before = { x: p.x, y: p.y, onGround: p.onGround, vy: p.vy };
+            const livesBefore = this.sim.lives;
             stepSim(this.sim, combineDir(this.keyDir(), this.touch.dir), actions, dt, Math.random);
             this.moveEffects(before);
+            // A hit that leaves lives: a small shake (a run that ends has its own cue).
+            if (shouldHitShake(livesBefore, this.sim.lives, this.sim.outcome)) {
+                this.cameras.main.shake(HIT_SHAKE_MS, HIT_SHAKE_INTENSITY);
+            }
             if (this.sim.outcome) {
                 this.touch.clear();
                 this.pending = 0;
@@ -273,6 +304,18 @@ export class Game extends Scene {
         this.renderWorld();
         this.renderOverlay();
         this.hud.setText(hudText(displayMeters(simMeters(s))));
+        this.renderLives();
+    }
+
+    /** The hearts: kept ones in red, lost ones in grey; always LIVES of them, right-aligned. */
+    private renderLives() {
+        if (this.sim.lives === this.shownLives) return;
+        this.shownLives = this.sim.lives;
+        const { kept, lost } = livesDisplay(this.sim.lives);
+        this.heartsLost.setText(lost);
+        this.heartsKept.setText(kept);
+        // An empty Text still measures a pixel or so: no lost hearts, no offset.
+        this.heartsKept.setX(SCREEN_WIDTH - LIVES_X_MARGIN - (lost ? this.heartsLost.width : 0));
     }
 
     /** Platforms, dust, bullets, the player and confetti, in world coordinates. */
@@ -300,7 +343,7 @@ export class Game extends Scene {
         g.fillStyle(COLOR.bullet, 1);
         for (const b of s.field.bullets) g.fillCircle(b.x, b.y, BULLET_R);
         const look = playerLook(s.outcome, this.endingFor);
-        g.fillStyle(look === 'red' ? COLOR.playerHit : COLOR.player, 1);
+        g.fillStyle(look === 'red' ? COLOR.playerHit : COLOR.player, s.outcome ? 1 : invulnAlpha(s.invuln));
         g.fillRect(s.player.x - PLAYER_W / 2, s.player.y - PLAYER_H, PLAYER_W, PLAYER_H);
         this.renderConfetti(g);
     }
