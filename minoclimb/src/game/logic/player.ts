@@ -1,6 +1,6 @@
 // The climber: movement, jumping and collision against the grid. Pure logic, no Phaser.
 import { P } from '../params';
-import { isSolid, type Grid } from './board';
+import { isSolid, type Grid, type Piece } from './board';
 
 /** The wall kick bookkeeping carried from one update to the next (docs/spec.md "壁蹴り"). */
 export interface WallKick {
@@ -67,8 +67,24 @@ const NO_KICK: WallKick = { side: 0, since: Infinity, jumpHeld: false, kicked: f
 /** Slack for floating point error at the touch distance and at the end of the kick lock. */
 const SLACK = 1e-9;
 
+/**
+ * Whether the body's rows (y .. y + PLAYER_H) overlap a falling cell's rows (top .. top + 1), strictly
+ * (docs/spec/falling-side-wall.md: touching edges do not overlap; EPS absorbs floating point error).
+ */
+const rowsOverlap = (y: number, top: number): boolean => y + EPS < top + 1 && y + P.PLAYER_H - EPS > top;
+
+/** True when the body touches a falling cell's side face on `side` (-1: the cell is to the left), within the touch distance. */
+const touchesFallingCell = (piece: Piece, x: number, y: number, side: -1 | 1): boolean =>
+    piece.cells.some(({ c, r }) => {
+        if (!rowsOverlap(y, piece.y + r)) return false;
+        const left = piece.col + c;
+        // Gap between the body's edge and the cell's face; a negative gap means the body overlaps the cell.
+        const gap = side === -1 ? x - (left + 1) : left - (x + P.PLAYER_W);
+        return gap >= 0 && gap <= P.WALL_TOUCH_TOL + SLACK;
+    });
+
 /** Which wall the body touches (within WALL_TOUCH_TOL): -1 left, 1 right, 0 none. Never both. */
-const wallSide = (grid: Grid, x: number, y: number): -1 | 0 | 1 => {
+const wallSide = (grid: Grid, x: number, y: number, falling: Piece | null): -1 | 0 | 1 => {
     const r0 = Math.floor(y);
     const r1 = Math.floor(y + P.PLAYER_H - EPS);
     const touches = (c: number): boolean => {
@@ -79,13 +95,36 @@ const wallSide = (grid: Grid, x: number, y: number): -1 | 0 | 1 => {
     };
     const left = Math.floor(x);
     if (x - left <= P.WALL_TOUCH_TOL + SLACK && touches(left - 1)) return -1;
+    if (falling && touchesFallingCell(falling, x, y, -1)) return -1;
     const right = Math.floor(x + P.PLAYER_W - EPS) + 1;
     if (right - (x + P.PLAYER_W) <= P.WALL_TOUCH_TOL + SLACK && touches(right)) return 1;
+    if (falling && touchesFallingCell(falling, x, y, 1)) return 1;
     return 0;
 };
 
-/** One physics step. `dt` is clamped to MAX_DT. Returns a new Player. */
-export const stepPlayer = (grid: Grid, pl: Player, input: MoveInput, dtRaw: number): Player => {
+/**
+ * Stops a horizontal move (from `x` to `nx`) at the side faces of the falling mino's cells that the body does not
+ * overlap yet. A cell the body already overlaps (its edge only just reaches in) is not a wall. Never moves backwards.
+ */
+const stopAtFallingCells = (piece: Piece, x: number, y: number, nx: number): number => {
+    let out = nx;
+    for (const { c, r } of piece.cells) {
+        if (!rowsOverlap(y, piece.y + r)) continue;
+        const left = piece.col + c;
+        if (x + P.PLAYER_W <= left + SLACK) out = Math.min(out, Math.max(x, left - P.PLAYER_W - EPS));
+        else if (x >= left + 1 - SLACK) out = Math.max(out, Math.min(x, left + 1 + EPS));
+    }
+    return out;
+};
+
+/**
+ * One physics step. `dt` is clamped to MAX_DT. Returns a new Player.
+ * `falling` is the falling mino (at its position at the start of the frame), whose cells' sides are walls
+ * (docs/spec/falling-side-wall.md); null when there is none or the rule is off.
+ */
+export const stepPlayer = (
+    grid: Grid, pl: Player, input: MoveInput, dtRaw: number, falling: Piece | null = null,
+): Player => {
     const dt = Math.min(dtRaw, P.MAX_DT);
     const prev = pl.kick ?? NO_KICK;
 
@@ -94,7 +133,7 @@ export const stepPlayer = (grid: Grid, pl: Player, input: MoveInput, dtRaw: numb
     let since = prev.since;
     let kicked = false;
     if (!pl.onGround && input.jump && !prev.jumpHeld) {
-        const touching = wallSide(grid, pl.x, pl.y);
+        const touching = wallSide(grid, pl.x, pl.y, falling);
         if (touching !== 0 && touching !== side) {
             kicked = true;
             side = touching;
@@ -107,7 +146,8 @@ export const stepPlayer = (grid: Grid, pl: Player, input: MoveInput, dtRaw: numb
     const walk = (input.right && prev.barred !== 1 ? 1 : 0) - (input.left && prev.barred !== -1 ? 1 : 0);
     const dir = locked ? -side : walk;
     const speed = locked ? P.WALL_KICK_VX : P.WALK_SPEED;
-    const x = moveHorizontally(grid, pl.x, pl.y, dir * speed * dt);
+    const walked = moveHorizontally(grid, pl.x, pl.y, dir * speed * dt);
+    const x = falling ? stopAtFallingCells(falling, pl.x, pl.y, walked) : walked;
 
     let vy = pl.vy;
     if (kicked) vy = -P.WALL_KICK_VY;
@@ -139,7 +179,7 @@ export const stepPlayer = (grid: Grid, pl: Player, input: MoveInput, dtRaw: numb
     // The kicked wall stays barred until landing or touching the other wall (a kick re-bars it).
     let barred = prev.barred;
     if (kicked) barred = side;
-    else if (barred !== 0 && wallSide(grid, x, y) === -barred) barred = 0;
+    else if (barred !== 0 && wallSide(grid, x, y, falling) === -barred) barred = 0;
     const next: WallKick = onGround
         ? { side: 0, since: Infinity, jumpHeld: input.jump, kicked, barred: 0 }
         : { side, since: since + dt, jumpHeld: input.jump, kicked, barred };

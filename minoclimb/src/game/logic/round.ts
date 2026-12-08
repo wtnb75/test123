@@ -2,7 +2,7 @@
 import { P } from '../params';
 import { planRandom, type Plan } from './ai';
 import { canPlace, clearLines, createGrid, lockPiece, type Grid, type Piece } from './board';
-import { hesitates, pieceCrushesPlayer, stepPiece } from './fall';
+import { hesitates, pieceCrushesBody, pieceCrushesPlayer, stepPiece } from './fall';
 import {
     createPlayer, heightOf, reachedGoal, shiftForClears, stepPlayer, type MoveInput, type Player,
 } from './player';
@@ -47,6 +47,11 @@ export interface RoundOptions {
     /** False turns the hesitating drop off (the baseline of docs/spec.md's 躊躇 measurements); the game leaves it on. */
     hesitate?: boolean;
     /**
+     * False restores the old rule for a falling mino (any overlap crushes, its sides are no walls): the baseline of
+     * docs/spec/falling-side-wall.md's measurements. The game leaves it on.
+     */
+    sideWall?: boolean;
+    /**
      * The random source of the pause's sway, apart from the field's, so a sway never changes the mino sequence.
      * The game passes Math.random; by default it is a fixed stream, so tests and the demo runs repeat.
      */
@@ -74,6 +79,7 @@ export class Round {
 
     private readonly crumbleEnabled: boolean;
     private readonly hesitateEnabled: boolean;
+    private readonly sideWall: boolean;
     private readonly swayRng: () => number;
     private readonly riseRng: () => number;
     /** Whether rows rise in this round (stage 2 and later). */
@@ -91,6 +97,7 @@ export class Round {
         this.wellCol = rng() < 0.5 ? 0 : P.COLS - 1;
         this.crumbleEnabled = options.crumble ?? true;
         this.hesitateEnabled = options.hesitate ?? true;
+        this.sideWall = options.sideWall ?? true;
         this.swayRng = options.swayRng ?? fixedStream(1);
         this.riseRng = options.riseRng ?? fixedStream(2);
         this.rising = options.rising ?? false;
@@ -112,7 +119,9 @@ export class Round {
         const dt = Math.min(dtRaw, P.MAX_DT);
         if (this.rising) this.riseElapsed += dt;
 
-        this.player = stepPlayer(this.grid, this.player, input, dt);
+        // The falling mino's sides are walls for this frame, at the position it had when the frame began.
+        const falling = this.sideWall && this.flow.kind === 'drop' ? this.flow.piece : null;
+        this.player = stepPlayer(this.grid, this.player, input, dt, falling);
         const reachedBeforeFlow = reachedGoal(this.player);
 
         this.advanceFlow(dt);
@@ -170,7 +179,8 @@ export class Round {
         }
         if (this.hold > 0) {
             current = { ...current, col: this.swayCol(current, plan) };
-            if (pieceCrushesPlayer(current, this.player)) {
+            const crushes = this.sideWall ? pieceCrushesBody : pieceCrushesPlayer;
+            if (crushes(current, this.player)) {
                 this.lose('crushed');
                 return;
             }
@@ -197,7 +207,8 @@ export class Round {
 
     /**
      * The column the paused mino is shown at: it takes its quarter's sway step (HESITATE_SWAY columns per unit), and
-     * stays on its landing column for a quarter whose step is blocked by the field.
+     * stays on its landing column for a quarter whose step is blocked by the field, or whose target column would put a
+     * cell on the player's body (decided every frame, docs/spec/falling-side-wall.md "躊躇の揺れ").
      */
     private swayCol(piece: Piece, plan: Plan): number {
         const elapsed = P.HESITATE_TIME - this.hold;
@@ -205,12 +216,13 @@ export class Round {
         const target = plan.col + this.sway[quarter] * P.HESITATE_SWAY;
         const top = Math.floor(piece.y);
         const free = canPlace(this.grid, piece.cells, target, top) && canPlace(this.grid, piece.cells, target, top + 1);
-        return free ? target : plan.col;
+        const onBody = this.sideWall && pieceCrushesPlayer({ ...piece, col: target }, this.player);
+        return free && !onBody ? target : plan.col;
     }
 
     /** Drops the piece for `time` seconds; returns the piece while it still falls, or null when it crushed or locked. */
     private fall(piece: Piece, plan: Plan, time: number): Piece | null {
-        const res = stepPiece(this.grid, piece, time, this.player);
+        const res = stepPiece(this.grid, piece, time, this.player, this.sideWall);
         if (res.crushed) {
             this.lose('crushed');
             return null;

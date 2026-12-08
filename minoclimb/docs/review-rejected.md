@@ -58,3 +58,5 @@
 - `src/game/scenes/BoardView.ts` (`Flash` を判別可能な union にする): 番兵値（-1・空配列）をやめる — 理由: 既存の `Flash` の形（`row: -1` で光の種類を分けていた）を `kind` で明示しただけで、イベントの種類は 3 つで閉じている。型の整理は別の変更。
 - `src/game/logic/crumble.ts` (`followRise` が `target.r` を守らず、`TOP_OUT_ROW` が 0 に調整されると行 −1 を指す): 下限を見る — 理由: 行 0〜`TOP_OUT_ROW − 1` は積み上がりすぎの判定の前提で空であり（せり上がりの積み上がりすぎが先に判定される）、`TOP_OUT_ROW` を 0 にするのは危険域という仕様の前提を壊す変更で、そのときは spec から直す。
 - `src/game/scenes/Game.ts` (`!this.isDemo && risingEnabled(this.stage)` の `isDemo` が冗長): どちらか 1 つにする — 理由: spec が「`Demo` は渡さない = 無効」と、ステージによらない除外を明示している。`stage` の初期値に頼らない意図的な二重の保証。
+- `src/game/logic/player.ts`: `rowsOverlap` (1e-6 slack) and the strict overlap in `fall.ts` are two versions of the vertical test — 理由: 意図して分けた。プレイヤーの更新は、床・面から 1e-6 浮いた位置に体を置くので、その分の許容が要る。ミノ側の潰れの判定は、spec のとおり厳密な不等号。
+- `src/game/logic/fall.ts`: `CENTER_SLACK` (1e-9) is applied to the center on one side only — 理由: spec が「境目を列の中に入れる向きに 1e-9 だけ許す」と決めた非対称（中心が列の左端ちょうどは列の中、右端ちょうどは列の外）。
