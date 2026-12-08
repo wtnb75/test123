@@ -28,3 +28,10 @@
 - `src/game/scenes/Game.ts`（`render`）: 玉の表示物の `setVisible` を毎フレーム呼ぶ — 理由: 3 個だけで、影響が小さい
 - `src/game/logic/physics.ts`（`settleBalls`）: 上限 3 個のとき、同じ刻みに抜ける玉があっても玉を足さない — 理由: `docs/spec/multiball.md` の「足す → 取り除く」の順の取り決めどおり（合意の範囲）。順を変えるのは仕様の変更（spec の指摘として、PR の「未対応の指摘」に載せる）
 - 1 フレームより短いタップは取りこぼしてよい（入力は毎フレームの状態で読む）— 理由: 人の指では起きない長さで、仕様の実装裁量に書いて許容した
+- `src/game/logic/hud.ts`（`popColor` の閾値 3 / 5 と橙の色）: `CHAIN_MAX` に紐づいていない — 理由: 仕様が色の段階を倍率ごとに固定している（2 は白、3〜4 は黄、5 以上は橙）。`CHAIN_MAX` を変えるバランス調整で色を変えるなら、そのとき仕様と一緒に直す
+- `src/game/logic/physics.ts`（`Ball.chain` が省略可）: 必須にしたほうが安全 — 理由: 本番の経路（`makeBall`・`spawnBall`・発射）はすべて設定する。テストの玉のリテラルを大量に書き直す割に得るものが小さい（省略は 0 と読む、と仕様の型に書いてある）
+- `src/game/scenes/effects.ts`（得点の文字）: `blockPoints` を使わず倍率から文字を作っている — 理由: 仕様が `popText(倍率)` と決めていて、点は `SCORE_BLOCK` × 倍率の同じ式。ブロックごとに点が変わる拡張をするときに、そのとき直す
+- `src/game/scenes/effects.ts`（`popColorCss`）: ブロックを崩すたびに色の文字列を作る — 理由: 1 回 1 個の小さな文字列で、倍率ごとのキャッシュは過剰
+- `src/game/logic/chain.test.ts`（詰まりの救済・同じ刻みの接触とブロックのテスト）: 位置・フレーム数が `STALL_TIME` や台の幾何に依存してもろい — 理由: 幾何や時間を変えるときは spec と一緒にテストも直す。逆に、仕様の手計算の値で書くほうを優先した
+- `src/game/logic/chain.test.ts`: 期待値が `CHAIN_MAX` から導かれず 5 のリテラルで書かれている — 理由: 仕様のテスト観点の手計算の例（100・200・…・500）をそのまま写したもので、バランス調整で `CHAIN_MAX` を変えたら仕様の例と一緒に直す
+- `src/game/logic/hud.ts`（`chainMultiplier` を physics.ts から読む）: 表示のモジュールが物理に依存する — 理由: 向きは hud → physics の一方向で、physics は hud を読まない（循環なし）。倍率の規則は physics にあるのが自然

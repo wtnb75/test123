@@ -1,7 +1,7 @@
 // Special blocks and the multiball (docs/spec/multiball.md). Expected values are worked out by hand from the spec:
 // block cell centres from BLOCK_X0 21 / BLOCK_Y0 60 / BLOCK_W 36 / BLOCK_H 18, speeds from GRAVITY 700 and PHYSICS_DT 1/240.
 import { describe, expect, it } from 'vitest';
-import { BALL_R, H, LANE_BALL_X, LANE_FLOOR_Y, LIVES, MULTI_BALL_MAX, SCORE_BLOCK } from '../params';
+import { BALL_R, CHAIN_MAX, H, LANE_BALL_X, LANE_FLOOR_Y, LIVES, MULTI_BALL_MAX, SCORE_BLOCK } from '../params';
 import { stepFlipper, stepWorld, makeFlippers, removeBall, type Ball, type StepSink, type World } from './physics';
 import { GameSession, type FrameInput } from './session';
 import { loadBlocks, loadBumpers, STAGES } from './stages';
@@ -320,7 +320,7 @@ describe('the session with several balls', () => {
         expect(s.lives).toBe(LIVES - 1);
         expect(ev.ballsLost).toBe(1);
         expect(s.world.extras).toHaveLength(0);
-        expect(s.world.ball).toEqual({ x: LANE_BALL_X, y: LANE_FLOOR_Y - BALL_R, vx: 0, vy: 0 });
+        expect(s.world.ball).toEqual({ x: LANE_BALL_X, y: LANE_FLOOR_Y - BALL_R, vx: 0, vy: 0, chain: 0 });
         expect(s.charge).toBe(0);
         expect(s.ready).toBe(true);
     });
@@ -435,7 +435,7 @@ describe('stall rescue with several balls', () => {
         };
         frames(s, 5120, hold);
         expect(s.world.extras).toHaveLength(0);
-        expect(s.world.ball).toEqual({ x: LANE_BALL_X, y: LANE_FLOOR_Y - BALL_R, vx: 0, vy: 0 });
+        expect(s.world.ball).toEqual({ x: LANE_BALL_X, y: LANE_FLOOR_Y - BALL_R, vx: 0, vy: 0, chain: 0 });
         expect(s.lives).toBe(LIVES);
         expect(s.score).toBe(0);
     });
@@ -562,10 +562,11 @@ describe('the stall speed boundary for an added ball', () => {
 });
 
 describe('play without special blocks stays a one-ball game', () => {
-    it('keeps one ball and exact accounting of points and lives over a scripted play of stage 1 with the marks removed', () => {
+    it('keeps one ball and exact accounting of the block points, the bumper points and the lives over a scripted play of stage 1 with the marks removed', () => {
         const s = new GameSession();
         s.world.blocks.forEach((b) => delete b.special);
         let broken = 0;
+        let blockSum = 0;
         let bumperHits = 0;
         let lost = 0;
         for (let i = 0; i < 6000; i++) {
@@ -573,6 +574,7 @@ describe('play without special blocks stays a one-ball game', () => {
             const input: FrameInput = { left: i % 40 < 6, right: i % 40 >= 20 && i % 40 < 26, charge: s.ready && i % 70 < 65 };
             const ev = s.frame(input, 1000 / 60);
             broken += ev.brokenBlocks.length;
+            for (const p of ev.blockPoints) blockSum += p;
             bumperHits += s.world.bumpers.length > 0 ? ev.hitBumpers.length : 0;
             lost += ev.ballsLost;
             if (s.world.extras.length !== 0) expect.fail(`an extra ball appeared at frame ${i}`);
@@ -581,10 +583,13 @@ describe('play without special blocks stays a one-ball game', () => {
         expect(broken).toBeGreaterThan(0); // the script really breaks blocks
         expect(lost).toBeGreaterThan(0); // ... and really loses balls
         expect(s.lives).toBe(LIVES - lost);
-        // Each broken block is 100; each bumper hit is 10 (a frame can hit one bumper with a ball more than once, so >=).
-        expect(s.score).toBeGreaterThanOrEqual(broken * SCORE_BLOCK + bumperHits * 10);
-        expect(s.score - broken * SCORE_BLOCK).toBeGreaterThanOrEqual(0);
-        expect((s.score - broken * SCORE_BLOCK) % 10).toBe(0);
+        // The block part is exactly what the frames reported (each block at least 100, a chain gives more); the rest
+        // is bumper hits, 10 each (a frame can hit one bumper with a ball more than once, so >=).
+        expect(blockSum).toBeGreaterThanOrEqual(broken * SCORE_BLOCK);
+        expect(blockSum).toBeLessThanOrEqual(broken * SCORE_BLOCK * CHAIN_MAX);
+        expect(blockSum % SCORE_BLOCK).toBe(0);
+        expect(s.score - blockSum).toBeGreaterThanOrEqual(bumperHits * 10);
+        expect((s.score - blockSum) % 10).toBe(0);
     });
 });
 

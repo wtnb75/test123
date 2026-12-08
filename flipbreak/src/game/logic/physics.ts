@@ -9,6 +9,7 @@ import {
     BUMPER_E,
     BUMPER_MIN_OUT,
     BUMPER_R,
+    CHAIN_MAX,
     DEFLECTOR_X,
     DEFLECTOR_Y,
     FIELD_W,
@@ -33,6 +34,7 @@ import {
     MULTI_SIDE_VX,
     READY_MAX_VY,
     READY_Y_MARGIN,
+    SCORE_BLOCK,
     W,
     WALL_E,
 } from '../params';
@@ -43,6 +45,8 @@ export interface Ball {
     y: number;
     vx: number;
     vy: number;
+    /** Blocks this ball has broken since it last touched a flipper or was launched (absent counts as 0). */
+    chain?: number;
 }
 
 export interface Flipper {
@@ -79,6 +83,8 @@ export interface World {
 export interface StepEvents {
     /** Blocks destroyed in this step. */
     blocks: number;
+    /** Points those blocks gave (SCORE_BLOCK times each one's chain multiplier). */
+    blockPoints: number;
     /** Bumper hits in this step. */
     bumpers: number;
     /** No ball is left on the table (the last one fell out). A ball falling while others remain is just removed. */
@@ -87,7 +93,8 @@ export interface StepEvents {
 
 /** Told which block / bumper (by index in the world) was hit in a step; lets the caller collect them without allocating. */
 export interface StepSink {
-    block(index: number): void;
+    /** `points` and the chain `multiplier` the block gave. */
+    block(index: number, points: number, multiplier: number): void;
     bumper(index: number): void;
 }
 
@@ -116,7 +123,7 @@ export const WALLS: readonly Seg[] = [
 
 /** The ball resting in the plunger lane. */
 export function makeBall(): Ball {
-    return { x: LANE_BALL_X, y: LANE_FLOOR_Y - BALL_R, vx: 0, vy: 0 };
+    return { x: LANE_BALL_X, y: LANE_FLOOR_Y - BALL_R, vx: 0, vy: 0, chain: 0 };
 }
 
 /** Both flippers down and still. */
@@ -294,6 +301,15 @@ export function collideBlock(ball: Ball, b: Block): boolean {
     return true;
 }
 
+/**
+ * Multiplier of the `chain`-th block a ball breaks in a row: min(chain, CHAIN_MAX). Anything below 1 (or not a
+ * number) counts as 1, a fraction is cut down.
+ */
+export function chainMultiplier(chain: number): number {
+    if (!(chain >= 1)) return 1;
+    return Math.min(Math.floor(chain), CHAIN_MAX);
+}
+
 /** Cap the ball's speed at MAX_SPEED, keeping its direction. */
 function capSpeed(ball: Ball): void {
     const sp = ballSpeed(ball);
@@ -328,7 +344,7 @@ function spawnBall(w: World, hitter: Ball, b: Block): void {
     let vx = -hitter.vx;
     const cx = BLOCK_X0 + b.col * BLOCK_W + BLOCK_W / 2;
     if (Math.abs(hitter.vx) < 1e-6) vx = cx < FIELD_W / 2 ? MULTI_SIDE_VX : -MULTI_SIDE_VX;
-    w.extras.push({ x: cx, y: BLOCK_Y0 + b.row * BLOCK_H + BLOCK_H / 2, vx, vy: hitter.vy });
+    w.extras.push({ x: cx, y: BLOCK_Y0 + b.row * BLOCK_H + BLOCK_H / 2, vx, vy: hitter.vy, chain: 0 });
 }
 
 /** After a step: add the balls special blocks give, take away balls that fell out or parked in the lane. */
@@ -356,7 +372,7 @@ function settleBalls(w: World, ev: StepEvents): void {
  * removed and the lane is checked (docs/spec/multiball.md).
  */
 export function stepWorld(w: World, left: boolean, right: boolean, dt: number, sink?: StepSink): StepEvents {
-    const ev: StepEvents = { blocks: 0, bumpers: 0, drained: false };
+    const ev: StepEvents = { blocks: 0, blockPoints: 0, bumpers: 0, drained: false };
     stepFlipper(w.flippers[0], left, dt);
     stepFlipper(w.flippers[1], right, dt);
     specialBalls.length = 0;
@@ -379,7 +395,7 @@ function stepBall(w: World, ball: Ball, dt: number, ev: StepEvents, sink?: StepS
         collideSegment(ball, seg[0], seg[1], seg[2], seg[3], 0, WALL_E);
     }
     for (const f of w.flippers) {
-        collideSegment(
+        const t = collideSegment(
             ball,
             f.px,
             f.py,
@@ -389,6 +405,8 @@ function stepBall(w: World, ball: Ball, dt: number, ev: StepEvents, sink?: StepS
             FLIPPER_E,
             f,
         );
+        // A flipper touch ends the chain (before this step's blocks are counted).
+        if (t >= 0) ball.chain = 0;
     }
     for (let i = 0; i < w.bumpers.length; i++) {
         if (collideBumper(ball, w.bumpers[i])) {
@@ -400,8 +418,12 @@ function stepBall(w: World, ball: Ball, dt: number, ev: StepEvents, sink?: StepS
         const b = w.blocks[i];
         if (b.alive && collideBlock(ball, b)) {
             b.alive = false;
+            ball.chain = (ball.chain ?? 0) + 1;
+            const multiplier = chainMultiplier(ball.chain);
+            const points = SCORE_BLOCK * multiplier;
             ev.blocks += 1;
-            sink?.block(i);
+            ev.blockPoints += points;
+            sink?.block(i, points, multiplier);
             if (b.special) {
                 specialBalls.push(ball);
                 specialBlocks.push(b);

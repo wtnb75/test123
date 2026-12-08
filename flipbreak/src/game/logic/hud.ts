@@ -4,10 +4,12 @@ import {
     BALL_BLINK_INTERVAL,
     CHARGE_MARK,
     CHARGE_MID,
+    SCORE_BLOCK,
     SCORE_BUMP_DURATION,
     SCORE_BUMP_SCALE,
     STAGE_COUNT,
 } from '../params';
+import { chainMultiplier } from './physics';
 
 export const scoreText = (score: number): string => `SCORE ${score}`;
 
@@ -32,6 +34,20 @@ export function ghostBall(elapsed: number): 0 | 1 {
 export function scoreBumpScale(elapsed: number): number {
     const t = Math.min(1, Math.max(0, elapsed / SCORE_BUMP_DURATION));
     return SCORE_BUMP_SCALE + (1 - SCORE_BUMP_SCALE) * t;
+}
+
+/** The score text of a broken block: "+100" for multiplier 1, "+200 ×2" (the ×m suffix) from multiplier 2. */
+export function popText(multiplier: number): string {
+    const m = chainMultiplier(multiplier);
+    return m === 1 ? `+${SCORE_BLOCK}` : `+${SCORE_BLOCK * m} ×${m}`;
+}
+
+/** Colour of that text: white for multiplier 1-2, yellow for 3-4, orange from 5. */
+export function popColor(multiplier: number): number {
+    const m = chainMultiplier(multiplier);
+    if (m >= 5) return 0xff9f43;
+    if (m >= 3) return 0xffe14d;
+    return 0xffffff;
 }
 
 /** Colour of the plunger bar: green, yellow from CHARGE_MID, orange from CHARGE_MARK. */

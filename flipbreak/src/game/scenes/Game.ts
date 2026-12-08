@@ -115,6 +115,9 @@ export class Game extends Scene {
                     dropBall: () => {
                         for (let i = 0; i < ballCount(this.session.world); i++) ballAt(this.session.world, i).y = H + 100;
                     },
+                    // Puts the first ball at (x, y) moving (vx, vy) with the given chain (to reach a chain popup quickly).
+                    setBall: (x: number, y: number, vx: number, vy: number, chain: number) =>
+                        Object.assign(this.session.world.ball, { x, y, vx, vy, chain }),
                     // Breaks every block but the first `keep` (reaches a stage clear without minutes of play).
                     breakBlocks: (keep: number) => {
                         this.session.world.blocks.forEach((b, i) => (b.alive = i < keep));
@@ -146,7 +149,9 @@ export class Game extends Scene {
         const s = this.session;
         // Time first, so a trigger in this frame starts at t = 0 and the next frame advances it.
         this.effects.tick(dt);
-        for (const index of ev.brokenBlocks) this.effects.blockBroken(s.world.blocks[index]);
+        for (let i = 0; i < ev.brokenBlocks.length; i++) {
+            this.effects.blockBroken(s.world.blocks[ev.brokenBlocks[i]], ev.blockChain[i]);
+        }
         for (const index of ev.hitBumpers) this.effects.bumperHit(index);
         if (ev.ballsLost > 0) this.effects.ballLost();
         if (s.score > this.lastScore) this.effects.scoreGained();

@@ -40,7 +40,7 @@ describe('a new session', () => {
     it('starts on stage 1 with LIVES balls, score 0, playing, the ball in the lane and the flippers down', () => {
         const s = new GameSession();
         expect([s.stage, s.lives, s.score, s.phase]).toEqual([1, LIVES, 0, 'playing']);
-        expect(s.world.ball).toEqual({ x: LANE_BALL_X, y: LANE_FLOOR_Y - BALL_R, vx: 0, vy: 0 });
+        expect(s.world.ball).toEqual({ x: LANE_BALL_X, y: LANE_FLOOR_Y - BALL_R, vx: 0, vy: 0, chain: 0 });
         expect(s.ready).toBe(true);
         expect(s.world.blocks).toHaveLength(24);
         expect(s.world.flippers[0].a).toBeCloseTo((FLIPPER_REST_DEG * Math.PI) / 180, 12);
@@ -272,7 +272,7 @@ describe('losing a ball', () => {
         s.frame({ ...idle, left: true }, FRAME_MS);
         expect(s.lives).toBe(LIVES - 1);
         expect(s.phase).toBe('playing');
-        expect(s.world.ball).toEqual({ x: LANE_BALL_X, y: LANE_FLOOR_Y - BALL_R, vx: 0, vy: 0 });
+        expect(s.world.ball).toEqual({ x: LANE_BALL_X, y: LANE_FLOOR_Y - BALL_R, vx: 0, vy: 0, chain: 0 });
         expect(s.charge).toBe(0);
         expect(s.score).toBe(700);
         expect(s.world.flippers[0].a).toBe(raised);
@@ -337,12 +337,14 @@ describe('scoring', () => {
         expect(s.world.blocks.filter((b) => !b.alive)).toHaveLength(1);
     });
 
-    it('gives 200 when one step breaks two blocks', () => {
+    it('gives 100 then 200 (the second block of the chain) when one step breaks two blocks', () => {
         const s = new GameSession();
         s.world.ball.x = 57;
         s.world.ball.y = 69;
-        s.frame(idle, 5);
-        expect(s.score).toBe(2 * SCORE_BLOCK);
+        const ev = s.frame(idle, 5);
+        expect(s.score).toBe(SCORE_BLOCK + 2 * SCORE_BLOCK);
+        expect([...ev.blockPoints]).toEqual([100, 200]);
+        expect([...ev.blockChain]).toEqual([1, 2]);
     });
 });
 

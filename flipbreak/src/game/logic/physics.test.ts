@@ -86,7 +86,7 @@ describe('isDrained', () => {
 
 describe('makeBall / makeFlippers', () => {
     it('puts the ball at rest on the lane floor', () => {
-        expect(makeBall()).toEqual({ x: LANE_BALL_X, y: LANE_FLOOR_Y - BALL_R, vx: 0, vy: 0 });
+        expect(makeBall()).toEqual({ x: LANE_BALL_X, y: LANE_FLOOR_Y - BALL_R, vx: 0, vy: 0, chain: 0 });
     });
 
     it('makes both flippers down and still, mirrored left and right', () => {

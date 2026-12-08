@@ -13,7 +13,6 @@ import {
     DAMAGE_FLASH_DURATION,
     FIELD_W,
     H,
-    SCORE_BLOCK,
     SCORE_BUMP_DURATION,
     SCORE_POP_DURATION,
     SCORE_POP_FONT_SIZE,
@@ -22,16 +21,18 @@ import {
     SHAKE_INTENSITY,
     W,
 } from '../params';
-import { ghostBall, scoreBumpScale } from '../logic/hud';
+import { ghostBall, popColor, popText, scoreBumpScale } from '../logic/hud';
 import { blockRect, type World } from '../logic/physics';
 import { STAGES, type Block, type Bumper } from '../logic/stages';
 import { TrailSet, trailAlpha } from '../logic/trail';
 import { DEPTH, UI_FONT } from './ui';
 
-/** How many white squares / "+100" texts can play at once (a frame breaks a handful of blocks at most). */
+/** How many white squares / score texts ("+100", "+500 ×5") can play at once (a frame breaks a handful of blocks at most). */
 const POOL_SIZE = 16;
-/** The "+100" text keeps its centre this far from the sides of the table. */
+/** The score text keeps its centre at least this far from the sides of the table (more for a wide text). */
 const POP_MARGIN = 26;
+/** Text colour as a CSS string for a chain multiplier (the colours of `popColor`). */
+const popColorCss = (multiplier: number): string => `#${popColor(multiplier).toString(16).padStart(6, '0')}`;
 /** The red overlay runs this far past every edge so a camera shake never uncovers one. */
 const SHAKE_BLEED = 8;
 const BUMPER_COLOR = 0xff4da6;
@@ -55,7 +56,7 @@ export class GameEffects {
             this.flashes.push(scene.add.rectangle(0, 0, 1, 1, 0xffffff).setDepth(DEPTH.breakFlash).setVisible(false));
             this.pops.push(
                 scene.add
-                    .text(0, 0, `+${SCORE_BLOCK}`, {
+                    .text(0, 0, popText(1), {
                         fontFamily: UI_FONT,
                         fontSize: `${SCORE_POP_FONT_SIZE}px`,
                         color: '#ffffff',
@@ -101,8 +102,8 @@ export class GameEffects {
         this.blinkT = 0;
     }
 
-    /** A block broke: a white square where it was, and "+100" rising from it. */
-    blockBroken(block: Block): void {
+    /** A block broke with chain multiplier `multiplier`: a white square where it was, and its score rising from it. */
+    blockBroken(block: Block, multiplier: number): void {
         const r = blockRect(block);
         const cx = r.x + r.w / 2;
         const cy = r.y + r.h / 2;
@@ -122,7 +123,10 @@ export class GameEffects {
         const pop = this.pops[this.nextPop];
         this.nextPop = (this.nextPop + 1) % POOL_SIZE;
         this.scene.tweens.killTweensOf(pop);
-        pop.setPosition(Math.min(Math.max(cx, POP_MARGIN), FIELD_W - POP_MARGIN), cy)
+        pop.setText(popText(multiplier)).setColor(popColorCss(multiplier));
+        // Keep the whole text inside the table: half its width (and the stroke) from each side, at least POP_MARGIN.
+        const half = Math.max(POP_MARGIN, pop.width / 2 + 2);
+        pop.setPosition(Math.min(Math.max(cx, half), FIELD_W - half), cy)
             .setAlpha(1)
             .setVisible(true);
         this.scene.tweens.add({
