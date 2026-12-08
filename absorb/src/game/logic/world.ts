@@ -294,7 +294,7 @@ export class World {
         return this.hitsThisStep;
     }
 
-    private isTargetable(e: Enemy): boolean {
+    isTargetable(e: Enemy): boolean {
         return !e.removed && isOnScreen(e, this.screen);
     }
 

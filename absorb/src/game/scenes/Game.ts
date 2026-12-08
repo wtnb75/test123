@@ -12,7 +12,7 @@ import {
     CHAIN_BAR_W, CHAIN_FONT, CHAIN_TEXT_TOP, CHAIN_X, DEBRIS_COUNT, ENDING_DURATION,
     ENEMY_BULLET_RADIUS, FIELD_EDGE_ALPHA, FIELD_EDGE_WIDTH, GRUNT_WARN, HUD_HEIGHT, PLAYER_RADIUS, RELEASE_RADIUS,
     HIT_RING_WIDTH, MULTIKILL_FONT_BASE, PAUSE_DIM_ALPHA, RELEASE_SHAKE_AMPLITUDE, RELEASE_SHAKE_DURATION, SPLIT_RING_WIDTH,
-    LEECH_PARTICLE_RADIUS, LEECH_TETHER_ALPHA, POWERUP_COLOR, POWERUP_ITEM_RADIUS, POWERUP_PICKUP_RING_WIDTH, SPLITTER_CHILD_OUTLINE_ALPHA, SPLITTER_CHILD_OUTLINE_WIDTH, STOCK_MAX, type DefeatKind
+    LEECH_PARTICLE_RADIUS, LEECH_TETHER_ALPHA, POWERUP_COLOR, POWERUP_ITEM_RADIUS, POWERUP_PICKUP_RING_WIDTH, PREVIEW_RING_ALPHA, PREVIEW_RING_COLOR, PREVIEW_RING_WIDTH, SPLITTER_CHILD_OUTLINE_ALPHA, SPLITTER_CHILD_OUTLINE_WIDTH, STOCK_MAX, type DefeatKind
 } from '../logic/constants';
 import { chainBarFraction, chainColor, chainLabel, chainLayout, chainVisible } from '../logic/chain';
 import { createPause } from '../logic/pause';
@@ -22,6 +22,7 @@ import {
 } from '../logic/startFx';
 import { SplitEffects, childFlashesWhite, splitRingProgress, splitRingRadius } from '../logic/splitFx';
 import { DropFlashes } from '../logic/carrierFx';
+import { previewKills, previewRingRadius } from '../logic/previewFx';
 import { PickupEffects, edgeIsGold, pickupRingProgress, pickupRingRadius } from '../logic/powerup';
 import { DrainParticles, StockFlash, fieldTint, hasTether, leechDrainRate, particleCoord, tetherWidth } from '../logic/leech';
 import {
@@ -172,6 +173,9 @@ export class Game extends Scene {
     private readonly absorbFx = new AbsorbEffects();
     private readonly debrisFx = new DebrisEffects();
     private readonly releaseFx = new ReleaseEffects();
+    /** Enemies the current stock would finish (preview rings) and the scratch list used to find them. */
+    private readonly previewHits: Enemy[] = [];
+    private readonly previewScratch: Enemy[] = [];
     private readonly splitFx = new SplitEffects();
     private readonly dropFlashes = new DropFlashes();
     private readonly pickupFx = new PickupEffects();
@@ -577,8 +581,17 @@ export class Game extends Scene {
         for (const b of w.enemyBullets) g.fillCircle(b.x, b.y, ENEMY_BULLET_RADIUS);
 
         // Carriers go over every other enemy: their drops start at the hull centre and would hide the mark.
-        for (const e of w.enemies) if (e.kind !== 'carrier') this.drawEnemy(e);
-        if (w.carrier) this.drawEnemy(w.carrier);
+        if (w.phase === 'playing') previewKills(w, this.previewHits, this.previewScratch);
+        else this.previewHits.length = 0;
+        for (const e of w.enemies) {
+            if (e.kind === 'carrier') continue;
+            this.drawEnemy(e);
+            this.drawPreviewRing(e);
+        }
+        if (w.carrier) {
+            this.drawEnemy(w.carrier);
+            this.drawPreviewRing(w.carrier);
+        }
         this.drawDebris();
         this.drawSplitRings();
         this.drawTethers();
@@ -891,6 +904,13 @@ export class Game extends Scene {
         const p = this.world.player;
         this.gfx.fillStyle(lerpColor(COLORS.enemyBullet, COLORS.field, progress), alpha);
         this.gfx.fillCircle(suckCoord(s.x, p.x, progress), suckCoord(s.y, p.y, progress), suckRadius(progress));
+    }
+
+    /** A thin ring around an enemy the current stock would finish (release preview). Drawing only. */
+    private drawPreviewRing(e: Enemy) {
+        if (!this.previewHits.includes(e)) return;
+        this.gfx.lineStyle(PREVIEW_RING_WIDTH, PREVIEW_RING_COLOR, PREVIEW_RING_ALPHA);
+        this.gfx.strokeCircle(e.x, e.y, previewRingRadius(e));
     }
 
     private drawEnemy(e: Enemy) {
