@@ -101,9 +101,9 @@ describe('Round.pick', () => {
     });
 
     it('scores longer words more: a completed 8-letter word gives 230 and 8 seconds', () => {
-        const r = new Round(seq(0.999999, 0)); // first draws are the last words: TREASURE, ...
+        const r = new Round(seq(0.999999, 0)); // first draws are the last words: AIRPLANE, ...
         const target = r.targets[0];
-        expect(target.en).toBe('TREASURE');
+        expect(target.en).toBe('AIRPLANE');
         pickAll(r, target.en);
         expect(r.score).toBe(230);
         expect(r.timeLeft).toBe(68);

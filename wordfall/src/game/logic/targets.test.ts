@@ -6,12 +6,12 @@ import { WORDS } from './words';
 describe('pickWord', () => {
     it('picks the first word when the random value is 0 and the last when it is just below 1', () => {
         expect(pickWord(seq(0), []).en).toBe('CAT');
-        expect(pickWord(seq(0.999999), []).en).toBe('TREASURE');
+        expect(pickWord(seq(0.999999), []).en).toBe('AIRPLANE');
     });
 
-    it('moves from the first word (weight 3) to the second at 3/87 of the way', () => {
-        expect(pickWord(seq(2.99 / 87), []).en).toBe('CAT');
-        expect(pickWord(seq(3.01 / 87), []).en).toBe('DOG');
+    it('moves from the first word (weight 3) to the second at 3/252 of the way', () => {
+        expect(pickWord(seq(2.99 / 252), []).en).toBe('CAT');
+        expect(pickWord(seq(3.01 / 252), []).en).toBe('DOG');
     });
 
     it('skips excluded words', () => {
@@ -45,10 +45,10 @@ describe('pickWord', () => {
     });
 
     it('falls back to the last candidate for a random value outside [0, 1)', () => {
-        expect(pickWord(seq(1), []).en).toBe('TREASURE');
+        expect(pickWord(seq(1), []).en).toBe('AIRPLANE');
     });
 
-    it('can pick every word in the list and draws long words about 6.9% of the time', () => {
+    it('can pick every word in the list and draws long words about 7.1% of the time', () => {
         const rng = seeded(7);
         const seen = new Set<string>();
         let long = 0;
@@ -59,9 +59,9 @@ describe('pickWord', () => {
             if (w.en.length === 8) long++;
         }
         expect(seen.size).toBe(WORDS.length);
-        // expected 6/87 = 6.9%; allow generous sampling noise
-        expect(long / n).toBeGreaterThan(0.055);
-        expect(long / n).toBeLessThan(0.085);
+        // expected 18/252 = 7.1%; allow generous sampling noise
+        expect(long / n).toBeGreaterThan(0.06);
+        expect(long / n).toBeLessThan(0.083);
     });
 });
 
