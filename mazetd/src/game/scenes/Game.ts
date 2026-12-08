@@ -10,7 +10,13 @@ import {
     DT_MAX,
     ENEMY_RADIUS,
     FADE_TIME,
-    HUD_H,
+    HUD_MESSAGE_FONT,
+    HUD_MESSAGE_Y,
+    HUD_PREVIEW_FONT,
+    HUD_PREVIEW_FONT_MIN,
+    HUD_PREVIEW_Y,
+    HUD_STATUS_FONT,
+    HUD_STATUS_Y,
     INVALID_FLASH,
     KILL_FX,
     KILL_REWARD,
@@ -37,7 +43,10 @@ import { getCell, getTerrain, indexOf, initialTerrain, isGoal, isStart } from '.
 import { CellTimers, Countdown, PopupPool } from '../logic/effects';
 import { type EnemyKind, kindRadius } from '../logic/wave';
 import { showsFlightLine, visibleRoute } from '../logic/flight';
-import { BOARD_RECT, BUTTONS, type ButtonId, buttonAt, cellCenterX, cellCenterY, hpBarTop, pointToCell, type Tool } from '../logic/layout';
+import {
+    BOARD_RECT, BUTTONS, type ButtonId, buttonAt, cellCenterX, cellCenterY, fittedFontSize, hpBarTop, pointToCell, type Tool
+} from '../logic/layout';
+import { previewForPhase } from '../logic/preview';
 import {
     ageShotLines, createGame, type Enemy, type GameState, messageText, selectTool, startWave, tapCell, update
 } from '../logic/world';
@@ -103,6 +112,7 @@ const FLIGHT_LINE_ALPHA = 0.55;
 const SLOW_RIM_W = 3;
 // Applied to the render texture that holds the opaque union of all range circles, so overlaps don't darken.
 const RANGE_FILL_ALPHA = 0.12;
+const PREVIEW_COLOR = '#b0bec5';
 const LIFE_COLOR = '#ffffff';
 const LIFE_ALERT_COLOR = '#ff5252';
 
@@ -146,6 +156,8 @@ export class Game extends Scene {
     private hudLives!: GameObjects.Text;
     private hudCoins!: GameObjects.Text;
     private messageText!: GameObjects.Text;
+    private previewHud!: GameObjects.Text;
+    private shownPreview = '';
     private bannerText!: GameObjects.Text;
     private buttonTexts!: Record<ButtonId, GameObjects.Text>;
     private popupTexts!: GameObjects.Text[];
@@ -203,6 +215,7 @@ export class Game extends Scene {
         // Dev-only QA hook (not in the production bundle): read the state and jump to a later wave to reach the boss waves.
         if (import.meta.env.DEV) {
             const state = this.state;
+            const preview = this.previewHud;
             const qa = {
                 get phase() {
                     return state.phase;
@@ -215,6 +228,9 @@ export class Game extends Scene {
                 },
                 get coins() {
                     return state.coins;
+                },
+                get preview() {
+                    return { text: preview.text, width: preview.width, fontSize: preview.style.fontSize };
                 },
                 get enemyKinds() {
                     return state.enemies.map((e) => `${e.kind ?? 'normal'}:${e.hp}/${e.maxHp}`);
@@ -249,15 +265,22 @@ export class Game extends Scene {
         this.lifeWasAlert = false;
         this.shownLives = -1;
         this.shownCoins = -1;
+        this.shownPreview = '';
     }
 
     private createHud() {
-        const style = { fontFamily: FONT, fontSize: 24, color: '#ffffff' };
-        const y = HUD_H * 0.32;
+        const style = { fontFamily: FONT, fontSize: HUD_STATUS_FONT, color: '#ffffff' };
+        const y = HUD_STATUS_Y;
         this.hudWave = this.add.text(CANVAS_W * 0.18, y, '', style).setOrigin(0.5);
         this.hudLives = this.add.text(CANVAS_W * 0.5, y, '', style).setOrigin(0.5);
         this.hudCoins = this.add.text(CANVAS_W * 0.82, y, '', style).setOrigin(0.5);
-        this.messageText = this.add.text(CANVAS_W / 2, HUD_H * 0.75, '', { fontFamily: FONT, fontSize: 20, color: '#ffe082' }).setOrigin(0.5);
+        this.messageText = this.add
+            .text(CANVAS_W / 2, HUD_MESSAGE_Y, '', { fontFamily: FONT, fontSize: HUD_MESSAGE_FONT, color: '#ffe082' })
+            .setOrigin(0.5);
+        // Calm blue-grey, apart from the yellow message and the red life alert.
+        this.previewHud = this.add
+            .text(CANVAS_W / 2, HUD_PREVIEW_Y, '', { fontFamily: FONT, fontSize: HUD_PREVIEW_FONT, color: PREVIEW_COLOR })
+            .setOrigin(0.5);
     }
 
     private createEffectTexts() {
@@ -432,6 +455,18 @@ export class Game extends Scene {
         this.hudLives.setText(`ライフ ${s.lives}`);
         this.hudCoins.setText(`コイン ${s.coins}`);
         this.messageText.setText(messageText(s));
+        this.refreshPreview();
+    }
+
+    /** The next-wave line shows only while building; it is empty in the wave and ending phases. */
+    private refreshPreview() {
+        const text = previewForPhase(this.state.phase, this.state.wave);
+        if (text === this.shownPreview) return;
+        this.shownPreview = text;
+        // Measure at the full size, then shrink (down to the on-screen floor) only if it does not fit the width.
+        this.previewHud.setFontSize(HUD_PREVIEW_FONT).setText(text);
+        const size = fittedFontSize(this.previewHud.width, HUD_PREVIEW_FONT, HUD_PREVIEW_FONT_MIN, CANVAS_W);
+        if (size !== HUD_PREVIEW_FONT) this.previewHud.setFontSize(size);
     }
 
     /** Redraws everything that only changes on player actions or phase changes. */
