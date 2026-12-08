@@ -215,3 +215,13 @@ tasks:
     interactive: true
     cmds:
     - ./scripts/share-branch.sh {{ .BRANCH }}
+  dev:branch:
+    desc: pick a remote branch, find the game it changes, and run its dev server locally from a temporary worktree (BRANCH= PORT=8080 optional)
+    vars:
+      PORT: '{{ .PORT | default 8080 }}'
+    env:
+      ALL_GAMES: '{{ .ALL_GAMES | replace "\n" " " }}'
+      PORT: '{{ .PORT }}'
+    interactive: true
+    cmds:
+    - ./scripts/dev-branch.sh {{ .BRANCH }}
