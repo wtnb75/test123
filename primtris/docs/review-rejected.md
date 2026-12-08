@@ -14,4 +14,9 @@
 - `src/game/scenes/Game.ts`（Scene の結線＝加点・COMBO・リトライのリセットにテストが無い）— 理由: Scene はテスト対象外の方針。QA の撮影で確認する
 - `src/game/logic/scoring.test.ts`（初期値を固定するテストと、オラクルの 5・6 の直書き）— 理由: spec の初期値を固定するのが意図。オラクルは実装と独立にするため直書き
 - `src/game/scenes/Result.ts`（論理サイズが 540 × 960 以外のときの内訳の衝突）— 理由: 論理サイズは固定で、spec で手計算済み
+- `src/game/logic/logLayout.test.ts`（行の高さ 23 px が固定値で、Phaser の実測ではない）— 理由: spec が行の高さを約 23 と書き、実測は QA の「ログが 4 行溜まった状態」の撮影で確かめる方針。折り返しは実測の高さで判定する
+- `src/game/scenes/Game.ts`（折り返しのとき、ログが 708 の目印を越えて 772 まで届く）— 理由: spec が 772（ボックスの上端の 8 px 上）を意図した限界として書き、落下中の数値・ポップアップとの重なりを許している
+- `src/game/scenes/Game.ts`（ログを depth -1 にすると、背景の物に隠れうる）— 理由: Game に不透明な背景物は無い。QA の撮影でログが見えることを確かめる
+- `src/game/scenes/Game.ts`（ログの追加ごとに測定用 Text を最大 4 回 `setText` する）— 理由: 投入 1 回につき数回で毎フレームではなく、4 個のごく短い文字列。キャッシュの複雑さに見合わない
+- `src/game/logic/logLayout.test.ts`（ボックス領域の高さ 180・START の下端を直書き）— 理由: spec の値を固定するのが意図。定数の変更は spec の変更なので、テストも一緒に直す
 - `src/game/scenes/Title.ts` / `logic/titleDemo.ts`（ミューテーションの生き残り: `wrong.length > 0` の判定と 1e-9 の比較）— 理由: 等価（間違った候補は常に 1 つ以上ある。端数の誤差の吸収）

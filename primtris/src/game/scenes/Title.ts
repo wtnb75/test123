@@ -13,6 +13,7 @@ import {
     SelectionFade,
     TITLE_DEMO_OPTIONS,
     createTitleDemoGame,
+    DEMO_HINT_FONT_PX,
     demoLayout,
     hesitationStart,
     tileStateAt,
@@ -139,7 +140,7 @@ export class Title extends Scene
             align: 'center',
             color: '#d7e3fc',
             fontFamily: 'sans-serif',
-            fontSize: '16px'
+            fontSize: `${DEMO_HINT_FONT_PX}px`
         }).setOrigin(0.5);
 
         const startButton = this.add.rectangle(width / 2, height * START_Y_RATIO, width * 0.68, START_HEIGHT, 0xffd166)
