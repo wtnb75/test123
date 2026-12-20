@@ -1,20 +1,32 @@
 // Every number with gameplay weight, one place (docs/spec.md "パラメータ表").
 
 // Run
-export const TIME_LIMIT_SEC = 45;
-export const NORMA = 15;
 export const CAT_PENALTY = 2;
 export const ENDING_SEC = 1.2;
 
 // Spawning
 export const FIRST_SPAWN_SEC = 0.3;
 export const SPAWN_INTERVAL_SEC = 0.9;
-export const MAX_ACTIVE = 4;
 export const LIFE_SEC = 2.2;
-export const CAT_RATIO = 0.2;
-/** Share of cats that are decoys: they get the same direction arrow as a mole. */
-export const DECOY_RATIO = 0.5;
 export const BACK_SPAWN_RATIO = 0.6;
+
+// Stages (docs/spec/stages.md). Index 0 is stage 1.
+export interface StageParams {
+    /** Progress needed to clear. */
+    norma: number;
+    /** Time limit (seconds). */
+    timeLimitSec: number;
+    /** Share of spawns that are cats. */
+    catRatio: number;
+    /** Share of cats that are decoys: they get the same direction arrow as a mole. */
+    decoyRatio: number;
+    /** Most Pops out at the same time. */
+    maxActive: number;
+}
+export const STAGES: readonly StageParams[] = [
+    { norma: 15, timeLimitSec: 45, catRatio: 0.2, decoyRatio: 0.5, maxActive: 4 },
+    { norma: 22, timeLimitSec: 40, catRatio: 0.35, decoyRatio: 0.7, maxActive: 5 },
+];
 
 // Cube and holes (lengths in cube units: the half edge is 1)
 export const HOLES_PER_SIDE = 3;

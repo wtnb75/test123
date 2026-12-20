@@ -1,7 +1,7 @@
 import { Scene } from 'phaser';
-import { NORMA } from '../params';
 import { resultInputOpen } from '../logic/guard';
 import { displaySeconds } from '../logic/run';
+import { normalizeStage, primaryStage, PRIMARY_LABEL, resultKind, stageParams } from '../logic/stage';
 import type { ResultData } from './Game';
 import { addButton, addLabel, applyScreenSize, fadeInScene, onKeyPress, SceneExit, screenCenter } from './ui';
 
@@ -12,7 +12,7 @@ const RETRY_DY = 30;
 const TITLE_DY = 130;
 
 export class Result extends Scene {
-    private play: ResultData = { outcome: 'fail', progress: 0, timeLeft: 0 };
+    private play: ResultData = { stage: 1, outcome: 'fail', progress: 0, timeLeft: 0 };
     private exit!: SceneExit;
     private openedAtMs = 0;
 
@@ -21,7 +21,7 @@ export class Result extends Scene {
     }
 
     init(data: ResultData) {
-        this.play = data;
+        this.play = { ...data, stage: normalizeStage(data?.stage) };
     }
 
     create() {
@@ -31,18 +31,23 @@ export class Result extends Scene {
         // it still holds the time of the Scene's previous frame (or of boot), which would open the guard at once.
         this.openedAtMs = this.game.loop.time;
         const o = screenCenter(this);
-        const clear = this.play.outcome === 'clear';
-        addLabel(this, o.x, o.y + HEADING_DY, clear ? 'クリア！' : 'タイムアップ', 48, clear ? '#ffe066' : '#ff9f9f');
+        const { stage, outcome } = this.play;
+        const kind = resultKind(stage, outcome);
+        const clear = outcome === 'clear';
+        const heading = kind === 'complete' ? '全クリア！' : clear ? 'クリア！' : 'タイムアップ';
+        addLabel(this, o.x, o.y + HEADING_DY, heading, 48, clear ? '#ffe066' : '#ff9f9f');
         const detail = clear
-            ? `のこり ${displaySeconds(this.play.timeLeft)}秒`
-            : `モグラ ${this.play.progress}/${NORMA}`;
+            ? `STAGE ${stage}  のこり ${displaySeconds(this.play.timeLeft)}秒`
+            : `STAGE ${stage}  モグラ ${this.play.progress}/${stageParams(stage).norma}`;
         addLabel(this, o.x, o.y + DETAIL_DY, detail, 30);
 
+        // The primary button (and Enter / Space): next stage, the same stage again, or stage 1 again.
         const open = () => resultInputOpen((this.game.loop.time - this.openedAtMs) / 1000);
-        addButton(this, o.x, o.y + RETRY_DY, 'もう一度', () => this.exit.to('Game'), open);
+        const primary = () => this.exit.to('Game', { stage: primaryStage(stage, outcome) });
+        addButton(this, o.x, o.y + RETRY_DY, PRIMARY_LABEL[kind], primary, open);
         addButton(this, o.x, o.y + TITLE_DY, 'タイトルへ', () => this.exit.to('Title'), open);
         onKeyPress(this, ['ENTER', 'SPACE'], () => {
-            if (open()) this.exit.to('Game');
+            if (open()) primary();
         });
         onKeyPress(this, ['ESC'], () => {
             if (open()) this.exit.to('Title');
@@ -52,7 +57,12 @@ export class Result extends Scene {
             // QA only, written inline so none of it reaches the production bundle.
             Object.defineProperty(window, '__qa', {
                 configurable: true,
-                get: () => ({ scene: 'Result', outcome: this.play.outcome, progress: this.play.progress }),
+                get: () => ({
+                    scene: 'Result',
+                    stage: this.play.stage,
+                    outcome: this.play.outcome,
+                    progress: this.play.progress,
+                }),
             });
         }
     }
