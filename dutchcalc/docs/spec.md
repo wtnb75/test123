@@ -305,7 +305,7 @@ dutchcalc
 # 完了条件
 
 - `npm run lint` / `npm run test` / `npm run test:coverage` / `npm run build` がすべて成功する
-- `src/game/logic/allocate.ts`・`profit.ts`・`resultHtml.ts`・`budget.ts`・`liveCalc.ts`・`subset.ts`・`rows.ts` のテストカバレッジが 90% 以上
+- `src/game/logic/allocate.ts`・`profit.ts`・`resultHtml.ts`・`budget.ts`・`liveCalc.ts`・`subset.ts`・`rows.ts`・`savedInput.ts` のテストカバレッジが 90% 以上
 - README.md に目的・ルール・操作方法を記載する（損益・元本割れ・理論回収率の説明を含む）
 - 変えないもの（回帰条件。拡張前と同じであること）:
   - `allocate.ts` が変更されておらず、配分結果（口数・`spread`・同点時にインデックスが小さい候補を優先する順序）が同じ（既存の `allocate` のテストがそのまま通る）
