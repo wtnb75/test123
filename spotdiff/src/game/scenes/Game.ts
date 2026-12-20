@@ -15,7 +15,7 @@ import type { Diff, Shape } from '../logic/generate';
 import { inHintSquare } from '../logic/hint';
 import { Layout, panelPixels } from '../logic/layout';
 import { fitHud, portraitScale, portraitTextSizes } from '../logic/phoneText';
-import { diffAt, shapesAt } from '../logic/motion';
+import { diffAt, diffsAt, shapesAt } from '../logic/motion';
 import type { Side } from '../logic/motion';
 import { GameMode, Phase, Run } from '../logic/run';
 import { makeStageFor } from '../logic/set';
@@ -219,6 +219,8 @@ export class Game extends Scene {
                     total: r.stage.diffs.length,
                     foundIdx: [...r.found],
                     diffs: r.stage.diffs.map((d) => ({ x: d.x, y: d.y, r: d.r, kind: d.kind })),
+                    // Current hit circles per panel (they move in motion mode); `diffs` above are the home positions.
+                    diffsNow: [0, 1].map((side) => diffsAt(r.stage, side as Side, r.motionMs).map((d) => ({ x: d.x, y: d.y, r: d.r }))),
                     hintUsed: r.hintUsed,
                     kind: this.layout.kind,
                     panels: this.layout.panels,
