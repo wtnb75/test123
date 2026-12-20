@@ -4,9 +4,9 @@ import {
     FALL_SPEED_MAX_LATE,
     FALL_SPEED_RAMP,
     FALL_SPEED_START,
-    SPAWN_DECAY_PER_SEC,
     LATE_RAMP_END,
     LATE_RAMP_START,
+    SPAWN_DECAY_PER_SEC,
     SPAWN_MIN_SEC,
     SPAWN_MIN_SEC_LATE,
     SPAWN_START_SEC,
@@ -16,7 +16,8 @@ import {
 } from '../params';
 
 /** Progress of the late-game pressure: 0 until LATE_RAMP_START, 1 from LATE_RAMP_END on. */
-const lateProgress = (t: number): number => Math.min(1, Math.max(0, (t - LATE_RAMP_START) / (LATE_RAMP_END - LATE_RAMP_START)));
+const lateProgress = (t: number): number =>
+    Math.min(1, Math.max(0, (t - LATE_RAMP_START) / (LATE_RAMP_END - LATE_RAMP_START)));
 
 /** Fall speed in fall distances per second. */
 export const fallSpeedAt = (t: number): number => {

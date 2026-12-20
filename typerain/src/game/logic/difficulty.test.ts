@@ -12,6 +12,7 @@ describe('fallSpeedAt', () => {
 
     it('reaches 0.28 at 140 s and does not change before that', () => {
         expect(fallSpeedAt(139)).toBeLessThan(0.28);
+        expect(fallSpeedAt(139.9)).toBeCloseTo(0.084 + 0.0014 * 139.9, 10);
         expect(fallSpeedAt(140)).toBeCloseTo(0.28, 10);
     });
 
@@ -36,6 +37,8 @@ describe('spawnIntervalAt', () => {
     it('bottoms out at 0.8 s from 80 s to 140 s', () => {
         expect(spawnIntervalAt(79)).toBeGreaterThan(0.8);
         expect(spawnIntervalAt(80)).toBeCloseTo(0.8, 10);
+        expect(spawnIntervalAt(100)).toBeCloseTo(0.8, 10);
+        expect(spawnIntervalAt(139.9)).toBeCloseTo(0.8, 10);
         expect(spawnIntervalAt(140)).toBeCloseTo(0.8, 10);
     });
 
