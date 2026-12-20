@@ -4,6 +4,7 @@ import { buildResultHtml } from '../logic/resultHtml';
 import { budgetFromUnits, parseBudget, unitsFromBudget } from '../logic/budget';
 import { decideCalc, type CalcMode } from '../logic/liveCalc';
 import { focusIndexAfterRemove } from '../logic/rows';
+import { clearInput, initialInput, loadInput, saveInput } from '../logic/savedInput';
 import { buildProposalHtml, buildRemovedHtml, parseOddsTexts, proposeSubset } from '../logic/subset';
 
 // Rows dropped by "apply the proposal": their original positions (ascending) and odds texts.
@@ -17,6 +18,7 @@ type UiRefs = {
     budgetInput: HTMLInputElement;
     unitPriceInput: HTMLInputElement;
     calculateBtn: HTMLButtonElement;
+    clearBtn: HTMLButtonElement;
     error: HTMLDivElement;
     staleNote: HTMLDivElement;
     result: HTMLDivElement;
@@ -24,7 +26,7 @@ type UiRefs = {
 };
 
 export class Game extends Scene {
-    private oddsValues: string[] = ['', ''];
+    private oddsValues: string[] = initialInput().odds;
     // candidate row elements, in the same order as oddsValues
     private rowEls: HTMLDivElement[] = [];
     private ui?: UiRefs;
@@ -54,6 +56,7 @@ export class Game extends Scene {
             budgetInput: root.querySelector('[data-role="budget"]') as HTMLInputElement,
             unitPriceInput: root.querySelector('[data-role="unit-price"]') as HTMLInputElement,
             calculateBtn: root.querySelector('[data-role="calculate"]') as HTMLButtonElement,
+            clearBtn: root.querySelector('[data-role="clear"]') as HTMLButtonElement,
             error: root.querySelector('[data-role="error"]') as HTMLDivElement,
             staleNote: root.querySelector('[data-role="stale-note"]') as HTMLDivElement,
             result: root.querySelector('[data-role="result"]') as HTMLDivElement,
@@ -61,7 +64,14 @@ export class Game extends Scene {
         };
 
         this.bindUiEvents();
+        const saved = loadInput();
+        const input = saved ?? initialInput();
+        this.oddsValues = input.odds;
+        this.setFields(input);
         this.buildInitialRows();
+        if (saved) {
+            this.runCalculation('auto');
+        }
         this.onResize();
         this.scale.on('resize', this.onResize, this);
     }
@@ -75,17 +85,20 @@ export class Game extends Scene {
             <button class="dutchcalc-btn" data-role="add-candidate">候補を追加</button>
             <div class="dutchcalc-row">
               <label>合計口数</label>
-              <input data-role="total-units" type="number" min="1" max="${MAX_TOTAL_UNITS}" step="1" value="10" />
+              <input data-role="total-units" type="number" min="1" max="${MAX_TOTAL_UNITS}" step="1" />
             </div>
             <div class="dutchcalc-row">
               <label>予算（円）</label>
-              <input data-role="budget" type="number" min="0" step="100" max="${MAX_TOTAL_UNITS * 100}" />
+              <input data-role="budget" type="number" min="0" step="100" />
             </div>
             <div class="dutchcalc-row">
               <label>1口あたり金額</label>
-              <input data-role="unit-price" type="number" min="100" step="100" value="100" />
+              <input data-role="unit-price" type="number" min="100" step="100" />
             </div>
-            <button class="dutchcalc-btn dutchcalc-btn-primary" data-role="calculate">計算</button>
+            <div class="dutchcalc-actions">
+              <button class="dutchcalc-btn dutchcalc-btn-primary" data-role="calculate">計算</button>
+              <button class="dutchcalc-btn" data-role="clear">入力をクリア</button>
+            </div>
             <div class="dutchcalc-error" data-role="error"></div>
             <div class="dutchcalc-stale" data-role="stale-note" hidden>入力が無効です。下は直前の有効な入力の結果です</div>
             <div class="dutchcalc-result" data-role="result"></div>
@@ -105,6 +118,7 @@ export class Game extends Scene {
             }
             this.clearSubsetOnEdit();
             this.insertRow(this.oddsValues.length, '');
+            this.persist();
             this.focusOdds(this.oddsValues.length - 1);
         });
 
@@ -121,9 +135,14 @@ export class Game extends Scene {
             this.runCalculation('button');
         });
 
+        this.ui.clearBtn.addEventListener('click', () => {
+            this.clearForm();
+        });
+
         // Every edit of a field recalculates; the budget and units links below also recalculate.
         for (const input of [this.ui.totalUnitsInput, this.ui.budgetInput, this.ui.unitPriceInput]) {
             input.addEventListener('input', () => {
+                this.persist();
                 this.runCalculation('auto');
             });
         }
@@ -138,6 +157,7 @@ export class Game extends Scene {
             const units = unitsFromBudget(budget, unitPrice);
             if (units !== null) {
                 this.ui.totalUnitsInput.value = String(units);
+                this.persist();
                 this.runCalculation('auto');
             }
         });
@@ -149,19 +169,70 @@ export class Game extends Scene {
                 return;
             }
             this.ui.budgetInput.value = String(budgetFromUnits(units, unitPrice));
+            this.persist();
             this.runCalculation('auto');
         });
 
         // The budget's upper limit follows the unit price (the unit count's limit times the price).
         this.ui.unitPriceInput.addEventListener('change', () => {
-            if (this.ui === undefined) {
-                return;
-            }
-            const unitPrice = Number(this.ui.unitPriceInput.value);
-            if (Number.isFinite(unitPrice) && unitPrice > 0) {
-                this.ui.budgetInput.max = String(MAX_TOTAL_UNITS * unitPrice);
-            }
+            this.updateBudgetMax();
         });
+    }
+
+    private updateBudgetMax(): void {
+        if (!this.ui) {
+            return;
+        }
+        const unitPrice = Number(this.ui.unitPriceInput.value);
+        if (Number.isFinite(unitPrice) && unitPrice > 0) {
+            this.ui.budgetInput.max = String(MAX_TOTAL_UNITS * unitPrice);
+        }
+    }
+
+    private setFields(values: { totalUnits: string; budget: string; unitPrice: string }): void {
+        if (!this.ui) {
+            return;
+        }
+        this.ui.totalUnitsInput.value = values.totalUnits;
+        this.ui.budgetInput.value = values.budget;
+        this.ui.unitPriceInput.value = values.unitPrice;
+        this.updateBudgetMax();
+    }
+
+    // Saves the field texts; called after every change of the input.
+    private persist(): void {
+        if (!this.ui) {
+            return;
+        }
+        saveInput({
+            odds: this.oddsValues,
+            totalUnits: this.ui.totalUnitsInput.value,
+            budget: this.ui.budgetInput.value,
+            unitPrice: this.ui.unitPriceInput.value
+        });
+    }
+
+    // Back to the initial form. Extra rows are removed one by one, so the first rows keep their DOM.
+    private clearForm(): void {
+        if (!this.ui) {
+            return;
+        }
+        const initial = initialInput();
+        while (this.rowEls.length > initial.odds.length) {
+            this.removeRowAt(this.rowEls.length - 1);
+        }
+        this.rowEls.forEach((row, i) => {
+            (row.querySelector('[data-role="odds-input"]') as HTMLInputElement).value = initial.odds[i];
+        });
+        this.oddsValues = initial.odds;
+        this.setFields(initial);
+        this.ui.error.textContent = '';
+        this.ui.staleNote.hidden = true;
+        this.ui.result.innerHTML = '';
+        this.hasResult = false;
+        this.shownOdds = [];
+        this.clearSubsetOnEdit();
+        clearInput();
     }
 
     // Builds the rows for the initial values once. Later changes add or remove single rows
@@ -196,6 +267,7 @@ export class Game extends Scene {
         input.addEventListener('input', () => {
             this.clearSubsetOnEdit();
             this.oddsValues[this.rowEls.indexOf(row)] = input.value;
+            this.persist();
             this.runCalculation('auto');
         });
         input.addEventListener('keydown', (event) => {
@@ -216,6 +288,7 @@ export class Game extends Scene {
             const index = this.rowEls.indexOf(row);
             this.clearSubsetOnEdit();
             this.removeRowAt(index);
+            this.persist();
             this.runCalculation('auto');
             this.focusOdds(focusIndexAfterRemove(index, this.rowEls.length));
         });
@@ -269,6 +342,7 @@ export class Game extends Scene {
             }
             this.clearSubsetOnEdit();
             this.insertRow(this.oddsValues.length, '');
+            this.persist();
         }
         this.focusOdds(index + 1);
     }
@@ -350,6 +424,7 @@ export class Game extends Scene {
         for (const position of [...positions].reverse()) {
             this.removeRowAt(position);
         }
+        this.persist();
         this.runCalculation('auto');
         // Needed when the calculation was incomplete (it leaves the screen alone): the spec still shows
         // the "removed" line right after an apply.
@@ -367,6 +442,7 @@ export class Game extends Scene {
         });
         this.removed = null;
         this.ui.subset.innerHTML = '';
+        this.persist();
         this.runCalculation('auto');
     }
 
