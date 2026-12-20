@@ -1,5 +1,5 @@
 // Helpers for the unit tests: small boards written as text, and a seeded random source.
-import { BOARD_SIZE, STONE_STOCK } from '../params';
+import { BOARD_SIZE, MOVE_LIMIT, STONE_STOCK } from '../params';
 import type { Board, Kind, Owner, Piece } from './board';
 import type { GameState } from './rules';
 
@@ -36,7 +36,7 @@ export function rowsWith(cells: Record<string, string>): string[] {
 }
 
 export function stateFrom(board: Board, over: Partial<GameState> = {}): GameState {
-    return { board, stock: [STONE_STOCK, STONE_STOCK], turn: 0, plies: 0, outcome: null, ...over };
+    return { board, stock: [STONE_STOCK, STONE_STOCK], turn: 0, plies: 0, moveLimit: MOVE_LIMIT, outcome: null, ...over };
 }
 
 /** A small deterministic generator (mulberry32): returns [0, 1). */

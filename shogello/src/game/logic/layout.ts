@@ -98,19 +98,29 @@ export interface ResultLayout {
     reasonY: number;
     countsY: number;
     pliesY: number;
+    /** Centre y of the line that says the record was copied. */
+    copyStatusY: number;
+    /** "Copy the record", above the again button. */
+    copy: Rect;
     again: Rect;
     title: Rect;
 }
 
+/** Gap between the stacked buttons of the Result (logical px). */
+const RESULT_BUTTON_GAP = 16;
+
 export function resultLayout(height: number): ResultLayout {
     const winnerY = Math.round(height * 0.2);
     const titleTop = height - ACTION_BOTTOM_MARGIN - BUTTON_H;
-    const againTop = titleTop - 16 - BUTTON_H;
+    const againTop = titleTop - RESULT_BUTTON_GAP - BUTTON_H;
+    const copyTop = againTop - RESULT_BUTTON_GAP - BUTTON_H;
     return {
         winnerY,
         reasonY: winnerY + 70,
         countsY: winnerY + 118,
         pliesY: winnerY + 156,
+        copyStatusY: copyTop - 28,
+        copy: { x: BOARD_MARGIN, y: copyTop, w: BUTTON_W, h: BUTTON_H },
         again: { x: BOARD_MARGIN, y: againTop, w: BUTTON_W, h: BUTTON_H },
         title: { x: BOARD_MARGIN, y: titleTop, w: BUTTON_W, h: BUTTON_H },
     };

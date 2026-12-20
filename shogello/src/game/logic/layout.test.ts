@@ -167,15 +167,21 @@ describe('resultLayout', () => {
             expect(r.winnerY).toBeLessThan(r.reasonY);
             expect(r.reasonY).toBeLessThan(r.countsY);
             expect(r.countsY).toBeLessThan(r.pliesY);
-            expect(r.pliesY).toBeLessThan(r.again.y);
+            expect(r.pliesY).toBeLessThan(r.copyStatusY);
+            expect(r.copyStatusY).toBeLessThan(r.copy.y);
+            expect(r.copy.y + r.copy.h).toBeLessThan(r.again.y);
             expect(r.again.y + r.again.h).toBeLessThan(r.title.y);
             expect(r.title.y + r.title.h).toBeLessThanOrEqual(h);
         }
     });
 
-    it('puts both buttons in the bottom third', () => {
+    it('puts the three buttons in the bottom third, 16px apart and as wide as the board', () => {
         for (const h of HEIGHTS) {
             const r = resultLayout(h);
+            expect(r.copy.y).toBeGreaterThanOrEqual((h * 2) / 3);
+            expect(r.again.y - (r.copy.y + r.copy.h)).toBe(16);
+            expect(r.copy.w).toBe(BOARD_PX);
+            expect(r.copy.h).toBe(BUTTON_H);
             expect(r.again.y).toBeGreaterThanOrEqual((h * 2) / 3 - 1);
             expect(r.title.y).toBeGreaterThanOrEqual((h * 2) / 3);
         }
