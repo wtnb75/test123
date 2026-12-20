@@ -1,5 +1,6 @@
 // Enemy formation: layout per wave, sideways movement, and who shoots.
 import {
+    BOSS_HP,
     ENEMY_BALL_SPEED,
     ENEMY_BALL_SPREAD,
     ENEMY_COLS,
@@ -18,18 +19,34 @@ import {
     FORMATION_TURNS_TO_INVADE,
     FIELD_LEFT,
     FIELD_RIGHT,
+    GHOST_ALPHA_FROM,
+    GHOST_ALPHA_TO,
+    RESPAWN_WARN,
 } from '../params';
 import type { Rect } from './physics';
 
 export interface Enemy {
     id: number;
     col: number;
+    /** Row from the top (0 is the top row). */
+    row: number;
+    /** Hits left; set only on the boss. */
+    hp?: number;
     /** Center x when the formation offset is 0. */
     baseX: number;
     rect: Rect;
 }
 
+/** A small fry that was shot down and waits to return to its cell. */
+export interface Fallen {
+    /** The enemy itself; its rect keeps following the formation while it is down. */
+    enemy: Enemy;
+    /** Seconds left; 0 or less means it returns as soon as the cell is free. */
+    timer: number;
+}
+
 export interface Formation {
+    fallen: Fallen[];
     enemies: Enemy[];
     offsetX: number;
     dir: 1 | -1;
@@ -39,8 +56,8 @@ export interface Formation {
     drop: number;
 }
 
-/** Floating-point slack when comparing the formation's bottom with the danger line. */
-const DANGER_EPSILON = 0.001;
+/** Floating-point slack when comparing positions with the danger line or a wall. */
+const EPSILON = 0.001;
 
 export function rowsForWave(wave: number): number {
     const extra = Math.floor((wave - 1) / ENEMY_ROWS_EVERY_WAVES);
@@ -66,13 +83,21 @@ export function formationDrop(rows: number, dangerY: number): number {
 /** Whether the lowest living enemy's bottom has reached the danger line at dangerY. */
 export function reachedDanger(f: Formation, dangerY: number): boolean {
     for (const e of f.enemies) {
-        if (e.rect.y + e.rect.h / 2 >= dangerY - DANGER_EPSILON) return true;
+        if (e.rect.y + e.rect.h / 2 >= dangerY - EPSILON) return true;
     }
     return false;
 }
 
-/** A new, horizontally centered formation moving right; ids start at firstId. */
-export function createFormation(wave: number, firstId: number, dangerY: number): Formation {
+/** The boss's column for r in [0, 1): one of the two middle columns. */
+export function bossColumn(r: number): number {
+    return ENEMY_COLS / 2 - (r < 0.5 ? 1 : 0);
+}
+
+/**
+ * A new, horizontally centered formation moving right; ids start at firstId. The top-row enemy of column
+ * `bossCol` (if given) is the boss.
+ */
+export function createFormation(wave: number, firstId: number, dangerY: number, bossCol?: number): Formation {
     const rows = rowsForWave(wave);
     const totalW = ENEMY_COLS * ENEMY_WIDTH + (ENEMY_COLS - 1) * ENEMY_GAP;
     const left = (FIELD_LEFT + FIELD_RIGHT - totalW) / 2; // centred between the walls
@@ -81,10 +106,12 @@ export function createFormation(wave: number, firstId: number, dangerY: number):
         for (let col = 0; col < ENEMY_COLS; col++) {
             const x = left + col * (ENEMY_WIDTH + ENEMY_GAP) + ENEMY_WIDTH / 2;
             const y = FORMATION_TOP + row * (ENEMY_HEIGHT + ENEMY_GAP) + ENEMY_HEIGHT / 2;
-            enemies.push({ id: firstId + enemies.length, col, baseX: x, rect: { x, y, w: ENEMY_WIDTH, h: ENEMY_HEIGHT } });
+            const e: Enemy = { id: firstId + enemies.length, col, row, baseX: x, rect: { x, y, w: ENEMY_WIDTH, h: ENEMY_HEIGHT } };
+            if (row === 0 && col === bossCol) e.hp = BOSS_HP;
+            enemies.push(e);
         }
     }
-    return { enemies, offsetX: 0, dir: 1, total: enemies.length, drop: formationDrop(rows, dangerY) };
+    return { enemies, fallen: [], offsetX: 0, dir: 1, total: enemies.length, drop: formationDrop(rows, dangerY) };
 }
 
 /**
@@ -112,16 +139,34 @@ export function moveFormation(f: Formation, dt: number): void {
         f.dir = -1;
         turned = true;
     }
-    for (const e of f.enemies) {
-        e.rect.x = e.baseX + f.offsetX;
-        if (turned) e.rect.y += f.drop;
-    }
+    for (const e of f.enemies) follow(f, e, turned);
+    // Empty cells move too, so a returning enemy lands level with its row. They never turn the formation.
+    for (const { enemy } of f.fallen) follow(f, enemy, turned);
 }
 
-/** The lowest living enemy of each column that still has one, ordered left to right. */
+function follow(f: Formation, e: Enemy, turned: boolean): void {
+    e.rect.x = e.baseX + f.offsetX;
+    if (turned) e.rect.y += f.drop;
+}
+
+/** Whether the enemy's cell is within the side walls. */
+export function insideWalls(e: Enemy): boolean {
+    const half = e.rect.w / 2;
+    return e.rect.x - half >= FIELD_LEFT - EPSILON && e.rect.x + half <= FIELD_RIGHT + EPSILON;
+}
+
+/** Opacity of the ghost that announces a return, or 0 while it is too early to show. */
+export function ghostAlpha(timer: number): number {
+    if (timer >= RESPAWN_WARN) return 0;
+    const near = 1 - Math.max(0, timer) / RESPAWN_WARN;
+    return GHOST_ALPHA_FROM + (GHOST_ALPHA_TO - GHOST_ALPHA_FROM) * near;
+}
+
+/** The lowest living small fry of each column that still has one, ordered left to right (the boss never shoots). */
 export function shooters(enemies: readonly Enemy[]): Enemy[] {
     const lowest: (Enemy | undefined)[] = [];
     for (const e of enemies) {
+        if (e.hp !== undefined) continue;
         const cur = lowest[e.col];
         if (!cur || e.rect.y > cur.rect.y) lowest[e.col] = e;
     }

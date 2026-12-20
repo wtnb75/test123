@@ -1,6 +1,7 @@
 import { Scale, type GameObjects, type Input, type Scene } from 'phaser';
 import {
     BALL_RADIUS,
+    BOSS_HP,
     BUTTON_HEIGHT,
     BUTTON_WIDTH,
     COMBO_MAX_TIER,
@@ -25,6 +26,7 @@ import {
 import { BestStore } from 'best-store';
 import { GAME_ID } from '../logic/best';
 import { tierColor } from '../logic/combo';
+import type { Enemy } from '../logic/formation';
 
 export const UI_FONT = 'sans-serif';
 /** Left and right margin of the HUD row. */
@@ -106,13 +108,36 @@ const INVADER = [
     '...XX.XX...',
 ];
 
-function drawInvader(g: GameObjects.Graphics): void {
-    const cw = ENEMY_WIDTH / INVADER[0].length;
-    const ch = ENEMY_HEIGHT / INVADER.length;
-    g.fillStyle(0x7cd35a);
+/** The boss: a purple invader inside a frame. */
+const BOSS_COLOR = 0xb98cff;
+const BOSS_FRAME_COLOR = 0xff8ae8;
+const BOSS_FRAME = 3; // px
+
+const bossTexture = (hp: number): string => `boss${hp}`;
+
+/** Texture key of an enemy: the boss's shows its hits left. */
+export const enemyTexture = (e: Enemy): string => (e.hp === undefined ? TEX.enemy : bossTexture(e.hp));
+
+/** The boss's frame in BOSS_HP parts from the left; only the first `hp` of them are left. */
+function drawBoss(g: GameObjects.Graphics, hp: number): void {
+    drawInvader(g, BOSS_COLOR, BOSS_FRAME + 2, BOSS_FRAME + 1);
+    const part = ENEMY_WIDTH / BOSS_HP;
+    g.fillStyle(BOSS_FRAME_COLOR);
+    for (let i = 0; i < hp; i++) {
+        g.fillRect(i * part, 0, part, BOSS_FRAME);
+        g.fillRect(i * part, ENEMY_HEIGHT - BOSS_FRAME, part, BOSS_FRAME);
+    }
+    g.fillRect(0, 0, BOSS_FRAME, ENEMY_HEIGHT);
+    if (hp === BOSS_HP) g.fillRect(ENEMY_WIDTH - BOSS_FRAME, 0, BOSS_FRAME, ENEMY_HEIGHT);
+}
+
+function drawInvader(g: GameObjects.Graphics, color = 0x7cd35a, insetX = 0, insetY = 0): void {
+    const cw = (ENEMY_WIDTH - 2 * insetX) / INVADER[0].length;
+    const ch = (ENEMY_HEIGHT - 2 * insetY) / INVADER.length;
+    g.fillStyle(color);
     INVADER.forEach((row, r) => {
         for (let c = 0; c < row.length; c++) {
-            if (row[c] === 'X') g.fillRect(c * cw, r * ch, Math.ceil(cw), Math.ceil(ch));
+            if (row[c] === 'X') g.fillRect(insetX + c * cw, insetY + r * ch, Math.ceil(cw), Math.ceil(ch));
         }
     });
 }
@@ -127,6 +152,11 @@ export function makeTextures(scene: Scene): void {
     drawInvader(g);
     g.generateTexture(TEX.enemy, ENEMY_WIDTH, ENEMY_HEIGHT);
     g.clear();
+    for (let hp = 1; hp <= BOSS_HP; hp++) {
+        drawBoss(g, hp);
+        g.generateTexture(bossTexture(hp), ENEMY_WIDTH, ENEMY_HEIGHT);
+        g.clear();
+    }
     // Enemy shot: red diamond. Own ball: light-blue circle.
     g.fillStyle(ENEMY_RED);
     g.fillTriangle(r, 0, 2 * r, r, 0, r);

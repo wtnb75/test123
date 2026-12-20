@@ -24,6 +24,7 @@ import {
     TITLE_BEST_HALF_HEIGHT,
     TITLE_NAME_Y,
 } from '../params';
+import type { Enemy } from './formation';
 import { clampPaddle } from './paddle';
 import { createRun, frameDt, type Rng, type Run, stepRun } from './run';
 
@@ -87,6 +88,33 @@ export interface BotCommand {
     urgent: boolean;
 }
 
+/**
+ * The enemy the bot aims at with ball `id` (there is at least one). Even ids go for the boss's column: the lowest
+ * small fry under the boss, or the boss once that column is open. The others take the (id mod n)-th of the n
+ * enemies in the lowest row, counting from the left (0-based).
+ */
+function botTarget(enemies: readonly Enemy[], id: number): Enemy {
+    const boss = id % 2 === 0 ? enemies.find((e) => e.hp !== undefined) : undefined;
+    if (boss) {
+        let target = boss;
+        for (const e of enemies) if (e.col === boss.col && e.rect.y > target.rect.y) target = e;
+        return target;
+    }
+    let lowest = -Infinity;
+    for (const e of enemies) lowest = Math.max(lowest, e.rect.y);
+    let rowSize = 0;
+    for (const e of enemies) if (e.rect.y === lowest) rowSize += 1;
+    const want = id % rowSize;
+    let pick = enemies[0];
+    for (const e of enemies) {
+        if (e.rect.y !== lowest) continue;
+        let left = 0;
+        for (const o of enemies) if (o.rect.y === lowest && o.rect.x < e.rect.x) left += 1;
+        if (left === want) pick = e;
+    }
+    return pick;
+}
+
 /** Where the demo paddle wants to be (pure function of the Run; same state, same answer). Allocates only its result. */
 export function demoBot(run: Run): BotCommand {
     const enemies = run.formation.enemies;
@@ -112,27 +140,9 @@ export function demoBot(run: Run): BotCommand {
     let aimX = SCREEN_WIDTH / 2;
     let aimY = 300;
     if (enemies.length > 0) {
-        let lowest = -Infinity;
-        let rowSize = 0;
-        for (const e of enemies) {
-            if (e.rect.y > lowest) {
-                lowest = e.rect.y;
-                rowSize = 0;
-            }
-            if (e.rect.y === lowest) rowSize += 1;
-        }
-        // The (id mod rowSize)-th enemy of the lowest row, counting from the left (0-based).
-        const want = pickId % rowSize;
-        for (const e of enemies) {
-            if (e.rect.y !== lowest) continue;
-            let left = 0;
-            for (const o of enemies) if (o.rect.y === lowest && o.rect.x < e.rect.x) left += 1;
-            if (left === want) {
-                aimX = e.rect.x;
-                aimY = e.rect.y;
-                break;
-            }
-        }
+        const target = botTarget(enemies, pickId);
+        aimX = target.rect.x;
+        aimY = target.rect.y;
     }
     const angle = Math.atan((aimX - pickX) / Math.max(1, run.paddleY - aimY));
     const offset = Math.max(-1, Math.min(1, angle / (PADDLE_MAX_ANGLE * DEG)));
@@ -164,10 +174,11 @@ export interface DemoState {
 }
 
 export function createDemoState(seed: number): DemoState {
-    const run = createRun(DEMO_FIELD_HEIGHT);
+    const rng = seededRng(seed);
+    const run = createRun(DEMO_FIELD_HEIGHT, rng);
     // The view draws the first formation itself when it starts over; the flag is for waves that start later.
     run.formationSpawned = false;
-    return { run, rng: seededRng(seed), paddleX: SCREEN_WIDTH / 2 };
+    return { run, rng, paddleX: SCREEN_WIDTH / 2 };
 }
 
 /** Advances the demo by one frame (`dt` seconds; stepRun caps it like the game does). */

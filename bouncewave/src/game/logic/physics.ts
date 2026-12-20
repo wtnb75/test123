@@ -68,6 +68,11 @@ export function isOut(b: Ball, screenHeight: number): boolean {
     return b.y > screenHeight + BALL_RADIUS;
 }
 
+/** Whether a ball centred at (x, y) overlaps the rectangle (depth above 0 on both axes; touching is not). */
+export function overlapsRect(x: number, y: number, rc: Rect): boolean {
+    return rc.w / 2 + BALL_RADIUS - Math.abs(x - rc.x) > 0 && rc.h / 2 + BALL_RADIUS - Math.abs(y - rc.y) > 0;
+}
+
 /**
  * Circle vs rectangle. On a hit (penetration > 0 on both axes) pushes the ball out along the shallower axis
  * (y on a tie) and turns that velocity component away from the rectangle; speed is unchanged.
