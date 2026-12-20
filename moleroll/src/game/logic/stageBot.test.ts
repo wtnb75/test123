@@ -100,7 +100,7 @@ describe('stage bot', () => {
         expect(rates[3][0]).toBeGreaterThanOrEqual(rates[0][0]);
         // Stage 1 is reachable for an average player; stage 2 leaves most average players out but a quick one clears it.
         expect(rates[1][0]).toBeGreaterThan(0.9);
-        expect(rates[1][1]).toBeLessThan(0.6);
+        expect(rates[1][1]).toBeLessThanOrEqual(0.5);
         expect(rates[2][1]).toBeGreaterThan(0.8);
     });
 });

@@ -14,7 +14,9 @@ describe('the stage table', () => {
         const [one, two] = STAGES;
         // Harder: a higher bar (norma per second), more cats or decoys, or more Pops to sort out.
         const pace = (s: (typeof STAGES)[number]) => s.norma / s.timeLimitSec;
-        expect(pace(two) > pace(one) || two.catRatio > one.catRatio || two.decoyRatio > one.decoyRatio).toBe(true);
+        expect(pace(two)).toBeGreaterThan(pace(one));
+        expect(two.catRatio).toBeGreaterThan(one.catRatio);
+        expect(two.decoyRatio).toBeGreaterThan(one.decoyRatio);
         for (const s of STAGES) {
             expect(s.catRatio).toBeGreaterThanOrEqual(0);
             expect(s.catRatio).toBeLessThanOrEqual(1);

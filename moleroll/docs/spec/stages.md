@@ -46,7 +46,7 @@ Result は Game が渡す `{ stage, outcome, progress, timeLeft }` で決まる�
 
 ### Game の HUD
 
-左上の「モグラ p/ノルマ」の下（左端から `hudMarginPx`、上から `hudMarginPx` + 40px）に、「STAGE n」を出す（`stageHudFontPx` = 28px。白）。「モグラ p/ノルマ」の n はそのステージの `norma` を表示する。ステージ番号は、Game が始まってから変わらない。
+左上の「モグラ p/ノルマ」の下（左端から `hudMarginPx`、上から `hudMarginPx` + 40px）に、「STAGE n」を出す（`STAGE_HUD_FONT_PX` = 28（`params.ts`）px。白）。「モグラ p/ノルマ」の n はそのステージの `norma` を表示する。ステージ番号は、Game が始まってから変わらない。
 
 ほぼ正方形の表示領域（論理サイズ 540 × 540）では、立方体の左上の角が「STAGE n」に近づくが、HUD は立方体より前面に描く（[`../spec.md`](../spec.md) の「演出・UI」の描く順）ので、読める。
 
@@ -64,7 +64,7 @@ Result は Game が渡す `{ stage, outcome, progress, timeLeft }` で決まる�
 | 2 | 22 | 40 | 0.35 | 0.7 | 5 |
 
 - ステージ 1 は今までの値（[`../spec.md`](../spec.md) のパラメータ表の `norma`・`timeLimitSec`・`catRatio`・`decoyRatio`・`maxActive`）と同じ。
-- `stageHudFontPx` = 28（HUD の「STAGE n」の文字の大きさ。実寸は縮小率 0.57 でも 16px 以上）。
+- `STAGE_HUD_FONT_PX` = 28（`params.ts`）（HUD の「STAGE n」の文字の大きさ。実寸は縮小率 0.57 でも 16px 以上）。
 
 ### ステージ 2 の値の決め方
 

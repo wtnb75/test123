@@ -7,6 +7,7 @@ import {
     LOW_TIME_PULSE_SEC,
     LOW_TIME_SCALE,
     MAX_TOUCH_POINTERS,
+    STAGE_HUD_FONT_PX,
 } from '../params';
 import { PointerTracker, type PointerKind } from '../logic/pointers';
 import {
@@ -41,7 +42,6 @@ const SHAPE = buildCube();
 const HUD_COLOR = '#ffffff';
 const LOW_TIME_COLOR = '#ff6b6b';
 /** The stage label sits under the progress text (docs/spec/stages.md "Game の HUD"). */
-const STAGE_FONT_PX = 28;
 const STAGE_DY = 40;
 
 export class Game extends Scene {
@@ -86,7 +86,7 @@ export class Game extends Scene {
         this.add
             .text(HUD_MARGIN_PX, HUD_MARGIN_PX + STAGE_DY, `STAGE ${this.run.stage}`, {
                 ...hud,
-                fontSize: `${STAGE_FONT_PX}px`,
+                fontSize: `${STAGE_HUD_FONT_PX}px`,
             })
             .setDepth(DEPTH.hud);
         this.hudTime = this.add

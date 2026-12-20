@@ -71,6 +71,7 @@ export const SCREEN_LONG_SIDE_MAX_PX = 1170;
 // UI
 export const HUD_MARGIN_PX = 16;
 export const HUD_FONT_PX = 32;
+export const STAGE_HUD_FONT_PX = 28;
 export const FLOAT_TEXT_SEC = 0.5;
 export const FLOAT_TEXT_RISE_PX = 60;
 export const FLOAT_TEXT_FONT_PX = 40;
