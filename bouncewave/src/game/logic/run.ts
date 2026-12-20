@@ -178,16 +178,29 @@ function fire(run: Run, dt: number, rng: Rng): void {
     });
 }
 
+/** Ends the ball's contact with the boss once they no longer overlap. */
+function releaseBoss(run: Run, b: Ball): void {
+    if (b.onBoss === undefined) return;
+    const boss = run.formation.enemies.find((e) => e.id === b.onBoss);
+    if (!boss || !overlapsRect(b.x, b.y, boss.rect)) b.onBoss = undefined;
+}
+
 function hitEnemy(run: Run, b: Ball): void {
     const enemies = run.formation.enemies;
+    releaseBoss(run, b);
     for (let i = 0; i < enemies.length; i++) {
         if (!bounceOffRect(b, enemies[i].rect)) continue;
         const enemy = enemies[i];
         const { id, rect } = enemy;
         const boss = enemy.hp !== undefined;
-        if (enemy.hp !== undefined && --enemy.hp > 0) {
-            run.bossHits.push({ ...rect });
-            return;
+        if (enemy.hp !== undefined) {
+            // The moving boss can catch up with a ball it just pushed out: still the same hit.
+            if (b.onBoss === id) return;
+            b.onBoss = id;
+            if (--enemy.hp > 0) {
+                run.bossHits.push({ ...rect });
+                return;
+            }
         }
         const score = boss ? scoreForBoss(run.wave, b.tier) : scoreForKill(run.wave, b.tier);
         run.killedEnemyIds.push(id);

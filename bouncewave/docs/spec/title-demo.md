@@ -87,7 +87,7 @@ Scene は増えない（Title / Game / Result）。デモは Title の中に描�
 ## ルール
 
 - ゲーム本体のルール・スコア・難易度・操作・数値（`params.ts` の既存の値）は変えない。デモは何も保存しない（`localStorage` を使わない）。デモの `Run` のスコアは Title に出さず、自己ベストにも関係しない。
-- デモの `Run` は `createRun(DEMO_FIELD_HEIGHT)` で作り、`stepRun` で進める（Game と同じ関数）。乱数は種から作った関数を注入する（ゲーム内の種は `Math.random` から作ってよい。テストでは固定の種を渡す）。走りを作り直すたびに新しい種にする。
+- デモの `Run` は `createRun(DEMO_FIELD_HEIGHT, rng)` で作り、`stepRun` で進める（Game と同じ関数）。乱数は種から作った関数を注入する（ゲーム内の種は `Math.random` から作ってよい。テストでは固定の種を渡す）。走りを作り直すたびに新しい種にする。
 - パドルは、毎フレーム `stepDemoPaddle` で動かす: ボットの `targetX` に向かって、最大 `urgent ? DEMO_PADDLE_SPEED : DEMO_IDLE_SPEED` × `dt` だけ動き（行き過ぎない）、パドルの中心を [`FIELD_LEFT` + `PADDLE_WIDTH`/2, `FIELD_RIGHT` − `PADDLE_WIDTH`/2] = [63, 477] に収める。開始時のパドルの中心は画面の横の中央（x = 270）。`Run` を作り直すたびに（`fade-in` でも `ending` でも）270 に戻す。
 
 ### ボット（`demoBot`）
@@ -132,7 +132,7 @@ Scene は増えない（Title / Game / Result）。デモは Title の中に描�
 
 ### 品質のしきい値（`demoBot` と `stepDemoPaddle` の性質テストで確かめる）
 
-シード 1〜40 の 40 走り（走りの長さ `DEMO_RUN_MS + 2 × DEMO_FADE_MS` = 24600 ms、60fps で `dt` = 1/60 秒、デモと同じ `createRun(630)`、乱数は種から作った mulberry32 を `stepRun` に注入）で次を満たす。**値は初期値。実装時に測って、変えるときは測った値と日付をこの表に書く。**
+シード 1〜40 の 40 走り（走りの長さ `DEMO_RUN_MS + 2 × DEMO_FADE_MS` = 24600 ms、60fps で `dt` = 1/60 秒、デモと同じ `createRun(630, rng)`、乱数は種から作った mulberry32 を `stepRun` に注入）で次を満たす。**値は初期値。実装時に測って、変えるときは測った値と日付をこの表に書く。**
 
 試作（狙う敵の選び方と玉の無い間の動きが違う単純版、走りの長さ 24 秒、パドルの上限速度 1400 px/s）の実測: 最後まで生き残ったのは 36/40、倒した敵の数の最小は 17、中央値は 59、受け直し（段 2 以上）の数の最小は 15、中央値は 40、ウェーブの中央値は 3。パドルの上限速度をキー操作の 720 px/s にすると生き残りは 17/40 に落ちた（このため `DEMO_PADDLE_SPEED` は指の速さ並みにする）。
 

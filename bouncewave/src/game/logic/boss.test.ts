@@ -88,6 +88,35 @@ describe('hitting the boss', () => {
         expect(boss.hp).toBe(1);
     });
 
+    it('takes only 1 HP while the moving formation keeps running into the same ball', () => {
+        const run = quietRun(() => 0); // boss in column 2
+        const boss = bossOf(run);
+        // Open the column on the right of the boss and the one below it: 13 alive, faster than the ball's |vx|.
+        run.formation.enemies = run.formation.enemies.filter((e) => e === boss || (e.col !== 2 && e.col !== 3));
+        const a = (8 * Math.PI) / 180;
+        const ball = addBall(run, {
+            x: boss.rect.x + boss.rect.w / 2 + BALL_RADIUS - 2,
+            y: boss.rect.y + 40,
+            vx: 460 * Math.sin(a),
+            vy: -460 * Math.cos(a),
+        });
+        let hits = 0;
+        for (let i = 0; i < 10; i++) {
+            stepRun(run, 1 / 60, AWAY, half);
+            hits += run.bossHits.length;
+        }
+        expect(hits).toBe(1);
+        expect(boss.hp).toBe(2);
+        expect(run.phase).toBe('playing');
+
+        // Once the ball has been clear of the boss, touching it again is a new hit.
+        Object.assign(ball, { x: 270, y: 500, vx: 0, vy: 0 });
+        step(run);
+        Object.assign(ball, { x: boss.rect.x, y: boss.rect.y + boss.rect.h / 2 + BALL_RADIUS - 2 });
+        step(run);
+        expect(boss.hp).toBe(1);
+    });
+
     it('lets an enemy ball pass through the boss', () => {
         const run = quietRun();
         const boss = bossOf(run);
@@ -137,6 +166,8 @@ describe('hitting the boss', () => {
         expect(run.phase).toBe('ending');
         expect(run.swept).toEqual([]);
         expect(run.formation.enemies.length).toBeGreaterThan(0);
+        expect(run.formation.enemies).not.toContain(boss);
+        expect(run.formation.fallen.map((f) => f.enemy)).not.toContain(boss); // the boss never revives
     });
 
     it('cancels pending revivals when the boss falls', () => {
@@ -214,7 +245,7 @@ describe('reviving small fry', () => {
         expect(run.formation.enemies).toContain(dead);
     });
 
-    it('does not count down outside playing and never revives the boss', () => {
+    it('does not count down outside playing', () => {
         const run = quietRun();
         killOne(run);
         const timer = run.formation.fallen[0].timer;
