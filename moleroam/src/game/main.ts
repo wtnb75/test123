@@ -4,6 +4,7 @@ import { pickLayout } from './logic/layout';
 import { DemoGame } from './scenes/DemoGame';
 import { Game as GameScene } from './scenes/Game';
 import { Result } from './scenes/Result';
+import { StageClear } from './scenes/StageClear';
 import { Title } from './scenes/Title';
 
 const StartGame = (parent: string) => {
@@ -23,7 +24,7 @@ const StartGame = (parent: string) => {
         // reports no finger beyond this; PointerTracker enforces the same PARAMS.maxTouchPointers on its own so its rule is testable.
         input: { activePointers: PARAMS.maxTouchPointers },
         // Title is first and launches Demo (the real game played by a bot) behind itself.
-        scene: [Title, GameScene, Result, DemoGame],
+        scene: [Title, GameScene, StageClear, Result, DemoGame],
     };
     return new Game(config);
 };

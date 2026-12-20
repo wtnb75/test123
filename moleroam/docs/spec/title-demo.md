@@ -24,7 +24,7 @@
 
 - 起動順: `Title`（最初の Scene）→ スタートで `Game` → `Result` →「もう一度」で `Game`、「タイトルへ」で `Title`（従来どおり）。`Title` に戻ったときも、`Demo` は新しく始まる。
 - `Title` は、開始時に 1 回だけ `pickLayout`（`docs/spec.md`・`spec/portrait.md`）で向きと視野の高さを決め、`applyLayout` で画面の大きさを切り替える（従来どおり）。そのあと `Demo` を `scene.launch` し、自分を前面に出す（`scene.bringToTop`）。`Demo` には `Title` が決めた `layout` を渡し、`Demo` は自分では `pickLayout` を呼ばない（走りの作り直しのときに端末の向きが変わっていても、`Title` と大きさがずれない）。
-- スタート: `Demo` を停止し（`scene.stop('Demo')`）、`Title` を終えて `Game` を始める（`scene.start('Game')`）。`Game` は従来どおり、そのときのウィンドウの形で向きと視野を決め、`playing` から始まる。`Title` に何秒いても、`Game` の残り時間（60 秒）・最初の出現（`firstSpawnDelayMs`）・乱数は、`Title` を経由しない場合と変わらない（`Game` の時間は `delta` の累積で数えており、`time.now` は使わない）。
+- スタート: `Demo` を停止し（`scene.stop('Demo')`）、`Title` を終えて `Game` を始める（`scene.start('Game', newRun())`（ステージ 1・スコア 0 の run を必ず渡す。渡さないと Phaser が前回のデータを引き継ぐ。[2 ステージ制](stages.md)））。`Game` は従来どおり、そのときのウィンドウの形で向きと視野を決め、`playing` から始まる。`Title` に何秒いても、`Game` の残り時間（60 秒）・最初の出現（`firstSpawnDelayMs`）・乱数は、`Title` を経由しない場合と変わらない（`Game` の時間は `delta` の累積で数えており、`time.now` は使わない）。
 - `Title` は `localStorage` などの保存を使わない。
 
 ### Title のレイアウト

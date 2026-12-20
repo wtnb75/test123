@@ -30,6 +30,14 @@ export const rampPhase = (elapsedMs: number): RampPhase => {
     return { intervalMs: PARAMS.spawnIntervalMs, maxActive: PARAMS.maxActive };
 };
 
+/** The two shares a stage changes (docs/spec/stages.md). */
+export interface SpawnRates {
+    friendRate: number;
+    comboRate: number;
+}
+
+const BASE_RATES: SpawnRates = { friendRate: PARAMS.friendRate, comboRate: PARAMS.comboRate };
+
 /** Time of the first spawn check, measured from the start of play. */
 export const firstSpawnAt = (): number => PARAMS.firstSpawnDelayMs;
 
@@ -47,10 +55,11 @@ export const stepSpawn = (
     rand: () => number,
     layout: Layout = LANDSCAPE,
     blocked: readonly number[] = [],
+    rates: SpawnRates = BASE_RATES,
 ): { plan: SpawnPlan[]; scheduledAt: number } =>
     isSpawnDue(elapsedMs, scheduledAt)
         ? {
-              plan: planSpawn(usedHoles, rand, layout, rampPhase(elapsedMs).maxActive, blocked),
+              plan: planSpawn(usedHoles, rand, layout, rampPhase(elapsedMs).maxActive, blocked, rates),
               scheduledAt: nextSpawnAt(elapsedMs),
           }
         : { plan: [], scheduledAt };
@@ -85,13 +94,13 @@ const freeHoles = (used: readonly number[], layout: Layout): number[] => {
 };
 
 /**
- * The kind of one spawned pop: a cat with `friendRate`; otherwise one more draw decides a clock with
+ * The kind of one spawned pop: a cat with the given `friendRate`; otherwise one more draw decides a clock with
  * `itemRate` (docs/spec/items.md); otherwise one more decides a golden mole with `goldenRate`
  * (docs/spec/golden-mole.md), else a mole. Each later draw happens only for a pop the earlier ones did not take,
  * right after it: cat draw, clock draw, golden draw, then the next pop.
  */
-const toKind = (rand: () => number): Kind => {
-    if (rand() < PARAMS.friendRate) return 'cat';
+const toKind = (rand: () => number, friendRate: number): Kind => {
+    if (rand() < friendRate) return 'cat';
     if (rand() < PARAMS.itemRate) return 'clock';
     return rand() < PARAMS.goldenRate ? 'golden' : 'mole';
 };
@@ -183,15 +192,15 @@ const surroundPlan = (free: readonly number[], rand: () => number, layout: Layou
 };
 
 /** The kind-rolled plan of the cluster combo (the original combo). */
-const clusterPlan = (free: readonly number[], rand: () => number, layout: Layout): SpawnPlan[] =>
-    comboHoles(free, rand, layout).map((hole) => ({ hole, kind: toKind(rand) }));
+const clusterPlan = (free: readonly number[], rand: () => number, layout: Layout, friendRate: number): SpawnPlan[] =>
+    comboHoles(free, rand, layout).map((hole) => ({ hole, kind: toKind(rand, friendRate) }));
 
 /** A combo spawn: the pattern draw, then that pattern's draws; a line with no free run becomes a cluster. */
-const comboPlan = (free: readonly number[], rand: () => number, layout: Layout): SpawnPlan[] => {
+const comboPlan = (free: readonly number[], rand: () => number, layout: Layout, friendRate: number): SpawnPlan[] => {
     const pattern = pickComboPattern(rand());
-    if (pattern === 'line') return linePlan(free, rand, layout) ?? clusterPlan(free, rand, layout);
+    if (pattern === 'line') return linePlan(free, rand, layout) ?? clusterPlan(free, rand, layout, friendRate);
     if (pattern === 'surround') return surroundPlan(free, rand, layout);
-    return clusterPlan(free, rand, layout);
+    return clusterPlan(free, rand, layout, friendRate);
 };
 
 /**
@@ -207,11 +216,12 @@ export const planSpawn = (
     layout: Layout = LANDSCAPE,
     maxActive: number = PARAMS.maxActive,
     blocked: readonly number[] = [],
+    rates: SpawnRates = BASE_RATES,
 ): SpawnPlan[] => {
     const room = maxActive - usedHoles.length;
     const free = freeHoles(blocked.length > 0 ? [...usedHoles, ...blocked] : usedHoles, layout);
     if (room <= 0 || free.length === 0) return [];
-    const combo = room >= PARAMS.comboSize && rand() < PARAMS.comboRate;
-    if (combo) return comboPlan(free, rand, layout);
-    return [{ hole: free[pick(free.length, rand)], kind: toKind(rand) }];
+    const combo = room >= PARAMS.comboSize && rand() < rates.comboRate;
+    if (combo) return comboPlan(free, rand, layout, rates.friendRate);
+    return [{ hole: free[pick(free.length, rand)], kind: toKind(rand, rates.friendRate) }];
 };

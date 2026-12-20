@@ -1,24 +1,25 @@
 import { Scene } from 'phaser';
 import { PARAMS } from '../params';
 import { verticalOffset } from '../logic/layout';
+import { newRun, type ResultData } from '../logic/stage';
 import { addButton, addLabel, applyLayout, drawBackdrop, fadeInScene } from './ui';
 
 /** Vertical positions of the result screen (see docs/spec.md and docs/spec/portrait.md "レイアウト方針"). */
 const POSITIONS = {
-    landscape: { title: 130, label: 230, score: 330, retry: 500, toTitle: 620 },
-    portrait: { title: 250, label: 380, score: 520, retry: 760, toTitle: 890 },
+    landscape: { title: 100, stage: 185, label: 250, score: 360, retry: 500, toTitle: 620 },
+    portrait: { title: 220, stage: 330, label: 420, score: 550, retry: 760, toTitle: 890 },
 } as const;
 
 export class Result extends Scene {
-    private score = 0;
+    private result: ResultData = { stage: 1, score: 0, allClear: false };
     private ready = false;
 
     constructor() {
         super('Result');
     }
 
-    init(data: { score?: number }) {
-        this.score = data.score ?? 0;
+    init(data: Partial<ResultData>) {
+        this.result = { stage: data.stage ?? 1, score: data.score ?? 0, allClear: data.allClear ?? false };
     }
 
     create() {
@@ -31,9 +32,10 @@ export class Result extends Scene {
         this.time.delayedCall(PARAMS.inputGuardMs, () => (this.ready = true));
         fadeInScene(this);
         drawBackdrop(this, layout);
-        addLabel(this, cx, pos.title + dy, 'タイムアップ！', 64);
-        addLabel(this, cx, pos.label + dy, 'スコア', 36, '#e8f5e9');
-        addLabel(this, cx, pos.score + dy, String(this.score), 140, '#ffee58');
+        addLabel(this, cx, pos.title + dy, this.result.allClear ? '全クリア！' : 'タイムアップ！', 64);
+        addLabel(this, cx, pos.stage + dy, `到達ステージ ${this.result.stage}`, 36);
+        addLabel(this, cx, pos.label + dy, '合計スコア', 36, '#e8f5e9');
+        addLabel(this, cx, pos.score + dy, String(this.result.score), 140, '#ffee58');
         addButton(this, cx, pos.retry + dy, 'もう一度', () => this.retry());
         addButton(this, cx, pos.toTitle + dy, 'タイトルへ', () => this.toTitle());
         this.input.keyboard?.on('keydown-ENTER', this.onRetryKey, this);
@@ -55,7 +57,7 @@ export class Result extends Scene {
     }
 
     private retry() {
-        if (this.ready) this.scene.start('Game');
+        if (this.ready) this.scene.start('Game', newRun());
     }
 
     private toTitle() {

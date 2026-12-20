@@ -12,7 +12,7 @@ export interface DemoData {
 
 /**
  * The real game played by a bot behind the Title: the same board, pops, arrows and effects as Game, but no
- * HUD, no input of its own, no fade-in and no Result. The Title restarts it now and then.
+ * HUD, no input of its own, no fade-in, no stages and no Result. The Title restarts it now and then.
  */
 export class DemoGame extends Game {
     private readonly move = newDemoMove();
@@ -57,8 +57,12 @@ export class DemoGame extends Game {
         // The "×N!" message belongs to the HUD layer, which the demo does not draw.
     }
 
-    protected override enterEnding(): void {
+    protected override timeUp(): void {
         // The run is rebuilt long before the clock runs out; should it ever run out, the last picture stays.
+    }
+
+    protected override reachedTarget(): boolean {
+        return false; // the demo has no stages and no target
     }
 
     /**
