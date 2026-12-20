@@ -45,11 +45,16 @@ when = "Moving existing text out of `docs/spec.md` verbatim into split files"
 goto = "split_branch"
 
 [states.branch_check]
-prompt = "A post-publish revision needs a new branch. Check whether its name was already agreed: anything coming from `game-extend` or a 着手可 card carries the agreed branch name, which is the confirmation."
+prompt = "A post-publish revision needs a new branch. Check whether its name was already agreed: a hand-over with an agreed extension may carry the agreed branch name, which is the confirmation."
+
+[[states.branch_check.choices]]
+label = "item_branch"
+when = "Already on the backlog item's branch `solo/<ID>[-N]` (cut by `game-item`): create no other branch"
+goto = "set_in_progress"
 
 [[states.branch_check.choices]]
 label = "agreed"
-when = "The branch name was agreed in `game-extend` or on a 着手可 card"
+when = "The branch name was agreed in the hand-over"
 goto = "new_branch"
 
 [[states.branch_check.choices]]
@@ -82,12 +87,12 @@ when = "This is a revision (pre-publish, post-publish or clarification-only)"
 goto = "draft"
 
 [states.first_write_prep]
-prompt = """Read `first-write.md` next to `SKILL.md`: how to build the full spec from the spec-lite and `## プレイテストで固まったこと` (keep the settled values, fold the notes into the proper sections, remove the `> spec-lite:` banner and the two playtest sections), and the `docs/backlog.md` that is written in the same first write (cards from 非MVP範囲, the cut items, trimmed ideas and playtest drops)."""
+prompt = """Read `first-write.md` next to `SKILL.md`: how to build the full spec from the spec-lite and `## プレイテストで固まったこと` (keep the settled values, fold the notes into the proper sections, remove the `> spec-lite:` banner and the two playtest sections), and the backlog items added in the same first write (from 非MVP範囲, the cut items, trimmed ideas and playtest drops)."""
 goto = "draft"
 
 [states.draft]
 prompt = """Draft the content below the existing frontmatter. All AGENTS.md 2.4 required items, no placeholders (`SKILL.md` \"Required content\"); see \"パラメータ表 and 実装裁量\", \"画面・Scene構成 needs more than a Scene table\" and, for effect sections, the \"演出・UI checklist\" (every item settled or delegated in 実装裁量).
-For a revision, change only the sections that actually changed (an older spec lacking a section added to AGENTS.md later gets it as part of the revision). A revision handed over by `game-extend` / `game-title` follows \"Revisions coming from `game-extend`\". Put the content where the \"Spec layout\" table says (a new split file also gets its line in `## 拡張`).
+For a revision, change only the sections that actually changed (an older spec lacking a section added to AGENTS.md later gets it as part of the revision). A revision with an agreed extension (e.g. from `game-title`) follows \"Revisions handed over with an agreed extension\". Put the content where the \"Spec layout\" table says (a new split file also gets its line in `## 拡張`).
 Do not touch `status_*` by hand."""
 goto = "review"
 
@@ -112,7 +117,7 @@ max_visits = 2
 on_exceed = "approve"
 
 [states.autopilot_check]
-prompt = "Check whether `{{arg.package}}/.autopilot.md` exists (see `game-autopilot` \"Autopilot rules\")."
+prompt = "Check whether `{{arg.package}}/.autopilot.md` exists (see `game-playtest/autopilot.md`)."
 
 [[states.autopilot_check.choices]]
 label = "autopilot"
@@ -138,7 +143,7 @@ when = "A question the agreement does not answer remains, or the draft goes beyo
 goto = "approve"
 
 [states.approve]
-prompt = """Show the user the draft together with the review result (blockers fixed, questions answered, remaining should/nit; and any blocker the review still reports after the fix rounds, stated plainly) and, for a first write, the `docs/backlog.md` draft. Get explicit approval: this is a design document other steps depend on, not a formality."""
+prompt = """Show the user the draft together with the review result (blockers fixed, questions answered, remaining should/nit; and any blocker the review still reports after the fix rounds, stated plainly) and, for a first write, the new backlog items. Get explicit approval: this is a design document other steps depend on, not a formality."""
 gate = true
 
 [[states.approve.choices]]
@@ -215,7 +220,7 @@ gate = true
 goto = "split_done"
 
 [states.split_done]
-prompt = "This cycle ends at its docs-only PR (do not invoke `game-next`). Tell the user: once it merges, restart `game-extend`."
+prompt = "This cycle ends at its docs-only PR (do not invoke `game-next`). Tell the user: once it merges, go back to what asked for the split (e.g. `solo:refine`)."
 end = true
 
 [states.blocked]

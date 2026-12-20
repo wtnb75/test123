@@ -12,7 +12,7 @@ Before marking the prototype done:
   under `## プレイテストで固まったこと` — enough that `game-spec` doesn't
   have to read the code to learn them?
 - Is every feature tried or discussed and then cut listed under
-  `## 見送ったこと` with its reason, so `game-spec` can make backlog cards?
+  `## 見送ったこと` with its reason, so `game-spec` can make backlog items?
 - Are all prototype additions under `src/proto/` (plus the `src/main.ts`
   entry pointing at it), with nothing changed outside `<game-dir>`?
 - Is game logic in `src/proto/logic.ts` without Phaser imports, and does the

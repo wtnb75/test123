@@ -36,16 +36,16 @@ prompt = "Tell the user `cloudflared` is missing and stop. Don't look for anothe
 end = true
 
 [states.choose_pr]
-prompt = """Run `gh pr list --state open --json number,title,headRefName,statusCheckRollup,isCrossRepository`. Keep only the PRs with `isCrossRepository` false (never a fork) whose branch looks like `<type>/<game-dir>[-slug]` with `<type>` one of `feat`, `fix`, `balance`, `refactor`. Show them oldest first with the CI state, and ask which one to play (several PRs waiting is normal after `game-autopilot` runs: they are played one after another). The answer is the PR number `<n>`."""
+prompt = """Run `gh pr list --state open --json number,title,headRefName,statusCheckRollup,isCrossRepository`. Keep only the PRs with `isCrossRepository` false (never a fork) whose branch looks like `<type>/<game-dir>[-slug]` with `<type>` one of `feat`, `fix`, `balance`, `refactor`, or is a backlog item branch `solo/<ID>[-N]` (its game is in the item's `modules`). Show them oldest first with the CI state, and ask which one to play (several PRs waiting is normal after `solo:loop` runs: they are played one after another). The answer is the PR number `<n>`."""
 gate = true
 goto = "identify"
 
 [states.identify]
-prompt = """Check that the PR is from this repository, not a fork: `gh pr view <n> --json isCrossRepository`. Then derive `<game-dir>` from the changed files: `gh pr diff <n> --name-only`."""
+prompt = """Check that the PR is from this repository, not a fork: `gh pr view <n> --json isCrossRepository`. Then derive `<game-dir>` from the changed files: `gh pr diff <n> --name-only`, leaving out `docs/solo/` (the item and its `rejected/<ID>.md`) and `.solo/config.toml`. For a `solo/<ID>` PR it must be the game in the item's `modules` (`deskil solo show <ID>`)."""
 
 [[states.identify.choices]]
 label = "one_game"
-when = "`isCrossRepository` is false and all changed files fall under the directory of exactly one game"
+when = "`isCrossRepository` is false and, leaving out `docs/solo/` and `.solo/config.toml`, all changed files fall under the directory of exactly one game"
 goto = "checkout"
 
 [[states.identify.choices]]
@@ -116,7 +116,7 @@ prompt = """Publish: run `scripts/qa/share.sh <game-dir> [port]`; its last stdou
 - the URL;
 - one line on what the PR changes;
 - a short checklist of what to try: the new element; the 「変えないもの」 from the spec / PR body, so regressions get noticed; small-screen layout if the UI changed;
-- from an autopilot PR's body, what it left open (「未対応の指摘」, the numbers untried by hand with the automated-play numbers if it has them, anything QA could not confirm) as things to look at, and say that any of them can be kept as a backlog card when merging.
+- what the PR left open (「未対応の指摘」 and unconfirmed points in the body, open `(manual)` conditions, and for a `solo/<ID>` PR `docs/solo/rejected/<ID>.md`) as things to look at, and say that any of them can be kept as a backlog item after the merge.
 If the user would rather serve it from their own terminal, `task share:branch BRANCH=<branch>` does the same from a temporary worktree (interactive, runs until Ctrl-C, so it is theirs to run, not yours).
 This step ends at the message; the next state waits for the answer."""
 goto = "verdict"
@@ -145,7 +145,7 @@ prompt = "Stop the tunnel and the dev server (`scripts/qa/down.sh <game-dir> [po
 end = true
 
 [states.backlog_cards]
-prompt = """Before merging, handle what the PR left open (listed at publish time). Once the PR is merged its body is no longer read, so whatever the user wants kept is added now as cards to `<game-dir>/docs/backlog.md` (the `game-backlog` card format, 出どころ: テストプレイ / コードレビュー) in one docs-only commit on the PR branch, and pushed. If the user named none, add nothing and list them in the merge report instead; don't ask a second time."""
+prompt = """Before merging, note what the PR left open (listed at publish time) and which of it the user wants kept. Don't add items on the PR branch (two open branches can take the same id): list them in the merge report, and add them after the merge (`solo:idea`, then `deskil solo publish`). If the user named none, just list them; don't ask a second time."""
 goto = "recheck"
 
 [states.recheck]
@@ -194,7 +194,7 @@ when = "`state` is not `MERGED`"
 goto = "blocked"
 
 [states.after_merge]
-prompt = """Stop the tunnel (`scripts/qa/down.sh <game-dir> [port]`) and report the merged PR. Go through the checklist in `SKILL.md` before reporting. Then, in one line: if other game PRs are still open, name the next one (oldest first) and offer to go straight on to it; if none is left, offer `game-autopilot` (next backlog card) or `game-next`."""
+prompt = """Stop the tunnel (`scripts/qa/down.sh <game-dir> [port]`) and report the merged PR. Go through the checklist in `SKILL.md` before reporting. Then, in one line: if other game PRs are still open, name the next one (oldest first) and offer to go straight on to it; if none is left, offer `solo:loop` / `solo:refine` (next backlog item) or `game-next`."""
 
 [[states.after_merge.choices]]
 label = "next_pr"
@@ -217,7 +217,7 @@ max_visits = 10
 on_exceed = "blocked"
 
 [states.agreement]
-prompt = """The user's requests in this conversation are the agreement for their content, so the **Autopilot** rules of `game-autopilot` apply to this loop. Turn them on the way `game-autopilot` does: write `<game-dir>/.autopilot.md` (the format of its "Record and hand off") with the numbered requests as 「拡張の内容」, the PR's branch, and 承認: テストプレイの注文."""
+prompt = """The user's requests in this conversation are the agreement for their content, so the rules of `autopilot.md` (next to `SKILL.md`) apply to this loop. Turn them on: write `<game-dir>/.autopilot.md` (the format in that file) with the numbered requests as 「拡張の内容」, the PR's branch, and 承認: テストプレイの注文."""
 goto = "chain"
 
 [states.chain]

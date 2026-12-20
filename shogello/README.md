@@ -58,5 +58,5 @@ npm run test:coverage  # カバレッジ（90% 以上が必要）
 npm run build          # 静的サイトを dist/ に出力
 ```
 
-- 仕様は `docs/spec.md`、拡張の候補は `docs/backlog.md`
+- 仕様は `docs/spec.md`、拡張の候補は、リポジトリ直下の [docs/solo/](../docs/solo/)（`modules` が `shogello` のもの）
 - ゲームのルールは Phaser に依存しない純粋なロジック（`src/game/logic/`）に置き、Scene（`src/game/scenes/`）は描画と入力だけを受け持つ

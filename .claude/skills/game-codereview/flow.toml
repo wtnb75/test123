@@ -66,7 +66,7 @@ on_exceed = "open_items"
 prompt = """Before showing anything, check each finding yourself: read the code path and, where cheap, reproduce the problem with a failing test. Give each finding a recommendation: **accept** (real and worth fixing now), **reject** (wrong, or not worth it; say why), **spec** (fixing it changes player-visible behavior the spec defines or leaves open), or **spec (clarify)** (the code is already right; only the spec's wording is missing or inaccurate).
 When a finding says a library already provides what the code hand-rolls (e.g. Phaser `camera.shake`, tweens), lean towards **accept**: keep only the decision logic pure and tested. That the hand-rolled version is easier to unit-test is not by itself a reason to reject.
 Then decide how this round is handled:
-- `{{arg.package}}/.autopilot.md` exists (see `game-autopilot` \"Autopilot rules\"): don't ask in any round; apply your recommendations.
+- `{{arg.package}}/.autopilot.md` exists (see `game-playtest/autopilot.md`): don't ask in any round; apply your recommendations.
 - Round 1 is always asked. From round 2 on, if every finding is **reject**, don't ask: show the table with the reasons and end the loop.
 - A round with even one accept, spec or spec (clarify) is asked as usual."""
 

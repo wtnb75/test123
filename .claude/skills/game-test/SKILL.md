@@ -47,7 +47,7 @@ Run this skill as a step-by-step flow:
 The spec is `docs/spec.md` plus every `docs/spec/*.md` linked from its
 `## 拡張` section — テスト観点 and 完了条件 in all of them count.
 
-When tests already exist (a revision, e.g. after `game-extend`):
+When tests already exist (a revision, e.g. for an extension):
 
 - Don't delete an existing test, loosen its assertion or change its
   expected value to make the change pass — unless the spec changed that

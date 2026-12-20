@@ -1,6 +1,6 @@
 ---
 name: game-next
-description: The entry point for this monorepo's game workflow — run it with no arguments to auto-detect the game currently being worked on and continue with its next incomplete stage (idea/init/proto/spec/impl/test/check/codereview/qa/polish/balance/publish); for a published game with nothing pending, it offers game-extend (from the backlog; MODE=pin to agree now and build later), game-autopilot (build a card to an open PR without stops), game-playtest (play and merge an open PR), game-title, game-backlog (new ideas, ranking) or another game-balance pass.
+description: The entry point for this monorepo's game workflow — run it with no arguments to auto-detect the game currently being worked on and continue with its next incomplete stage (idea/init/proto/spec/impl/test/check/codereview/qa/polish/balance/publish); for a published game with nothing pending, it offers solo:refine / solo:impl / solo:loop (extend it from the backlog), game-playtest (play and merge an open PR), game-title, solo:idea (new ideas) or another game-balance pass.
 ---
 
 # game-next
@@ -11,7 +11,7 @@ of the `game-idea` → `game-init` → `game-proto` → `game-spec` → `game-im
 `game-balance` → `game-publish` stages is next,
 then hands off to that skill — and keeps handing off stage after stage
 until a stage needs the user (see "Continuous mode"). Once a game is
-published and nothing is pending, it offers `game-extend` to start the next cycle. This skill never
+published and nothing is pending, it offers the backlog skills to start the next cycle. This skill never
 edits files itself — it only detects state and dispatches.
 
 ## Inputs
@@ -104,7 +104,7 @@ Stop, and tell the user where things stand, when:
   needs approval (playtest feedback in `game-proto`, spec draft, codereview triage, polish/balance choices,
   publish confirmation, a spec gap from `game-impl`, an optional feel
   check the user wants to do). In autopilot (`<game-dir>/.autopilot.md`
-  exists — `game-autopilot` "Autopilot rules") most of these are not asked;
+  exists — `game-playtest/autopilot.md`) most of these are not asked;
   the file, not your memory of the conversation, says whether it is on. For a presentation-only revision, the
   polish, balance and publish questions come as one combined question in
   `game-polish`. End the turn there. Once the user answers,
@@ -125,18 +125,13 @@ so the user can follow the progress.
 All tracked stages are `done` — the game is published. Tell the user this
 game's workflow has nothing pending, and offer the ways to continue:
 
-- **`game-extend`** — add one new element or feature to the published
-  game, starting from the top card of `docs/backlog.md` (name it). It
-  agrees the scope in conversation, then hands off to `game-spec`, which
-  opens a new branch and restarts the chain from `impl`.
-  With `MODE=pin` it stops after the agreement and writes it into the card
-  (状態: 着手可) — for when the user has time to talk now and wants the
-  build to run later.
-- **`game-autopilot`** — the same as `game-extend`, but after the user's
-  one combined approval the chain runs without further stops, up to an open
-  PR. A 着手可 card needs no dialogue at all, and `N=<count>` runs several
-  of them in a row. Offer it when the user wants to spend their time on the
-  conversation only, or has tokens to spend and cards already pinned.
+- **`solo:refine`** — pin down a `todo` item of this game
+  (`deskil solo list --module <game-dir>`): approach and acceptance
+  criteria, so that it becomes `ready`.
+- **`game-item <ID>`** — build a `ready` item through the game stages, with
+  spec approval, browser QA and polish. For a change where feel matters.
+- **`solo:impl`** / **`solo:loop`** — build a `ready` item (or all of them,
+  without questions) up to an open PR. The loop does not merge.
 - **`game-playtest`** — for an open game PR: publish its dev server, wait for
   the user's verdict, squash-merge on OK or reflect change requests on the
   same PR. Offer it when `gh pr list` shows a game PR waiting.
@@ -145,12 +140,12 @@ game's workflow has nothing pending, and offer the ways to continue:
   choices (method, small-screen layout, bot, what must not change), then
   `game-spec`; always presentation-only. Offer it for a game with no
   `docs/spec/title-demo.md`.
-- **`game-backlog`** — find new ideas (spec analysis, automated play, the
-  user's own), and rank or prune the backlog. Lead with this one when the
-  backlog is missing or empty.
+- **`solo:idea`** — turn a new idea or a problem into backlog items. Lead
+  with this one when the game has no item left.
 - **`game-balance`** — another tuning pass without new features.
 
 Also offer `task game:dashboard` to see every tracked game's status.
-`task game:next` never returns `extend` or `title`: `game-extend` and
-`game-title` record no status of their own, so they are reached only from
-here or when the user asks for them.
+`task game:next` never returns `title` or a backlog item: `game-title` and
+the solo skills record no `status_*` key, so they are reached only from
+here or when the user asks for them. On a `solo/<ID>` branch the branch name
+does not name a game: take `PACKAGE` from the caller or the item's `modules`.

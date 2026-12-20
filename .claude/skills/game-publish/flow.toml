@@ -60,11 +60,11 @@ prompt = "Only after the user's confirmation, edit `Taskfile.yml`: move the `{{a
 goto = "first_backlog"
 
 [states.first_backlog]
-prompt = """Backlog (first publish): confirm `{{arg.package}}/docs/backlog.md` exists and holds the items that missed the MVP (see `game-spec`'s `first-write.md`, \"Backlog from the first write\"). Missing: write it now in the `game-backlog` card format from 非MVP範囲 and the cut items; it is part of this PR."""
+prompt = """Backlog (first publish): confirm the items that missed the MVP are in `docs/solo/` with `modules = [\"{{arg.package}}\"]` (`deskil solo list --module {{arg.package}}`; see `game-spec`'s `first-write.md`, \"Backlog from the first write\") and `deskil solo lint` prints nothing. Missing: add them now (`game-spec`'s `backlog-items.md`); they are part of this PR, with the `[modules.{{arg.package}}]` entry of `.solo/config.toml`."""
 goto = "pr_mode"
 
 [states.post_backlog]
-prompt = "The `GAMES` / `LAB_GAMES` line is already in place: leave `Taskfile.yml` alone. If `game-spec` updated `{{arg.package}}/docs/backlog.md`, check it is in this change."
+prompt = "The `GAMES` / `LAB_GAMES` line is already in place: leave `Taskfile.yml` alone. Backlog items left for later are added after the merge (`game-spec`'s `backlog-items.md`)."
 goto = "pr_mode"
 
 [states.pr_mode]
@@ -113,7 +113,7 @@ max_visits = 2
 on_exceed = "blocked"
 
 [states.branch_check]
-prompt = """Check you are on a dedicated branch for this game (`feat/{{arg.package}}` from `game-init` for a first publish, or a `<type>/{{arg.package}}-<slug>` branch from `game-spec` for a post-publish revision), **not** `main`. If you're on `main`, stop: something upstream skipped its branch step. Don't improvise by hand-picking hunks; go back and create the branch from `origin/main` (`git fetch origin && git checkout --no-track -b <branch> origin/main`), then return here."""
+prompt = """Check you are on a dedicated branch for this game (`feat/{{arg.package}}` from `game-init` for a first publish, or a `<type>/{{arg.package}}-<slug>` branch from `game-spec` for a post-publish revision, or `solo/<ID>[-N]` from `game-item`), **not** `main`. If you're on `main`, stop: something upstream skipped its branch step. Don't improvise by hand-picking hunks; go back and create the branch from `origin/main` (`git fetch origin && git checkout --no-track -b <branch> origin/main`), then return here."""
 
 [[states.branch_check.choices]]
 label = "ok"
@@ -131,6 +131,7 @@ end = true
 
 [states.mark_done]
 prompt = """`status_publish` lives in `{{arg.package}}/docs/spec.md`, which is part of this PR, so `done` is written **before** the commit. Run `task game:status:set PACKAGE={{arg.package}} STAGE=publish VALUE=done`. (Don't write it earlier: if the user declined, nothing was marked.)
+On a `solo/<ID>` branch, also finish the backlog item before staging: for each `## Acceptance` line of `deskil solo show <ID>` that you can verify, verify it and run `deskil solo check <ID> <number>` (never a `(manual)` one); then `deskil solo set <ID> status done` and `deskil solo lint` (it must print nothing). Put the ID in the PR title, and in the body the evidence, the open `(manual)` conditions and any other unmarked condition with why.
 Then run `git status` once: staging is normally `git add -A` on this branch, since everything dirty on it belongs to this change. If something unrelated is there, stop and ask rather than silently including or excluding it."""
 
 [[states.mark_done.choices]]
@@ -159,7 +160,7 @@ goto = "revert_status"
 
 [states.commit_pr]
 prompt = """Stage and commit with a message describing the change, push the branch (`git push -u origin <branch>`), and open the PR with `gh pr create` (title/body describing the change: for a first publish \"add one game\" with one line on what it is and a link to `{{arg.package}}/docs/spec.md`; for a post-publish revision, what changed and why). For an existing PR: commit and push to the same branch, no `gh pr create`, and update the body with `gh api` if the content changed.
-In autopilot the PR body states that it was made in autopilot, that polish and balance were skipped (numbers untried by hand), gives the automated-play numbers from `game-balance` with their conditions (or says why there are none), and lists 「未対応の指摘」 from `game-codereview` and anything QA could not confirm by eye. The agreement file is git-ignored and is never part of the commit; `game-autopilot` removes it once the PR is open."""
+In autopilot the PR body states that it was made in autopilot, that polish and balance were skipped (numbers untried by hand), gives the automated-play numbers from `game-balance` with their conditions (or says why there are none), and lists 「未対応の指摘」 from `game-codereview` and anything QA could not confirm by eye. The agreement file is git-ignored and is never part of the commit; `game-playtest` removes it after pushing."""
 
 [[states.commit_pr.choices]]
 label = "opened"
@@ -194,8 +195,8 @@ prompt = "Run `task game:status:set PACKAGE={{arg.package}} STAGE=publish VALUE=
 end = true
 
 [states.completion]
-prompt = """Check: `package.json`'s `index` is present and matches the game; for a first publish the game is in `LAB_GAMES` (not `GAMES`, unless the user asked for the top page), the user confirmed the listing, and `docs/backlog.md` exists; for a post-publish revision `README.md` is current and `Taskfile.yml` is untouched; the PR is open and the commit contains `status_publish: done`.
-Tell the user this game's workflow is complete (`task game:dashboard` shows `next=complete` once the PR is merged) and that the next options are `game-extend` (add a feature) or `game-balance` (another tuning pass), same as `game-next` offers."""
+prompt = """Check: `package.json`'s `index` is present and matches the game; for a first publish the game is in `LAB_GAMES` (not `GAMES`, unless the user asked for the top page), the user confirmed the listing, and the items that missed the MVP are in `docs/solo/`; for a post-publish revision `README.md` is current and `Taskfile.yml` is untouched; the PR is open and the commit contains `status_publish: done`.
+Tell the user this game's workflow is complete (`task game:dashboard` shows `next=complete` once the PR is merged) and that the next options are `solo:refine` / `solo:loop` (add a feature from the backlog) or `game-balance` (another tuning pass), same as `game-next` offers."""
 end = true
 
 [states.blocked]

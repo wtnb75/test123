@@ -32,6 +32,7 @@
 - ゲームごとに専用ブランチを作ってから作業する（`main` に直接コミットしない）
 	- 新規ゲーム追加: `main` から `feat/<game-dir>` を作成（同名が既に存在する場合は `-2`・`-3` 等の空いている名前を使う。中身が分からない既存ブランチを無条件で再利用・上書きしない）
 	- 公開後の修正（バグ修正・バランス調整・機能追加など）: 変更内容に応じて `fix/<game-dir>-xxx` / `balance/<game-dir>-xxx` / `feat/<game-dir>-xxx` のように種別を表すprefixを付けた別ブランチを、その都度 `main` から新規に作成する（最初のブランチを使い回さない）
+	- 例外: `solo:impl` / `solo:loop` が backlog のアイテムを実装するときのブランチは `solo/<ID>`（10 節）
 	- 1ゲームの追加・修正は1PRにスコープを絞る。他の作業中の変更と混在させない
 - このタスクは内部で `pnpm create @phaserjs/game@latest <game-dir>` を実行したうえで、以下をまとめて行う
 	- `package.json` を `base.json`（モノレポ共通設定）とマージし、依存関係を `pnpm-workspace.yaml` の `catalog:` 参照に統一する
@@ -44,7 +45,7 @@
 	- 初回公開は labs が既定。準備ができたら `Taskfile.yml` の該当行（`GAMES` 末尾のコメント行）を `LAB_GAMES` の末尾に移してコメントアウトを外す。トップページには出ず `labs.html`（試作・実験作）に載る
 		- トップページに載せるのは別の変更。ユーザーが望んだときだけ、該当行を `LAB_GAMES` から `GAMES` に移す
 		- `GAMES` は追記順（古い順）に書く。トップページ（`scripts/build-index.mjs`）は新しいものを上に並べ、カードの `tags` で絞り込める
-	- MVP に入らなかった項目・途中で落とした項目は `docs/backlog.md` にカードとして残し、初回公開の PR に含める（`game-spec` / `game-publish`）
+	- MVP に入らなかった項目・途中で落とした項目は backlog（`docs/solo/`。10 節）のアイテムとして残し、初回公開の PR に含める（`game-spec` / `game-publish`）
 
 ### 2.3 オプション指定ルール
 
@@ -226,25 +227,22 @@ Claude Code を使う場合、2〜9節のゲーム開発フローは `.claude/sk
 | 見た目・UI調整 | `game-polish` | エフェクト、入力へのフィードバック、動線・操作の分かりやすさを改善する。spec→impl→test→check→codereview→qa をループする（ゲームバランスに関わる数値は扱わない） |
 | バランス調整 | `game-balance` | 実際に遊んで、仕様通りでも面白くない点を調整する。気に入るまで spec→impl→test→check→codereview→qa→polish をループする |
 | 公開 | `game-publish` | 初回は `Taskfile.yml` の `LAB_GAMES`（labs）に登録（トップページ `GAMES` は希望時のみ）し、その変更だけにスコープを絞ったPRを作成する |
-| 拡張候補 | `game-backlog` | 公開済みゲームの拡張アイデアを、spec の分析・自動プレイの数字・ユーザーの思いつきから出し、`docs/backlog.md` に狙い・コアループへの効き方・種別・規模・根拠つきのカードとして並べる。順番はユーザーが決める（上が次の候補）。docs だけのブランチ・PR で更新する（複数のゲームをまとめて 1 つの PR にしてよい）。backlog の PR が開いている間、`game-autopilot` はそのゲームを候補から外すので、早めにマージする |
-| 拡張 | `game-extend` | 公開済みゲームに足す要素を1件選び、目的・コアループへの効き方・変えないもの・spec の置き場所を対話で固める（ファイルは作らない）。候補は `docs/backlog.md` の上から順に出し（無ければ先に `game-backlog`）、見送った候補は `game-spec` が同じファイルにカードとして記録する。合意後は `game-spec` の公開後改訂から spec→…→publish をもう一度通す。`MODE=pin`（詰めるだけ）では、作らずに、合意の内容をカードに `状態: 着手可` と `合意` として書き、backlog の PR にする（あとで `game-autopilot` が対話なしで作る） |
-| 拡張（自動） | `game-autopilot` | 先行する PR・作業ブランチが触れているゲームを除き、残った `next=complete` のゲームからランダムに 1 つ選ぶ。`状態: 着手可` のカードがあればそれを優先し、対話なしで（前提が古くないかだけ確かめて）進める。無ければ backlog の先頭カードを `game-extend` と同じく対話で詳細化する。最後の 1 回の承認（拡張の内容＋オートパイロット合意）のあとは、spec の承認・codereview の採否・polish/balance の選択・push と PR 作成を聞かずに、PR を開くところまで進める。仕様の穴や合意からの逸脱、ゲートの失敗では止まる。マージはしない。合意は `<game-dir>/.autopilot.md`（git 管理外）に書き、各段階はこのファイルの有無で autopilot かどうかを判断する（会話の圧縮で消えない）。gameplay の変更は、自動プレイの数字を PR 本文に載せる。`N=<件数>` で着手可のカードを続けて流せる |
-| テストプレイ・マージ | `game-playtest` | 開いている PR を選び、dev サーバをトンネルで公開（9.1節）してユーザーが遊ぶ。OK なら CI を確認して squash マージ、注文があれば同じ PR のブランチに反映して繰り返す。PR 本文に残った「未対応の指摘」などは、残すものをマージ前に backlog のカードにする。マージ後は、開いている次の PR へ続けられる |
+| 拡張候補 | `solo:idea` / `solo:prio` | 公開済みゲームの拡張アイデアを backlog のアイテム（`docs/solo/<ID>.md`、状態 `todo`）にする。優先度（P1〜P3）は `solo:prio` で見直す |
+| 拡張の詳細化 | `solo:refine` | `todo` のアイテムの方針を対話で決め、受け入れ条件を書いて `ready` にする。ゲームのアイテムには、コアループへの効き方・変えないもの・spec の置き場所・`modules` を書く |
+| 拡張の実装 | `solo:impl` / `solo:loop` | `ready` のアイテムを `solo/<ID>` ブランチで実装し、PR を開く。`solo:loop` は対話なしで続けて流し、未マージの PR があるモジュール（ゲーム）は避ける。マージはしない（`.solo/config.toml` の `merge = "never"`） |
+| 拡張の実装（対話） | `game-item` | `ready` のアイテムを 1 件、`solo/<ID>` ブランチで game-\* の工程（spec の承認・QA・polish を含む）に通す。`game-publish` がアイテムを `done` にする。手触りが大事な拡張向け。PR が開くまでは `solo:loop` を回さない |
+| テストプレイ・マージ | `game-playtest` | 開いている PR を選び、dev サーバをトンネルで公開（9.1節）してユーザーが遊ぶ。OK なら CI を確認して squash マージ、注文があれば同じ PR のブランチに反映して繰り返す。PR 本文に残った「未対応の指摘」などは、残すものをマージ前に backlog のアイテムにする。マージ後は、開いている次の PR へ続けられる |
 | Title・デモ | `game-title` | 公開済みゲームに Title（名前・START・操作）とデモ（背景でボットが遊ぶ・縮小盤面の再生）を足す。方式の選択（簡略描画 / 本物のゲームを背景で動かす / デモ無し）、最低画面の配置表、ボット、変えないものを対話で固める（ファイルは作らない）。常に presentation-only。合意後は `game-spec` の公開後改訂から spec→…→publish を通す。部品と型は `shared/title-demo/README.md` |
 
 - 迷ったら `game-next` を実行するだけでよい。現在どのゲームのどの段階が未完了
   かを自動判定し（`task game:detect` / `task game:next`）、該当スキルへ自動で
-  進む。全段階が完了した（公開済みの）ゲームでは、`game-extend`（backlog の
-  先頭から拡張）、`game-autopilot`（PR を開くまで止まらずに進める）、
-  `game-playtest`（開いている PR を遊んでマージ）、`game-title`（Title・デモが
-  無いとき）、`game-backlog`（アイデア出し・並べ替え）、`game-balance`
-  （再調整）を案内する
+  進む。全段階が完了した（公開済みの）ゲームでは、`solo:refine`（backlog の
+  アイテムを詰める）、`solo:impl` / `solo:loop`（PR を開く）、`game-playtest`
+  （開いている PR を遊んでマージ）、`game-title`（Title・デモが無いとき）、
+  `solo:idea`（アイデアを足す）、`game-balance`（再調整）を案内する
 - 時間のあるとき（対話）とトークンのあるとき（実行）を分けられる。時間のある
-  ときに `game-backlog` で候補を並べ、`game-extend MODE=pin` でカードを
-  `着手可` にして、backlog の PR をマージしておく（`PACKAGE=all` で、全ゲームの
-  先頭のカードを順番に詰める。作業中の PR があるゲーム・着手可のカードが
-  すでにあるゲームは飛ばす）。トークンのあるときに
-  `game-autopilot`（`N=<件数>`）で着手可のカードを PR にし、あとで
+  ときに `solo:refine` でアイテムを `ready` にし、`deskil solo publish` で
+  `main` に反映する。トークンのあるときに `solo:loop` で PR にし、あとで
   `game-playtest` で遊んでマージする
 - 段階の間では止まらない。各スキルは完了時に `game-next` へ戻り、ユーザーの
   承認・判断が要る箇所（spec の承認、codereview の採否、polish/balance の
@@ -253,9 +251,11 @@ Claude Code を使う場合、2〜9節のゲーム開発フローは `.claude/sk
 - 複数ゲームを並行して進めている場合、`game-next` はカレントブランチ名
   （`feat/<game-dir>` など。2.2節）を最優先の手がかりに対象ゲームを判定する
 - 全ゲームの進捗一覧は `task game:dashboard` で確認できる
-- 複数のゲームにまたがる作業（共有パッケージ・トップページなど）の候補は、
-  リポジトリ直下の `docs/backlog.md` に、各ゲームの `docs/backlog.md` と同じ
-  カードの形式で書く
+- backlog は 1 件 1 ファイル（`docs/solo/<ID>.md`）で、`deskil solo` で扱う
+  （一覧は `deskil solo list --module <game-dir>`、件数は `deskil solo stats`）。
+  アイテムには、触るゲーム・共有パッケージを `modules` にすべて書く（ゲーム以外は
+  `repo`）。`shared/` を変えるアイテムは、使うゲームも並べる。新しいゲームを
+  足したら、`.solo/config.toml` に `[modules.<game-dir>]` を追加する
 - 見た目だけの拡張（演出・UI・結果画面。ルールやゲーム性の数値を変えない）
   では、QA 後の polish・balance・PR 作成の確認を 1 回の質問にまとめてよい
   （`game-polish`「Presentation-only revisions」）

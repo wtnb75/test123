@@ -12,7 +12,7 @@ Get to something playable fast, play it, and let what you learn decide the
 spec — instead of settling the spec first and finding out afterwards that
 the loop isn't fun. This is for the **first pass of a new game** only (before
 `status_publish` is `done`). A published game's changes go through
-`game-extend` / `game-balance`, not here.
+backlog items (`solo:refine` / `solo:impl`) or `game-balance`, not here.
 
 The prototype code is **throwaway**. What carries forward is what the
 playtests settled (numbers, rules, screens) and any pure logic worth porting.
@@ -38,7 +38,7 @@ Run this skill as a step-by-step flow:
   functions and every parameter lives in `src/proto/params.ts`.
 - What the playtests settled (`## プレイテストで固まったこと`) is the input
   `game-spec` cannot reconstruct from the code. `## 見送ったこと` becomes
-  `docs/backlog.md` cards in `game-spec`, which then removes the section.
+  backlog items (`docs/solo/`) in `game-spec`, which then removes the section.
 - `src/proto/` stays in place until `game-impl` replaces it. A committed WIP
   prototype stays readable in git history after that.
 

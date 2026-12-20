@@ -69,7 +69,7 @@ prompt = """`src/proto/` is the throwaway prototype, not code to build on. Read 
 goto = "implement"
 
 [states.delta]
-prompt = """Figure out what changed between the spec version the code was built against and the current one (the conversation that led to this revision is usually the fastest way), and touch only the code that change affects. Don't rewrite unaffected parts \"while you're in there\". Regression conditions in 完了条件 (added for an extension from `game-extend`) are limits on the delta."""
+prompt = """Figure out what changed between the spec version the code was built against and the current one (the conversation that led to this revision is usually the fastest way), and touch only the code that change affects. Don't rewrite unaffected parts \"while you're in there\". Regression conditions in 完了条件 (added for an extension) are limits on the delta."""
 goto = "implement"
 
 [states.implement]

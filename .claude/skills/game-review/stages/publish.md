@@ -14,7 +14,7 @@
   `マウス` → `キーボード`, with `マウス` alongside `タッチ` for pointer games?
 - First publish: is the game's line in `LAB_GAMES` (uncommented) and gone
   from `GAMES` — unless the user explicitly asked for the top page? Does
-  `docs/backlog.md` exist with the non-MVP / cut items as cards?
+  do the non-MVP / cut items exist as backlog items in `docs/solo/`?
   Post-publish revision: the line was already in place — does the diff leave
   `Taskfile.yml` untouched?
 - Post-publish revision: does `README.md` reflect the changed rules and

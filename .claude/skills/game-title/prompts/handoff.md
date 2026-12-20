@@ -1,4 +1,4 @@
-Invoke `game-spec` with `PACKAGE=<game-dir>` and the summary from the approval step. It is a post-publish revision, classified **presentation-only**: polish, balance and the PR confirmation come as one question later (`game-polish` "Presentation-only revisions"). The candidates the user did not pick go into the summary's "left for later" list; `game-spec` records them in `<game-dir>/docs/backlog.md`.
+Invoke `game-spec` with `PACKAGE=<game-dir>` and the summary from the approval step. It is a post-publish revision, classified **presentation-only**: polish, balance and the PR confirmation come as one question later (`game-polish` "Presentation-only revisions"). The candidates the user did not pick go into the summary's "left for later" list; `game-spec` handles them as in its `backlog-items.md`.
 
 Add these to the hand-over so they land in the spec (as 完了条件 / テスト観点 and a "must not change" list), because the downstream stages read only the spec:
 

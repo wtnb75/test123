@@ -1,0 +1,182 @@
+[project]
+id_prefix = "B"
+backlog_dir = "docs/solo"
+
+[docs]
+language = "ja"
+
+[commands]
+build = "pnpm install --frozen-lockfile && task build"
+test = "pnpm install --frozen-lockfile && pnpm -r run test:coverage"
+lint = "pnpm install --frozen-lockfile && pnpm -r run lint"
+
+[loop]
+merge = "never"
+require_ci = "always"
+max_open_prs = 30
+max_items = 25
+review_min_lines = 0
+update_wiki = false
+
+[modules.absorb]
+path = "absorb"
+test = "pnpm install --frozen-lockfile && pnpm run test:coverage"
+lint = "pnpm install --frozen-lockfile && pnpm run lint"
+
+[modules.bouncewave]
+path = "bouncewave"
+test = "pnpm install --frozen-lockfile && pnpm run test:coverage"
+lint = "pnpm install --frozen-lockfile && pnpm run lint"
+
+[modules.calc1]
+path = "calc1"
+test = "pnpm install --frozen-lockfile && pnpm run test:coverage"
+lint = "pnpm install --frozen-lockfile && pnpm run lint"
+
+[modules.digdle]
+path = "digdle"
+test = "pnpm install --frozen-lockfile && pnpm run test:coverage"
+lint = "pnpm install --frozen-lockfile && pnpm run lint"
+
+[modules.dutchcalc]
+path = "dutchcalc"
+test = "pnpm install --frozen-lockfile && pnpm run test:coverage"
+lint = "pnpm install --frozen-lockfile && pnpm run lint"
+
+[modules.first-game]
+path = "first-game"
+test = "pnpm install --frozen-lockfile && pnpm run test:coverage"
+lint = "pnpm install --frozen-lockfile && pnpm run lint"
+
+[modules.flipbreak]
+path = "flipbreak"
+test = "pnpm install --frozen-lockfile && pnpm run test:coverage"
+lint = "pnpm install --frozen-lockfile && pnpm run lint"
+
+[modules.kogodrop]
+path = "kogodrop"
+test = "pnpm install --frozen-lockfile && pnpm run test:coverage"
+lint = "pnpm install --frozen-lockfile && pnpm run lint"
+
+[modules.match3]
+path = "match3"
+test = "pnpm install --frozen-lockfile && pnpm run test:coverage"
+lint = "pnpm install --frozen-lockfile && pnpm run lint"
+
+[modules.mazetd]
+path = "mazetd"
+test = "pnpm install --frozen-lockfile && pnpm run test:coverage"
+lint = "pnpm install --frozen-lockfile && pnpm run lint"
+
+[modules.minoclimb]
+path = "minoclimb"
+test = "pnpm install --frozen-lockfile && pnpm run test:coverage"
+lint = "pnpm install --frozen-lockfile && pnpm run lint"
+
+[modules.moleroam]
+path = "moleroam"
+test = "pnpm install --frozen-lockfile && pnpm run test:coverage"
+lint = "pnpm install --frozen-lockfile && pnpm run lint"
+
+[modules.moleroll]
+path = "moleroll"
+test = "pnpm install --frozen-lockfile && pnpm run test:coverage"
+lint = "pnpm install --frozen-lockfile && pnpm run lint"
+
+[modules.primtris]
+path = "primtris"
+test = "pnpm install --frozen-lockfile && pnpm run test:coverage"
+lint = "pnpm install --frozen-lockfile && pnpm run lint"
+
+[modules.pushline]
+path = "pushline"
+test = "pnpm install --frozen-lockfile && pnpm run test:coverage"
+lint = "pnpm install --frozen-lockfile && pnpm run lint"
+
+[modules.shogello]
+path = "shogello"
+test = "pnpm install --frozen-lockfile && pnpm run test:coverage"
+lint = "pnpm install --frozen-lockfile && pnpm run lint"
+
+[modules.shoot1]
+path = "shoot1"
+test = "pnpm install --frozen-lockfile && pnpm run test:coverage"
+lint = "pnpm install --frozen-lockfile && pnpm run lint"
+
+[modules.spotdiff]
+path = "spotdiff"
+test = "pnpm install --frozen-lockfile && pnpm run test:coverage"
+lint = "pnpm install --frozen-lockfile && pnpm run lint"
+
+[modules.stepup]
+path = "stepup"
+test = "pnpm install --frozen-lockfile && pnpm run test:coverage"
+lint = "pnpm install --frozen-lockfile && pnpm run lint"
+
+[modules.typerain]
+path = "typerain"
+test = "pnpm install --frozen-lockfile && pnpm run test:coverage"
+lint = "pnpm install --frozen-lockfile && pnpm run lint"
+
+[modules.wordfall]
+path = "wordfall"
+test = "pnpm install --frozen-lockfile && pnpm run test:coverage"
+lint = "pnpm install --frozen-lockfile && pnpm run lint"
+
+[modules.best-store]
+path = "shared/best-store"
+test = "pnpm install --frozen-lockfile && pnpm run test:coverage"
+lint = "pnpm install --frozen-lockfile && pnpm run lint"
+
+[modules.game-list-link]
+path = "shared/game-list-link"
+test = "pnpm install --frozen-lockfile && pnpm run test:coverage"
+lint = "pnpm install --frozen-lockfile && pnpm run lint"
+
+[modules.pause]
+path = "shared/pause"
+test = "pnpm install --frozen-lockfile && pnpm run test:coverage"
+lint = "pnpm install --frozen-lockfile && pnpm run lint"
+
+[modules.title-demo]
+path = "shared/title-demo"
+test = "pnpm install --frozen-lockfile && pnpm run test:coverage"
+lint = "pnpm install --frozen-lockfile && pnpm run lint"
+
+[modules.repo]
+path = "."
+test = "pnpm install --frozen-lockfile && pnpm -r run test:coverage"
+lint = "pnpm install --frozen-lockfile && pnpm -r run lint"
+
+[skills.impl.plan]
+prompt_append = """
+Project rules: for each game the item touches, read <game-dir>/docs/spec.md (and the files it links) and
+<game-dir>/docs/review-rejected.md. If player-visible behavior or a gameplay number changes, the plan starts
+with the spec update (AGENTS.md 2.4)."""
+
+[skills.impl.implement]
+prompt_append = """
+Project rules: update docs/spec.md first, then tests, then code (AGENTS.md 2.4, 4). Update README.md when
+rules or controls change. Do not change the status_* keys in the spec front matter."""
+
+[skills.impl.verify]
+prompt_append = """
+Project rules: after the three commands pass, `rg -c __qa <game-dir>/dist*/assets` must print nothing.
+If the change touches rendering, input, layout or Scene flow, also check it in a real browser with
+scripts/qa/ (up.sh, run.sh, look.mjs, down.sh; see scripts/qa/README.md), at the sizes of AGENTS.md 4.6,
+and look at the screenshots. Always run down.sh. A visible problem counts as `fail`."""
+
+[skills.impl.open_pr]
+prompt_append = """
+Also write in the body what was checked in the browser (sizes, states) or why no browser check was needed,
+and what the user should try when playing it."""
+
+[skills.loop.review]
+prompt_append = """
+Also tell the reviewer to read AGENTS.md section 4, the spec of each touched game and its
+docs/review-rejected.md (do not report what is already rejected there)."""
+
+[skills.refine.write_ready]
+prompt_append = """
+For a game item, the decision also states: the effect on the core loop, what must not change, and where it
+goes in the spec. Set `modules` to every touched module; a change under shared/ lists every dependent game."""

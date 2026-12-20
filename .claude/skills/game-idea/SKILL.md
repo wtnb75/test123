@@ -20,7 +20,7 @@ progress status to update. The only file this skill touches is
 `docs/ideas.md`, on a docs-only branch.
 
 `docs/ideas.md` is for games that don't exist yet. Ideas for a published
-game belong in its own `docs/backlog.md` (`game-backlog`).
+game belong in the backlog, `docs/solo/` (`solo:idea`).
 
 Run this skill as a step-by-step flow:
 
