@@ -3,7 +3,7 @@ import type { Point } from './layout';
 import { Rng, between, shuffle } from './random';
 
 export type ShapeKind = 'circle' | 'rect' | 'triangle' | 'star' | 'cross' | 'hexagon';
-export type DiffKind = 'color' | 'move' | 'size' | 'missing' | 'added' | 'shape' | 'tone';
+export type DiffKind = 'color' | 'move' | 'size' | 'missing' | 'added' | 'shape' | 'tone' | 'motion';
 
 export interface Shape {
     kind: ShapeKind;
@@ -24,6 +24,14 @@ export interface Diff {
     r: number;
 }
 
+/** How one shape swings in motion mode: unit direction, phase (radians), and whether the second picture shows it faster. */
+export interface ShapeMotion {
+    dx: number;
+    dy: number;
+    phase: number;
+    fast: boolean;
+}
+
 export interface Dot {
     x: number;
     y: number;
@@ -41,6 +49,8 @@ export interface Stage {
     diffs: Diff[];
     bgHue: number;
     dots: Dot[];
+    /** Motion mode only: aligned with `shapes`. Absent in a still stage. */
+    motion?: ShapeMotion[];
 }
 
 export const SHAPE_KIND_ORDER: readonly ShapeKind[] = ['circle', 'rect', 'triangle', 'star', 'cross', 'hexagon'];
@@ -174,7 +184,8 @@ const propose = (si: number, index: number, src: Shape, rng: Rng): Proposal => {
     return { dst: null, diff: { kind, index, x: src.x, y: src.y, r: src.size + margin } };
 };
 
-const apart = (a: Diff, b: Diff): boolean => Math.hypot(a.x - b.x, a.y - b.y) > a.r + b.r;
+/** Hit circles never overlap; `pad` is extra room each circle may move (motion mode: twice the amplitude between two centres). */
+const apart = (a: Diff, b: Diff, pad = 0): boolean => Math.hypot(a.x - b.x, a.y - b.y) > a.r + b.r + pad;
 
 /** Differences wanted at a stage: the table value, but never more than there are shapes. */
 const wantedDiffs = (si: number, shapeCount: number): number => Math.min(PARAMS.diffCounts[si], shapeCount);
@@ -199,14 +210,49 @@ const buildPicture = (stage: number, rng: Rng): Stage => {
 };
 
 /**
+ * Motion mode: the same shape set, every shape swinging along its own direction; the differences are shapes that swing faster in the
+ * right picture. Circles grown by the amplitude never overlap, so a moving hit circle never holds two differences.
+ */
+const buildMotionPicture = (stage: number, rng: Rng): Stage => {
+    const si = stage - 1;
+    const shapes = makeShapes(rng, PARAMS.shapeCounts[si], PARAMS.shapeSizeMax[si], kindsAt(si));
+    const motion: ShapeMotion[] = shapes.map(() => {
+        const ang = rng() * Math.PI * 2;
+        return { dx: Math.cos(ang), dy: Math.sin(ang), phase: rng() * Math.PI * 2, fast: false };
+    });
+    const diffs: Diff[] = [];
+    const want = wantedDiffs(si, shapes.length);
+    for (const index of shuffle(shapes.map((_, i) => i), rng)) {
+        if (diffs.length >= want) break;
+        const s = shapes[index];
+        const diff: Diff = { kind: 'motion', index, x: s.x, y: s.y, r: s.size + PARAMS.hitMargin };
+        if (!diffs.every((d) => apart(d, diff, PARAMS.motion.amplitude * 2))) continue;
+        motion[index].fast = true;
+        diffs.push(diff);
+    }
+    const bgHue = Math.floor(rng() * 360);
+    return {
+        stage,
+        shapes,
+        left: shapes.map((s) => ({ ...s })),
+        right: shapes.map((s) => ({ ...s })),
+        diffs,
+        bgHue,
+        dots: makeDots(rng),
+        motion,
+    };
+};
+
+/**
  * Builds the pictures of one stage from `rng`. Differences are chosen so their hit circles never overlap;
  * when too few fit, the whole picture is rebuilt (up to `regenMax` times) and the best attempt is kept.
  */
-export const generateStage = (stage: number, rng: Rng): Stage => {
+export const generateStage = (stage: number, rng: Rng, motion = false): Stage => {
     const s = clampStage(stage);
-    let best = buildPicture(s, rng);
+    const build = motion ? buildMotionPicture : buildPicture;
+    let best = build(s, rng);
     for (let i = 1; i <= PARAMS.regenMax && best.diffs.length < wantedDiffs(s - 1, best.left.length); i++) {
-        const next = buildPicture(s, rng);
+        const next = build(s, rng);
         if (next.diffs.length > best.diffs.length) best = next;
     }
     return best;

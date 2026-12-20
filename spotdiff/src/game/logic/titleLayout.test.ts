@@ -10,7 +10,7 @@ const TABLE: Record<
     LayoutKind,
     { name: number; tagline: number; date: number; prompt: number; panels: [number, number][]; scale: number; size: number }
 > = {
-    portrait: { name: 130, tagline: 230, date: 300, prompt: 1540, panels: [[134, 380], [134, 920]], scale: 1.25, size: 500 },
+    portrait: { name: 130, tagline: 230, date: 300, prompt: 1480, panels: [[134, 380], [134, 920]], scale: 1.25, size: 500 },
     landscape: { name: 60, tagline: 125, date: 175, prompt: 700, panels: [[80, 220], [544, 220]], scale: 1, size: 400 },
     wide: { name: 60, tagline: 125, date: 175, prompt: 700, panels: [[400, 220], [864, 220]], scale: 1, size: 400 },
 };

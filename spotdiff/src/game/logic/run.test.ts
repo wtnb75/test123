@@ -233,7 +233,7 @@ describe('Run: clearing stages and scoring', () => {
         expect(run.score).toBe(60 + 55 + 50 + 45 + 40);
         expect(run.tick(899)).toBe('none');
         expect(run.tick(1)).toBe('result');
-        expect(run.summary()).toEqual({ date: 20261006, setNo: 1, won: true, stage: 5, score: 250 });
+        expect(run.summary()).toEqual({ date: 20261006, setNo: 1, mode: 'still', won: true, stage: 5, score: 250 });
     });
 
     it('does not add the score of a stage that ran out of time', () => {
@@ -244,7 +244,7 @@ describe('Run: clearing stages and scoring', () => {
         expect(run.phase).toBe('over');
         expect(run.tick(1499)).toBe('none');
         expect(run.tick(1)).toBe('result');
-        expect(run.summary()).toEqual({ date: 20261006, setNo: 1, won: false, stage: 2, score: 60 });
+        expect(run.summary()).toEqual({ date: 20261006, setNo: 1, mode: 'still', won: false, stage: 2, score: 60 });
     });
 
     it('reports the result only once', () => {
@@ -258,7 +258,7 @@ describe('Run: clearing stages and scoring', () => {
         const run = new Run({ date: 20270215, setNo: 3, makeStage: fakeStage });
         run.tick(60000);
         run.tick(1500);
-        expect(run.summary()).toEqual({ date: 20270215, setNo: 3, won: false, stage: 1, score: 0 });
+        expect(run.summary()).toEqual({ date: 20270215, setNo: 3, mode: 'still', won: false, stage: 1, score: 0 });
     });
 
     it('starts the set score at 0 for each new run', () => {

@@ -3,7 +3,7 @@ import { StartGate } from 'title-demo';
 import type { DemoEvent } from 'title-demo';
 import { hslToHex } from '../logic/color';
 import { hitPopScale, promptAlpha, tapRingAlpha, tapRingRadius } from '../logic/effects';
-import { HELP_BUTTON_LABEL, helpButtonRect, titleTapTarget } from '../logic/help';
+import { HELP_BUTTON_LABEL, MOTION_BUTTON_LABEL, helpButtonRect, motionButtonRect, titleTapTarget } from '../logic/help';
 import type { Layout } from '../logic/layout';
 import { dateToYmd } from '../logic/random';
 import { firstSet } from '../logic/set';
@@ -39,6 +39,8 @@ export class Title extends Scene {
     private prompt!: GameObjects.Text;
     private helpBox!: GameObjects.Graphics;
     private helpLabel!: GameObjects.Text;
+    private motionBox!: GameObjects.Graphics;
+    private motionLabel!: GameObjects.Text;
     private date = 0;
     private pulseMs = 0;
     /** Time since the Scene started, counted from `update`'s delta (the demo's clock). */
@@ -87,13 +89,16 @@ export class Title extends Scene {
         this.prompt = this.add.text(0, 0, 'TAP TO START', text(36, '#ffffff')).setOrigin(0.5).setDepth(DEPTH.text);
         this.helpBox = this.add.graphics().setDepth(DEPTH.text);
         this.helpLabel = this.add.text(0, 0, HELP_BUTTON_LABEL, text(32, '#ffffff')).setOrigin(0.5).setDepth(DEPTH.text);
+        this.motionBox = this.add.graphics().setDepth(DEPTH.text);
+        this.motionLabel = this.add.text(0, 0, MOTION_BUTTON_LABEL, text(32, '#ffffff')).setOrigin(0.5).setDepth(DEPTH.text);
 
         this.place(bindOrientation(this, (layout) => this.place(layout)));
-        // The button opens the Help; any other tap starts. The first request wins (a second input in the same frame is ignored).
+        // One button opens the Help, the other starts the motion mode; any other tap starts the still set. The first request wins (a second input in the same frame is ignored).
         this.input.once('pointerdown', (pointer: Input.Pointer) => {
             if (!this.gate.start()) return;
-            if (titleTapTarget(this.layout.kind, pointer.x, pointer.y) === 'help') this.scene.start('Help');
-            else this.scene.start('Game', firstSet(this.date));
+            const target = titleTapTarget(this.layout.kind, pointer.x, pointer.y);
+            if (target === 'help') this.scene.start('Help');
+            else this.scene.start('Game', firstSet(this.date, target === 'motion' ? 'motion' : 'still'));
         });
     }
 
@@ -134,13 +139,8 @@ export class Title extends Scene {
         this.tagline.setPosition(t.tagline.x, t.tagline.y);
         this.dateText.setPosition(t.date.x, t.date.y);
         this.prompt.setPosition(t.prompt.x, t.prompt.y);
-        const b = helpButtonRect(layout.kind);
-        this.helpBox.clear();
-        this.helpBox.fillStyle(hslToHex(MENU_HUE, 0.45, 0.32), 1);
-        this.helpBox.fillRect(b.x, b.y, b.w, b.h);
-        this.helpBox.lineStyle(3, 0xdfe6f5, 1);
-        this.helpBox.strokeRect(b.x, b.y, b.w, b.h);
-        this.helpLabel.setFontSize(b.size).setPosition(b.cx, b.cy);
+        this.placeButton(this.helpBox, this.helpLabel, helpButtonRect(layout.kind));
+        this.placeButton(this.motionBox, this.motionLabel, motionButtonRect(layout.kind));
         t.panels.forEach((p, i) => {
             this.frames[i].x = p.x;
             this.frames[i].y = p.y;
@@ -149,6 +149,15 @@ export class Title extends Scene {
         // the demo goes on as it was; only its drawing is redone for the new layout
         this.drawStage();
         this.drawRing();
+    }
+
+    private placeButton(box: GameObjects.Graphics, label: GameObjects.Text, b: ReturnType<typeof helpButtonRect>) {
+        box.clear();
+        box.fillStyle(hslToHex(MENU_HUE, 0.45, 0.32), 1);
+        box.fillRect(b.x, b.y, b.w, b.h);
+        box.lineStyle(3, 0xdfe6f5, 1);
+        box.strokeRect(b.x, b.y, b.w, b.h);
+        label.setFontSize(b.size).setPosition(b.cx, b.cy);
     }
 
     private onDemoEvent(event: DemoEvent<DemoTap>) {

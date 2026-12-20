@@ -32,20 +32,35 @@ export interface HelpButtonRect {
     cy: number;
 }
 
-export const helpButtonRect = (kind: LayoutKind): HelpButtonRect => {
-    const b = PARAMS.helpButton[kind];
-    return { x: b.x - b.w / 2, y: b.y - b.h / 2, w: b.w, h: b.h, size: b.size, cx: b.x, cy: b.y };
-};
+const rectOf = (b: { x: number; y: number; w: number; h: number; size: number }): HelpButtonRect => ({
+    x: b.x - b.w / 2,
+    y: b.y - b.h / 2,
+    w: b.w,
+    h: b.h,
+    size: b.size,
+    cx: b.x,
+    cy: b.y,
+});
+
+export const helpButtonRect = (kind: LayoutKind): HelpButtonRect => rectOf(PARAMS.helpButton[kind]);
+
+/** The "MOTION MODE" button on the Title (docs/spec/motion-mode.md): the same kind of rectangle as the HOW TO PLAY button. */
+export const MOTION_BUTTON_LABEL = 'MOTION MODE';
+export const motionButtonRect = (kind: LayoutKind): HelpButtonRect => rectOf(PARAMS.motionButton[kind]);
+
+const inRect = (b: HelpButtonRect, px: number, py: number): boolean => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h;
 
 /** True when a canvas point is inside the button (its edge counts as inside). */
-export const inHelpButton = (kind: LayoutKind, px: number, py: number): boolean => {
-    const b = helpButtonRect(kind);
-    return px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h;
-};
+export const inHelpButton = (kind: LayoutKind, px: number, py: number): boolean => inRect(helpButtonRect(kind), px, py);
 
-/** What a tap on the Title does: the button opens the Help, anywhere else starts the Game. */
-export const titleTapTarget = (kind: LayoutKind, px: number, py: number): 'help' | 'game' =>
-    inHelpButton(kind, px, py) ? 'help' : 'game';
+/** True when a canvas point is inside the MOTION MODE button (its edge counts as inside). */
+export const inMotionButton = (kind: LayoutKind, px: number, py: number): boolean => inRect(motionButtonRect(kind), px, py);
+
+/** What a tap on the Title does: one button opens the Help, the other starts the motion mode, anywhere else starts the still set. */
+export const titleTapTarget = (kind: LayoutKind, px: number, py: number): 'help' | 'motion' | 'game' => {
+    if (inHelpButton(kind, px, py)) return 'help';
+    return inMotionButton(kind, px, py) ? 'motion' : 'game';
+};
 
 /** The Help screen ignores input until this much time has passed since it opened. */
 export const helpInputOpen = (elapsedMs: number): boolean => elapsedMs >= PARAMS.helpInputLockMs;

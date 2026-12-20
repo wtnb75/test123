@@ -9,7 +9,10 @@ import {
     helpInputOpen,
     helpLayoutFor,
     helpSample,
+    MOTION_BUTTON_LABEL,
     inHelpButton,
+    inMotionButton,
+    motionButtonRect,
     titleTapTarget,
 } from './help';
 import { layoutFor } from './layout';
@@ -21,7 +24,7 @@ const KINDS: LayoutKind[] = ['portrait', 'landscape', 'wide'];
 
 // Expected values are worked by hand from docs/spec/how-to-play.md (配置 table and テスト観点).
 const BUTTON: Record<LayoutKind, { x: number; y: number; w: number; h: number; size: number }> = {
-    portrait: { x: 204, y: 1568, w: 360, h: 88, size: 32 },
+    portrait: { x: 392, y: 1546, w: 360, h: 88, size: 32 },
     landscape: { x: 720, y: 670, w: 240, h: 60, size: 28 },
     wide: { x: 1304, y: 635, w: 320, h: 110, size: 40 },
 };
@@ -89,7 +92,7 @@ describe.each(KINDS)('Title tap target (%s)', (kind) => {
 });
 
 describe('Title button vs the "TAP TO START" row', () => {
-    it('sits below the prompt text in portrait (prompt 36px at y=1540 ends at 1558; button starts at 1568)', () => {
+    it('sits below the prompt text in portrait (prompt 36px at y=1480 ends at 1498; button starts at 1546)', () => {
         const t = titleLayoutFor('portrait');
         expect(helpButtonRect('portrait').y).toBeGreaterThanOrEqual(t.prompt.y + 18);
     });
@@ -368,5 +371,70 @@ describe('Help figure samples (spec 図の見本)', () => {
         expect(helpSample('MOVE', S)).toEqual(helpSample('MOVE', S));
         const big = helpSample('SIZE', 200);
         expect(main(big.right)[0].size).toBeCloseTo(64);
+    });
+});
+
+// Expected values are worked by hand from docs/spec.md ("Title" > 配置 table) and docs/spec/motion-mode.md.
+const MOTION_BUTTON: Record<LayoutKind, { x: number; y: number; w: number; h: number; size: number }> = {
+    portrait: { x: 16, y: 1546, w: 360, h: 88, size: 32 },
+    landscape: { x: 64, y: 670, w: 240, h: 60, size: 28 },
+    wide: { x: 40, y: 635, w: 320, h: 110, size: 40 },
+};
+
+describe.each(KINDS)('Title "MOTION MODE" button (%s)', (kind) => {
+    const want = MOTION_BUTTON[kind];
+    const rects = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) =>
+        a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
+
+    it('has the rectangle the spec table gives, and the label MOTION MODE', () => {
+        const b = motionButtonRect(kind);
+        expect([b.x, b.y, b.w, b.h, b.size]).toEqual([want.x, want.y, want.w, want.h, want.size]);
+        expect([b.cx, b.cy]).toEqual([want.x + want.w / 2, want.y + want.h / 2]);
+        expect(MOTION_BUTTON_LABEL).toBe('MOTION MODE');
+    });
+
+    it('counts the edge as inside and 1px outside as outside', () => {
+        const midX = want.x + want.w / 2;
+        const midY = want.y + want.h / 2;
+        expect(inMotionButton(kind, midX, midY)).toBe(true);
+        expect(inMotionButton(kind, want.x, want.y)).toBe(true);
+        expect(inMotionButton(kind, want.x + want.w, want.y + want.h)).toBe(true);
+        expect(inMotionButton(kind, want.x - 1, midY)).toBe(false);
+        expect(inMotionButton(kind, want.x + want.w + 1, midY)).toBe(false);
+        expect(inMotionButton(kind, midX, want.y - 1)).toBe(false);
+        expect(inMotionButton(kind, midX, want.y + want.h + 1)).toBe(false);
+    });
+
+    it('starts the motion mode inside the button, the Help inside the other one, the still set 1px outside', () => {
+        const midX = want.x + want.w / 2;
+        const midY = want.y + want.h / 2;
+        expect(titleTapTarget(kind, midX, midY)).toBe('motion');
+        expect(titleTapTarget(kind, want.x, want.y)).toBe('motion');
+        expect(titleTapTarget(kind, want.x - 1, midY)).toBe('game');
+        expect(titleTapTarget(kind, midX, want.y + want.h + 1)).toBe('game');
+        const h = helpButtonRect(kind);
+        expect(titleTapTarget(kind, h.cx, h.cy)).toBe('help');
+    });
+
+    it('fits the canvas and overlaps neither the other button, the prompt row, the two pictures nor the game-list link', () => {
+        const t = titleLayoutFor(kind);
+        const b = motionButtonRect(kind);
+        expect(b.x).toBeGreaterThanOrEqual(0);
+        expect(b.y).toBeGreaterThanOrEqual(0);
+        expect(b.x + b.w).toBeLessThanOrEqual(t.width);
+        expect(b.y + b.h).toBeLessThanOrEqual(t.height);
+        expect(rects(b, helpButtonRect(kind))).toBe(true);
+        const size = PARAMS.panelSize * t.panelScale;
+        for (const p of t.panels) expect(rects(b, { x: p.x, y: p.y, w: size, h: size })).toBe(true);
+        // the prompt (36px, about 12 characters: under 300px wide, 44px high) is centred
+        expect(rects(b, { x: t.prompt.x - 150, y: t.prompt.y - 22, w: 300, h: 44 })).toBe(true);
+        // the "← ゲーム一覧" link (top-left, up to 100x44 below the safe area) is far above the buttons
+        expect(rects(b, { x: 0, y: 0, w: 140, h: 100 })).toBe(true);
+    });
+
+    it('is as big as the HOW TO PLAY button (the same tap size)', () => {
+        const b = motionButtonRect(kind);
+        const h = helpButtonRect(kind);
+        expect([b.w, b.h, b.size]).toEqual([h.w, h.h, h.size]);
     });
 });

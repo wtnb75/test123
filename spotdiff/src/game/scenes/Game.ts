@@ -11,10 +11,13 @@ import {
     msgPopScale,
     showFirstHint,
 } from '../logic/effects';
+import type { Diff, Shape } from '../logic/generate';
 import { inHintSquare } from '../logic/hint';
 import { Layout, panelPixels } from '../logic/layout';
 import { fitHud, portraitScale, portraitTextSizes } from '../logic/phoneText';
-import { Phase, Run } from '../logic/run';
+import { diffAt, shapesAt } from '../logic/motion';
+import type { Side } from '../logic/motion';
+import { GameMode, Phase, Run } from '../logic/run';
 import { makeStageFor } from '../logic/set';
 import { hitPanelView, hudMaxWidth, inPanelRect, resetLabelX, resetVisible, viewFrame } from '../logic/zoom';
 import { ZoomControl } from '../logic/zoomGesture';
@@ -25,6 +28,7 @@ import { bindOrientation } from './orientation';
 interface GameData {
     date: number;
     setNo: number;
+    mode?: GameMode;
 }
 
 const PHASE_MESSAGES: Record<Exclude<Phase, 'paused'>, string> = { play: '', clear: 'CLEAR!', won: 'ALL CLEAR!', over: 'TIME UP' };
@@ -41,6 +45,7 @@ interface RowSizes {
     scale: number;
 }
 
+const SIDES: readonly Side[] = [0, 1];
 const DEPTH = { backdrop: 0, panels: 1, marks: 2, hint: 3, misses: 4, text: 5, popup: 6, overlay: 10 } as const;
 
 export class Game extends Scene {
@@ -102,6 +107,9 @@ export class Game extends Scene {
     private shownPhase: Phase = 'play';
     private revealed = false;
     private startData: GameData = { date: 0, setNo: 1 };
+    // motion mode redraws the pictures every frame from these reused buffers (no allocation per frame)
+    private shapeBuf: (Shape | null)[][] = [[], []];
+    private diffBuf: Diff = { kind: 'motion', index: 0, x: 0, y: 0, r: 0 };
 
     constructor() {
         super('Game');
@@ -117,11 +125,12 @@ export class Game extends Scene {
     }
 
     create() {
-        const { date, setNo } = this.startData;
+        const { date, setNo, mode = 'still' } = this.startData;
         this.run = new Run({
             date,
             setNo,
-            makeStage: makeStageFor(date, setNo),
+            mode,
+            makeStage: makeStageFor(date, setNo, mode),
             startHidden: document.hidden,
         });
         this.hudSet = this.hudStage = this.hudFound = this.hudTotal = this.hudSeconds = -1;
@@ -189,7 +198,10 @@ export class Game extends Scene {
         this.syncZoom();
         this.syncMessage();
         this.syncHint();
-        if (this.run.phase !== 'paused') this.advanceEffects(delta);
+        if (this.run.phase !== 'paused') {
+            if (this.run.stage.motion) this.redrawMotion();
+            this.advanceEffects(delta);
+        }
         this.updateHud();
         this.updateHudPulse(delta);
         // Dev build only: a read-only snapshot for the browser QA scripts (scripts/qa); removed from production.
@@ -198,6 +210,8 @@ export class Game extends Scene {
             Object.assign(window, {
                 __qa: {
                     scene: 'Game',
+                    mode: r.mode,
+                    motionMs: r.motionMs,
                     phase: r.phase,
                     stageNo: r.stageNo,
                     timeLeft: r.timeLeft,
@@ -400,10 +414,17 @@ export class Game extends Scene {
 
     private drawPanels() {
         const stage = this.run.stage;
+        const t = this.run.motionMs;
         for (const g of this.panels) g.clear();
-        drawPanel(this.panels[0], this.frames[0], stage.left, stage);
-        drawPanel(this.panels[1], this.frames[1], stage.right, stage);
+        drawPanel(this.panels[0], this.frames[0], shapesAt(stage, 0, t, this.shapeBuf[0]), stage);
+        drawPanel(this.panels[1], this.frames[1], shapesAt(stage, 1, t, this.shapeBuf[1]), stage);
         this.drawMarks();
+    }
+
+    /** Motion mode: the pictures, the rings and the HINT circle follow the shapes (redrawn every frame the clock runs). */
+    private redrawMotion() {
+        this.drawPanels();
+        if (this.run.hintShown !== null) this.drawHint();
     }
 
     /** The HINT circle around the marked difference, on both panels, while it shows. */
@@ -412,8 +433,8 @@ export class Game extends Scene {
         const index = this.run.hintShown;
         this.hintDrawn = index ?? -1;
         if (index === null) return;
-        const d = this.run.stage.diffs[index];
         this.frames.forEach((frame, i) => {
+            const d = diffAt(this.run.stage, index, i as Side, this.run.motionMs, this.diffBuf);
             this.hintGfx[i].lineStyle(PARAMS.markLineWidth, PARAMS.hintColor);
             this.hintGfx[i].strokeCircle(
                 frame.x + d.x * frame.scale,
@@ -441,8 +462,10 @@ export class Game extends Scene {
             if (!found && !this.revealed) continue;
             const color = found ? PARAMS.markColor : PARAMS.revealMarkColor;
             const factor = found && this.pops[i] < PARAMS.hitPopMs ? hitPopScale(this.pops[i]) : 1;
-            strokeMark(this.marks[0], this.frames[0], diffs[i], color, factor);
-            strokeMark(this.marks[1], this.frames[1], diffs[i], color, factor);
+            for (const side of SIDES) {
+                const d = diffAt(this.run.stage, i, side, this.run.motionMs, this.diffBuf);
+                strokeMark(this.marks[side], this.frames[side], d, color, factor);
+            }
         }
     }
 
@@ -690,7 +713,7 @@ export class Game extends Scene {
     private onTap(x: number, y: number) {
         const hit = hitPanelView(this.layout, this.zoom.view, x, y);
         if (!hit) return;
-        const outcome = this.run.click(hit.x, hit.y);
+        const outcome = this.run.click(hit.x, hit.y, hit.panel as Side);
         if (outcome === 'miss') {
             this.shake();
             this.misses.add(hit.panel, hit.x, hit.y);

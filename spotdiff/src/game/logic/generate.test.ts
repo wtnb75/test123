@@ -235,7 +235,7 @@ describe('generateStage: differences', () => {
                     }
                     return;
                 }
-                seen[d.kind]++;
+                seen[d.kind as keyof typeof seen]++; // still stages only: no motion kind
                 if (d.kind === 'added') {
                     // the mirror of 'missing': not drawn on the left, drawn unchanged on the right
                     if (s.left[i] !== null) expect.fail(`added shape is drawn on the left: ${tag}`);
