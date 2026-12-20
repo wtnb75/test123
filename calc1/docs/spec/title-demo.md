@@ -20,7 +20,7 @@
 | Scene | キー | 役割 |
 |---|---|---|
 | Title | `Title` | 起動時の最初の Scene。名前・一言・デモ・START・ヒント。START で `Game` を始める |
-| Game | `Game` | これまでどおり（`docs/spec.md`）。起動のとき Lv.1 から始める（`loadLevel` は常に 1） |
+| Game | `Game` | これまでどおり（`docs/spec.md`）。起動のとき Lv.1 から始める（レベルは保存しない） |
 
 - 起動順: Title → Game。`Title` は `localStorage` を読み書きしない。`Game` に渡すデータは無い。
 - `Game` の結果画面（クリア・ゲームオーバー）から `Title` へ戻れる（`docs/spec.md` の「操作仕様」）。遊び中は戻れない（リロードで戻る）。
@@ -141,7 +141,7 @@
   | 11100 | 新しい走りの 1 回目の選択 |
 - 配置（純関数。手計算の値）: `blockTop` = 365、`tableTop` = 425、行 i の中心 y = 450 + 50 i、状態の文字の中心 y = 701。
 - 入力（Scene の動作。QA で確認する）: START のタップ、`Enter`、`Space` で `Game` が始まる（1 回だけ）。デモの再生中・透明化中でも働く。`Title` は `localStorage` に触れない。`Space` でページがスクロールしない。
-- 回帰: `Game` のルール・難易度表・60 秒・レベルの扱い（Lv.1 で開始、クリックで続き）・演算プール・解の生成の保証・結果の流れ・`calcRushLevel` のキー、既存のロジックのテスト（`logic.test.ts` / `logic.oracle.test.ts`）は変更しない。
+- 回帰: `Game` のルール・難易度表・60 秒・レベルの扱い（Lv.1 で開始、クリックで続き）・演算プール・解の生成の保証・結果の流れ、既存のロジックのテスト（`logic.test.ts` / `logic.oracle.test.ts`）は変更しない。
 
 ## 完了条件
 

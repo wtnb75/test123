@@ -40,7 +40,8 @@ export const DIFFICULTY_TABLE: DifficultyLevel[] = [
 
 export const ROUND_TIME_MS = 60000;
 export const OPTION_COUNT = 4;
-export const LEVEL_STORAGE_KEY = 'calcRushLevel';
+/** Every fresh start begins here; the level is never saved. */
+export const START_LEVEL = 1;
 
 export function getDifficulty(level: number): DifficultyLevel {
     const idx = Math.min(level - 1, DIFFICULTY_TABLE.length - 1);
@@ -62,15 +63,6 @@ export function applyOperation(value: number, op: Operation): number {
 
 export function checkWin(current: number, target: number): boolean {
     return current === target;
-}
-
-export function loadLevel(_storage: Pick<Storage, 'getItem'>): number {
-    // The spec requires startup from Lv.1 always.
-    return 1;
-}
-
-export function saveLevel(level: number, storage: Pick<Storage, 'setItem'>): void {
-    storage.setItem(LEVEL_STORAGE_KEY, String(level));
 }
 
 export type TurnSlot = {
@@ -147,16 +139,8 @@ export function evaluateProgress(
     };
 }
 
-export function handleLossLevelChoice(
-    currentLevel: number,
-    choice: 'restart' | 'continue',
-    storage: Pick<Storage, 'setItem'>,
-): number {
-    if (choice === 'restart') {
-        saveLevel(1, storage);
-        return 1;
-    }
-    return currentLevel;
+export function handleLossLevelChoice(currentLevel: number, choice: 'restart' | 'continue'): number {
+    return choice === 'restart' ? START_LEVEL : currentLevel;
 }
 
 /** Highest level reached in this run: a clear raises it, a loss never lowers it. */

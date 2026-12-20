@@ -8,8 +8,7 @@ import {
     ROUND_TIME_MS,
     generateProblem,
     evaluateProgress,
-    loadLevel,
-    saveLevel,
+    START_LEVEL,
     handleLossLevelChoice,
     nextReachedLevel,
     levelAfterClear,
@@ -65,7 +64,7 @@ export class Game extends Scene {
 
     create(): void {
         this.cameras.main.setBackgroundColor(C.BG);
-        this.level = loadLevel(localStorage);
+        this.level = START_LEVEL;
         this.reachedLevel = this.level;
 
         const height = this.scale.height;
@@ -178,7 +177,6 @@ export class Game extends Scene {
         if (this.roundWon) {
             this.level = levelAfterClear(this.level);
             this.reachedLevel = nextReachedLevel(this.reachedLevel, this.level);
-            saveLevel(this.level, localStorage);
             this.statusText
                 .setText('クリア - クリックで次へ')
                 .setColor(C.WIN);
@@ -357,11 +355,11 @@ export class Game extends Scene {
         this.timerEvent = undefined;
     }
 
-    /** Back to `Title` from a result screen. A loss restarts from Lv.1 (saved), a clear keeps the saved level. */
+    /** Back to `Title` from a result screen. A loss restarts from Lv.1. */
     private goToTitleFromResult(): void {
         if (this.mode !== 'result') return;
         if (!this.roundWon) {
-            this.level = handleLossLevelChoice(this.level, 'restart', localStorage);
+            this.level = handleLossLevelChoice(this.level, 'restart');
         }
         this.mode = 'leaving';
         this.stopTimer();
@@ -395,7 +393,7 @@ export class Game extends Scene {
             return;
         }
 
-        this.level = handleLossLevelChoice(this.reachedLevel, 'continue', localStorage);
+        this.level = handleLossLevelChoice(this.reachedLevel, 'continue');
         this.startRound();
     };
 
