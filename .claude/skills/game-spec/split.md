@@ -14,4 +14,4 @@ Run this as a `game-spec` revision, on its own branch:
   `game-review STAGE=spec` to confirm nothing was lost or duplicated and
   every link resolves, then commit and open a docs-only PR (confirm with
   the user before pushing/opening it).
-- Once it merges, restart `game-extend`.
+- Once it merges, go back to what asked for the split (e.g. `solo:refine`).

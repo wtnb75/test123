@@ -1,6 +1,6 @@
 ---
 name: game-review
-description: The stage-exit review for this monorepo's game workflow — called by each game-* skill before it marks its stage done (STAGE=idea/backlog/extend/title/init/proto/spec/impl/test/check/codereview/qa/polish/balance/publish). Holds every stage's review checklist, one file per stage (only the reviewed stage's file is read); spec/impl/test are reviewed by a fresh subagent, the rest by self-review.
+description: The stage-exit review for this monorepo's game workflow — called by each game-* skill before it marks its stage done (STAGE=idea/title/init/proto/spec/impl/test/check/codereview/qa/polish/balance/publish). Holds every stage's review checklist, one file per stage (only the reviewed stage's file is read); spec/impl/test are reviewed by a fresh subagent, the rest by self-review.
 ---
 
 # game-review
@@ -13,7 +13,7 @@ passes.
 ## Inputs
 
 - `STAGE=<stage>` — the stage being completed.
-- `PACKAGE=<game-dir>` (not needed for `STAGE=idea`; required for `STAGE=extend`).
+- `PACKAGE=<game-dir>` (not needed for `STAGE=idea`; required for `STAGE=title`).
 
 ## Principle: review for the next stage's needs
 
@@ -27,7 +27,7 @@ checklist asks "can someone implement this without inventing anything?").
 | STAGE | Reviewer | Why |
 |---|---|---|
 | `spec`, `impl`, `test` | **Fresh subagent** (see below) | The output is consumed by the next stage; the author fills gaps from conversation context without noticing |
-| `idea`, `backlog`, `extend`, `title`, `init`, `proto`, `check`, `codereview`, `qa`, `polish`, `balance`, `publish` | Self-review against the checklist | Mechanically verifiable, or the user's subjective call — a subagent would only re-derive context (`codereview` already ran its own independent reviewer) |
+| `idea`, `title`, `init`, `proto`, `check`, `codereview`, `qa`, `polish`, `balance`, `publish` | Self-review against the checklist | Mechanically verifiable, or the user's subjective call — a subagent would only re-derive context (`codereview` already ran its own independent reviewer) |
 
 ### Running a subagent review
 
@@ -96,8 +96,6 @@ file of the stage being reviewed (`.claude/skills/game-review/stages/<STAGE>.md`
 | STAGE | Reviewer | File |
 |---|---|---|
 | `idea` | self | `stages/idea.md` |
-| `backlog` | self | `stages/backlog.md` |
-| `extend` | self | `stages/extend.md` |
 | `title` | self | `stages/title.md` |
 | `init` | self | `stages/init.md` |
 | `proto` | self | `stages/proto.md` |

@@ -10,12 +10,12 @@ Before anything else, run `deskil --version`. If the command is not found, tell 
 
 The entry point for putting a Title (name, START, controls) and a demo of
 the game behind or beside it onto a published game. It is the sibling of
-`game-extend` for one recurring kind of change: **presentation-only**, no
+an extension of one recurring kind of change: **presentation-only**, no
 rule, score or number of the game changes, and the work is the same shape
 every time (see `docs/title-demo-survey.md` and the games already done:
 first-game, pushline, spotdiff, primtris, digdle, calc1, absorb).
 
-Like `game-extend`, this is a conversation, not an implementation step: no
+This is a conversation, not an implementation step: no
 files are touched and no `status_*` key is written here. Once the user
 approves, `game-spec` opens the branch, writes `docs/spec/title-demo.md`
 and resets the downstream stages, and the normal impl → … → publish chain
@@ -36,9 +36,9 @@ Run this skill as a step-by-step flow:
 ## Inputs
 
 - `PACKAGE=<game-dir>`. If not given, the flow asks.
-- Requires `status_publish: done` (same rules as `game-extend`).
+- Requires `status_publish: done` (only a published game).
 - Not for a game that already has a Title and a demo: a change to the demo
-  is a `game-extend` / `game-polish` change.
+  is a backlog item (`solo:idea`) / `game-polish` change.
 
 ## Added by the flow conversion
 

@@ -18,7 +18,7 @@ spec from it, not from scratch:
   "why this number" into the table's meaning column, "must stay" items into
   完了条件), then remove the `> spec-lite:` banner and the
   `## プレイテストで固まったこと` and `## 見送ったこと` sections (the latter
-  becomes backlog cards, below). The spec describes the current
+  becomes backlog items, below). The spec describes the current
   game, not how it got there.
 - Technical requirements name which game rules are pure logic (hit tests,
   scoring, spawn rules, win/lose conditions) by their role, the way any
@@ -28,13 +28,14 @@ spec from it, not from scratch:
 
 ## Backlog from the first write
 
-Whatever did not make the MVP is not lost: write
-`<game-dir>/docs/backlog.md` in the same first write (header and card format
-from `game-backlog`). Cards come from 非MVP範囲, the spec-lite's cut items,
-ideas the `game-idea` conversation trimmed, and anything dropped in
-`game-proto` playtests (with why in メモ). Rank them by how directly they
-strengthen the core loop, or leave them in the order found when the user
-hasn't ranked. A card needs a concrete problem (狙い); a bare "more
-content" line isn't one. Show the backlog with the spec draft for approval.
-It is not part of the spec, and `game-publish` ships it in the first PR.
-Items dropped later by `game-impl` / `game-polish` are added the same way.
+First add `[modules.<game-dir>]` to `.solo/config.toml` (copy an existing
+one; `path`, `test`, `lint`), so that items can name the game.
+
+Whatever did not make the MVP is not lost: add it as backlog items in the
+same first write (`backlog-items.md`, next to this file). Items come from
+非MVP範囲, the spec-lite's cut items, ideas the `game-idea` conversation
+trimmed, and anything dropped in `game-proto` playtests (with why in メモ).
+An item needs a concrete problem (狙い); a bare "more content" line isn't
+one. Show the items with the spec draft for approval. They are not part of
+the spec, and `game-publish` ships them in the first PR. Items dropped
+later by `game-impl` / `game-polish` are added the same way.

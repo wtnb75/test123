@@ -73,7 +73,7 @@ Out of scope — route elsewhere:
 
 ## Presentation-only revisions
 
-When the current revision is presentation-only — `game-extend` classified
+When the current revision is presentation-only — the backlog item's 種別 classified
 it so, or it is itself a polish change — and QA has just passed on it,
 don't run polish, balance and the PR confirmation as three separate stops.
 Ask **once**, with the QA screenshots:
@@ -98,8 +98,7 @@ publish done.
 
 ## Autopilot
 
-When `<game-dir>/.autopilot.md` exists (see `game-autopilot` "Autopilot
-rules"), don't propose or ask. Check **the screenshots `game-qa` just took**
+When `<game-dir>/.autopilot.md` exists (see `game-playtest/autopilot.md`), don't propose or ask. Check **the screenshots `game-qa` just took**
 of the affected Scenes against section 4.6 of AGENTS.md — QA of this
 revision shot them at the four sizes, so don't start the dev server and
 container again for the same pictures. Shoot only what is missing (a size

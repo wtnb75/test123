@@ -50,7 +50,7 @@ changed are `should` at most.
 Reviewers raise the same things again in the next round and in the next
 cycle (an extension re-reviews code a previous cycle already judged). Keep
 what was rejected, with the reason, in `<game-dir>/docs/review-rejected.md`
-(not part of the spec; it ships with the PR like `docs/backlog.md`), one
+(not part of the spec; it ships with the PR like the backlog items), one
 line each:
 
 ```markdown
@@ -69,7 +69,7 @@ the level is matched to it:
 | The change | Round 1 | Rounds |
 |---|---|---|
 | A new game's first pass; a revision of size M or L; anything touching Scene start/stop, input handling or shared parts | `high` | at most 3 |
-| A revision of size **S** (the backlog card's 規模, or — without a card — one module or one Scene's local change, no new state or listener) | `medium` | at most 2 |
+| A revision of size **S** (the backlog item's 規模, or — without an item — one module or one Scene's local change, no new state or listener) | `medium` | at most 2 |
 
 Later rounds are `medium` and look only at the previous round's fix diff,
 as below. Say which row was used in the report. When in doubt, the first

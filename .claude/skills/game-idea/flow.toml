@@ -4,7 +4,7 @@ start = "choose_mode"
 [notes]
 always = [
   "The only file this skill touches is `docs/ideas.md`, on a docs-only branch. Neither mode creates a game directory or `docs/spec.md`.",
-  "`docs/ideas.md` is for games that don't exist yet. Ideas for a published game belong in its own `docs/backlog.md` (`game-backlog`).",
+  "`docs/ideas.md` is for games that don't exist yet. Ideas for a published game belong in the backlog, `docs/solo/` (`solo:idea`).",
 ]
 
 [states.choose_mode]

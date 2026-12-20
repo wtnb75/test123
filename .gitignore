@@ -39,11 +39,14 @@ package-lock.json
 # design docs
 **/superpowers/plans/*.md
 
-# game-autopilot agreement (per game, never committed)
+# autopilot agreement of game-playtest (per game, never committed)
 **/.autopilot.md
 
 # deskil flow run state (per session, never committed)
 .flow/
+
+# deskil solo cache (CLI input texts, temporary worktrees)
+.solo/cache/
 
 /.codegraph
 /.pnpm-store

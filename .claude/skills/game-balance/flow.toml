@@ -32,7 +32,7 @@ end = true
 
 [states.entry]
 prompt = """Decide where this run starts:
-- autopilot: `{{arg.package}}/.autopilot.md` exists (see `game-autopilot` \"Autopilot rules\"): no tuning and no question;
+- autopilot: `{{arg.package}}/.autopilot.md` exists (see `game-playtest/autopilot.md`): no tuning and no question;
 - a presentation-only revision whose polish confirmation already asked about the feel (`game-polish` \"Presentation-only revisions\"): that answer is the sign-off;
 - a tuned version has just passed QA again and the user is to confirm the feel;
 - otherwise the first pass: play the game."""
@@ -58,7 +58,7 @@ when = "The first pass: play the game"
 goto = "play"
 
 [states.play]
-prompt = """Play the game (or reuse `game-qa`'s Docker+Playwright setup to drive several playthroughs), focused on feel, not correctness: is the difficulty curve fair, is there a dead spot where nothing interesting happens, does an early failure feel like a \"wait, again?\" or like information the player can act on next time? After an extension (`game-extend`), also judge the existing flow with the new element in play: did it flatten or spike the existing difficulty curve, or change pacing that the regression conditions said to keep?"""
+prompt = """Play the game (or reuse `game-qa`'s Docker+Playwright setup to drive several playthroughs), focused on feel, not correctness: is the difficulty curve fair, is there a dead spot where nothing interesting happens, does an early failure feel like a \"wait, again?\" or like information the player can act on next time? After an extension, also judge the existing flow with the new element in play: did it flatten or spike the existing difficulty curve, or change pacing that the regression conditions said to keep?"""
 goto = "discuss"
 
 [states.discuss]
@@ -95,8 +95,8 @@ goto = "play"
 
 [states.measure]
 prompt = """Autopilot: the initial numbers from the agreement stay. For a **gameplay** change only, measure them once so the PR does not go out blind:
-- run automated play as `game-backlog` \"Automated play\" describes (a throwaway harness on the pure logic, seeded runs, 40-60 seeds per condition, medians) in the conditions where the new element is in play;
-- put the numbers next to the before-numbers where they exist (the card's 根拠, the comparison `game-extend` step 5 made, or a condition of the same harness in which the new element is off); don't build a second checkout of `origin/main` for a before-run;
+- run automated play as `automated-play.md` (next to `SKILL.md`) describes (a throwaway harness on the pure logic, seeded runs, 40-60 seeds per condition, medians) in the conditions where the new element is in play;
+- put the numbers next to the before-numbers where they exist (the backlog item's 根拠, or a condition of the same harness in which the new element is off); don't build a second checkout of `origin/main` for a before-run;
 - hand the table and its conditions to `game-publish` for the PR body, with what a simple bot can't tell. Don't change a number because of it.
 A presentation-only change, or a game with no pure logic a bot can drive, has nothing to measure: say so in the hand-off and note that the numbers have not been tried by hand (the PR body says so; the playtest is where the user judges them)."""
 

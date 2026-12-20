@@ -92,7 +92,7 @@ prose by hand — and touch only the code that change affects. Rewriting
 unaffected parts "while you're in there" is exactly the unrelated-change
 problem the rules below warn about, just triggered by a spec revision
 instead of a new request. Regression conditions in 完了条件 (added for an
-extension from `game-extend`) list what this change must leave alone —
+extension) list what this change must leave alone —
 treat them as limits on the delta.
 
 ## Rules (AGENTS.md 3-4)

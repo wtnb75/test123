@@ -31,7 +31,7 @@ gate = true
 goto = "precheck"
 
 [states.precheck]
-prompt = """Check `status_publish` (`task game:status PACKAGE=<game-dir> STAGE=publish`) and whether the game already has a Title and a demo (`title-demo` in its `package.json` and a `docs/spec/title-demo.md`). A change to an existing demo is a `game-extend` / `game-polish` change, not this skill."""
+prompt = """Check `status_publish` (`task game:status PACKAGE=<game-dir> STAGE=publish`) and whether the game already has a Title and a demo (`title-demo` in its `package.json` and a `docs/spec/title-demo.md`). A change to an existing demo is a backlog item (`solo:idea`) / `game-polish` change, not this skill."""
 
 [[states.precheck.choices]]
 label = "ok"
@@ -58,7 +58,7 @@ prompt = "Tell the user why this skill does not apply (out of scope, unfinished 
 end = true
 
 [states.understand]
-prompt = """Understand the game. Read its spec (`docs/spec.md` and linked files), `README.md`, `docs/backlog.md` and `src/game/main.ts`. Find out and note, because they decide the work:
+prompt = """Understand the game. Read its spec (`docs/spec.md` and linked files), `README.md`, the game's backlog items (`deskil solo list --module <game-dir>`) and `src/game/main.ts`. Find out and note, because they decide the work:
 - the Scenes and the first one (is there already a Title? what does it hold: selections such as difficulty or mode make the layout hard);
 - how the screen size is decided (fixed, or computed from the window at Scene start, in which case the Title must decide it the same way);
 - whether the game's Scene reads `this.time.now` (a Title in front of it leaves that clock stale: calc1's lost first-round time);

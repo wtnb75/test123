@@ -31,4 +31,4 @@ npm run test:coverage
 npm run build    # dist/ に静的サイトを出力
 ```
 
-仕様は [docs/spec.md](docs/spec.md)、今後の拡張候補は [docs/backlog.md](docs/backlog.md) にあります。
+仕様は [docs/spec.md](docs/spec.md)、拡張の候補は、リポジトリ直下の [docs/solo/](../docs/solo/)（`modules` が `stepup` のもの）にあります。

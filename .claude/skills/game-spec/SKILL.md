@@ -48,13 +48,14 @@ Write for a reader who wasn't in the conversation: `game-impl` (and the
 `docs/spec/*.md` it links to). Anything agreed in the conversation but
 not written here is lost.
 
-### Revisions coming from `game-extend`
+### Revisions handed over with an agreed extension
 
-`game-extend` hands over one agreed extension of a published game: what
+An agreed extension of a published game (from a backlog item or from
+`game-title`) says: what
 is added and why, what must not change, where it goes (a split file or
 the body — see "Spec layout" below), and a branch name. When writing it:
 
-- Put it where `game-extend` decided. For a split file, also add its line
+- Put it where the agreement decided. For a split file, also add its line
   to `## 拡張` in `docs/spec.md`.
 - Write each "must not change" item as a regression condition in 完了条件
   and a matching case in テスト観点 — in the split file when there is one,
@@ -69,13 +70,8 @@ the body — see "Spec layout" below), and a branch name. When writing it:
   Put the measured value next to the threshold (in the parameter's
   meaning column or the condition), so `game-impl` can tell a regression
   from a miss.
-- Update `<game-dir>/docs/backlog.md` in the same branch (create it if
-  missing): remove the card this revision implements, and add the
-  candidates the summary lists as "left for later" that aren't there yet,
-  as cards in the `game-backlog` "Card format" (put why it was left in
-  メモ), at the bottom unless the user ranked them. Keep the other cards'
-  order. The backlog is not part of the spec — only the ranked list
-  `game-extend` picks from (`game-backlog` maintains it).
+- Candidates left for later become backlog items as `backlog-items.md`
+  (next to this file) says. The backlog is not part of the spec.
 
 `game-title` hands over the same way (a post-publish, presentation-only revision whose spec location is always `docs/spec/title-demo.md`, written from the template in `shared/title-demo/README.md`); its hand-over also carries the test / codereview / qa notes — write them into テスト観点 and 完了条件 of that file, with the "must not change" list as regression conditions.
 
@@ -185,7 +181,7 @@ to**. Anything that reads, hands over or reviews "the spec" (`game-impl`,
   docs-only change with no behavior change, run as its own cycle — read
   `split.md` next to this file when doing one ("Splitting an existing
   spec": its own `docs/<game-dir>-split-spec` branch, text moved verbatim,
-  no downstream reset, a docs-only PR). `game-extend` offers this when
+  no downstream reset, a docs-only PR). Offer this when
   `docs/spec.md` is over 400 lines. Accumulated 演出・UI sections are the
   usual first candidates (e.g. one `docs/spec/effects.md` holding them all).
 
@@ -214,6 +210,8 @@ before the downstream reset below overwrites it:
   ever shipped): still no new branch. Keep working on the same
   `feat/<game-dir>` branch — this is normal, expected iteration on work
   that hasn't been proposed as a PR yet.
+- **A backlog item's branch** (`solo/<ID>`, cut by `game-item`): no branch
+  action, even though `status_publish` is `done`.
 - **Post-publish revision** (`status_publish` is currently `done` — this
   game already has a merged PR, and this is a follow-up change): this
   needs a *new*, distinctly-named branch, not a reuse of the old
@@ -226,10 +224,10 @@ before the downstream reset below overwrites it:
   elsewhere, and `origin/main` is the up-to-date base). Pick
   `<type>` from context if it's obvious (a bug found in `game-qa`/
   `game-check` → `fix`; a `game-balance` tuning pass → `balance`; a new
-  mechanic/stage/feature request → `feat`; anything coming from
-  `game-extend` or a 着手可 card → the branch name agreed there, `feat/…`
-  or, for a restructuring with no player-visible change, `refactor/…` —
-  that agreement is the confirmation), but otherwise
+  mechanic/stage/feature request → `feat`; a branch name already agreed
+  in a hand-over → that name, `feat/…` or, for a restructuring with no
+  player-visible change, `refactor/…` — that agreement is the
+  confirmation), but otherwise
   confirm it with the user
   rather than assuming — don't hardcode a fixed list, this varies by game.
   If that branch name already exists, don't reuse or overwrite it silently

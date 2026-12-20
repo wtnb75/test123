@@ -32,8 +32,8 @@ end = true
 
 [states.entry]
 prompt = """Decide where this run starts (`SKILL.md` \"Process\", \"Presentation-only revisions\", \"Autopilot\", \"Coming back after an unrelated revision\"):
-- autopilot: `{{arg.package}}/.autopilot.md` exists (see `game-autopilot` \"Autopilot rules\");
-- presentation-only revision (`game-extend` classified it so, or it is itself a polish change) and QA has just passed on it;
+- autopilot: `{{arg.package}}/.autopilot.md` exists (see `game-playtest/autopilot.md`);
+- presentation-only revision (the backlog item's 種別 says so, or it is itself a polish change) and QA has just passed on it;
 - the agreed polish changes have been implemented and QA has just passed on the polished version;
 - coming back after an unrelated revision (`game-balance` or a bug fix reset this stage) where nothing visual changed;
 - otherwise the first pass."""

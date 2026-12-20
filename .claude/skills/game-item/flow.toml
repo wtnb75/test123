@@ -1,0 +1,103 @@
+schema = 1
+start = "check_item"
+
+[args.id]
+required = true
+
+[notes]
+always = [
+  "The backlog item is `{{arg.id}}`. Talk to the user in Japanese.",
+]
+
+[states.check_item]
+prompt = """Run `deskil solo show --origin {{arg.id}}` and read the whole item, then `deskil solo list --origin --status ready --unblocked`.
+The item can be built here only if all of these hold:
+- the command succeeded and printed no `open pull request:` line;
+- `{{arg.id}}` is in the `ready` and unblocked list;
+- its `modules` is exactly one game directory (not `repo`, not a `shared/` package);
+- `task game:next PACKAGE=<game-dir>` prints `complete` (published, no other revision half done)."""
+
+[[states.check_item.choices]]
+label = "ok"
+when = "All four conditions hold"
+goto = "check_in_flight"
+
+[[states.check_item.choices]]
+label = "not_ready"
+when = "The item is `todo`, `done`, `dropped`, blocked, or has an open pull request"
+goto = "report_not_ready"
+
+[[states.check_item.choices]]
+label = "not_for_skill"
+when = "`modules` is not exactly one game, or the game's next stage is not `complete`"
+goto = "report_not_for_skill"
+
+[[states.check_item.choices]]
+label = "failed"
+when = "`deskil solo show --origin` or the list command failed"
+goto = "report_failed"
+
+[states.check_in_flight]
+prompt = """Run `gh pr list --state open --json number,title,headRefName,files` and look for an open pull request that changes `<game-dir>/`."""
+
+[[states.check_in_flight.choices]]
+label = "free"
+when = "No open pull request changes `<game-dir>/`"
+goto = "branch"
+
+[[states.check_in_flight.choices]]
+label = "busy"
+when = "An open pull request changes `<game-dir>/`"
+goto = "ask_busy"
+
+[states.ask_busy]
+prompt = """Tell the user which pull request changes the same game and that the two may conflict. Ask whether to go on or to wait until it is merged."""
+gate = true
+
+[[states.ask_busy.choices]]
+label = "go_on"
+when = "The user says to go on"
+goto = "branch"
+
+[[states.ask_busy.choices]]
+label = "wait"
+when = "The user wants to wait"
+goto = "report_stopped"
+
+[states.branch]
+prompt = """Run `git status --porcelain`: it must print nothing. Then run `deskil solo branch {{arg.id}}`; it cuts `solo/{{arg.id}}` (or `-2`, ...) from the default branch of origin and prints the name."""
+
+[[states.branch.choices]]
+label = "ok"
+when = "The working tree was clean and the branch was cut"
+goto = "handoff"
+
+[[states.branch.choices]]
+label = "failed"
+when = "The working tree was not clean, or the command failed"
+goto = "report_failed"
+
+[states.handoff]
+prompt = """Tell the user in one block: the item, the game, the branch, and that `solo:loop` must not run until the pull request is open.
+Then invoke `game-spec` with `PACKAGE=<game-dir>` as a post-publish revision with an agreed extension, and pass it:
+- the item id `{{arg.id}}` and its file `docs/solo/{{arg.id}}.md`;
+- the decision in the body (合意 / 決定) and every `## Acceptance` line: what is added, what must not change, where it goes in the spec;
+- that the branch `solo/{{arg.id}}` is already cut: it must not create another.
+The user still approves the spec in `game-spec`. From there `game-next` drives the stages; `game-publish` marks the item done."""
+end = true
+
+[states.report_not_ready]
+prompt = """Say why `{{arg.id}}` cannot be built now (its status, what blocks it, or the open pull request). For a `todo` item suggest `solo:refine`; for an open pull request suggest `game-playtest`. Stop."""
+end = true
+
+[states.report_not_for_skill]
+prompt = """Say why this skill does not take `{{arg.id}}` (its `modules`, or the game's unfinished stage). Suggest `solo:impl` for an item outside one game, and `game-next` for a half-done revision. Stop."""
+end = true
+
+[states.report_failed]
+prompt = "Report which command failed (or which files are uncommitted) and its output. Change nothing else. Stop."
+end = true
+
+[states.report_stopped]
+prompt = "Say that nothing was changed and which pull request to merge first. Stop."
+end = true
