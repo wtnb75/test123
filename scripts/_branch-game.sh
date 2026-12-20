@@ -17,12 +17,28 @@ if [ -z "$BRANCH" ]; then
   # No `mapfile`: macOS ships bash 3.2.
   while IFS= read -r b; do BRANCHES+=("$b"); done < <(git for-each-ref --format='%(refname:strip=3)' refs/remotes/origin | grep -vxE 'HEAD|main')
   [ "${#BRANCHES[@]}" -gt 0 ] || { echo "no remote branches other than main" >&2; exit 1; }
+  # A branch name such as solo/B-002 does not say which game it is, so show the open PR next to it.
+  # Without gh (or when it fails) the list is the branch names only. Fork PRs are not branches of origin.
+  PRS=""
+  if command -v gh >/dev/null 2>&1; then
+    PRS="$(gh pr list --state open --limit 200 --json number,title,headRefName,isCrossRepository \
+      --jq '.[] | select(.isCrossRepository | not) | "\(.headRefName)\t#\(.number) \(.title)"')" ||
+      { echo "gh pr list failed: showing branch names only" >&2; PRS=""; }
+  fi
+  # "<branch>" or "<branch><TAB>#<number> <title>"
+  CHOICES=()
+  while IFS= read -r line; do CHOICES+=("$line"); done < <(
+    printf '%s\n' "${BRANCHES[@]}" |
+      PRS="$PRS" awk 'BEGIN { n = split(ENVIRON["PRS"], rows, "\n"); for (i = 1; i <= n; i++) { split(rows[i], f, "\t"); pr[f[1]] = f[2] } }
+        { print ($0 in pr) ? $0 "\t" pr[$0] : $0 }'
+  )
   if command -v fzf >/dev/null 2>&1; then
-    BRANCH="$(printf '%s\n' "${BRANCHES[@]}" | fzf --prompt='branch> ')"
+    BRANCH="$(printf '%s\n' "${CHOICES[@]}" | fzf --prompt='branch> ')"
   else
     PS3='branch number: '
-    select BRANCH in "${BRANCHES[@]}"; do [ -n "$BRANCH" ] && break; done
+    select BRANCH in "${CHOICES[@]}"; do [ -n "$BRANCH" ] && break; done
   fi
+  BRANCH="${BRANCH%%$'\t'*}"
 fi
 [ -n "$BRANCH" ] || { echo "no branch selected" >&2; exit 1; }
 git rev-parse --verify --quiet "origin/$BRANCH" >/dev/null || { echo "no such remote branch: $BRANCH" >&2; exit 1; }
