@@ -51,7 +51,7 @@ export function showKifuOverlay(text: string): void {
             'box-sizing: border-box',
             'resize: none',
             'padding: 8px',
-            'font: 14px/1.5 monospace',
+            'font: 16px/1.5 monospace',
             'white-space: pre',
             'color: #fff',
             'background: #222',
