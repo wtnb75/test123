@@ -23,6 +23,8 @@ export const MAX_ON_SCREEN = 6;
 export const FIRST_SPAWN_SEC = 0.4;
 export const SPAWN_START_SEC = 2.4;
 export const SPAWN_MIN_SEC = 0.8;
+/** Floor of the spawn interval from LATE_RAMP_END on (late-game pressure). */
+export const SPAWN_MIN_SEC_LATE = 0.6;
 export const SPAWN_DECAY_PER_SEC = 0.02;
 export const SPAWN_GAP = 4;
 /** Pause after a board wipe (a word landed with lives left) before the next word spawns. */
@@ -31,6 +33,11 @@ export const WIPE_PAUSE_SEC = 1.2;
 export const FALL_SPEED_START = 0.084;
 export const FALL_SPEED_RAMP = 0.0014;
 export const FALL_SPEED_MAX = 0.28;
+/** Fall speed cap from LATE_RAMP_END on (late-game pressure). */
+export const FALL_SPEED_MAX_LATE = 0.4;
+/** The cap and the floor move linearly between these times (seconds) toward their late values. */
+export const LATE_RAMP_START = 140;
+export const LATE_RAMP_END = 300;
 export const DT_MAX_SEC = 0.1;
 
 // Score
