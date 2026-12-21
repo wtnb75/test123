@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { BULLET_TYPES, bulletVisual, bulletRotation, countdownRingRadius, isInBlastWarning, rippleState } from './visuals';
 import type { BulletType } from './difficulty';
 
-const ALL_TYPES: BulletType[] = ['straight', 'aimed', 'nway3', 'nway5', 'spread8', 'fast'];
+const ALL_TYPES: BulletType[] = ['straight', 'aimed', 'nway3', 'nway5', 'spread8', 'spiral', 'fast'];
 
 describe('bulletVisual', () => {
     it.each([
@@ -11,6 +11,7 @@ describe('bulletVisual', () => {
         ['nway3', 'triangle', 0xaaff00],
         ['nway5', 'triangle', 0xaaff00],
         ['spread8', 'circle', 0xc9b8ff],
+        ['spiral', 'circle', 0xff6688],
         ['fast', 'tailed', 0xffffff]
     ] as const)('%s は形 %s で描く', (type, shape, color) => {
         expect(bulletVisual(type)).toEqual({ shape, color });
@@ -25,7 +26,7 @@ describe('bulletVisual', () => {
     });
 
     it('nway3 と nway5 を 1 つとみなすと、弾種ごとの形か色が互いに違う', () => {
-        const kinds: BulletType[] = ['straight', 'aimed', 'nway3', 'spread8', 'fast'];
+        const kinds: BulletType[] = ['straight', 'aimed', 'nway3', 'spread8', 'spiral', 'fast'];
         const keys = kinds.map(t => `${bulletVisual(t).shape}:${bulletVisual(t).color}`);
         expect(new Set(keys).size).toBe(kinds.length);
     });

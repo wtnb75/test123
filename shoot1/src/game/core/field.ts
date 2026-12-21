@@ -1,4 +1,7 @@
-import { ENEMY_RADIUS, ENEMY_SPEED, FORMATION_SPACING, FORMATION_START_Y, GAME_HEIGHT, GAME_WIDTH } from './constants';
+import {
+    ENEMY_RADIUS, ENEMY_SPEED, FORMATION_SPACING, FORMATION_START_Y, GAME_HEIGHT, GAME_WIDTH,
+    SPIRAL_ANGLE_STEP, SPIRAL_SHOT_COUNT, SPIRAL_SHOT_INTERVAL_SEC
+} from './constants';
 import { getDifficultyParams, type BulletType, type DifficultyParams } from './difficulty';
 import {
     advanceFormationTimer, calcDiagonalFormation, calcRowFormation, calcSiegeFormation, calcVFormation,
@@ -29,6 +32,8 @@ export type EnemyState = {
     bulletType: BulletType;
     /** Wave-formation ships only: x follows baseX plus a sine of the seconds since the ship appeared. */
     wave?: { baseX: number; phase: number; age: number };
+    /** A running spiral burst (only while it has shots left): shots left, seconds to the next one, its angle. */
+    spiral?: { left: number; timer: number; angle: number };
 };
 
 export type BulletState = {
@@ -184,7 +189,7 @@ export function shotVelocities(
 ): { vx: number; vy: number }[] {
     if (type === 'straight') return [{ vx: 0, vy: speed }];
     if (type === 'fast') return [{ vx: 0, vy: speed * FAST_SPEED_MULTIPLIER }];
-    if (type === 'aimed') {
+    if (type === 'aimed' || type === 'spiral') {
         const v = angleToVec(angleTo(x, y, playerX, playerY));
         return [{ vx: v.x * speed, vy: v.y * speed }];
     }
@@ -207,6 +212,27 @@ function updateEnemyFire(state: FieldState, enemy: EnemyState, params: Difficult
     for (const v of shotVelocities(enemy.bulletType, enemy.x, enemy.y, input.playerX, input.playerY, params.bulletSpeed)) {
         addBullet(state, enemy.x, enemy.y, v.vx, v.vy, enemy.bulletType);
     }
+    if (enemy.bulletType === 'spiral') {
+        enemy.spiral = {
+            left: SPIRAL_SHOT_COUNT - 1,
+            timer: SPIRAL_SHOT_INTERVAL_SEC,
+            angle: angleTo(enemy.x, enemy.y, input.playerX, input.playerY) + SPIRAL_ANGLE_STEP
+        };
+    }
+}
+
+/** Runs a spiral burst: one shot each time its timer runs out, from the enemy's current position. No random calls. */
+function advanceSpiral(state: FieldState, enemy: EnemyState, params: DifficultyParams, dt: number): void {
+    const burst = enemy.spiral;
+    if (!burst) return;
+    burst.timer -= dt;
+    if (burst.timer > 0) return;
+    const v = angleToVec(burst.angle);
+    addBullet(state, enemy.x, enemy.y, v.x * params.bulletSpeed, v.y * params.bulletSpeed, 'spiral');
+    burst.left -= 1;
+    burst.timer += SPIRAL_SHOT_INTERVAL_SEC;
+    burst.angle += SPIRAL_ANGLE_STEP;
+    if (burst.left <= 0) delete enemy.spiral;
 }
 
 function isEnemyGone(enemy: EnemyState): boolean {
@@ -244,6 +270,7 @@ export function stepField(state: FieldState, input: StepInput, onEnemyMoved?: En
         if (enemy.kind === 'stop') {
             // the first shot comes 0 to 0.3 s after the stop starts; a stopper shoots only while it holds
             if (advanceStopper(enemy, dt)) enemy.fireTimer = rand() * STOP_FIRST_FIRE_RANGE_SEC;
+            advanceSpiral(state, enemy, params, dt);
             if (enemy.phase === 'hold') updateEnemyFire(state, enemy, params, input);
         } else {
             if (enemy.wave) {
@@ -253,6 +280,7 @@ export function stepField(state: FieldState, input: StepInput, onEnemyMoved?: En
                 enemy.x += enemy.vx * dt;
             }
             enemy.y += enemy.vy * dt;
+            advanceSpiral(state, enemy, params, dt);
             if (enemy.kind === 'formation') updateEnemyFire(state, enemy, params, input);
         }
         if (onEnemyMoved?.(enemy)) return { aborted: true, events };

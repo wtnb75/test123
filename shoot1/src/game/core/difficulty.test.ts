@@ -72,7 +72,7 @@ describe('getDifficultyParams', () => {
 
         const p60 = getDifficultyParams(60);
         expect(p60.bulletSpeed).toBeCloseTo(BULLET_BASE_SPEED * 1.6);
-        expect(p60.bulletTypes).toEqual(['straight', 'aimed', 'nway3', 'nway5', 'spread8', 'fast']);
+        expect(p60.bulletTypes).toEqual(['straight', 'aimed', 'nway3', 'nway5', 'spread8', 'spiral', 'fast']);
         expect(p60.formationSize).toBe(5);
         expect(p60.fireIntervalSec).toBe(1.1);
 
@@ -81,6 +81,16 @@ describe('getDifficultyParams', () => {
         expect(p120.bulletTypes).toEqual(p60.bulletTypes);
         expect(p120.formationSize).toBe(5);
         expect(p120.fireIntervalSec).toBe(0.8);
+    });
+
+    it('渦巻き弾は 60 秒から弾種に入る（59.99 秒までは入らない）', () => {
+        expect(getDifficultyParams(59.99).bulletTypes).not.toContain('spiral');
+        expect(getDifficultyParams(60).bulletTypes).toContain('spiral');
+        expect(getDifficultyParams(119.99).bulletTypes).toContain('spiral');
+        expect(getDifficultyParams(120).bulletTypes).toContain('spiral');
+        for (const sec of [0, 10, 20, 30, 59.99]) {
+            expect(getDifficultyParams(sec).bulletTypes).not.toContain('spiral');
+        }
     });
 
     it('29秒: 序盤パラメータを維持', () => {

@@ -10,7 +10,7 @@ export type DifficultyParams = {
     formationIntervalSec: number;
 };
 
-export type BulletType = 'straight' | 'aimed' | 'nway3' | 'nway5' | 'spread8' | 'fast';
+export type BulletType = 'straight' | 'aimed' | 'nway3' | 'nway5' | 'spread8' | 'spiral' | 'fast';
 
 /** 経過秒数から難易度パラメータを返す */
 export function getDifficultyParams(elapsedSec: number): DifficultyParams {
@@ -53,7 +53,7 @@ export function getDifficultyParams(elapsedSec: number): DifficultyParams {
     } else if (elapsedSec < 120) {
         return {
             bulletSpeed: BULLET_BASE_SPEED * 1.6,
-            bulletTypes: ['straight', 'aimed', 'nway3', 'nway5', 'spread8', 'fast'],
+            bulletTypes: ['straight', 'aimed', 'nway3', 'nway5', 'spread8', 'spiral', 'fast'],
             formationSize: 5,
             fireIntervalSec: 1.1,
             formationShapes: ['row', 'v', 'diagonal', 'wave'],
@@ -62,7 +62,7 @@ export function getDifficultyParams(elapsedSec: number): DifficultyParams {
     } else {
         return {
             bulletSpeed: BULLET_BASE_SPEED * 2.0,
-            bulletTypes: ['straight', 'aimed', 'nway3', 'nway5', 'spread8', 'fast'],
+            bulletTypes: ['straight', 'aimed', 'nway3', 'nway5', 'spread8', 'spiral', 'fast'],
             formationSize: 5,
             fireIntervalSec: 0.8,
             formationShapes: ['row', 'v', 'diagonal', 'wave', 'siege'],

@@ -201,7 +201,7 @@ describe('stepField: firing', () => {
         expect(s.bullets[0].x).toBe(240);
     });
 
-    it('picks the bullet type as floor(r * count) from the stage list: 0.999 -> fast, 0.5 -> nway5 (5 bullets)', () => {
+    it('picks the bullet type as floor(r * count) from the stage list: 0.999 -> fast, 0.5 -> nway5 (7 types from 60 s) (5 bullets)', () => {
         const fast = quietState();
         fast.enemies.push(enemy({ fireTimer: 0, vy: 0 }));
         stepField(fast, input({ dt: 0, elapsedSec: 100, rand: scripted(0, 0.999) }));
@@ -507,5 +507,129 @@ describe('removeEnemiesAt / removeBulletsAt', () => {
         expect(removeBulletsAt(s, [])).toEqual([]);
         expect(s.enemies).toHaveLength(1);
         expect(s.bullets).toHaveLength(1);
+    });
+});
+
+describe('stepField: spiral bullets', () => {
+    // elapsed 100: speed 288, 7 types [straight, aimed, nway3, nway5, spread8, spiral, fast]; r = 0.8 -> index 5 (spiral)
+    const SPEED = 180 * 1.6;
+    const STEP = Math.PI / 10;
+
+    function spiralStarter(): FieldState {
+        const s = quietState();
+        s.enemies.push(enemy({ x: 100, y: 100, vy: 0, fireTimer: 0 }));
+        // player straight below -> first angle is pi/2
+        stepField(s, input({ dt: 0, elapsedSec: 100, playerX: 100, playerY: 400, rand: scripted(0, 0.8) }));
+        s.enemies[0].fireTimer = 1000; // the normal fire timer stays out of the way
+        return s;
+    }
+
+    function tick(s: FieldState, dt: number, over: Partial<StepInput> = {}) {
+        return stepField(s, input({ dt, elapsedSec: 100, playerX: 100, playerY: 400, ...over }));
+    }
+
+    it('fires the first bullet at the player the moment it is picked, typed spiral', () => {
+        const s = spiralStarter();
+        expect(s.enemies[0].bulletType).toBe('spiral');
+        expect(s.bullets).toHaveLength(1);
+        expect(s.bullets[0].type).toBe('spiral');
+        expect(s.bullets[0].vx).toBeCloseTo(0, 9);
+        expect(s.bullets[0].vy).toBeCloseTo(SPEED, 9);
+    });
+
+    it('fires the 2nd bullet 0.12 s later, turned pi/10 more, and not before', () => {
+        const s = spiralStarter();
+        tick(s, 0.1);
+        expect(s.bullets).toHaveLength(1);
+        const { events } = tick(s, 0.02);
+        expect(events.spawnedBullets).toHaveLength(1);
+        const b = events.spawnedBullets[0];
+        const a = Math.PI / 2 + STEP;
+        expect(b.vx).toBeCloseTo(SPEED * Math.cos(a), 9);
+        expect(b.vy).toBeCloseTo(SPEED * Math.sin(a), 9);
+    });
+
+    it('fires 8 bullets in all, each turned pi/10 more, then stops (no 9th)', () => {
+        const s = spiralStarter();
+        const angles: number[] = [Math.atan2(s.bullets[0].vy, s.bullets[0].vx)];
+        for (let i = 0; i < 12; i++) {
+            const { events } = tick(s, 0.12);
+            for (const b of events.spawnedBullets) angles.push(Math.atan2(b.vy, b.vx));
+        }
+        expect(angles).toHaveLength(8);
+        angles.forEach((a, i) => {
+            const want = Math.PI / 2 + i * STEP;
+            expect(Math.cos(a)).toBeCloseTo(Math.cos(want), 9);
+            expect(Math.sin(a)).toBeCloseTo(Math.sin(want), 9);
+        });
+        expect(s.enemies[0].spiral).toBeUndefined();
+    });
+
+    it('makes no random calls while the burst runs', () => {
+        const s = spiralStarter();
+        const rand = scripted();
+        let spawned = 0;
+        for (let i = 0; i < 7; i++) spawned += tick(s, 0.12, { rand }).events.spawnedBullets.length;
+        expect(rand.used()).toBe(0);
+        expect(spawned).toBe(7);
+    });
+
+    it('shoots from where the enemy is now, and keeps the angle without looking at the player again', () => {
+        const s = spiralStarter();
+        s.enemies[0].vx = 50;
+        const { events } = tick(s, 0.12, { playerX: 400, playerY: 100 });
+        const b = events.spawnedBullets[0];
+        // the enemy moved 50 * 0.12 = 6 right first, then the bullet moved one step of dt
+        const a = Math.PI / 2 + STEP;
+        expect(b.x).toBeCloseTo(106 + SPEED * Math.cos(a) * 0.12, 9);
+        expect(b.vy).toBeCloseTo(SPEED * Math.sin(a), 9);
+    });
+
+    it('drops the rest of the burst once the enemy is gone', () => {
+        const s = spiralStarter();
+        const before = s.bullets.length;
+        const ids = removeEnemiesAt(s, [0]);
+        expect(ids).toHaveLength(1);
+        const { events } = tick(s, 0.5);
+        expect(events.spawnedBullets).toHaveLength(0);
+        expect(s.bullets.length).toBe(before);
+    });
+
+    it('keeps bursting while the normal fire timer picks another type in between', () => {
+        const s = spiralStarter();
+        s.enemies[0].fireTimer = 0.05;
+        // timer runs out at the 0.12 step: interval r = 0, type r = 0 -> straight; the spiral also fires its 2nd
+        const { events } = tick(s, 0.12, { rand: scripted(0, 0) });
+        expect(events.spawnedBullets.map((b) => b.type).sort()).toEqual(['spiral', 'straight']);
+        expect(s.enemies[0].spiral?.left).toBe(6);
+    });
+
+    it('restarts the burst from the player when spiral is picked again mid-burst', () => {
+        const s = spiralStarter();
+        s.enemies[0].fireTimer = 0.05;
+        // interval r = 0, type r = 0.8 -> spiral again: a new 1st bullet at the player, 7 shots left
+        const { events } = tick(s, 0.12, { rand: scripted(0, 0.8), playerX: 400, playerY: 100 });
+        const types = events.spawnedBullets.map((b) => b.type);
+        expect(types).toEqual(['spiral', 'spiral']);
+        expect(s.enemies[0].spiral?.left).toBe(7);
+    });
+
+    it('gives the same bullets in the same order for the same random sequence', () => {
+        const run = () => {
+            const s = spiralStarter();
+            const out: number[] = [];
+            for (let i = 0; i < 8; i++) {
+                for (const b of tick(s, 0.12).events.spawnedBullets) out.push(b.vx, b.vy);
+            }
+            return out;
+        };
+        expect(run()).toEqual(run());
+    });
+
+    it('does not change the other kinds: shotVelocities of a spiral is one aimed bullet', () => {
+        const v = shotVelocities('spiral', 100, 100, 100, 200, 100);
+        expect(v).toHaveLength(1);
+        expect(v[0].vx).toBeCloseTo(0, 9);
+        expect(v[0].vy).toBeCloseTo(100, 9);
     });
 });
