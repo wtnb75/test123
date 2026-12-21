@@ -17,11 +17,12 @@ export const emptyGrid = (cols = PARAMS.cols, rows = PARAMS.rows): Grid =>
 
 export const cloneGrid = (grid: Grid): Grid => grid.map((row) => row.slice());
 
-/** Adds empty columns on the right, in place, up to `cols` (the grown board; the rows keep their identity). */
-export function widenGrid(grid: Grid, cols: number): void {
+/** Adds empty columns on the right and empty rows at the bottom, in place, up to `cols` x `rows` (the grown board; the existing rows keep their identity). */
+export function growGrid(grid: Grid, cols: number, rows: number): void {
     grid.forEach((row) => {
         while (row.length < cols) row.push(EMPTY);
     });
+    while (grid.length < rows) grid.push(Array<Cell>(cols).fill(EMPTY));
 }
 
 export const inBounds = (grid: Grid, x: number, y: number): boolean =>

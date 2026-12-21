@@ -54,13 +54,21 @@ export interface State {
     bonusCount: number;
 }
 
+/** One stage of the growing board: the size it reaches at `lines` cleared lines. */
+export interface GrowStage {
+    lines: number;
+    cols: number;
+    rows: number;
+    cellSize: number;
+}
+
 /** Injected randomness and clock (and an optional history cap) so rules stay reproducible in tests. */
 export interface Deps {
     rng: Rng;
     now: () => number;
     maxUndo?: number;
-    /** Line count at which the board grows (default PARAMS.growLines); the Title demo passes Infinity. */
-    growLines?: number;
+    /** The board's growth stages (default PARAMS.growStages); the Title demo passes none, so its board never grows. */
+    growStages?: readonly GrowStage[];
     /** Chance that a newly placed movable block becomes a lump (default PARAMS.lumpRate). */
     lumpRate?: number;
 }
