@@ -1,4 +1,4 @@
-import { BOARD_LEFT, BOARD_TOP, CANVAS_W, CELL, GRID_COLS, GRID_ROWS, START_H, TOOL_GAP, TOOL_H, TOOL_W } from './config';
+import { BOARD_LEFT, BOARD_TOP, CANVAS_W, CELL, GRID_COLS, GRID_ROWS, SPEED_W, START_H, START_W, TOOL_GAP, TOOL_H, TOOL_W } from './config';
 import type { CellPos } from './board';
 
 export interface Rect {
@@ -9,7 +9,7 @@ export interface Rect {
 }
 
 export type Tool = 'wall' | 'turret' | 'slow' | 'splash' | 'sell';
-export type ButtonId = Tool | 'start';
+export type ButtonId = Tool | 'start' | 'speed';
 
 export const BOARD_RECT: Rect = { x: BOARD_LEFT, y: BOARD_TOP, w: GRID_COLS * CELL, h: GRID_ROWS * CELL };
 
@@ -31,10 +31,11 @@ export const BUTTONS: Readonly<Record<ButtonId, Rect>> = {
     slow: toolRect(2),
     splash: toolRect(3),
     sell: toolRect(4),
-    start: { x: BOARD_LEFT, y: START_Y, w: BOARD_RECT.w, h: START_H }
+    start: { x: BOARD_LEFT, y: START_Y, w: START_W, h: START_H },
+    speed: { x: BOARD_LEFT + START_W + START_GAP, y: START_Y, w: SPEED_W, h: START_H }
 };
 
-const BUTTON_ORDER: readonly ButtonId[] = ['wall', 'turret', 'slow', 'splash', 'sell', 'start'];
+const BUTTON_ORDER: readonly ButtonId[] = ['wall', 'turret', 'slow', 'splash', 'sell', 'start', 'speed'];
 
 export function contains(rect: Rect, x: number, y: number): boolean {
     return x >= rect.x && x < rect.x + rect.w && y >= rect.y && y < rect.y + rect.h;
