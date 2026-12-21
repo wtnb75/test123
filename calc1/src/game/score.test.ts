@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestKey } from 'best-store';
+import { bestKey, browserStorage } from 'best-store';
 import {
     BEST_STORAGE_KEY,
     levelLabel,
@@ -260,5 +260,45 @@ describe('bestToShow (the best on the clear result)', () => {
     it('shows the new pair when nothing was stored and the write works', () => {
         const next: Best = { score: 80, label: 'Lv.5' };
         expect(bestToShow(null, next, () => true)).toEqual(next);
+    });
+});
+
+describe('a browser whose storage is blocked (the path of the clear result)', () => {
+    const withLocalStorage = (descriptor: PropertyDescriptor, run: () => void): void => {
+        const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+        Object.defineProperty(globalThis, 'localStorage', { configurable: true, ...descriptor });
+        try {
+            run();
+        } finally {
+            Reflect.deleteProperty(globalThis, 'localStorage');
+            if (original) Object.defineProperty(globalThis, 'localStorage', original);
+        }
+    };
+
+    const clearOnBrowserStorage = () => {
+        const storage = browserStorage();
+        return clearResult({
+            remainingMs: 30_000,
+            maxMoves: 10,
+            usedMoves: 4,
+            clearedLevel: 2,
+            stored: loadBest(storage),
+            save: (best) => saveBest(best, storage),
+        });
+    };
+
+    it('still scores the clear and shows no best when touching localStorage throws', () => {
+        const get = (): never => {
+            throw new Error('blocked');
+        };
+        withLocalStorage({ get }, () => {
+            expect(clearOnBrowserStorage()).toEqual({ score: 42, shownBest: null });
+        });
+    });
+
+    it('treats a failing read as no save and a failing write as no best', () => {
+        withLocalStorage({ value: throwingStorage }, () => {
+            expect(clearOnBrowserStorage()).toEqual({ score: 42, shownBest: null });
+        });
     });
 });

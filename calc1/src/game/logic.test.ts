@@ -4,8 +4,7 @@ import {
     pickOperations,
     applyOperation,
     checkWin,
-    loadLevel,
-    saveLevel,
+    START_LEVEL,
     createTurnSlots,
     evaluateProgress,
     handleLossLevelChoice,
@@ -18,7 +17,6 @@ import {
     canReachTarget,
     OPERATION_POOL,
     DIFFICULTY_TABLE,
-    LEVEL_STORAGE_KEY,
     OPTION_COUNT,
     ROUND_TIME_MS,
 } from '../game/logic';
@@ -117,19 +115,9 @@ describe('applyOperation / checkWin', () => {
     });
 });
 
-describe('loadLevel / saveLevel', () => {
-    it('always starts from level 1', () => {
-        expect(loadLevel({ getItem: () => '8' })).toBe(1);
-    });
-
-    it('saves level with expected storage key', () => {
-        const setItem = vi.fn();
-        saveLevel(4, { setItem });
-        expect(setItem).toHaveBeenCalledWith(LEVEL_STORAGE_KEY, '4');
-    });
-
-    it('keeps the saved level under the calcRushLevel key (existing players keep their level)', () => {
-        expect(LEVEL_STORAGE_KEY).toBe('calcRushLevel');
+describe('START_LEVEL', () => {
+    it('a fresh start of the game is Lv.1', () => {
+        expect(START_LEVEL).toBe(1);
     });
 });
 
@@ -234,18 +222,12 @@ describe('evaluateProgress', () => {
 });
 
 describe('handleLossLevelChoice', () => {
-    it('restart resets level and saves 1', () => {
-        const setItem = vi.fn();
-        const next = handleLossLevelChoice(4, 'restart', { setItem });
-        expect(next).toBe(1);
-        expect(setItem).toHaveBeenCalledWith(LEVEL_STORAGE_KEY, '1');
+    it('restart goes back to level 1', () => {
+        expect(handleLossLevelChoice(4, 'restart')).toBe(1);
     });
 
     it('continue keeps current level', () => {
-        const setItem = vi.fn();
-        const next = handleLossLevelChoice(4, 'continue', { setItem });
-        expect(next).toBe(4);
-        expect(setItem).not.toHaveBeenCalled();
+        expect(handleLossLevelChoice(4, 'continue')).toBe(4);
     });
 });
 
