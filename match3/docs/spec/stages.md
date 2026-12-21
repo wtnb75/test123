@@ -80,7 +80,7 @@ Scene の数は変えない。Game の HUD の中央に面と目標を足し、G
 
 ## 技術要件（追加分）
 
-- `Round` は面のデータ（`StageDef`）と引き継ぐスコアを受け取る（`new Round(rng, stage = STAGES[0], score = 0)`）。残り手数は `stage.moves`。交換の判定は `stage.swapPartners` があればそれを、なければ今の `swapPartners` を使う。`Round.swap` が返す次の状態（`next`）に `stageClear`（次の面へ）と `allClear`（全クリア）を足し、失敗は今までの `ending`。
+- `Round` は面の一覧・今の面の番号・引き継ぐスコアを受け取る（`new Round(rng, { stages, index, score })`。省略時は `STAGES`・0・0）。残り手数は `stage.moves`。交換の判定は `stage.swapPartners` があればそれを、なければ今の `swapPartners` を使う。`Round.swap` が返す次の状態（`next`）に `stageClear`（次の面へ）と `allClear`（全クリア）を足し、失敗は今までの `ending`。
 - 面の順・目標の判定・次の面の決めは純ロジック（`stages.ts`）に置き、Scene は結果を見て切り替えるだけにする。
 - 面のデータの口（`swapPartners`）の配線は `Round` の交換の判定までで、入力の状態・ヒント・デモが使う判定は今の隣のまま（今の面はどれも差し替えない）。差し替える面を足す変更で、これらも面のルールに合わせる。
 
