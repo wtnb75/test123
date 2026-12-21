@@ -28,6 +28,7 @@ import {
 } from '../logic/logLayout';
 import { applyDrop, comboLabel, createScoreTally, totalScore, type ScoreTally } from '../logic/scoring';
 import { remainingSeconds, stepWait, waitMs } from '../logic/timer';
+import { ENTRY_FALL_SPEED, READY_Y } from '../logic/screen';
 import { BoxesView, type BoxesViewStyle } from './boxesView';
 
 const DEFAULT_DIFFICULTY: Difficulty = {
@@ -35,9 +36,7 @@ const DEFAULT_DIFFICULTY: Difficulty = {
     boxCapacity: boxCapacityFor(2)
 };
 
-const ENTRY_FALL_SPEED = 720;
 const ENTRY_START_Y = -120;
-const READY_Y = 220;
 const BOX_REGION_HEIGHT = 180;
 const GAME_BOX_STYLE: Omit<BoxesViewStyle, 'top'> = {
     height: BOX_REGION_HEIGHT,
