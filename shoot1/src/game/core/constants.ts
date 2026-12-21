@@ -16,6 +16,11 @@ export const MINE_INITIAL_COUNT = 3;
 export const MINE_CHAIN_RADIUS_MULTIPLIER = 1.5;
 export const SCORE_MULTIPLIER = 10;
 
+// Spiral bullets (docs/spec.md 渦巻き弾): one burst of shots, each turned a little from the last
+export const SPIRAL_SHOT_COUNT = 8;
+export const SPIRAL_SHOT_INTERVAL_SEC = 0.12;
+export const SPIRAL_ANGLE_STEP = Math.PI / 10;
+
 // Presentation only (no effect on hit tests)
 export const MINE_RIPPLE_START_RADIUS = 12;
 export const MINE_RIPPLE_END_RADIUS = 30;

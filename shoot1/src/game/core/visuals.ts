@@ -16,6 +16,7 @@ const BULLET_VISUALS: Record<BulletType, BulletVisual> = {
     nway3: { shape: 'triangle', color: 0xaaff00 },
     nway5: { shape: 'triangle', color: 0xaaff00 },
     spread8: { shape: 'circle', color: 0xc9b8ff },
+    spiral: { shape: 'circle', color: 0xff6688 },
     fast: { shape: 'tailed', color: 0xffffff }
 };
 
