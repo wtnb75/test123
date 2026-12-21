@@ -82,6 +82,25 @@ describe('next landing preview', () => {
         expect(compared).toBeGreaterThanOrEqual(10);
     });
 
+    it('is never shown in a round with rising rows, and the AI results stay the same', () => {
+        const round = new Round(stream(4), { crumble: false, rising: true });
+        const ref = stream(4);
+        const wellCol = ref() < 0.5 ? 0 : P.COLS - 1;
+        let kind = round.flow.kind;
+        let telegraphs = 0;
+        for (let i = 0; i < 400 && round.status === 'playing'; i++) {
+            round.step(DT, NONE);
+            if (round.status !== 'playing') break;
+            expect(round.next).toBeNull();
+            if (round.flow.kind === 'telegraph' && kind !== 'telegraph') {
+                expect(round.flow.plan).toEqual(planRandom(round.grid, ref, wellCol));
+                telegraphs++;
+            }
+            kind = round.flow.kind;
+        }
+        expect(telegraphs).toBeGreaterThan(0);
+    });
+
     it('is not shown for a mino whose fall tops the field out', () => {
         const round = newRound(5);
         // Every row from TOP_OUT_ROW down is full, so each placement lands above TOP_OUT_ROW.

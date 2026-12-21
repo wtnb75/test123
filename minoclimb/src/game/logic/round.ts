@@ -173,7 +173,8 @@ export class Round {
      * so the stream and the AI's results are the same as without a preview.
      */
     private previewNext(plan: Plan): Plan | null {
-        if (plan.row < P.TOP_OUT_ROW) return null;
+        // A rise between the lock and the next plan changes the board, so the frame would show a wrong place.
+        if (this.rising || plan.row < P.TOP_OUT_ROW) return null;
         const board = this.grid.map((row) => row.slice());
         lockPiece(board, { kind: plan.kind, rot: plan.rot, cells: shapeCells(plan.kind, plan.rot), col: plan.col, y: 0 }, plan.row);
         clearLines(board);
