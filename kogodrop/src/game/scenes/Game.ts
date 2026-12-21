@@ -185,13 +185,13 @@ export class Game extends Scene {
         }).setOrigin(1, 0).setVisible(false);
 
         // Adaptive difficulty notification
-        this.tierNotifyText = this.add.text(width / 2, 76, '', {
+        this.tierNotifyText = this.add.text(width - 12, 76, '', {
             color: '#ffd166',
             fontFamily: FONT_SANS,
             fontSize: '16px',
             fontStyle: 'bold',
-            align: 'center',
-        }).setOrigin(0.5).setDepth(30).setVisible(false);
+            align: 'right',
+        }).setOrigin(1, 0.5).setDepth(30).setVisible(false);
 
         // Segmented gauge: one rect per question
         this.questionSegments = [];

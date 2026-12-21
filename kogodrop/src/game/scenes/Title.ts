@@ -86,12 +86,12 @@ export class Title extends Scene {
             color: '#d7e3fc', fontFamily: FONT, fontSize: '18px',
         }).setOrigin(0.5);
 
-        const langPanelTopY = height * 0.21;
+        const langPanelTopY = height * 0.19;
         const langPanelH = 46 + LANGS.length * 42 + (LANGS.length - 1) * 8 + 14;
         this.buildLangPanel(width, langPanelTopY);
 
         this.warningText = this.add.text(
-            width / 2, langPanelTopY + langPanelH + 10,
+            width / 2, langPanelTopY + langPanelH + 4,
             '※ 現代語と英語は直接対応していないため\nニュアンスが合わない問題が出る場合があります',
             {
                 color: '#ffaa44', fontFamily: FONT, fontSize: `${LABEL_FONT_PX}px`,
@@ -99,7 +99,7 @@ export class Title extends Scene {
             },
         ).setOrigin(0.5, 0).setVisible(false);
 
-        this.buildDifficultyRow(width, height * 0.47);
+        this.buildDifficultyRow(width, height * 0.49);
         this.buildCountStepper(width, height * 0.62);
         this.buildWeakToggle(width);
         this.buildClearRecords(width);
