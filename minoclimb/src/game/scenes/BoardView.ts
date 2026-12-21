@@ -3,7 +3,7 @@ import { P, WIDTH, HEIGHT } from '../params';
 import { crumbleBlink, flashAlpha, hintAlpha } from '../logic/effects';
 import type { StickView } from '../logic/input';
 import type { Round, RoundEvent } from '../logic/round';
-import { type Cell } from '../logic/pieces';
+import { shapeCells, type Cell } from '../logic/pieces';
 import { riseMarker } from '../logic/rising';
 import { dropFrameView, frameView, telegraphView } from '../logic/telegraph';
 import { fitFontSize, hudText } from '../logic/stage';
@@ -30,6 +30,8 @@ const CLEAR_FLASH_MAX_ALPHA = 0.8;
 const CRUMBLE_MAX_ALPHA = 0.85;
 const RISE_FLASH_MAX_ALPHA = 0.7;
 const RISE_MARK_ALPHA = 0.9;
+// The preview of the mino after the falling one: a steady, unfilled outline, inset more than the current frame (the current frame pulses and is filled).
+const PREVIEW_ALPHA = 0.7;
 
 interface Flash {
     kind: 'lock' | 'clear' | 'rise';
@@ -221,6 +223,8 @@ export class BoardView {
         const flow = round.flow;
         if (flow.kind === 'wait') return;
 
+        this.drawPreview(round);
+
         // Landing frame: from the start of the telegraph until the mino is fixed.
         const { plan } = flow;
         const pulse = 0.5 + 0.4 * Math.sin(time / 1000 * 14);
@@ -247,6 +251,18 @@ export class BoardView {
             for (const { c, r } of piece.cells) {
                 g.fillStyle(color, 0.95).fillRect((piece.col + c) * C + 1, (piece.y + r) * C + 1, C - 2, C - 2);
             }
+        }
+    }
+
+    /** Where the mino after the falling one will land: only while a mino falls. */
+    private drawPreview(round: Round): void {
+        const next = round.next;
+        if (round.flow.kind !== 'drop' || next === null) return;
+        const C = P.CELL;
+        const g = this.board.lineStyle(2, COLORS[next.kind], PREVIEW_ALPHA);
+        for (const { c, r } of shapeCells(next.kind, next.rot)) {
+            if (next.row + r < 0) continue;
+            g.strokeRect((next.col + c) * C + 3, (next.row + r) * C + 3, C - 6, C - 6);
         }
     }
 
