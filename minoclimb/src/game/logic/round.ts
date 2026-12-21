@@ -76,6 +76,11 @@ export class Round {
     maxHeight = 0;
     /** The column kept open by the landing AI: the left or right edge, fixed for the round. */
     readonly wellCol: number;
+    /**
+     * The landing of the mino after the falling one, worked out when the fall starts (docs/spec.md "次のミノの先読み").
+     * Null outside a fall, and for a mino whose fall tops the field out. Display only: it never feeds back into play.
+     */
+    next: Plan | null = null;
 
     private readonly crumbleEnabled: boolean;
     private readonly hesitateEnabled: boolean;
@@ -92,6 +97,8 @@ export class Round {
     private hesitated = false;
     /** The sway step (in units of HESITATE_SWAY, -1 / 0 / +1) of each quarter of the current pause. */
     private sway: number[] = [];
+    /** Numbers already drawn from `rng` for the preview, not yet used by a real plan (the stream keeps its order). */
+    private readonly drawn: number[] = [];
 
     constructor(private readonly rng: () => number, options: RoundOptions = {}) {
         this.wellCol = rng() < 0.5 ? 0 : P.COLS - 1;
@@ -140,7 +147,7 @@ export class Round {
         if (flow.kind === 'wait') {
             flow.timer -= dt;
             if (flow.timer <= 0) {
-                this.flow = { kind: 'telegraph', plan: planRandom(this.grid, this.rng, this.wellCol), t: 0 };
+                this.flow = { kind: 'telegraph', plan: planRandom(this.grid, this.nextRandom, this.wellCol), t: 0 };
             }
         } else if (flow.kind === 'telegraph') {
             flow.t += dt;
@@ -150,10 +157,32 @@ export class Round {
                 this.hold = 0;
                 this.hesitated = false;
                 this.flow = { kind: 'drop', piece, plan: flow.plan };
+                this.next = this.previewNext(flow.plan);
             }
         } else {
             this.advanceDrop(flow.piece, flow.plan, dt);
         }
+    }
+
+    /** The next number of the random stream: one drawn for a preview first, then a fresh one. */
+    private readonly nextRandom = (): number => this.drawn.shift() ?? this.rng();
+
+    /**
+     * What the AI will pick for the mino after `plan`: it plans on a copy of the field as it will be once `plan` is
+     * fixed and its full rows are gone. The numbers it draws are kept in `drawn` and handed to the real plan later,
+     * so the stream and the AI's results are the same as without a preview.
+     */
+    private previewNext(plan: Plan): Plan | null {
+        if (plan.row < P.TOP_OUT_ROW) return null;
+        const board = this.grid.map((row) => row.slice());
+        lockPiece(board, { kind: plan.kind, rot: plan.rot, cells: shapeCells(plan.kind, plan.rot), col: plan.col, y: 0 }, plan.row);
+        clearLines(board);
+        let i = 0;
+        const peek = (): number => {
+            if (i === this.drawn.length) this.drawn.push(this.rng());
+            return this.drawn[i++];
+        };
+        return planRandom(board, peek, this.wellCol);
     }
 
     /**
@@ -238,6 +267,7 @@ export class Round {
     private lock(piece: Piece, lockedRow: number): void {
         lockPiece(this.grid, piece, lockedRow);
         this.flow = { kind: 'wait', timer: P.SPAWN_DELAY };
+        this.next = null;
         if (lockedRow < P.TOP_OUT_ROW) {
             this.lose('toppedOut');
             return;
