@@ -75,6 +75,9 @@ export interface Enemy {
     chargeX: number;
     chargeY: number;
     volleys: number;
+    /** Boss: its number (1-based) and the charges it still has to make in this attack. */
+    bossNo: number;
+    chargesLeft: number;
     /** Carrier: the kind it drops, and seconds to its next drop (NaN until its centre first comes on screen). */
     cargo: CargoKind;
     dropTimer: number;
@@ -150,7 +153,7 @@ export function blankEnemy(kind: ActorKind, id: number, hp: number, radius: numb
         swayCenter: 0, swayDir: 1, fireTimer: 0, actionTimer: 0,
         heading: 0, homingLeft: 0, originX: 0, originY: 0,
         bobTime: 0, sweepY: 0, sweepTargetX: 0, slotAngle: 0,
-        chargeX: 0, chargeY: 0, volleys: 0, cargo: 'grunt', dropTimer: NaN, orbitAngle: 0, orbitDir: 1, incoming: 0, removed: false
+        chargeX: 0, chargeY: 0, volleys: 0, bossNo: 0, chargesLeft: 0, cargo: 'grunt', dropTimer: NaN, orbitAngle: 0, orbitDir: 1, incoming: 0, removed: false
     };
 }
 

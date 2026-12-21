@@ -358,6 +358,11 @@ export const BOSS_CHARGE_INTERVAL = 8;
 export const BOSS_CHARGE_WARN = 1;
 export const BOSS_CHARGE_SPEED = 380;
 export const BOSS_CHARGE_PAUSE = 0.5;
+/** Warning before the 2nd charge of a double charge (2nd boss). */
+export const BOSS_CHARGE_CHAIN_WARN = 0.5;
+export const BOSS_PINCER_COUNT = 4;
+export const BOSS_PINCER_STEP = Math.PI / 18;
+export const BOSS_PINCER_OFFSET = (Math.PI * 2) / 9;
 export const BOSS_RETURN_SPEED = 200;
 export const BOSS_CONTACT_DAMAGE = 10;
 export const BOSS_ANNOUNCE_DURATION = 1.5;

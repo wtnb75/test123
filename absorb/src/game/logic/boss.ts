@@ -1,6 +1,7 @@
 import {
-    BOSS_CHARGE_INTERVAL, BOSS_CHARGE_PAUSE, BOSS_CHARGE_SPEED, BOSS_CHARGE_WARN, BOSS_ENTER_SPEED, BOSS_FAN_COUNT,
-    BOSS_FAN_STEP, BOSS_FIRE_INTERVAL, BOSS_HP_BASE, BOSS_HP_STEP, BOSS_RADIAL_COUNT, BOSS_RADIUS, BOSS_RETURN_SPEED,
+    BOSS_CHARGE_CHAIN_WARN, BOSS_CHARGE_INTERVAL, BOSS_CHARGE_PAUSE, BOSS_CHARGE_SPEED, BOSS_CHARGE_WARN, BOSS_ENTER_SPEED, BOSS_FAN_COUNT,
+    BOSS_FAN_STEP, BOSS_FIRE_INTERVAL, BOSS_HP_BASE, BOSS_HP_STEP, BOSS_PINCER_COUNT,
+    BOSS_PINCER_OFFSET, BOSS_PINCER_STEP, BOSS_RADIAL_COUNT, BOSS_RADIUS, BOSS_RETURN_SPEED,
     BOSS_SCORE_PER_HP, BOSS_SWAY_SPEED, BOSS_Y_RATIO, EDGE_MARGIN
 } from './constants';
 import { approach, blankEnemy, moveToward, setState, type Enemy, type EnemyContext } from './enemy';
@@ -10,6 +11,18 @@ import type { ScreenSize } from './screen';
 /** Max HP of the n-th boss (1-based). */
 export function bossMaxHp(n: number): number {
     return BOSS_HP_BASE + BOSS_HP_STEP * (n - 1);
+}
+
+export type VolleyKind = 'radial' | 'fan' | 'pincer';
+
+/** Charges the n-th boss makes in a row: the 2nd boss charges twice. */
+export function bossChargeCount(n: number): number {
+    return n === 2 ? 2 : 1;
+}
+
+/** Volley types the n-th boss cycles through, in order: the 3rd boss on adds the pincer. */
+export function bossVolleyKinds(n: number): VolleyKind[] {
+    return n >= 3 ? ['radial', 'fan', 'pincer'] : ['radial', 'fan'];
 }
 
 export function bossScore(boss: Enemy): number {
@@ -23,12 +36,14 @@ export function createBoss(n: number, id: number, screen: ScreenSize): Enemy {
     e.y = -BOSS_RADIUS;
     e.stationY = screen.height * BOSS_Y_RATIO;
     e.swayDir = 1;
+    e.bossNo = n;
     return e;
 }
 
 function startSway(e: Enemy): void {
     e.fireTimer = BOSS_FIRE_INTERVAL;
     e.actionTimer = BOSS_CHARGE_INTERVAL;
+    e.chargesLeft = bossChargeCount(e.bossNo);
     setState(e, 'sway');
 }
 
@@ -53,6 +68,12 @@ function swayBoss(e: Enemy, dt: number, screenWidth: number): void {
     }
 }
 
+/** The first warning is BOSS_CHARGE_WARN long; the one before a chained charge is shorter. */
+function warnTime(e: Enemy): number {
+    const chained = e.chargesLeft > 0 && e.chargesLeft < bossChargeCount(e.bossNo);
+    return chained ? BOSS_CHARGE_CHAIN_WARN : BOSS_CHARGE_WARN;
+}
+
 /** Advances the boss by dt seconds. Returns true when it fires a volley this frame. */
 export function updateBoss(e: Enemy, dt: number, ctx: EnemyContext): boolean {
     e.stateTime += dt;
@@ -73,9 +94,10 @@ export function updateBoss(e: Enemy, dt: number, ctx: EnemyContext): boolean {
             e.fireTimer += BOSS_FIRE_INTERVAL;
             return true;
         case 'warn':
-            if (e.stateTime >= BOSS_CHARGE_WARN) {
+            if (e.stateTime >= warnTime(e)) {
                 e.chargeX = ctx.player.x;
                 e.chargeY = ctx.player.y;
+                e.chargesLeft--;
                 setState(e, 'charge');
             }
             return false;
@@ -84,7 +106,7 @@ export function updateBoss(e: Enemy, dt: number, ctx: EnemyContext): boolean {
             if (e.x === e.chargeX && e.y === e.chargeY) setState(e, 'pause');
             return false;
         case 'pause':
-            if (e.stateTime >= BOSS_CHARGE_PAUSE) setState(e, 'return');
+            if (e.stateTime >= BOSS_CHARGE_PAUSE) setState(e, e.chargesLeft > 0 ? 'warn' : 'return');
             return false;
         default:
             e.y = approach(e.y, e.stationY, BOSS_RETURN_SPEED * dt);
@@ -94,20 +116,29 @@ export function updateBoss(e: Enemy, dt: number, ctx: EnemyContext): boolean {
 }
 
 /**
- * Directions of the boss's next volley, alternating a radial ring (first) and a fan aimed at
- * the target. Each ring is turned clockwise by half a gap from the previous one.
+ * Directions of the boss's next volley, cycling through its volley types (a radial ring first).
+ * Each ring is turned clockwise by half a gap from the previous one.
  */
 export function bossVolley(e: Enemy, target: Point): number[] {
+    const kinds = bossVolleyKinds(e.bossNo);
     const n = e.volleys++;
+    const kind = kinds[n % kinds.length];
     const angles: number[] = [];
-    if (n % 2 === 0) {
+    if (kind === 'radial') {
         const gap = (Math.PI * 2) / BOSS_RADIAL_COUNT;
-        const base = Math.PI / 2 + (n / 2) * (gap / 2);
+        const base = Math.PI / 2 + Math.floor(n / kinds.length) * (gap / 2);
         for (let i = 0; i < BOSS_RADIAL_COUNT; i++) angles.push(base + gap * i);
         return angles;
     }
     const aim = angleTo(e, target);
-    const mid = (BOSS_FAN_COUNT - 1) / 2;
-    for (let i = 0; i < BOSS_FAN_COUNT; i++) angles.push(aim + (i - mid) * BOSS_FAN_STEP);
+    if (kind === 'fan') {
+        const mid = (BOSS_FAN_COUNT - 1) / 2;
+        for (let i = 0; i < BOSS_FAN_COUNT; i++) angles.push(aim + (i - mid) * BOSS_FAN_STEP);
+        return angles;
+    }
+    const mid = (BOSS_PINCER_COUNT - 1) / 2;
+    for (const side of [-1, 1]) {
+        for (let i = 0; i < BOSS_PINCER_COUNT; i++) angles.push(aim + side * BOSS_PINCER_OFFSET + (i - mid) * BOSS_PINCER_STEP);
+    }
     return angles;
 }
