@@ -50,6 +50,8 @@ export const DEPTH = {
     overlay: 2,
     warn: 3,
     hud: 4,
+    /** The pause veil: above the HUD, below the rotate notice (`PROMPT_DEPTH`). */
+    pause: 500,
 } as const;
 
 /** A pressed button's look is scaled a little; the tap area is not (cosmetic: 実装裁量). */
@@ -243,7 +245,7 @@ export class SceneExit {
  * Runs `handler` with the key's name (see `keyName`: IME-safe) on a keydown, ignoring auto-repeat and
  * Ctrl / Alt / Meta combinations; removed on Scene shutdown.
  */
-export function onKeyDown(scene: Scene, handler: (key: string) => void): void {
+export function onKeyDown(scene: Scene, handler: (key: string, event: KeyboardEvent) => void): void {
     const kb = scene.input.keyboard;
     if (!kb) return;
     const isNew = firstTimeOnly<KeyboardEvent>();
@@ -253,7 +255,7 @@ export function onKeyDown(scene: Scene, handler: (key: string) => void): void {
         if (event.repeat) return;
         const key = keyName(event);
         if (isImeCommitKey(key, event.isComposing)) return; // confirming IME text, not a game key
-        handler(key);
+        handler(key, event);
     };
     kb.on('keydown', listener);
     scene.events.once('shutdown', () => kb.off('keydown', listener));

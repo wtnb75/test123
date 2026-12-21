@@ -11,10 +11,11 @@ import {
     CONFETTI_S,
     CONFETTI_SIZE,
     DANGER_H,
-    DT_MAX,
     FONT_HINT,
     FONT_HUD,
     FONT_LIVES,
+    FONT_PAUSE_HINT,
+    FONT_PAUSE_TITLE,
     GOAL_VIEW_MARGIN,
     HINT_OFFSET_1,
     HIT_SHAKE_INTENSITY,
@@ -24,6 +25,7 @@ import {
     HUD_Y,
     LIVES_X_MARGIN,
     LIVES_Y,
+    PAUSE_DIM_ALPHA,
     PLAYER_H,
     PLAYER_W,
     PUFF_MAX,
@@ -53,6 +55,7 @@ import {
     warnPulseScale,
 } from '../logic/effects';
 import { HINT_LINES, hudText, livesDisplay } from '../logic/layout';
+import { createPause, pauseKeyDown, pausePointerDown } from '../logic/pause';
 import { createSim, simMeters, stepSim, type Sim } from '../logic/sim';
 import { combineDir, TouchTracker } from '../logic/touch';
 import {
@@ -80,6 +83,9 @@ interface Puff {
 export class Game extends Scene {
     private sim!: Sim;
     private touch = new TouchTracker();
+    private pause = createPause();
+    /** Veil and texts over the world and HUD while auto-paused. */
+    private pauseLayer!: GameObjects.Container;
     private guard!: RotateGuard;
     private exit!: SceneExit;
     private cursors!: Types.Input.Keyboard.CursorKeys;
@@ -111,6 +117,7 @@ export class Game extends Scene {
         const { height } = applyScreenSize(this);
         this.sim = createSim(height);
         this.touch = new TouchTracker();
+        this.pause = createPause();
         this.pending = 0;
         this.endingFor = 0;
         this.fx = 0;
@@ -144,6 +151,7 @@ export class Game extends Scene {
             .setScrollFactor(0)
             .setDepth(DEPTH.hud);
         this.shownLives = -1;
+        this.createPauseLayer();
 
         this.guard = new RotateGuard(this, () => {
             // Whatever the fingers were doing is over: no stuck swipe, no half-made tap.
@@ -152,6 +160,8 @@ export class Game extends Scene {
         this.exit = new SceneExit(this);
         this.cursors = this.input.keyboard!.createCursorKeys();
         onKeyDown(this, (key) => {
+            // The pause (or the rotate notice) may take the press: a resume key is not an action.
+            if (!pauseKeyDown(this.pause, key, this.guard.active)) return;
             if ((key === ' ' || key === 'ArrowUp') && this.accepting()) this.pending++;
         });
         this.input.on('pointerdown', this.onDown, this);
@@ -160,10 +170,15 @@ export class Game extends Scene {
         this.input.on('pointerupoutside', this.onUp, this);
         // A finger lifted while the window was not looking never reports its release: forget them all.
         this.game.events.on(Core.Events.BLUR, this.onBlur, this);
+        // The page going hidden or the window losing focus pauses the run until the player resumes it.
+        this.game.events.on(Core.Events.HIDDEN, this.onAway, this);
+        this.game.events.on(Core.Events.BLUR, this.onAway, this);
         // No camera clean-up here: Phaser shuts the camera manager down first (and destroying a camera resets
         // its effects); `create` resets the shake at the start of the next run.
         this.events.once('shutdown', () => {
             this.game.events.off(Core.Events.BLUR, this.onBlur, this);
+            this.game.events.off(Core.Events.HIDDEN, this.onAway, this);
+            this.game.events.off(Core.Events.BLUR, this.onAway, this);
             this.input.off('pointerdown', this.onDown, this);
             this.input.off('pointermove', this.onMove, this);
             this.input.off('pointerup', this.onUp, this);
@@ -217,9 +232,26 @@ export class Game extends Scene {
         }
     }
 
-    /** Input counts only while playing and with no rotate notice. */
+    /** The pause veil: a dark layer with the title and the hint, in screen space. */
+    private createPauseLayer() {
+        const { width, height } = this.scale.gameSize;
+        const veil = this.add.rectangle(width / 2, height / 2, width, height, 0x000000, PAUSE_DIM_ALPHA);
+        const title = addLabel(this, width / 2, height / 2 - FONT_PAUSE_TITLE / 2, '一時停止', FONT_PAUSE_TITLE);
+        const hint = addLabel(this, width / 2, height / 2 + FONT_PAUSE_HINT, 'タップかキーで再開', FONT_PAUSE_HINT, COLOR.sub);
+        this.pauseLayer = this.add
+            .container(0, 0, [veil, title, hint])
+            .setScrollFactor(0)
+            .setDepth(DEPTH.pause)
+            .setVisible(false);
+    }
+
+    private onAway() {
+        this.pause.trigger();
+    }
+
+    /** Input counts only while playing, not paused, and with no rotate notice. */
     private accepting(): boolean {
-        return !this.guard.active && !this.sim.outcome;
+        return !this.guard.active && !this.pause.isPaused && !this.sim.outcome;
     }
 
     private onBlur() {
@@ -227,6 +259,8 @@ export class Game extends Scene {
     }
 
     private onDown(p: Input.Pointer) {
+        // A tap while paused resumes (and is that finger's only act); under the rotate notice it does not.
+        if (pausePointerDown(this.pause, this.guard.active)) return;
         if (!this.accepting()) return;
         if (!p.wasTouch && !p.leftButtonDown()) return; // only the left mouse button plays
         // Phaser's own down / up times come from the browser event: a stalled frame must not turn a long press
@@ -251,7 +285,9 @@ export class Game extends Scene {
 
     update(_time: number, deltaMs: number) {
         if (this.guard.active) return; // the notice holds the clock
-        const dt = Math.min(deltaMs / 1000, DT_MAX);
+        const dt = this.pause.frame(deltaMs);
+        this.syncPauseLayer();
+        if (this.pause.isPaused) return; // time stands still; the last frame stays on screen
         this.fx += dt;
         if (!this.sim.outcome) {
             const actions = this.pending;
@@ -277,6 +313,15 @@ export class Game extends Scene {
             }
         }
         this.render();
+    }
+
+    /** Shows the veil while paused; when the pause begins, drops the input in flight and the shake. */
+    private syncPauseLayer() {
+        this.pauseLayer.setVisible(this.pause.isPaused);
+        if (!this.pause.pausedThisFrame) return;
+        this.pending = 0;
+        this.touch.clear();
+        this.cameras.main.resetFX();
     }
 
     /** Dust for a jump / landing of the frame that just ran (also on the frame the run ends). */

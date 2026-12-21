@@ -191,4 +191,13 @@ describe('TouchTracker: two fingers', () => {
         expect(t.up(1, 10)).toBe(0);
         expect(t.down(2, 0, 0, 20)).toBe(0); // the slot is free again
     });
+
+    it('keeps a finger the tracker never saw inert (a resume tap of the pause): no press, no swipe', () => {
+        const t = new TouchTracker();
+        t.move(9, 0, 0);
+        t.move(9, 200, 0);
+        expect(t.dir).toBe(0);
+        expect(t.up(9, 50)).toBe(0);
+        expect(t.down(1, 0, 0, 100)).toBe(0); // the slot is free
+    });
 });
