@@ -9,6 +9,8 @@ import {
     uniqueEntries,
     type RetryGameData,
 } from '../logic/retry';
+import { SCREEN_HEIGHT_MIN_PX, centeredOffsetY } from '../logic/screen';
+import { applyScreenSize } from './screenSize';
 
 interface ResultData {
     correctCount?: number;
@@ -41,7 +43,11 @@ export class Result extends Scene {
     }
 
     create() {
-        const { width, height } = this.cameras.main;
+        applyScreenSize(this);
+        const { width, height: screenHeight } = this.cameras.main;
+        // The layout is for 540 x 960; a taller screen gets the spare height split above and below
+        const height = SCREEN_HEIGHT_MIN_PX;
+        this.cameras.main.setScroll(0, -centeredOffsetY(screenHeight, height));
         this.cameras.main.setBackgroundColor('#2b2d42');
 
         const missedEntries = uniqueEntries(this.wrongEntries);

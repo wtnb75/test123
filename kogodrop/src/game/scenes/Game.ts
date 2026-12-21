@@ -23,15 +23,22 @@ import {
     type WordRecords,
 } from '../logic/weakWords';
 import { kogoList } from '../data/kogoList';
+import { SLOT_BOTTOM_MARGIN_PX, SLOT_HEIGHT_PX, tileReadyY } from '../logic/screen';
+import { flashWordFontPx, slotFontPx, tileCardSize, tileFontPx } from '../logic/tileCard';
+import { applyScreenSize } from './screenSize';
 
 const FALL_SPEED = 400;
 const TILE_START_Y = -80;
-const TILE_READY_Y = 320;
-const SLOT_HEIGHT = 160;
+const SLOT_HEIGHT = SLOT_HEIGHT_PX;
+const SLOT_BOTTOM_MARGIN = SLOT_BOTTOM_MARGIN_PX;
 const FLASH_DURATION_CORRECT_MS = 1200;
 const FLASH_DURATION_WRONG_MS = 2500;
 const DROP_ANIM_MS = 140;
 const SLOT_COUNT = 4;
+/** NEXT / progress text: 20 logical px is 11.5 px on the smallest screen (375 x 550, scale 0.573). */
+const HUD_FONT_PX = 20;
+const NEXT_CARD_LEFT = 12;
+const NEXT_CARD_CENTER_Y = 76;
 const FONT_MINCHO = '"Shippori Mincho", serif';
 const FONT_SANS = 'sans-serif';
 
@@ -62,26 +69,6 @@ function toVertical(text: string): string {
 function tileDisplayText(value: string, tileLang: string): string {
     if (tileLang === 'en') return value;
     return toVertical(value);
-}
-
-function tileFontSize(value: string, tileLang: string): string {
-    if (tileLang === 'en') {
-        return value.length > 12 ? '18px' : value.length > 6 ? '22px' : '28px';
-    }
-    return '28px';
-}
-
-function flashWordFontSize(value: string): string {
-    if (value.length > 10) return '28px';
-    if (value.length > 6) return '36px';
-    return '44px';
-}
-
-function slotFontSize(text: string): string {
-    if (text.length > 20) return '14px';
-    if (text.length > 14) return '16px';
-    if (text.length > 8) return '19px';
-    return '22px';
 }
 
 export class Game extends Scene {
@@ -131,6 +118,7 @@ export class Game extends Scene {
     private isEntering = true;
     private isResolving = false;
     private slotRegionTop = 0;
+    private tileReadyY = 0;
     private colWidth = 0;
     private tierNotifyTimer?: Phaser.Time.TimerEvent;
 
@@ -171,28 +159,30 @@ export class Game extends Scene {
 
     create() {
         this.slotViews = [];
+        applyScreenSize(this);
         const { width, height } = this.cameras.main;
         this.colWidth = width / SLOT_COUNT;
-        this.slotRegionTop = height - SLOT_HEIGHT - 72;
+        this.slotRegionTop = height - SLOT_HEIGHT - SLOT_BOTTOM_MARGIN;
+        this.tileReadyY = tileReadyY(this.slotRegionTop);
         this.currentX = width / 2;
         this.currentY = TILE_START_Y;
 
         this.cameras.main.setBackgroundColor('#1b263b');
 
         // Progress text "answered/total" at top-right
-        this.progressText = this.add.text(width - 12, 4, '', {
+        this.progressText = this.add.text(width - 12, 2, '', {
             color: '#d7e3fc',
             fontFamily: FONT_SANS,
-            fontSize: '14px',
+            fontSize: `${HUD_FONT_PX}px`,
         }).setOrigin(1, 0);
 
         // Combo counter — shown below the progress bar when combo >= 2
-        this.comboText = this.add.text(12, 22, '', {
+        this.comboText = this.add.text(width - 12, 32, '', {
             color: '#ffd166',
             fontFamily: FONT_SANS,
-            fontSize: '14px',
+            fontSize: '18px',
             fontStyle: 'bold',
-        }).setVisible(false);
+        }).setOrigin(1, 0).setVisible(false);
 
         // Adaptive difficulty notification
         this.tierNotifyText = this.add.text(width / 2, 76, '', {
@@ -206,10 +196,10 @@ export class Game extends Scene {
         // Segmented gauge: one rect per question
         this.questionSegments = [];
         const segCount = this.totalQuestions;
-        const segH = 10;
-        const segY = 6;
+        const segH = 12;
+        const segY = 7;
         const segStartX = 8;
-        const segEndX = width - 56;
+        const segEndX = width - 100;
         const segW = Math.max(4, Math.floor((segEndX - segStartX) / segCount) - 2);
         for (let i = 0; i < segCount; i++) {
             const seg = this.add.rectangle(
@@ -226,10 +216,10 @@ export class Game extends Scene {
         this.nextTxt = this.add.text(0, 0, '', {
             color: '#a8dadc',
             fontFamily: FONT_SANS,
-            fontSize: '14px',
+            fontSize: `${HUD_FONT_PX}px`,
             align: 'center',
         }).setOrigin(0.5);
-        this.nextContainer = this.add.container(16 + 64, 60, [this.nextCardGfx, this.nextTxt]);
+        this.nextContainer = this.add.container(NEXT_CARD_LEFT + 40, NEXT_CARD_CENTER_Y, [this.nextCardGfx, this.nextTxt]);
 
         // Tile card container
         this.tileCardGfx = this.add.graphics();
@@ -247,7 +237,7 @@ export class Game extends Scene {
             Geom.Rectangle.Contains,
         );
 
-        const slotTop = height - SLOT_HEIGHT - 72;
+        const slotTop = height - SLOT_HEIGHT - SLOT_BOTTOM_MARGIN;
         for (let i = 0; i < SLOT_COUNT; i++) {
             const x = i * this.colWidth;
             const fillColor = i % 2 === 0 ? 0x415a77 : 0x33415c;
@@ -295,7 +285,7 @@ export class Game extends Scene {
     private drawTileCard(value: string, level: Level, rank: 1 | 2 | 3) {
         const isJapanese = this.config.langMode.tile !== 'en';
         const vertVal = tileDisplayText(value, this.config.langMode.tile);
-        const fontSize = tileFontSize(value, this.config.langMode.tile);
+        const fontSize = `${tileFontPx(value, this.config.langMode.tile)}px`;
         const style = TILE_STYLES[level];
 
         this.tileTxt.setFontSize(fontSize);
@@ -303,8 +293,7 @@ export class Game extends Scene {
         this.tileTxt.setColor(style.textColor);
         this.tileTxt.setText(vertVal);
 
-        const tw = Math.max(isJapanese ? 56 : this.tileTxt.width + 32, 64);
-        const th = Math.max(this.tileTxt.height + 28, 64);
+        const { width: tw, height: th } = tileCardSize(this.tileTxt.width, this.tileTxt.height, isJapanese);
 
         this.tileCardGfx.clear();
 
@@ -376,6 +365,7 @@ export class Game extends Scene {
 
         const tw = Math.max(this.nextTxt.width + 24, 80);
         const th = this.nextTxt.height + 16;
+        this.nextContainer.setX(NEXT_CARD_LEFT + tw / 2);
 
         this.nextCardGfx.clear();
         this.nextCardGfx.fillStyle(0x162032);
@@ -433,8 +423,8 @@ export class Game extends Scene {
 
         if (this.isEntering) {
             this.currentY += FALL_SPEED * (delta / 1000);
-            if (this.currentY >= TILE_READY_Y) {
-                this.currentY = TILE_READY_Y;
+            if (this.currentY >= this.tileReadyY) {
+                this.currentY = this.tileReadyY;
                 this.isEntering = false;
             }
             this.tileContainer.setPosition(this.currentX, this.currentY);
@@ -454,7 +444,7 @@ export class Game extends Scene {
         for (let i = 0; i < this.adaptiveSlotCount; i++) {
             const slotVal = getLangValue(this.slots[i], this.config.langMode.slot);
             this.slotViews[i].label.setText(slotVal);
-            this.slotViews[i].label.setFontSize(slotFontSize(slotVal));
+            this.slotViews[i].label.setFontSize(`${slotFontPx(slotVal)}px`);
             this.slotViews[i].label.setWordWrapWidth(this.colWidth - 8, true);
             this.slotViews[i].background.setFillStyle(i % 2 === 0 ? 0x415a77 : 0x33415c);
         }
@@ -604,7 +594,7 @@ export class Game extends Scene {
             : null;
 
         this.flashWordTxt
-            .setFontSize(flashWordFontSize(word))
+            .setFontSize(`${flashWordFontPx(word)}px`)
             .setColor(correct ? '#80ed99' : '#ffadad')
             .setText(word);
         this.flashMeaningTxt.setText(meaning);
@@ -661,7 +651,7 @@ export class Game extends Scene {
 
     private showSlotFeedback(wrongIdx: number, correctIdx: number): GameObjects.Text[] {
         const { height } = this.cameras.main;
-        const slotCenterY = height - SLOT_HEIGHT - 72 + SLOT_HEIGHT / 2;
+        const slotCenterY = height - SLOT_HEIGHT - SLOT_BOTTOM_MARGIN + SLOT_HEIGHT / 2;
         const isCorrectOnly = wrongIdx < 0;
         const overlays: GameObjects.Text[] = [];
 
@@ -810,7 +800,7 @@ export class Game extends Scene {
 
         const { width, height } = this.cameras.main;
         this.colWidth = width / count;
-        const slotTop = height - SLOT_HEIGHT - 72;
+        const slotTop = height - SLOT_HEIGHT - SLOT_BOTTOM_MARGIN;
 
         for (let i = 0; i < count; i++) {
             const x = i * this.colWidth;
