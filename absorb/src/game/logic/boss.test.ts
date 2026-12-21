@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bossMaxHp, bossScore, bossVolley, createBoss, updateBoss } from './boss';
+import { bossChargeCount, bossMaxHp, bossScore, bossVolleyKinds, bossVolley, createBoss, updateBoss } from './boss';
 import { fireIntervalOf, type Enemy, type EnemyContext } from './enemy';
 import { computeScreenSize } from './screen';
 
@@ -330,5 +330,123 @@ describe('boss volleys', () => {
         runUntil(e, 'sway', c); // through charge, pause and return
         // Nine volleys so far (ring first), so the next one is a fan.
         expect(bossVolley(e, c.player)).toHaveLength(5);
+    });
+});
+
+describe('boss attacks per number', () => {
+    const target = { x: 512, y: 650 };
+
+    function swayingNo(n: number, c: EnemyContext = ctx()): Enemy {
+        const e = createBoss(n, 1, S);
+        runUntil(e, 'sway', c);
+        return e;
+    }
+
+    it('decides charges and volley kinds from the boss number alone', () => {
+        expect([1, 2, 3, 4, 9].map(bossChargeCount)).toEqual([1, 2, 1, 1, 1]);
+        expect(bossVolleyKinds(1)).toEqual(['radial', 'fan']);
+        expect(bossVolleyKinds(2)).toEqual(['radial', 'fan']);
+        expect(bossVolleyKinds(3)).toEqual(['radial', 'fan', 'pincer']);
+        expect(bossVolleyKinds(7)).toEqual(['radial', 'fan', 'pincer']);
+    });
+
+    it('keeps the first boss to a single charge that goes straight back to sway', () => {
+        const c = ctx();
+        const e = swayingNo(1, c);
+        runUntil(e, 'charge', c);
+        runUntil(e, 'pause', c);
+        runUntil(e, 'return', c);
+        expect(e.state).toBe('return');
+    });
+
+    it('makes the second boss warn again after the first pause, with the short warning', () => {
+        const c = ctx();
+        const e = swayingNo(2, c);
+        runUntil(e, 'charge', c);
+        runUntil(e, 'pause', c);
+        run(e, 7, c); // 0.4375 s of the 0.5 s pause
+        expect(e.state).toBe('pause');
+        run(e, 1, c);
+        expect(e.state).toBe('warn');
+        expect(run(e, 7, c)).toBe(0); // 0.4375 s of the 0.5 s warning
+        expect(e.state).toBe('warn');
+        c.player.x = 200;
+        c.player.y = 400;
+        run(e, 1, c);
+        expect(e.state).toBe('charge');
+        expect(e.chargeX).toBe(200);
+        expect(e.chargeY).toBe(400);
+    });
+
+    it('returns after the second charge and starts over with two charges next cycle', () => {
+        const c = ctx();
+        const e = swayingNo(2, c);
+        for (const s of ['charge', 'pause', 'warn', 'charge', 'pause', 'return', 'sway'] as const) runUntil(e, s, c);
+        expect(e.chargesLeft).toBe(2);
+        for (const s of ['warn', 'charge', 'pause', 'warn'] as const) runUntil(e, s, c);
+        expect(e.state).toBe('warn');
+    });
+
+    it('uses the full warning for the first charge of the second boss', () => {
+        const c = ctx();
+        const e = swayingNo(2, c);
+        runUntil(e, 'warn', c);
+        run(e, 15, c);
+        expect(e.state).toBe('warn');
+        run(e, 1, c);
+        expect(e.state).toBe('charge');
+    });
+
+    it('charges once from the third boss on', () => {
+        const c = ctx();
+        const e = swayingNo(3, c);
+        runUntil(e, 'charge', c);
+        runUntil(e, 'pause', c);
+        runUntil(e, 'return', c);
+        expect(e.state).toBe('return');
+    });
+
+    it('keeps the second boss to two volley kinds, ring then fan', () => {
+        const e = createBoss(2, 1, S);
+        expect(bossVolley(e, target)).toHaveLength(16);
+        expect(bossVolley(e, target)).toHaveLength(5);
+        expect(bossVolley(e, target)).toHaveLength(16);
+    });
+
+    it('adds a pincer as the third kind from the third boss on: ring, fan, pincer, ring', () => {
+        const e = createBoss(3, 1, S);
+        expect(bossVolley(e, target)).toHaveLength(16);
+        expect(bossVolley(e, target)).toHaveLength(5);
+        expect(bossVolley(e, target)).toHaveLength(8);
+        expect(bossVolley(e, target)).toHaveLength(16);
+    });
+
+    it('fires the pincer as two 4-bullet fans 40° either side of the aim', () => {
+        const e = createBoss(3, 1, S);
+        e.x = 212;
+        e.y = 250;
+        bossVolley(e, target);
+        bossVolley(e, target);
+        const aim = Math.atan2(target.y - e.y, target.x - e.x);
+        const angles = bossVolley(e, target).map((a) => (a - aim) / DEG);
+        const expected = [-55, -45, -35, -25, 25, 35, 45, 55];
+        expect(angles).toHaveLength(8);
+        angles.forEach((a, i) => expect(a).toBeCloseTo(expected[i], 6));
+    });
+
+    it('turns the ring by half a gap per ring even with three kinds', () => {
+        const e = createBoss(3, 1, S);
+        const first = bossVolley(e, target)[0];
+        bossVolley(e, target);
+        bossVolley(e, target);
+        expect(bossVolley(e, target)[0] - first).toBeCloseTo(11.25 * DEG, 9);
+    });
+
+    it('leaves HP and score formulas independent of the boss number', () => {
+        for (const n of [1, 2, 3, 4]) {
+            const e = createBoss(n, 1, S);
+            expect(e.maxHp).toBe(60 + 30 * (n - 1));
+            expect(bossScore(e)).toBe(e.maxHp * 125);
+        }
     });
 });
