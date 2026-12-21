@@ -6,7 +6,7 @@
 export const SCREEN_WIDTH = 540;
 /** The lowest height at which a 4-digit number, the log and the boxes still do not overlap. */
 export const SCREEN_HEIGHT_MIN = 880;
-/** Keeps 390 x 844 (height 1168) within 15% black bars. */
+/** Keeps 390 x 844 (height 1169) within 15% black bars. */
 export const SCREEN_HEIGHT_MAX = 1170;
 
 /**
@@ -15,6 +15,9 @@ export const SCREEN_HEIGHT_MAX = 1170;
  */
 export const ENTRY_FALL_SPEED = 720;
 export const READY_Y = 220;
+
+/** Time (s) of the entry fall from the top edge to READY; independent of the logical height. */
+export const entryFallSeconds = (): number => READY_Y / ENTRY_FALL_SPEED;
 
 export interface ScreenSize {
     width: number;

@@ -1,6 +1,6 @@
 /**
  * Game screen text sizes and the log's placement (docs/spec.md "NEXT とログの文字").
- * Logical px on the 540 x 960 canvas; all values are pure so they can be tested without Phaser.
+ * Logical px; the width is 540 and the height varies (880-1170), see the offsets below; all values are pure so they can be tested without Phaser.
  */
 
 /** NEXT label size: a main piece of information (>= 14 px after FIT on the smallest phone). */

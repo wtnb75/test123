@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-    ENTRY_FALL_SPEED,
-    READY_Y,
     SCREEN_HEIGHT_MAX,
     SCREEN_HEIGHT_MIN,
     SCREEN_WIDTH,
     blackBarRatio,
     computeScreenSize,
+    entryFallSeconds,
     fitScale
 } from './screen';
 
@@ -69,14 +68,15 @@ describe('fitScale', () => {
 });
 
 describe('entry fall', () => {
-    it('does not depend on the logical height', () => {
-        const heights = [SCREEN_HEIGHT_MIN, 960, SCREEN_HEIGHT_MAX].map((h) => computeScreenSize(540, h).height);
+    it('takes the same time and distance from the top edge at every logical height', () => {
+        const durations = [SCREEN_HEIGHT_MIN, 960, SCREEN_HEIGHT_MAX].map((h) => {
+            const { height } = computeScreenSize(540, h);
 
-        // The fall is measured from the top edge: the same distance and speed whatever the height.
-        for (const height of heights) {
-            expect(height).toBeGreaterThanOrEqual(SCREEN_HEIGHT_MIN);
-            expect(READY_Y).toBe(220);
-            expect(ENTRY_FALL_SPEED).toBe(720);
-        }
+            return { height, seconds: entryFallSeconds() };
+        });
+
+        expect(durations.map((d) => d.height)).toEqual([880, 960, 1170]);
+        expect(new Set(durations.map((d) => d.seconds)).size).toBe(1);
+        expect(entryFallSeconds()).toBeCloseTo(220 / 720, 5);
     });
 });
