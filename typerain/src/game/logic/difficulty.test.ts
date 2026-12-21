@@ -10,10 +10,21 @@ describe('fallSpeedAt', () => {
         expect(fallSpeedAt(100)).toBeCloseTo(0.224, 10);
     });
 
-    it('stops at the cap 0.28 from 140 s on and never exceeds it', () => {
+    it('reaches 0.28 at 140 s and does not change before that', () => {
         expect(fallSpeedAt(139)).toBeLessThan(0.28);
+        expect(fallSpeedAt(139.9)).toBeCloseTo(0.084 + 0.0014 * 139.9, 10);
         expect(fallSpeedAt(140)).toBeCloseTo(0.28, 10);
-        expect(fallSpeedAt(1000)).toBe(0.28);
+    });
+
+    it('raises the cap linearly from 0.28 at 140 s to 0.40 at 300 s', () => {
+        expect(fallSpeedAt(220)).toBeCloseTo(0.34, 10);
+        expect(fallSpeedAt(299)).toBeLessThan(0.4);
+        expect(fallSpeedAt(300)).toBeCloseTo(0.4, 10);
+    });
+
+    it('stays at 0.40 after 300 s and never exceeds it', () => {
+        expect(fallSpeedAt(301)).toBeCloseTo(0.4, 10);
+        expect(fallSpeedAt(1000)).toBe(0.4);
     });
 });
 
@@ -23,10 +34,23 @@ describe('spawnIntervalAt', () => {
         expect(spawnIntervalAt(40)).toBeCloseTo(1.6, 10);
     });
 
-    it('bottoms out at 0.8 s from 80 s on and never goes below', () => {
+    it('bottoms out at 0.8 s from 80 s to 140 s', () => {
         expect(spawnIntervalAt(79)).toBeGreaterThan(0.8);
         expect(spawnIntervalAt(80)).toBeCloseTo(0.8, 10);
-        expect(spawnIntervalAt(500)).toBe(0.8);
+        expect(spawnIntervalAt(100)).toBeCloseTo(0.8, 10);
+        expect(spawnIntervalAt(139.9)).toBeCloseTo(0.8, 10);
+        expect(spawnIntervalAt(140)).toBeCloseTo(0.8, 10);
+    });
+
+    it('lowers the floor linearly from 0.8 s at 140 s to 0.6 s at 300 s', () => {
+        expect(spawnIntervalAt(220)).toBeCloseTo(0.7, 10);
+        expect(spawnIntervalAt(299)).toBeGreaterThan(0.6);
+        expect(spawnIntervalAt(300)).toBeCloseTo(0.6, 10);
+    });
+
+    it('stays at 0.6 s after 300 s and never goes below', () => {
+        expect(spawnIntervalAt(301)).toBeCloseTo(0.6, 10);
+        expect(spawnIntervalAt(500)).toBe(0.6);
     });
 });
 
