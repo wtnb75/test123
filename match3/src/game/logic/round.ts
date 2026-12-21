@@ -1,6 +1,6 @@
 // One play's state: the board, the moves left and the score (docs/spec.md "ルール"). Pure: the Scene animates
 // the steps this returns; nothing here knows about Phaser or time.
-import { BONUS_PER_EXTRA_GEM, COLORS, COLS, MOVES, ROWS, SCORE_PER_GEM, SHUFFLE_MAX_TRIES } from '../params';
+import { BONUS_PER_EXTRA_GEM, COLORS, COLS, ROWS, SCORE_PER_GEM, SHUFFLE_MAX_TRIES } from '../params';
 import {
     type Added,
     type Board,
@@ -18,6 +18,7 @@ import {
     swapCells,
 } from './board';
 import { scoreFor } from './score';
+import { STAGES, afterTurn, type StageDef } from './stages';
 import { applyFalls, planClear, type ClearPlan, type Spawn } from './special';
 
 /** One clear → fall → refill round of a chain. */
@@ -35,7 +36,16 @@ export interface Step {
     added: Added[];
 }
 
-export type NextState = 'idle' | 'shuffle' | 'ending';
+/** After a turn: carry on (`idle` / `shuffle`), the moves ran out below the goal (`ending`), or a stage / the game was cleared. */
+export type NextState = 'idle' | 'shuffle' | 'ending' | 'stageClear' | 'allClear';
+
+export interface RoundOptions {
+    stages?: readonly StageDef[];
+    /** 0-based index of the stage this Round plays. */
+    index?: number;
+    /** The score carried over from the earlier stages. */
+    score?: number;
+}
 
 export type SwapOutcome = { accepted: false } | { accepted: true; steps: Step[]; next: NextState };
 
@@ -43,12 +53,32 @@ export class Round {
     readonly board: Board;
     /** The kind of every stone (docs/spec/special-gems.md), laid out like `board`. */
     readonly kinds: Kinds;
-    moves = MOVES;
-    score = 0;
+    moves: number;
+    score: number;
+    private readonly stages: readonly StageDef[];
+    private readonly index: number;
 
-    constructor(private readonly rng: Rng) {
+    constructor(private readonly rng: Rng, options: RoundOptions = {}) {
+        this.stages = options.stages ?? STAGES;
+        this.index = options.index ?? 0;
+        this.moves = this.stage.moves;
+        this.score = options.score ?? 0;
         this.board = createBoard(ROWS, COLS, COLORS, rng);
         this.kinds = normalKinds(ROWS, COLS);
+    }
+
+    private get stage(): StageDef {
+        return this.stages[this.index];
+    }
+
+    /** The goal score of this stage. */
+    get goal(): number {
+        return this.stage.goal;
+    }
+
+    /** 1-based number of this stage (for the HUD). */
+    get stageNumber(): number {
+        return this.index + 1;
     }
 
     /**
@@ -57,7 +87,7 @@ export class Round {
      * replays `steps`.
      */
     swap(a: Pos, b: Pos): SwapOutcome {
-        if (this.moves <= 0 || !canSwap(a, b, ROWS, COLS)) return { accepted: false };
+        if (this.moves <= 0 || !canSwap(a, b, ROWS, COLS, this.stage.swapPartners)) return { accepted: false };
         this.swapStones(a, b);
         const first = planClear(this.board, this.kinds, [a, b]);
         if (!first) {
@@ -82,7 +112,9 @@ export class Round {
     }
 
     private nextState(): NextState {
-        if (this.moves <= 0) return 'ending';
+        const end = afterTurn(this.stages, this.index, this.score, this.moves);
+        if (end === 'fail') return 'ending';
+        if (end !== 'continue') return end;
         return hasMove(this.board) ? 'idle' : 'shuffle';
     }
 

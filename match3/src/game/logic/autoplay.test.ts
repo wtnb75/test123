@@ -4,7 +4,11 @@ import { COLS, MOVES, ROWS } from '../params';
 import { RAINBOW, canSwap, findMatches, swapCells, swapPartners, type Pos } from './board';
 import { Round } from './round';
 import { planClear, type ClearPlan } from './special';
+import { STAGES } from './stages';
 import { seeded } from './testing';
+
+/** The bots play out all the moves: a stage with no goal to reach (the stages are tested in stages.test.ts). */
+const FREE_PLAY = [{ ...STAGES[0], goal: Infinity }];
 
 type Bot = 'first' | 'max' | 'bottom';
 
@@ -54,7 +58,7 @@ interface Tally {
 function playAll(bot: Bot): Tally {
     const tally: Tally = { made: {}, effects: 0, endings: 0, scores: [] };
     for (let seed = 1; seed <= 60; seed++) {
-        const round = new Round(seeded(seed));
+        const round = new Round(seeded(seed), { stages: FREE_PLAY });
         while (round.moves > 0) {
             let move = choose(round, bot);
             if (!move) {

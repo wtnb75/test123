@@ -70,6 +70,9 @@ export const SCORE_BUMP_SCALE = 1.25;
 export const MOVES_WARN = 5;
 export const SHUFFLE_NOTICE_MS = 700;
 export const RESULT_DELAY_MS = 800;
+/** The notice `STAGE n CLEAR!` and then the next stage's `STAGE n+1` / `GOAL x` (docs/spec/stages.md). */
+export const STAGE_CLEAR_MS = 1000;
+export const STAGE_START_MS = 900;
 export const RESULT_INPUT_GUARD_MS = 500;
 export const COUNT_UP_MS = 600;
 export const BEST_BLINK_MS = 300;
@@ -80,6 +83,7 @@ export const BUTTON_PRESS_SCALE = 0.97;
 // ---- fonts (logical px) ----------------------------------------------------------------------------
 export const FONT_HUD_VALUE = 28;
 export const FONT_HUD_LABEL = 14;
+export const FONT_HUD_GOAL = 20;
 export const FONT_POP = 22;
 export const FONT_NOTICE = 24;
 export const FONT_TITLE = 36;

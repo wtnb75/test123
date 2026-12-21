@@ -3,6 +3,7 @@ import {
     CELL,
     CLEAR_MS,
     FALL_MS_PER_CELL,
+    FONT_HUD_GOAL,
     FONT_HUD_LABEL,
     FONT_HUD_VALUE,
     FONT_NOTICE,
@@ -18,6 +19,8 @@ import {
     SCORE_BUMP_MS,
     SCORE_BUMP_SCALE,
     SHUFFLE_NOTICE_MS,
+    STAGE_CLEAR_MS,
+    STAGE_START_MS,
     SWAP_MS,
 } from '../params';
 import { type Kind, type Pos } from '../logic/board';
@@ -25,6 +28,7 @@ import { findHint } from '../logic/hint';
 import { cellAt, initialInput, isBoardKey, pressKey, swipe, swipeFrom, tapStone, touchOutside } from '../logic/input';
 import { boardRect, cellCenter, hudLayout, type HudLayout, type Rect } from '../logic/layout';
 import { Round, type NextState, type Step } from '../logic/round';
+import { STAGES } from '../logic/stages';
 import { centerOf, clampPopup, hudBest, movesWarning, popupLines, popupScale } from '../logic/score';
 import { gemKey } from '../logic/special';
 import {
@@ -45,7 +49,7 @@ import { makeGemTextures } from './gemTextures';
 /** The notice's background colour as `r, g, b` (from COLOR.noticeBg), for the Text style's CSS colour. */
 const NOTICE_RGB = [COLOR.noticeBg >> 16, (COLOR.noticeBg >> 8) & 0xff, COLOR.noticeBg & 0xff].join(', ');
 
-type Phase = 'idle' | 'swapping' | 'resolving' | 'shuffling' | 'ending';
+type Phase = 'idle' | 'swapping' | 'resolving' | 'shuffling' | 'staging' | 'ending';
 type Gem = GameObjects.Image;
 
 /** Dev-only QA flag (`?qashuffle`); constant false in the production bundle. */
@@ -71,6 +75,8 @@ export class Game extends Scene {
     private scoreText!: GameObjects.Text;
     private movesText!: GameObjects.Text;
     private bestText!: GameObjects.Text;
+    private stageText!: GameObjects.Text;
+    private goalText!: GameObjects.Text;
     private selection!: GameObjects.Rectangle;
     private cursor!: GameObjects.Rectangle;
     private notice!: GameObjects.Text;
@@ -163,6 +169,7 @@ export class Game extends Scene {
                 scene: { get: () => 'Game' },
                 phase: { get: () => this.phase },
                 moves: { get: () => this.shownMoves },
+                stage: { get: () => this.round.stageNumber },
                 score: { get: () => this.shownScore },
                 board: { get: () => this.round.board.map((row) => [...row]) },
                 kinds: { get: () => this.round.kinds.map((row) => [...row]) },
@@ -237,6 +244,14 @@ export class Game extends Scene {
                 .setDepth(DEPTH.hud);
         label(h.leftX, 'SCORE', 0);
         label(h.rightX, 'MOVES', 1);
+        this.stageText = this.add
+            .text(h.centerX, h.labelY, '', { fontFamily: UI_FONT, fontSize: `${FONT_HUD_LABEL}px`, color: COLOR.muted })
+            .setOrigin(0.5)
+            .setDepth(DEPTH.hud);
+        this.goalText = this.add
+            .text(h.centerX, h.valueY, '', { fontFamily: UI_FONT, fontSize: `${FONT_HUD_GOAL}px`, color: COLOR.text })
+            .setOrigin(0.5)
+            .setDepth(DEPTH.hud);
         this.scoreText = value(h.leftX, 0);
         this.movesText = value(h.rightX, 1);
         this.bestText = this.add
@@ -247,6 +262,8 @@ export class Game extends Scene {
     }
 
     private refreshHud() {
+        this.stageText.setText(`STAGE ${this.round.stageNumber} / ${STAGES.length}`);
+        this.goalText.setText(`GOAL ${this.round.goal}`);
         this.scoreText.setText(String(this.shownScore));
         this.movesText.setText(String(this.shownMoves));
         this.movesText.setColor(movesWarning(this.shownMoves) ? COLOR.warn : COLOR.text);
@@ -485,11 +502,15 @@ export class Game extends Scene {
             qaForceShuffle = false;
             next = 'shuffle';
         }
-        if (next === 'ending') {
+        if (next === 'ending' || next === 'allClear') {
             this.phase = 'ending';
-            this.showNotice('FINISH');
+            this.showNotice(next === 'allClear' ? 'ALL CLEAR!' : 'FINISH');
             await this.wait(RESULT_DELAY_MS);
-            this.exit.to('Result', { score: this.round.score });
+            this.exit.to('Result', { score: this.round.score, stage: this.round.stageNumber, cleared: next === 'allClear' });
+            return;
+        }
+        if (next === 'stageClear') {
+            await this.nextStage();
             return;
         }
         if (next === 'shuffle') {
@@ -500,6 +521,23 @@ export class Game extends Scene {
             await this.wait(SHUFFLE_NOTICE_MS);
             this.notice.setVisible(false);
         }
+        this.goIdle();
+    }
+
+    /** `STAGE n CLEAR!`, then a new board for the next stage (the score is carried over), then `idle`. */
+    private async nextStage() {
+        this.phase = 'staging';
+        this.showNotice(`STAGE ${this.round.stageNumber} CLEAR!`);
+        await this.wait(STAGE_CLEAR_MS);
+        this.round = new Round(Math.random, { index: this.round.stageNumber, score: this.round.score });
+        this.shownMoves = this.round.moves;
+        this.inp = initialInput();
+        this.syncMarkers();
+        this.buildGems();
+        this.refreshHud();
+        this.showNotice(`STAGE ${this.round.stageNumber}\nGOAL ${this.round.goal}`);
+        await this.wait(STAGE_START_MS);
+        this.notice.setVisible(false);
         this.goIdle();
     }
 

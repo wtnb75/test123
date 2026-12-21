@@ -44,8 +44,11 @@ export function swapPartners(p: Pos, rows: number, cols: number): Pos[] {
     return all.filter((q) => inBoard(q, rows, cols));
 }
 
-export const canSwap = (a: Pos, b: Pos, rows: number, cols: number): boolean =>
-    inBoard(a, rows, cols) && swapPartners(a, rows, cols).some((q) => samePos(q, b));
+/** A swap rule: the stones `p` may be swapped with (a stage can bring its own; docs/spec/stages.md). */
+export type Partners = (p: Pos, rows: number, cols: number) => Pos[];
+
+export const canSwap = (a: Pos, b: Pos, rows: number, cols: number, partners: Partners = swapPartners): boolean =>
+    inBoard(a, rows, cols) && partners(a, rows, cols).some((q) => samePos(q, b));
 
 export function swapCells(board: Board, a: Pos, b: Pos): void {
     const t = board[a.r][a.c];
