@@ -12,6 +12,8 @@ import {
     type ClearState,
 } from '../logic/weakWords';
 import { showGameListLink } from 'game-list-link';
+import { SCREEN_HEIGHT_MIN_PX, centeredOffsetY } from '../logic/screen';
+import { applyScreenSize } from './screenSize';
 
 const LANGS: { key: Lang; label: string }[] = [
     { key: 'kogo', label: '古語' },
@@ -32,6 +34,8 @@ const COLOR_DEFAULT  = 0x1d3557;
 const COLOR_DIMMED   = 0x141d2e;
 const COLOR_START    = 0xffd166;
 const FONT = 'sans-serif';
+/** Column labels and notes: 20 logical px is 11.5 px on the smallest screen (375 x 550, scale 0.573). */
+const LABEL_FONT_PX = 20;
 
 // docs/spec/weak-words.md "Title Scene の配置" (logical px on the 540 x 960 canvas)
 const WEAK_TOGGLE_Y = 697;
@@ -67,7 +71,11 @@ export class Title extends Scene {
         showGameListLink(this);
         this.clearState = { phase: 'idle' };
         this.clearRevertTimer = undefined;
-        const { width, height } = this.cameras.main;
+        applyScreenSize(this);
+        const { width, height: screenHeight } = this.cameras.main;
+        // The layout is for 540 x 960; a taller screen gets the spare height split above and below
+        const height = SCREEN_HEIGHT_MIN_PX;
+        this.cameras.main.setScroll(0, -centeredOffsetY(screenHeight, height));
         this.cameras.main.setBackgroundColor('#101820');
 
         this.add.text(width / 2, height * 0.09, '古語ドロップ', {
@@ -78,20 +86,20 @@ export class Title extends Scene {
             color: '#d7e3fc', fontFamily: FONT, fontSize: '18px',
         }).setOrigin(0.5);
 
-        const langPanelTopY = height * 0.21;
+        const langPanelTopY = height * 0.19;
         const langPanelH = 46 + LANGS.length * 42 + (LANGS.length - 1) * 8 + 14;
         this.buildLangPanel(width, langPanelTopY);
 
         this.warningText = this.add.text(
-            width / 2, langPanelTopY + langPanelH + 10,
+            width / 2, langPanelTopY + langPanelH + 4,
             '※ 現代語と英語は直接対応していないため\nニュアンスが合わない問題が出る場合があります',
             {
-                color: '#ffaa44', fontFamily: FONT, fontSize: '12px',
+                color: '#ffaa44', fontFamily: FONT, fontSize: `${LABEL_FONT_PX}px`,
                 align: 'center', wordWrap: { width: width - 48 },
             },
         ).setOrigin(0.5, 0).setVisible(false);
 
-        this.buildDifficultyRow(width, height * 0.47);
+        this.buildDifficultyRow(width, height * 0.49);
         this.buildCountStepper(width, height * 0.62);
         this.buildWeakToggle(width);
         this.buildClearRecords(width);
@@ -196,11 +204,11 @@ export class Title extends Scene {
 
         // Column labels
         this.add.text(tileColX + colW / 2, topY + 12, 'タイル（出題）', {
-            color: '#a8dadc', fontFamily: FONT, fontSize: '13px',
+            color: '#a8dadc', fontFamily: FONT, fontSize: `${LABEL_FONT_PX}px`,
         }).setOrigin(0.5, 0);
 
         this.add.text(slotColX + colW / 2, topY + 12, 'スロット（答え）', {
-            color: '#a8dadc', fontFamily: FONT, fontSize: '13px',
+            color: '#a8dadc', fontFamily: FONT, fontSize: `${LABEL_FONT_PX}px`,
         }).setOrigin(0.5, 0);
 
         // Tile language buttons (left column, vertical)
@@ -324,7 +332,7 @@ export class Title extends Scene {
 
     private buildDifficultyRow(width: number, topY: number) {
         this.add.text(width / 2, topY, '難易度', {
-            color: '#a8dadc', fontFamily: FONT, fontSize: '16px',
+            color: '#a8dadc', fontFamily: FONT, fontSize: `${LABEL_FONT_PX}px`,
         }).setOrigin(0.5);
 
         const btnW = (width - 32) / DIFFICULTIES.length;
@@ -366,7 +374,7 @@ export class Title extends Scene {
 
     private buildCountStepper(width: number, topY: number) {
         this.add.text(width / 2, topY, '出題数', {
-            color: '#a8dadc', fontFamily: FONT, fontSize: '16px',
+            color: '#a8dadc', fontFamily: FONT, fontSize: `${LABEL_FONT_PX}px`,
         }).setOrigin(0.5);
 
         const stepperY = topY + 50;
