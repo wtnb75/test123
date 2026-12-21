@@ -10,7 +10,6 @@ import {
     DEFLECTOR_X,
     FIELD_W,
     FLIPPER_R,
-    FRAME_DT_MAX,
     H,
     HELP_FONT_SIZE,
     HINT_Y,
@@ -23,11 +22,18 @@ import {
     LANE_X,
     LIVES,
     MULTI_BALL_MAX,
+    PAUSE_DIM_ALPHA,
+    PAUSE_HINT_FONT_SIZE,
+    PAUSE_HINT_Y,
+    PAUSE_TITLE_FONT_SIZE,
+    PAUSE_TITLE_Y,
     SPECIAL_COLOR,
     SPECIAL_STAR_R,
     W,
 } from '../params';
+import type { PauseState } from 'pause';
 import { InputRouter, type PointerState } from '../logic/input';
+import { applyPause, createPause, type PauseGate } from '../logic/pause';
 import { ballText, chargeColor, scoreText, stageText } from '../logic/hud';
 import { ballAt, ballCount, blockRect, flipperTip, WALLS } from '../logic/physics';
 import { GameSession } from '../logic/session';
@@ -56,6 +62,9 @@ export class Game extends Scene {
     private effects!: GameEffects;
     private guard!: RotateGuard;
     private exit!: SceneExit;
+    private pause!: PauseState;
+    /** The veil and texts shown over the table while auto-paused. */
+    private pauseLayer!: GameObjects.Container;
     /** KeyboardEvent.code of the keys held down; auto-repeat is ignored, so a key held over from the previous Scene stays out. */
     private readonly keys = new Set<string>();
     private readonly pointerStates: PointerState[] = [];
@@ -82,6 +91,7 @@ export class Game extends Scene {
     create() {
         this.session = new GameSession();
         this.router = new InputRouter();
+        this.pause = createPause();
         this.keys.clear();
         this.drawnBlocksVersion = -1;
         this.drawnStage = 0;
@@ -94,6 +104,8 @@ export class Game extends Scene {
         this.buildHud();
         this.registerInput();
 
+        this.buildPauseLayer();
+        this.registerPause();
         this.guard = new RotateGuard(this);
         this.exit = new SceneExit(this);
         if (import.meta.env.DEV) {
@@ -131,15 +143,25 @@ export class Game extends Scene {
 
     update(_time: number, deltaMs: number) {
         this.collectPointers();
+        // Before the router, so the fingers the pause ignores are already out of this frame's routing.
+        const gate = applyPause(
+            this.pause,
+            this.router,
+            this.session,
+            this.pointerStates.map((p) => p.id),
+            deltaMs,
+        );
         const routed = this.router.route({ pointers: this.pointerStates, keys: this.keys, ready: this.session.ready });
+        this.syncPause(gate);
+        if (gate.paused) return; // time stands still; the last frame stays under the veil
         // The "rotate" notice covers the screen: nothing moves, and a charge in progress is dropped. The router
         // still runs, so a finger lifted and pressed again under the notice counts as a fresh press afterwards.
         if (this.guard.active) {
             this.session.cancelCharge();
             return;
         }
-        const ev = this.session.frame(routed, deltaMs);
-        this.playEffects(ev, Math.min(deltaMs / 1000, FRAME_DT_MAX));
+        const ev = this.session.frame(routed, gate.dt * 1000);
+        this.playEffects(ev, gate.dt);
         this.render();
         if (ev.result) this.exit.to('Result', ev.result);
     }
@@ -218,7 +240,8 @@ export class Game extends Scene {
         this.router.startBlock(pointers.filter((p) => p.isDown).map((p) => p.id));
         if (kb) {
             const down = (e: KeyboardEvent) => {
-                if (!e.repeat) this.keys.add(e.code);
+                // The pause decides: a key that resumes, or auto-repeat, never counts as a press.
+                if (this.pause.keyDown(e.keyCode, e.repeat)) this.keys.add(e.code);
             };
             const up = (e: KeyboardEvent) => this.keys.delete(e.code);
             kb.on('keydown', down);
@@ -234,6 +257,41 @@ export class Game extends Scene {
         const release = () => this.keys.clear();
         this.game.events.on(Core.Events.BLUR, release);
         this.events.once('shutdown', () => this.game.events.off(Core.Events.BLUR, release));
+    }
+
+    /** Auto-pause: the page going hidden or the window losing focus pauses; a tap resumes (docs/spec/pause.md). */
+    private registerPause() {
+        const events = this.game.events;
+        const trigger = () => this.pause.trigger();
+        const tap = () => void this.pause.pointerDown();
+        events.on(Core.Events.HIDDEN, trigger);
+        events.on(Core.Events.BLUR, trigger);
+        this.input.on('pointerdown', tap);
+        this.events.once('shutdown', () => {
+            events.off(Core.Events.HIDDEN, trigger);
+            events.off(Core.Events.BLUR, trigger);
+            this.input.off('pointerdown', tap);
+        });
+    }
+
+    private buildPauseLayer() {
+        const veil = this.add.rectangle(W / 2, H / 2, W, H, 0x000000, PAUSE_DIM_ALPHA);
+        const title = addLabel(this, W / 2, PAUSE_TITLE_Y, 'PAUSED', PAUSE_TITLE_FONT_SIZE);
+        const hint = addLabel(this, W / 2, PAUSE_HINT_Y, 'タップかキーで再開', PAUSE_HINT_FONT_SIZE, '#aaaaaa');
+        this.pauseLayer = this.add.container(0, 0, [veil, title, hint]).setDepth(DEPTH.pause).setVisible(false);
+    }
+
+    /** Shows the veil while paused (and hides the centre message under it); drops the input in flight at the start. */
+    private syncPause(gate: PauseGate) {
+        this.pauseLayer.setVisible(gate.paused);
+        this.message.setVisible(!gate.paused);
+        if (!gate.started) return;
+        this.keys.clear();
+        // The plunger bar was drawn for a charge that is now dropped.
+        this.chargeBar.setVisible(false);
+        this.chargeMark.setVisible(false);
+        // A shake running at the stop would leave the veil on a shifted view.
+        this.cameras.main.shakeEffect.reset();
     }
 
     private collectPointers() {
