@@ -1,4 +1,4 @@
-import { Scene, type GameObjects, type Time } from 'phaser';
+import { Scene, type GameObjects, type Time, type Tweens } from 'phaser';
 import {
     CELL_FILL, CELL_FONT_FAMILY, CELL_LABEL_COLOR, CELL_STROKE, CELL_STROKE_WIDTH, cellLabelSize, COLORS
 } from '../logic/boardStyle';
@@ -60,6 +60,8 @@ export class Game extends Scene {
     private revealGate = createRevealGate();
     /** The row that is being revealed: its cells show the digits without colours until each one flips. */
     private revealRow: number | null = null;
+    /** The tweens of the running reveal (one per digit). */
+    private revealTweens: Tweens.Tween[] = [];
     private uiObjects: GameObjects.GameObject[] = [];
     private endUiObjects: GameObjects.GameObject[] = [];
     private boardCells: BoardCell[][] = [];
@@ -103,6 +105,7 @@ export class Game extends Scene {
         this.currentGuess = '';
         this.revealGate = createRevealGate();
         this.revealRow = null;
+        this.revealTweens = [];
         this.uiObjects = [];
         this.endUiObjects = [];
         this.boardCells = [];
@@ -597,7 +600,7 @@ export class Game extends Scene {
             const size = cell.box.height;
             let painted = false;
             const isLast = col === cells.length - 1;
-            this.tweens.addCounter({
+            const tween = this.tweens.addCounter({
                 from: 0,
                 to: 1,
                 duration: FLIP_MS,
@@ -621,6 +624,7 @@ export class Game extends Scene {
                     }
                 }
             });
+            this.revealTweens.push(tween);
         });
     }
 
@@ -630,7 +634,9 @@ export class Game extends Scene {
             return;
         }
 
-        this.tweens.killAll();
+        // Stop only the reveal tweens: other tweens of the Scene must keep running.
+        this.revealTweens.forEach((tween) => tween.stop());
+        this.revealTweens = [];
         this.revealGate.finish();
     }
 
