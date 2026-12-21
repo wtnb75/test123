@@ -29,6 +29,10 @@ import {
 
 export interface ResultData {
     score: number;
+    /** 1-based number of the stage the play ended in (docs/spec/stages.md). */
+    stage?: number;
+    /** All the stages were cleared. */
+    cleared?: boolean;
 }
 
 export class Result extends Scene {
@@ -58,8 +62,10 @@ export class Result extends Scene {
         if (isNew) bestStore.record(data.score, bestLabel(data.score));
         const best = bestStore.load();
 
-        addLabel(this, cx, layout.titleY, 'RESULT', FONT_RESULT_TITLE);
-        addLabel(this, cx, layout.scoreLabelY, 'SCORE', FONT_HUD_LABEL, COLOR.muted);
+        if (data.cleared) addLabel(this, cx, layout.titleY, 'ALL CLEAR!', FONT_RESULT_TITLE, COLOR.accent);
+        else addLabel(this, cx, layout.titleY, 'RESULT', FONT_RESULT_TITLE);
+        const scoreLabel = !data.cleared && data.stage ? `STAGE ${data.stage}  SCORE` : 'SCORE';
+        addLabel(this, cx, layout.scoreLabelY, scoreLabel, FONT_HUD_LABEL, COLOR.muted);
         const scoreText = addLabel(this, cx, layout.scoreY, String(data.score), FONT_RESULT_SCORE, COLOR.accent);
         const bestText = isNew
             ? addLabel(this, cx, layout.bestY, 'NEW BEST!', FONT_RESULT, COLOR.accent)
