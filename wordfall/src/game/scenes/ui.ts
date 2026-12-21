@@ -1,6 +1,7 @@
 import { Scale, type GameObjects, type Input, type Scene } from 'phaser';
 import { BUTTON_H, BUTTON_PRESS_SCALE, BUTTON_W, FONT_BUTTON } from '../params';
 import { BestStore } from 'best-store';
+import { Wordbook } from '../logic/wordbook';
 import { ButtonPress, buttonLook } from '../logic/buttons';
 import { firstTimeOnly, isImeCommitKey, keyName } from '../logic/keys';
 import {
@@ -66,6 +67,9 @@ export const DEPTH = {
 
 /** One store for the whole page, so the in-memory fallback survives Scene changes. */
 export const bestStore = new BestStore('wordfall');
+
+/** Likewise for the wordbook (docs/spec/wordbook.md). */
+export const wordbook = new Wordbook();
 
 /** The area Scale.FIT fits the canvas into (the parent element), so checks match the real scale. */
 const viewport = (scene: Scene): ScreenSize => ({

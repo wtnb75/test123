@@ -6,6 +6,7 @@ import {
     FONT_TITLE_SUB,
     TITLE_BUTTON_FROM_BOTTOM,
     TRAY_CAPACITY,
+    WORDBOOK_BUTTON_STEP,
 } from '../params';
 import { formatBest, loadBest } from '../logic/best';
 import {
@@ -77,6 +78,15 @@ export class Title extends Scene {
                 undefined,
                 () => !this.guard.active,
             ),
+            addButton(
+                this,
+                cx,
+                height - TITLE_BUTTON_FROM_BOTTOM + WORDBOOK_BUTTON_STEP,
+                '単語帳',
+                () => this.openWordbook(),
+                undefined,
+                () => !this.guard.active,
+            ),
         );
         onKeyDown(this, (key) => {
             if (key === ' ' || key === 'Enter') this.start();
@@ -102,5 +112,9 @@ export class Title extends Scene {
 
     private start() {
         if (!this.guard.active) this.exit.to('Game');
+    }
+
+    private openWordbook() {
+        if (!this.guard.active) this.exit.to('Wordbook');
     }
 }
