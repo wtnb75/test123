@@ -26,6 +26,7 @@ import {
 } from '../params';
 import { blinkCount, lifeText } from '../logic/hud';
 import { scoreBumpScale, scorePopFontSize, scorePopText, tierColor } from '../logic/combo';
+import type { Rect } from '../logic/physics';
 import type { Catch, Kill } from '../logic/run';
 import { addLabel, DEPTH, HUD_MARGIN, SHAKE_BLEED, UI_FONT } from './ui';
 
@@ -34,6 +35,8 @@ const CATCH_COLOR = 0x4ae0ff;
 const cssColor = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
 /** How many of each short-lived effect can play at once; the oldest is reused beyond that. */
 const POOL_SIZE = 12;
+/** Room for a whole formation vanishing at once when the boss falls. */
+const FLASH_POOL_SIZE = 40;
 
 /** A Scene starts by fading in from black; input is not held back. */
 export const fadeInScene = (scene: Scene): void => {
@@ -96,7 +99,7 @@ export class GameFx {
                 .setStrokeStyle(3, CATCH_COLOR)
                 .setDepth(DEPTH.effect)
                 .setVisible(false);
-        this.flashes = new Pool(scene, Array.from({ length: POOL_SIZE }, flash));
+        this.flashes = new Pool(scene, Array.from({ length: FLASH_POOL_SIZE }, flash));
         this.pops = new Pool(scene, Array.from({ length: POOL_SIZE }, pop));
         this.rings = new Pool(scene, Array.from({ length: POOL_SIZE }, ring));
         this.overlay = scene.add
@@ -113,15 +116,30 @@ export class GameFx {
         this.life.setX(SCREEN_WIDTH - HUD_MARGIN - this.life.width);
     }
 
-    kill(k: Kill): void {
-        const sq = this.flashes.take().setPosition(k.x, k.y).setSize(k.w, k.h).setScale(1).setAlpha(1).setVisible(true);
+    /** A white rectangle over an enemy that fades out while growing to `scale`. */
+    private flash(r: Rect, scale: number): void {
+        const sq = this.flashes.take().setPosition(r.x, r.y).setSize(r.w, r.h).setScale(1).setAlpha(1).setVisible(true);
         this.scene.tweens.add({
             targets: sq,
-            scale: KILL_FLASH_SCALE,
+            scale,
             alpha: 0,
             duration: KILL_FLASH_DURATION * 1000,
             onComplete: () => sq.setVisible(false),
         });
+    }
+
+    /** The boss was hit and still stands. */
+    bossHit(r: Rect): void {
+        this.flash(r, 1);
+    }
+
+    /** A small fry left over when the boss fell (no score). */
+    vanish(r: Rect): void {
+        this.flash(r, KILL_FLASH_SCALE);
+    }
+
+    kill(k: Kill): void {
+        this.flash(k, KILL_FLASH_SCALE);
 
         // White at tier 1, the tier's colour from tier 2; bigger with the tier.
         const t = this.pops

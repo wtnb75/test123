@@ -22,6 +22,8 @@ export interface Ball {
     owner: Owner;
     /** Combo tier of an own ball (1..COMBO_MAX_TIER); enemy balls carry 1. */
     tier: number;
+    /** Id of the boss this own ball has hit and not yet left: that contact counts only once. */
+    onBoss?: number;
 }
 
 /** Axis-aligned rectangle given by its center and size. */
@@ -66,6 +68,11 @@ export function keepInsideWalls(b: Ball): void {
 /** A ball is gone once its center is strictly below the screen's bottom edge plus its radius. */
 export function isOut(b: Ball, screenHeight: number): boolean {
     return b.y > screenHeight + BALL_RADIUS;
+}
+
+/** Whether a ball centred at (x, y) overlaps the rectangle (depth above 0 on both axes; touching is not). */
+export function overlapsRect(x: number, y: number, rc: Rect): boolean {
+    return rc.w / 2 + BALL_RADIUS - Math.abs(x - rc.x) > 0 && rc.h / 2 + BALL_RADIUS - Math.abs(y - rc.y) > 0;
 }
 
 /**

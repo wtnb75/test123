@@ -15,6 +15,7 @@ import { nextPaddleX } from '../logic/paddle';
 import { createRun, frameDt, stepRun, type Run } from '../logic/run';
 import { AimView } from './aimView';
 import { fadeInScene, GameFx } from './effects';
+import { FormationView } from './formationView';
 import type { ResultData } from './Result';
 import {
     addLabel,
@@ -42,7 +43,7 @@ export class Game extends Scene {
     /** x of a pointer that touched or moved since the last frame; consumed by update. */
     private pointerX: number | null = null;
     private keys!: Types.Input.Keyboard.CursorKeys;
-    private enemySprites = new Map<number, GameObjects.Image>();
+    private formationView!: FormationView;
     private ballSprites = new Map<number, GameObjects.Image>();
     private waveText!: GameObjects.Text;
     private scoreText!: GameObjects.Text;
@@ -67,7 +68,6 @@ export class Game extends Scene {
         this.run = createRun(height);
         this.paddleX = SCREEN_WIDTH / 2;
         this.pointerX = null;
-        this.enemySprites.clear();
         this.ballSprites.clear();
         this.shownWave = this.shownScore = -1;
         this.shownClear = false;
@@ -82,7 +82,8 @@ export class Game extends Scene {
         this.fx = new GameFx(this, this.paddle, HUD_Y);
         this.hideHint = this.fx.hint(height - PADDLE_BOTTOM_MARGIN / 2);
         this.createHud();
-        this.syncEnemies();
+        this.formationView = new FormationView(this, (s) => s.setDepth(DEPTH.formation), true);
+        this.formationView.reset(this.run);
 
         this.keys = this.input.keyboard!.createCursorKeys();
         this.input.on('pointerdown', this.onPointer, this);
@@ -151,7 +152,7 @@ export class Game extends Scene {
 
         stepRun(run, dt, this.paddleX, Math.random);
         this.playEffects(dt);
-        this.syncEnemies();
+        this.formationView.sync(run);
         this.syncBalls();
         this.aimView.update(run, this.paddleX);
         this.updateHud();
@@ -165,6 +166,8 @@ export class Game extends Scene {
     private playEffects(dt: number) {
         const run = this.run;
         for (const k of run.kills) this.fx.kill(k);
+        for (const r of run.bossHits) this.fx.bossHit(r);
+        for (const r of run.swept) this.fx.vanish(r);
         if (run.kills.length > 0) this.fx.scoreBump(this.scoreText, Math.max(...run.kills.map((k) => k.tier)));
         this.fx.catches(run.caught);
         if (run.livesLost > 0) {
@@ -177,20 +180,6 @@ export class Game extends Scene {
             this.hintDone = true;
             this.hideHint();
         }
-    }
-
-    private syncEnemies() {
-        for (const id of this.run.killedEnemyIds) {
-            this.enemySprites.get(id)?.destroy();
-            this.enemySprites.delete(id);
-        }
-        if (this.run.formationSpawned) {
-            for (const e of this.run.formation.enemies) {
-                this.enemySprites.set(e.id, this.add.image(e.rect.x, e.rect.y, TEX.enemy).setDepth(DEPTH.formation));
-            }
-        }
-        // Both axes: the formation moves sideways and drops on every turn.
-        for (const e of this.run.formation.enemies) this.enemySprites.get(e.id)?.setPosition(e.rect.x, e.rect.y);
     }
 
     private syncBalls() {

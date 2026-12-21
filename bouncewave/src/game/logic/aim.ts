@@ -11,7 +11,7 @@ import {
     PADDLE_WIDTH,
 } from '../params';
 import type { Enemy } from './formation';
-import type { Ball, Rect } from './physics';
+import { overlapsRect, type Ball } from './physics';
 import type { Run } from './run';
 
 const DEG = Math.PI / 180;
@@ -89,11 +89,6 @@ export function arrivalX(x: number, vx: number, t: number): number {
     return lo + (u > w ? 2 * w - u : u);
 }
 
-/** Whether a ball centred at (x, y) overlaps the rectangle (the same test as the game's: depth above 0 on both axes). */
-function overlaps(x: number, y: number, rc: Rect): boolean {
-    return rc.w / 2 + BALL_RADIUS - Math.abs(x - rc.x) > 0 && rc.h / 2 + BALL_RADIUS - Math.abs(y - rc.y) > 0;
-}
-
 /** Box around the formation, grown by the ball radius (set once per aimPath call; most points of a line are outside it). */
 const box = { l: 0, r: 0, t: 0, b: 0 };
 
@@ -111,7 +106,7 @@ function setBox(enemies: readonly Enemy[]): void {
 /** Whether the ball at (x, y) overlaps any enemy. */
 function touchesEnemy(run: Run, x: number, y: number): boolean {
     if (x <= box.l || x >= box.r || y <= box.t || y >= box.b) return false;
-    for (const e of run.formation.enemies) if (overlaps(x, y, e.rect)) return true;
+    for (const e of run.formation.enemies) if (overlapsRect(x, y, e.rect)) return true;
     return false;
 }
 

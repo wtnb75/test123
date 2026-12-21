@@ -37,6 +37,16 @@ export const FIRE_INTERVAL_BASE = 1.2; // s
 export const FIRE_INTERVAL_DECAY = 0.85;
 export const FIRE_INTERVAL_MIN = 0.45; // s
 
+// Boss and reviving small fry (docs/spec/boss-target.md).
+export const BOSS_HP = 3; // own-ball hits to bring the boss down
+export const SCORE_PER_BOSS = 100; // x wave x tier
+export const RESPAWN_DELAY = 6; // s until a fallen small fry returns to its cell
+export const RESPAWN_WARN = 1.0; // s before the return when its ghost appears
+export const GHOST_ALPHA_FROM = 0.15;
+export const GHOST_ALPHA_TO = 0.5;
+export const RESPAWN_POP_DURATION = 0.2; // s
+export const RESPAWN_POP_FROM = 0.4;
+
 export const LIVES = 3;
 export const SCORE_PER_ENEMY = 10;
 export const WAVE_DELAY = 1.0; // s

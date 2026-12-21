@@ -5,20 +5,35 @@ import {
     LIVES,
     MAX_FRAME_DT,
     PADDLE_BOTTOM_MARGIN,
+    RESPAWN_DELAY,
     RESULT_DELAY,
+    SCORE_PER_BOSS,
     SCORE_PER_ENEMY,
     WAVE_DELAY,
 } from '../params';
 import {
+    bossColumn,
     createFormation,
     enemyShotVelocity,
     fireInterval,
+    insideWalls,
     moveFormation,
     pickShooter,
     reachedDanger,
+    type Enemy,
     type Formation,
 } from './formation';
-import { bounceOffRect, catchBall, hitsPaddle, isOut, keepInsideWalls, stepBall, type Ball } from './physics';
+import {
+    bounceOffRect,
+    catchBall,
+    hitsPaddle,
+    isOut,
+    keepInsideWalls,
+    overlapsRect,
+    stepBall,
+    type Ball,
+    type Rect,
+} from './physics';
 
 export type Phase = 'playing' | 'waveClear' | 'ending';
 
@@ -68,6 +83,14 @@ export interface Run {
     /** The formation reached the danger line in this step (only on that frame: the run ends in it). */
     invaded: boolean;
     kills: Kill[];
+    /** Hits this frame that the boss survived (its rectangle at that moment). */
+    bossHits: Rect[];
+    /** Small fry that vanished because the boss fell (no score); their ids are in killedEnemyIds too. */
+    swept: Rect[];
+    /** Small fry that returned to their cells this frame. */
+    revived: Enemy[];
+    /** The boss fell in this step. */
+    bossDown: boolean;
     caught: Catch[];
     formationSpawned: boolean;
 }
@@ -83,7 +106,12 @@ export function scoreForKill(wave: number, tier: number): number {
     return SCORE_PER_ENEMY * wave * tier;
 }
 
-export function createRun(height: number): Run {
+export function scoreForBoss(wave: number, tier: number): number {
+    return SCORE_PER_BOSS * wave * tier;
+}
+
+/** `rng` picks the boss's column (and, in stepRun, the shooter and the shot's direction). */
+export function createRun(height: number, rng: Rng = Math.random): Run {
     const paddleY = height - PADDLE_BOTTOM_MARGIN;
     const dangerY = paddleY - DANGER_MARGIN;
     const run: Run = {
@@ -94,7 +122,7 @@ export function createRun(height: number): Run {
         wave: 0,
         score: 0,
         lives: LIVES,
-        formation: { enemies: [], offsetX: 0, dir: 1, total: 0, drop: 0 }, // replaced by startWave below
+        formation: { enemies: [], fallen: [], offsetX: 0, dir: 1, total: 0, drop: 0 }, // replaced by startWave below
         balls: [],
         fireTimer: 0,
         phaseTimer: 0,
@@ -105,22 +133,26 @@ export function createRun(height: number): Run {
         killedEnemyIds: [],
         invaded: false,
         kills: [],
+        bossHits: [],
+        swept: [],
+        revived: [],
+        bossDown: false,
         caught: [],
         formationSpawned: false,
     };
-    startWave(run);
+    startWave(run, rng);
     return run;
 }
 
 /** Next wave: clears enemy shots (own balls stay), spawns a centered formation, resets the fire timer. */
-export function startWave(run: Run): void {
+export function startWave(run: Run, rng: Rng = Math.random): void {
     run.wave += 1;
     run.balls = run.balls.filter((b) => {
         if (b.owner === 'mine') return true;
         run.removedBallIds.push(b.id);
         return false;
     });
-    run.formation = createFormation(run.wave, run.nextId, run.dangerY);
+    run.formation = createFormation(run.wave, run.nextId, run.dangerY, bossColumn(rng()));
     run.nextId += run.formation.enemies.length;
     run.fireTimer = fireInterval(run.wave);
     run.phase = 'playing';
@@ -146,18 +178,73 @@ function fire(run: Run, dt: number, rng: Rng): void {
     });
 }
 
+/** Ends the ball's contact with the boss once they no longer overlap. */
+function releaseBoss(run: Run, b: Ball): void {
+    if (b.onBoss === undefined) return;
+    const boss = run.formation.enemies.find((e) => e.id === b.onBoss);
+    if (!boss || !overlapsRect(b.x, b.y, boss.rect)) b.onBoss = undefined;
+}
+
 function hitEnemy(run: Run, b: Ball): void {
     const enemies = run.formation.enemies;
+    releaseBoss(run, b);
     for (let i = 0; i < enemies.length; i++) {
         if (!bounceOffRect(b, enemies[i].rect)) continue;
-        const { id, rect } = enemies[i];
-        const score = scoreForKill(run.wave, b.tier);
+        const enemy = enemies[i];
+        const { id, rect } = enemy;
+        const boss = enemy.hp !== undefined;
+        if (enemy.hp !== undefined) {
+            // The moving boss can catch up with a ball it just pushed out: still the same hit.
+            if (b.onBoss === id) return;
+            b.onBoss = id;
+            if (--enemy.hp > 0) {
+                run.bossHits.push({ ...rect });
+                return;
+            }
+        }
+        const score = boss ? scoreForBoss(run.wave, b.tier) : scoreForKill(run.wave, b.tier);
         run.killedEnemyIds.push(id);
         run.kills.push({ id, x: rect.x, y: rect.y, w: rect.w, h: rect.h, score, tier: b.tier });
         enemies.splice(i, 1);
         run.score += score;
+        if (boss) run.bossDown = true;
+        else run.formation.fallen.push({ enemy, timer: RESPAWN_DELAY });
         return;
     }
+}
+
+/** Whether an enemy can return to its cell: inside the walls, with no own ball in it. */
+function cellFree(e: Enemy, balls: readonly Ball[]): boolean {
+    if (!insideWalls(e)) return false;
+    for (const b of balls) if (b.owner === 'mine' && overlapsRect(b.x, b.y, e.rect)) return false;
+    return true;
+}
+
+/** Counts the fallen down and returns those whose time is up to their cells, once those are free. */
+function revive(run: Run, dt: number): void {
+    const f = run.formation;
+    let kept = 0;
+    for (const down of f.fallen) {
+        down.timer -= dt;
+        const e = down.enemy;
+        if (down.timer <= 0 && cellFree(e, run.balls)) {
+            f.enemies.push(e);
+            run.revived.push(e);
+        } else f.fallen[kept++] = down;
+    }
+    f.fallen.length = kept;
+}
+
+/** The wave is won: what is left of the formation vanishes and nothing returns. */
+function clearWave(run: Run): void {
+    for (const e of run.formation.enemies) {
+        run.swept.push({ ...e.rect });
+        run.killedEnemyIds.push(e.id);
+    }
+    run.formation.enemies.length = 0;
+    run.formation.fallen.length = 0;
+    run.phase = 'waveClear';
+    run.phaseTimer = WAVE_DELAY;
 }
 
 /** Moves every ball; returns how many enemy balls left the bottom this frame. */
@@ -193,6 +280,10 @@ export function stepRun(run: Run, rawDt: number, paddleX: number, rng: Rng): voi
     run.invaded = false;
     run.kills.length = 0;
     run.caught.length = 0;
+    run.bossHits.length = 0;
+    run.swept.length = 0;
+    run.revived.length = 0;
+    run.bossDown = false;
     run.formationSpawned = false;
     const dt = frameDt(rawDt);
 
@@ -203,6 +294,7 @@ export function stepRun(run: Run, rawDt: number, paddleX: number, rng: Rng): voi
     }
     if (run.phase === 'playing') {
         moveFormation(run.formation, dt);
+        revive(run, dt);
         // Judged before the balls move; this frame's hits still count. No new shot on the game-over frame.
         run.invaded = reachedDanger(run.formation, run.dangerY);
         if (!run.invaded) fire(run, dt, rng);
@@ -220,12 +312,9 @@ export function stepRun(run: Run, rawDt: number, paddleX: number, rng: Rng): voi
         return;
     }
     if (run.phase === 'playing') {
-        if (run.formation.enemies.length === 0) {
-            run.phase = 'waveClear';
-            run.phaseTimer = WAVE_DELAY;
-        }
+        if (run.bossDown || run.formation.enemies.length === 0) clearWave(run);
         return;
     }
     run.phaseTimer -= dt;
-    if (run.phaseTimer <= 0) startWave(run);
+    if (run.phaseTimer <= 0) startWave(run, rng);
 }

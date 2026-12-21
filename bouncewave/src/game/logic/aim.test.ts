@@ -10,7 +10,7 @@ const CY = 675;
 const ball = (over: Partial<Ball>): Ball => ({ id: 1, x: 270, y: 400, vx: 0, vy: 240, owner: 'enemy', tier: 1, ...over });
 
 /** A wave-1 run with the formation where it appears (centres x = 95, 165, 235, 305, 375, 445; bottom row bottom edge 248). */
-const freshRun = (): Run => createRun(HEIGHT);
+const freshRun = (): Run => createRun(HEIGHT, () => 0.5);
 
 const path = (run: Run, paddleX: number) => {
     const out = createAimPath();

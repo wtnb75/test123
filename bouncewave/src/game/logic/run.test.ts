@@ -11,7 +11,7 @@ const never = () => 0.5;
 
 /** A run with its fire timer pushed far out, so nothing is shot unless the test wants it. */
 const quietRun = (): Run => {
-    const run = createRun(H);
+    const run = createRun(H, never);
     run.fireTimer = 1e9;
     return run;
 };
@@ -34,7 +34,7 @@ const lastEnemyAboutToFall = (run: Run) => {
 
 describe('createRun', () => {
     it('starts wave 1 with 3 lives, score 0, 18 enemies and the wave-1 fire timer', () => {
-        const run = createRun(H);
+        const run = createRun(H, never);
         expect(run).toMatchObject({ phase: 'playing', wave: 1, score: 0, lives: 3, fireTimer: 1.2, paddleY: 700 });
         expect(run.dangerY).toBe(620); // paddle 700 - 80
         expect(run.formation.enemies).toHaveLength(18);
@@ -192,7 +192,7 @@ describe('stepRun: per-frame record for effects', () => {
         stepRun(run, 0.02, AWAY, never);
         expect(b.vy).toBeGreaterThan(0); // bounced off the top wall
         expect(b.tier).toBe(3);
-        startWave(run);
+        startWave(run, never);
         expect(run.balls).toContain(b);
         expect(b.tier).toBe(3);
     });
@@ -205,7 +205,7 @@ describe('stepRun: per-frame record for effects', () => {
     });
 
     it('a fired enemy ball starts at tier 1', () => {
-        const run = createRun(H);
+        const run = createRun(H, never);
         run.fireTimer = 0;
         stepRun(run, 0.01, AWAY, never);
         expect(run.balls).toHaveLength(1);
@@ -313,7 +313,7 @@ describe('stepRun: formation reaching the danger line', () => {
 
 describe('stepRun: ending', () => {
     it('signals Result on the frame the ending timer reaches 0, not before; nothing fires meanwhile', () => {
-        const run = createRun(H);
+        const run = createRun(H, never);
         run.lives = 1;
         run.fireTimer = 0.02;
         exitingEnemyBall(run);
@@ -409,7 +409,7 @@ describe('stepRun: killing enemies and wave flow', () => {
     });
 
     it('killing the last enemy enters waveClear for 1.0 s, without firing', () => {
-        const run = createRun(H);
+        const run = createRun(H, never);
         lastEnemyAboutToFall(run);
         run.fireTimer = 0.02;
         stepRun(run, 0.01, AWAY, never);
@@ -498,7 +498,7 @@ describe('stepRun: killing enemies and wave flow', () => {
 
 describe('stepRun: firing', () => {
     it('fires once when the timer reaches 0, from the chosen shooter, and resets the timer', () => {
-        const run = createRun(H);
+        const run = createRun(H, never);
         run.fireTimer = 0.02;
         const draws: number[] = [0, 0.5];
         let calls = 0;
@@ -520,7 +520,7 @@ describe('stepRun: firing', () => {
     });
 
     it('does not fire before the timer runs out', () => {
-        const run = createRun(H);
+        const run = createRun(H, never);
         run.fireTimer = 0.05;
         stepRun(run, 0.02, AWAY, never);
         expect(run.balls).toHaveLength(0);
@@ -580,7 +580,7 @@ describe('stepRun: seeded plays keep the rules invariant', () => {
         let tieredKills = 0;
         for (let seed = 1; seed <= 40; seed++) {
             const rng = mulberry32(seed);
-            const run = createRun(seed % 2 ? 756 : 1169);
+            const run = createRun(seed % 2 ? 756 : 1169, rng);
             let paddle = 270;
             let expectedScore = 0;
             for (let frame = 0; frame < 60 * 90 && !run.resultReady; frame++) {
@@ -598,6 +598,7 @@ describe('stepRun: seeded plays keep the rules invariant', () => {
                 const risingIds = new Set(run.balls.filter((b) => b.owner === 'mine' && b.vy < 0).map((b) => b.id));
                 const phaseBefore = run.phase;
                 const before = new Map(run.balls.map((b) => [b.id, { owner: b.owner, tier: b.tier }]));
+                const bossId = run.formation.enemies.find((e) => e.hp !== undefined)?.id;
                 stepRun(run, 1 / 60, paddle, rng);
                 // Oracle for tiers: a catch makes tier 1 (enemy ball) or tier + 1 up to 4 (own ball); nothing else moves it.
                 const caughtIds = new Set(run.caught.map((c) => c.id));
@@ -610,11 +611,13 @@ describe('stepRun: seeded plays keep the rules invariant', () => {
                 }
                 for (const k of run.kills) {
                     if (k.tier < 1 || k.tier > 4) expect.fail(`seed ${seed}: kill tier ${k.tier}`);
-                    if (k.score !== 10 * wave * k.tier) expect.fail(`seed ${seed}: kill score ${k.score}`);
+                    // The boss is worth ten times a small fry.
+                    const base = k.id === bossId ? 100 : 10;
+                    if (k.score !== base * wave * k.tier) expect.fail(`seed ${seed}: kill score ${k.score}`);
                     if (k.tier >= 2) tieredKills++;
                     expectedScore += k.score;
                 }
-                if (run.kills.length !== run.killedEnemyIds.length) expect.fail(`seed ${seed}: kills and killed ids differ`);
+                if (run.kills.length + run.swept.length !== run.killedEnemyIds.length) expect.fail(`seed ${seed}: kills and killed ids differ`);
                 catches += run.balls.filter((b) => b.owner === 'mine' && enemyIds.has(b.id)).length;
                 if (run.formationSpawned && phaseBefore === 'waveClear') wavesCleared++;
                 if (run.phase === 'playing' && reachedDanger(run.formation, run.dangerY)) {

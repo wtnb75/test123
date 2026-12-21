@@ -13,6 +13,7 @@ import {
     SCREEN_WIDTH,
 } from '../params';
 import type { DemoLayout, DemoState } from '../logic/titleDemo';
+import { FormationView } from './formationView';
 import { BG_COLOR, ENEMY_RED, FRAME_COLOR, myBallTexture, TEX } from './ui';
 
 const WINDOW_BG = 0x0a101c; // a shade darker than the Scene background, so the window reads as a frame
@@ -33,7 +34,7 @@ export class TitleDemoView {
     private readonly enemyBallLayer: GameObjects.Container;
     private readonly myBallLayer: GameObjects.Container;
     private readonly paddle: GameObjects.Image;
-    private readonly enemies = new Map<number, GameObjects.Image>();
+    private readonly formation: FormationView;
     private readonly balls = new Map<number, GameObjects.Image>();
 
     constructor(
@@ -51,6 +52,7 @@ export class TitleDemoView {
         this.enemyBallLayer = scene.add.container(0, 0);
         this.myBallLayer = scene.add.container(0, 0);
         this.content.add([this.enemyLayer, this.paddle, this.enemyBallLayer, this.myBallLayer]);
+        this.formation = new FormationView(scene, (s) => this.enemyLayer.add(s), false);
 
         // Hides what overshoots the window's bottom edge: a ball is drawn until its centre is a radius below the
         // field, so up to 2 radii stick out. Capped at the gap above the best-score text (at most ~0.7 px of a ball's
@@ -94,31 +96,16 @@ export class TitleDemoView {
 
     /** Starts over for a new Run: drops every sprite and draws the formation. Call before any `sync`. */
     reset(demo: DemoState): void {
-        for (const s of this.enemies.values()) s.destroy();
         for (const s of this.balls.values()) s.destroy();
-        this.enemies.clear();
         this.balls.clear();
         this.paddle.setPosition(demo.paddleX, demo.run.paddleY);
-        this.addEnemies(demo);
-    }
-
-    private addEnemies(demo: DemoState): void {
-        for (const e of demo.run.formation.enemies) {
-            const s = this.scene.add.image(e.rect.x, e.rect.y, TEX.enemy);
-            this.enemyLayer.add(s);
-            this.enemies.set(e.id, s);
-        }
+        this.formation.reset(demo.run);
     }
 
     /** Draws the state after a `stepDemo` (reads that step's outputs: killed enemies, removed balls, new wave). */
     sync(demo: DemoState): void {
         const run = demo.run;
-        for (const id of run.killedEnemyIds) {
-            this.enemies.get(id)?.destroy();
-            this.enemies.delete(id);
-        }
-        if (run.formationSpawned) this.addEnemies(demo);
-        for (const e of run.formation.enemies) this.enemies.get(e.id)?.setPosition(e.rect.x, e.rect.y);
+        this.formation.sync(run);
         this.paddle.x = demo.paddleX;
 
         for (const id of run.removedBallIds) {
