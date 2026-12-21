@@ -82,6 +82,11 @@ export const FONT_RESULT = 18;
 export const FONT_BUTTON = 18;
 export const FONT_TITLE = 36;
 export const FONT_RESULT_TITLE = 32;
+export const FONT_PAUSE_TITLE = 40;
+export const FONT_PAUSE_HINT = 18;
+
+// Auto-pause (docs/spec/pause.md): presentation only, no rule reads this.
+export const PAUSE_DIM_ALPHA = 0.6;
 
 // Effects and UI cues (docs/spec.md "演出・UI"): presentation only, no rule reads these.
 export const DANGER_RANGE = 100;

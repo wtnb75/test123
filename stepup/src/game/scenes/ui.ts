@@ -50,6 +50,8 @@ export const DEPTH = {
     overlay: 2,
     warn: 3,
     hud: 4,
+    /** The pause veil: above the HUD, below the rotate notice (`PROMPT_DEPTH`). */
+    pause: 500,
 } as const;
 
 /** A pressed button's look is scaled a little; the tap area is not (cosmetic: 実装裁量). */
