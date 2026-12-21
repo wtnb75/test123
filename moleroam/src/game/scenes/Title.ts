@@ -3,6 +3,7 @@ import { TitleDemoRunner } from 'title-demo';
 import { PARAMS } from '../params';
 import { DEMO_RUN_GAME, DEMO_RUN_OPTIONS } from '../logic/demoRun';
 import type { Layout } from '../logic/layout';
+import { newRun } from '../logic/stage';
 import { computeTitleLayout } from '../logic/titleLayout';
 import type { DemoData } from './DemoGame';
 import { addButton, addLabel, applyLayout, fadeInScene } from './ui';
@@ -99,6 +100,6 @@ export class Title extends Scene {
     private begin() {
         if (this.runner === null || !this.runner.requestStart()) return;
         this.scene.stop('Demo');
-        this.scene.start('Game');
+        this.scene.start('Game', newRun());
     }
 }

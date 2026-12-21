@@ -1,4 +1,9 @@
 // Every number with gameplay weight lives here (see docs/spec.md "パラメータ表" and "演出・UI").
+
+/** Share of pops that are cats, and chance of a combo, outside of a later stage (stage 1 and the Title's demo). */
+const FRIEND_RATE = 0.25;
+const COMBO_RATE = 0.2;
+
 export const PARAMS = {
     viewW: 1024,
     viewH: 768,
@@ -24,7 +29,7 @@ export const PARAMS = {
     maxActiveMid: 5,
     spawnIntervalLateMs: 800,
     maxActiveLate: 6,
-    friendRate: 0.25,
+    friendRate: FRIEND_RATE,
     decoyRate: 0.3,
     // clock item (docs/spec/items.md): share of non-cat pops that are clocks, and the time a clock adds
     itemRate: 0.05,
@@ -36,7 +41,12 @@ export const PARAMS = {
     scoreGolden: 50,
     goldenArrowColor: 0xffaa00,
     goldenArrowOutlinePx: 3,
-    comboRate: 0.2,
+    comboRate: COMBO_RATE,
+    // stages (docs/spec/stages.md): only these three values differ; `targetScore` is on the total score
+    stages: [
+        { friendRate: FRIEND_RATE, comboRate: COMBO_RATE, targetScore: 600 },
+        { friendRate: 0.35, comboRate: 0.35, targetScore: 1600 },
+    ],
     comboSize: 3,
     // combo patterns (docs/spec/combo-patterns.md): relative weights of cluster / line / surround
     comboWeightCluster: 1,

@@ -7,6 +7,7 @@ import { LANDSCAPE, type Layout } from '../logic/layout';
 import { YELLOW_ARROW_COLOR, arrowStyle, changeLabel, judgeStrike, popState, showsArrow } from '../logic/pop';
 import { displaySeconds, isLowTime, remainingMs, timePulseScale } from '../logic/run';
 import { PointerTracker } from '../logic/pointers';
+import { afterClear, isTargetReached, runFrom, stageRules, startPlay, timeUpResult } from '../logic/stage';
 import { combineScrollIn, edgeDelta, keyDelta } from '../logic/scroll';
 import { firstSpawnAt, isSpawnDue, rollDecoys, stepSpawn } from '../logic/spawn';
 import { PopView } from './PopView';
@@ -14,7 +15,8 @@ import { resolveStrike } from '../logic/streak';
 import { createCatVeil, playCatHit, playMiss, playMoleHit, playStreakAnnounce } from './fx';
 import { DEPTH, UI_FONT, applyLayout, fadeInScene } from './ui';
 
-const HUD_STYLE = { fontFamily: UI_FONT, fontSize: '30px', color: '#ffffff', stroke: '#000000', strokeThickness: 4 };
+// 36 px stays 14 px or more on screen at the smallest view (AGENTS.md 4.6)
+const HUD_STYLE = { fontFamily: UI_FONT, fontSize: '36px', color: '#ffffff', stroke: '#000000', strokeThickness: 4 };
 const LOW_TIME_COLOR = '#ff5252';
 /** The "+N秒" a clock adds (docs/spec/items.md): blue, to tell it from the yellow "+N" of a mole. */
 const CLOCK_TEXT_COLOR = '#40c4ff';
@@ -22,6 +24,8 @@ const CLOCK_TEXT_COLOR = '#40c4ff';
 const GOLDEN_TEXT_COLOR = '#ffc400';
 const ARROW_OUTLINE_COLOR = 0xffffff;
 const HOLE_COLOR = 0x3e2723;
+/** Where the score line sits, under the stage name. */
+const HUD_SCORE_Y = 56;
 const NO_HOLES: readonly number[] = [];
 
 type Phase = 'playing' | 'ending';
@@ -32,6 +36,10 @@ export class Game extends Scene {
     private endingElapsedMs = 0;
     private nextSpawn = 0;
     private score = 0;
+    /** The stage being played, from 1 (docs/spec/stages.md). */
+    private stage = 1;
+    /** What the Scene after `ending` is started with; decided when `ending` begins. */
+    private next: { key: 'StageClear' | 'Result'; data: object } = { key: 'Result', data: {} };
     /** Consecutive mole hits (docs/spec.md "連続"); a miss or a cat hit starts it over. */
     private streak = 0;
     /** Time the clocks have added this run (docs/spec/items.md); there is no cap. */
@@ -68,13 +76,15 @@ export class Game extends Scene {
         this.layout = this.chooseLayout(data);
         this.view.w = this.layout.viewW;
         this.view.h = this.layout.viewH;
+        const play = startPlay(runFrom(data));
         this.phase = 'playing';
-        this.elapsedMs = 0;
+        this.elapsedMs = play.elapsedMs;
         this.endingElapsedMs = 0;
         this.nextSpawn = firstSpawnAt();
-        this.score = 0;
-        this.streak = 0;
-        this.bonusMs = 0;
+        this.stage = play.stage;
+        this.score = play.score;
+        this.streak = play.streak;
+        this.bonusMs = play.bonusMs;
         this.live = [];
         this.arrows = [];
         this.holes = initHoles(this.holeRand, this.layout);
@@ -103,6 +113,8 @@ export class Game extends Scene {
                 configurable: true,
                 get: () => ({
                     phase: this.phase,
+                    stage: this.stage,
+                    target: stageRules(this.stage).targetScore,
                     score: this.score,
                     streak: this.streak,
                     remainingMs: remainingMs(this.elapsedMs, this.bonusMs),
@@ -160,7 +172,7 @@ export class Game extends Scene {
         // runs down, then the ending check; only a running frame moves the view and advances the pops.
         this.elapsedMs += delta;
         if (remainingMs(this.elapsedMs, this.bonusMs) <= 0) {
-            this.enterEnding();
+            this.timeUp();
             return;
         }
         this.scrollStep(delta);
@@ -213,7 +225,8 @@ export class Game extends Scene {
     }
 
     protected createHud() {
-        this.scoreText = this.add.text(PARAMS.hudMargin, 12, '', HUD_STYLE).setScrollFactor(0).setDepth(DEPTH.hud);
+        this.add.text(PARAMS.hudMargin, 12, `STAGE ${this.stage}`, HUD_STYLE).setScrollFactor(0).setDepth(DEPTH.hud);
+        this.scoreText = this.add.text(PARAMS.hudMargin, HUD_SCORE_Y, '', HUD_STYLE).setScrollFactor(0).setDepth(DEPTH.hud);
         // right aligned, and scaled from its top-right corner so it never moves off the screen edge
         this.timeText = this.add
             .text(this.layout.viewW - PARAMS.hudMargin, 12, '', HUD_STYLE)
@@ -337,6 +350,29 @@ export class Game extends Scene {
         } else {
             playCatHit(this, view, changeLabel(result.applied), this.veil, this.layout);
         }
+        if (this.reachedTarget()) this.clearStage();
+    }
+
+    /** The total score has reached this stage's target. The Title's demo (a subclass) has no target. */
+    protected reachedTarget(): boolean {
+        return isTargetReached(this.score, this.stage);
+    }
+
+    /** The stage is cleared the moment the target is reached; the time left is dropped. */
+    private clearStage() {
+        const after = afterClear({ stage: this.stage, score: this.score, streak: this.streak });
+        if (after.kind === 'next') {
+            this.next = { key: 'StageClear', data: after.run };
+            this.enterEnding(`ステージ ${this.stage} クリア！`, '72px');
+        } else {
+            this.next = { key: 'Result', data: after.result };
+            this.enterEnding('全クリア！', '96px');
+        }
+    }
+
+    protected timeUp() {
+        this.next = { key: 'Result', data: timeUpResult({ stage: this.stage, score: this.score, streak: this.streak }) };
+        this.enterEnding('タイムアップ！', '96px');
     }
 
     /** The streak multiplier went up. The Title's demo (a subclass) keeps this silent. */
@@ -360,7 +396,8 @@ export class Game extends Scene {
         const used = this.live.map((v) => v.pop.hole);
         // Closed and still-opening holes take no pop; they are only worked out when a check is due
         const blocked = isSpawnDue(this.elapsedMs, this.nextSpawn) ? blockedHoles(this.holes, this.elapsedMs) : NO_HOLES;
-        const { plan, scheduledAt } = stepSpawn(this.elapsedMs, this.nextSpawn, used, Math.random, this.layout, blocked);
+        const rates = stageRules(this.stage);
+        const { plan, scheduledAt } = stepSpawn(this.elapsedMs, this.nextSpawn, used, Math.random, this.layout, blocked, rates);
         for (const p of rollDecoys(plan, Math.random)) {
             this.live.push(new PopView(this, { ...p, spawnedAt: this.elapsedMs }, this.layout));
         }
@@ -396,7 +433,7 @@ export class Game extends Scene {
     protected updateHud() {
         if (this.score !== this.scoreShown) {
             this.scoreShown = this.score;
-            this.scoreText.setText(`スコア ${this.score}`);
+            this.scoreText.setText(`スコア ${this.score} / ${stageRules(this.stage).targetScore}`);
         }
         const remaining = remainingMs(this.elapsedMs, this.bonusMs);
         const seconds = displaySeconds(remaining);
@@ -418,7 +455,7 @@ export class Game extends Scene {
 
     // --- ending -------------------------------------------------------------------------------
 
-    protected enterEnding() {
+    protected enterEnding(message: string, fontSize: string) {
         this.phase = 'ending';
         this.live.forEach((v) => v.destroy());
         this.live = [];
@@ -426,7 +463,7 @@ export class Game extends Scene {
         this.pointers.clear();
         this.updateHud();
         this.add
-            .text(this.layout.viewW / 2, this.layout.viewH / 2, 'タイムアップ！', { ...HUD_STYLE, fontSize: '96px', strokeThickness: 8 })
+            .text(this.layout.viewW / 2, this.layout.viewH / 2, message, { ...HUD_STYLE, fontSize, strokeThickness: 8 })
             .setOrigin(0.5)
             .setScrollFactor(0)
             .setDepth(DEPTH.hud);
@@ -434,6 +471,6 @@ export class Game extends Scene {
 
     private updateEnding(delta: number) {
         this.endingElapsedMs += delta;
-        if (this.endingElapsedMs >= PARAMS.endingMs) this.scene.start('Result', { score: this.score });
+        if (this.endingElapsedMs >= PARAMS.endingMs) this.scene.start(this.next.key, this.next.data);
     }
 }
