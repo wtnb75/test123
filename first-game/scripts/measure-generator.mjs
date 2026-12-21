@@ -2,6 +2,11 @@
 // Not a test: it is slow (stages 50+ always hit the generation time limit) and runs outside `core/`'s tests.
 // The same harness is meant to be reused to compare a faster generator.
 //
+// Run time: from stage 40 on one floor takes about 7-8 s, so 50 seeds of one stage take several minutes and the
+// default five stages in one process take over 30 minutes. Run one process per stage in parallel instead
+// (`--stages 100`, `--stages 70`, ...). The numbers depend on the 1500 ms limit, so compare runs only under the same
+// conditions (machine, number of parallel processes).
+//
 // Usage (from first-game/):
 //   npm run measure:generator -- [--stages 30,40,50,70,100] [--seeds 50] [--first-seed 1] [--json]
 //
@@ -28,6 +33,10 @@ const argValue = (name, fallback) => {
 const stages = argValue('stages', '30,40,50,70,100').split(',').map(Number);
 const seedCount = Number(argValue('seeds', '50'));
 const firstSeed = Number(argValue('first-seed', '1'));
+if (stages.some((s) => !Number.isInteger(s) || s < 1) || !Number.isInteger(seedCount) || seedCount < 1 || !Number.isInteger(firstSeed)) {
+  console.error('Invalid --stages (comma-separated positive integers), --seeds (positive integer) or --first-seed (integer).');
+  process.exit(1);
+}
 const asJson = process.argv.includes('--json');
 
 const percentile = (values, p) => {
