@@ -277,6 +277,9 @@ importers:
       game-list-link:
         specifier: workspace:*
         version: link:../shared/game-list-link
+      pause:
+        specifier: workspace:*
+        version: link:../shared/pause
       phaser:
         specifier: 'catalog:'
         version: 4.2.1
