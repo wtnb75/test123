@@ -604,6 +604,16 @@ describe('stepField: spiral bullets', () => {
         expect(s.enemies[0].spiral?.left).toBe(6);
     });
 
+    it('restarts the burst from the player when spiral is picked again mid-burst', () => {
+        const s = spiralStarter();
+        s.enemies[0].fireTimer = 0.05;
+        // interval r = 0, type r = 0.8 -> spiral again: a new 1st bullet at the player, 7 shots left
+        const { events } = tick(s, 0.12, { rand: scripted(0, 0.8), playerX: 400, playerY: 100 });
+        const types = events.spawnedBullets.map((b) => b.type);
+        expect(types).toEqual(['spiral', 'spiral']);
+        expect(s.enemies[0].spiral?.left).toBe(7);
+    });
+
     it('gives the same bullets in the same order for the same random sequence', () => {
         const run = () => {
             const s = spiralStarter();
