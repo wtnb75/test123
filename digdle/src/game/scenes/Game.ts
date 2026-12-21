@@ -1,4 +1,4 @@
-import { Scene, type GameObjects, type Time } from 'phaser';
+import { Scene, type GameObjects, type Time, type Tweens } from 'phaser';
 import {
     CELL_FILL, CELL_FONT_FAMILY, CELL_LABEL_COLOR, CELL_STROKE, CELL_STROKE_WIDTH, cellLabelSize, COLORS
 } from '../logic/boardStyle';
@@ -12,6 +12,7 @@ import { getBestStreakStore, recordFinishedRound } from '../logic/bestStreak';
 import { candidateLineShown, candidateLineText, countCandidates } from '../logic/candidates';
 import { validationMessage } from '../logic/locale';
 import { getSharedPrimeMap } from '../logic/primes';
+import { createRevealGate, FLIP_MS, revealPlan } from '../logic/reveal';
 import { candidatesFromData, isDigitOption, modeFromData, titleDataFromGame } from '../logic/selectLayout';
 import {
     getEntry, getStatsStorage, pressClear, shouldRecordRound, statsLines, statsParts, STATS_CLEAR_CONFIRM_MS
@@ -55,6 +56,12 @@ export class Game extends Scene {
     /** Set for a daily round: the date it was started on (fixed for the round) and its digit count. */
     private daily: { dateKey: string; digits: DigitOption } | null = null;
     private currentGuess = '';
+    /** Locks input while the new row's colours flip in (spec: 判定のめくれ). */
+    private revealGate = createRevealGate();
+    /** The row that is being revealed: its cells show the digits without colours until each one flips. */
+    private revealRow: number | null = null;
+    /** The tweens of the running reveal (one per digit). */
+    private revealTweens: Tweens.Tween[] = [];
     private uiObjects: GameObjects.GameObject[] = [];
     private endUiObjects: GameObjects.GameObject[] = [];
     private boardCells: BoardCell[][] = [];
@@ -96,6 +103,9 @@ export class Game extends Scene {
         this.round = null;
         this.daily = null;
         this.currentGuess = '';
+        this.revealGate = createRevealGate();
+        this.revealRow = null;
+        this.revealTweens = [];
         this.uiObjects = [];
         this.endUiObjects = [];
         this.boardCells = [];
@@ -185,6 +195,8 @@ export class Game extends Scene {
         if (!this.round) {
             return;
         }
+
+        this.finishReveal();
 
         this.cleanupMainUi();
         this.clearEndUi();
@@ -490,7 +502,7 @@ export class Game extends Scene {
     }
 
     private handleToken(token: string): void {
-        if (!this.round || this.phase !== 'playing') {
+        if (!this.round || this.phase !== 'playing' || this.revealGate.locked) {
             return;
         }
 
@@ -542,9 +554,6 @@ export class Game extends Scene {
         if (this.daily !== null) {
             getDailyStorage().saveGuesses(this.daily.dateKey, this.daily.digits, this.round.history.map((entry) => entry.guess));
         }
-        if (result.colors) {
-            this.updateKeyStatus(result.round.history[result.round.history.length - 1].guess, result.colors);
-        }
 
         if (shouldRecordRound(statusBefore, this.round.status)) {
             recordFinishedRound(
@@ -553,15 +562,82 @@ export class Game extends Scene {
             );
         }
 
-        if (this.round.status === 'won') {
-            this.phase = 'won';
-            this.showEndUi(this.t('clear'));
-        } else if (this.round.status === 'lost') {
-            this.phase = 'lost';
-            this.showEndUi(this.t('gameOver'));
+        const finish = (): void => {
+            this.revealRow = null;
+            if (this.round && result.colors) {
+                this.updateKeyStatus(this.round.history[this.round.history.length - 1].guess, result.colors);
+            }
+
+            if (this.round?.status === 'won') {
+                this.phase = 'won';
+                this.showEndUi(this.t('clear'));
+            } else if (this.round?.status === 'lost') {
+                this.phase = 'lost';
+                this.showEndUi(this.t('gameOver'));
+            }
+
+            this.refreshUi();
+        };
+
+        const row = this.round.history.length - 1;
+        if (result.colors && this.boardCells[row]) {
+            this.startReveal(row, result.colors, finish);
+        } else {
+            finish();
+        }
+    }
+
+    /** Flips the colours of row `row` in from the left; `onDone` runs when the last digit has flipped. */
+    private startReveal(row: number, colors: DigitStatus[], onDone: () => void): void {
+        const cells = this.boardCells[row];
+        const plan = revealPlan(cells.length);
+        this.revealRow = row;
+        this.revealGate.begin(onDone);
+        this.refreshBoardOnly();
+
+        cells.forEach((cell, col) => {
+            const top = cell.box.y;
+            const size = cell.box.height;
+            let painted = false;
+            const isLast = col === cells.length - 1;
+            const tween = this.tweens.addCounter({
+                from: 0,
+                to: 1,
+                duration: FLIP_MS,
+                delay: plan.delays[col],
+                onUpdate: (tween) => {
+                    const progress = tween.getValue() ?? 0;
+                    if (progress >= 0.5 && !painted) {
+                        painted = true;
+                        cell.box.setFillStyle(COLORS[colors[col]]);
+                    }
+                    // Squash to a line at the middle of the flip, then grow back (about the cell's centre).
+                    const scale = Math.abs(1 - 2 * progress);
+                    cell.box.setScale(1, scale).setY(top + (size * (1 - scale)) / 2);
+                    cell.label.setScale(1, scale);
+                },
+                onComplete: () => {
+                    cell.box.setFillStyle(COLORS[colors[col]]).setScale(1, 1).setY(top);
+                    cell.label.setScale(1, 1);
+                    if (isLast) {
+                        this.revealGate.finish();
+                    }
+                }
+            });
+            this.revealTweens.push(tween);
+        });
+    }
+
+    /** Drops a running reveal: every digit takes its final colour at once and the input is unlocked. */
+    private finishReveal(): void {
+        if (!this.revealGate.locked) {
+            return;
         }
 
-        this.refreshUi();
+        // Stop only the reveal tweens: other tweens of the Scene must keep running.
+        this.revealTweens.forEach((tween) => tween.stop());
+        this.revealTweens = [];
+        this.revealGate.finish();
     }
 
     private showEndUi(statusMessage: string): void {
@@ -766,7 +842,7 @@ export class Game extends Scene {
                     const digit = history.guess[col] ?? '';
                     const color = history.colors[col] ?? 'gray';
                     cell.label.setText(digit);
-                    cell.box.setFillStyle(COLORS[color]);
+                    cell.box.setFillStyle(row === this.revealRow ? CELL_FILL : COLORS[color]);
                     continue;
                 }
 
