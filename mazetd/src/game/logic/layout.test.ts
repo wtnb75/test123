@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOARD_RECT, BUTTONS, buttonAt, cellCenterX, cellCenterY, contains, fittedFontSize, pointToCell } from './layout';
+import { BOARD_RECT, BUTTONS, buttonAt, cellCenterX, cellCenterY, contains, fittedFontSize, pointToCell, type Rect } from './layout';
 import {
     HUD_H,
     HUD_MESSAGE_FONT,
@@ -98,8 +98,26 @@ describe('tool bar: five tools in one row, then Start (spec: 操作パネル)', 
         expect(BUTTONS.sell).toEqual({ x: 434, y: 784, w: 104, h: 72 });
     });
 
-    it('puts Start 8 px below the tools, full board width and 64 px tall', () => {
-        expect(BUTTONS.start).toEqual({ x: 18, y: 864, w: 504, h: 64 });
+    it('puts Start 8 px below the tools, 336 px wide and 80 px tall, at the left edge of the board', () => {
+        expect(BUTTONS.start).toEqual({ x: 18, y: 864, w: 336, h: 80 });
+    });
+
+    it('puts Speed right of Start with an 8 px gap, 160 px wide, ending at the right edge of the board', () => {
+        expect(BUTTONS.speed).toEqual({ x: 362, y: 864, w: 160, h: 80 });
+        expect(BUTTONS.speed.x + BUTTONS.speed.w).toBe(BOARD_RECT.x + BOARD_RECT.w);
+    });
+
+    it('keeps Speed at least 44 px tall and wide at the 375 x 550 scale (0.573)', () => {
+        const scale = Math.min(375 / 540, 550 / 960);
+        expect(BUTTONS.speed.h * scale).toBeGreaterThanOrEqual(44);
+        expect(BUTTONS.speed.w * scale).toBeGreaterThanOrEqual(44);
+    });
+
+    it('does not overlap Speed with Start or any tool', () => {
+        const hit = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+        for (const id of ['wall', 'turret', 'slow', 'splash', 'sell', 'start'] as const) {
+            expect(hit(BUTTONS.speed, BUTTONS[id])).toBe(false);
+        }
     });
 
     it('hits the outer tools inside the 2 px margins and not outside them', () => {
@@ -121,7 +139,7 @@ describe('buttons', () => {
         expect(BUTTONS.wall.x).toBeLessThan(BUTTONS.turret.x);
         expect(BUTTONS.turret.x).toBeLessThan(BUTTONS.sell.x);
         expect(BUTTONS.start.y).toBeGreaterThan(BUTTONS.wall.y + BUTTONS.wall.h);
-        expect(BUTTONS.start.w).toBe(BOARD_RECT.w);
+        expect(BUTTONS.start.w + 8 + BUTTONS.speed.w).toBe(BOARD_RECT.w);
         expect(BUTTONS.wall.y).toBeGreaterThanOrEqual(BOARD_RECT.y + BOARD_RECT.h);
         expect(BUTTONS.start.y + BUTTONS.start.h).toBeLessThanOrEqual(960);
     });

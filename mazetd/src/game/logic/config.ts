@@ -114,7 +114,12 @@ export const SPLASH_DAMAGE = 1;
 export const TOOL_W = 104;
 export const TOOL_GAP = 4;
 export const TOOL_H = 72;
-export const START_H = 64;
+export const START_H = 80;
+export const START_W = 336;
+/** Width of the speed button next to Start (336 + 8 + 160 = the board's 504). */
+export const SPEED_W = 160;
+/** Speed button factor: updates run per rendered frame while it is on. */
+export const SPEED_RATE = 2;
 
 export const SHOT_FLASH = 0.08;
 /** A splash tower fires only once a second, so its line and ring stay (and fade) longer than a turret's line. */

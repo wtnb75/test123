@@ -3,6 +3,7 @@ import {
     CELL,
     COINS_START,
     DT_MAX,
+    SPEED_RATE,
     ENEMY_SPEED,
     LIVES_START,
     SELL_RATE,
@@ -119,6 +120,8 @@ export interface GameState {
     enemies: Enemy[];
     turrets: Turret[];
     slows: SlowTower[];
+    /** Wave speed: 1 or `SPEED_RATE`. Always 1 outside a wave. */
+    speed: number;
     spawnClock: number;
     spawned: number;
     nextEnemyId: number;
@@ -154,6 +157,7 @@ export function createGame(terrain?: readonly Terrain[]): GameState {
         enemies: [],
         turrets: [],
         slows: [],
+        speed: 1,
         spawnClock: 0,
         spawned: 0,
         nextEnemyId: 0,
@@ -233,6 +237,7 @@ export function startWave(state: GameState): boolean {
     state.phase = 'wave';
     state.message = null;
     state.enemies.length = 0;
+    state.speed = 1;
     state.spawnClock = 0;
     state.spawned = 0;
     state.turrets = buildTurrets(state.board);
@@ -465,7 +470,31 @@ export function update(state: GameState, rawDt: number): Phase {
     } else if (state.spawned >= total && state.enemies.length === 0) {
         endWave(state);
     }
+    if (state.phase !== 'wave') state.speed = 1;
     return state.phase;
+}
+
+/** Switches between 1x and 2x during a wave; ignored (false) in any other phase. */
+export function toggleSpeed(state: GameState): boolean {
+    if (state.phase !== 'wave') return false;
+    state.speed = state.speed === 1 ? SPEED_RATE : 1;
+    return true;
+}
+
+/**
+ * One rendered frame of the wave: `state.speed` updates in a row, each with the same capped `dt`
+ * (so 2x never lets a single step exceed `DT_MAX`). `afterStep` runs after each update, before the next one
+ * clears the frame events, and the loop stops as soon as the wave is over.
+ */
+export function runFrame(state: GameState, rawDt: number, afterStep?: (phase: Phase) => void): Phase {
+    const steps = state.speed;
+    let phase = state.phase;
+    for (let i = 0; i < steps; i++) {
+        phase = update(state, rawDt);
+        afterStep?.(phase);
+        if (phase !== 'wave') break;
+    }
+    return phase;
 }
 
 function endWave(state: GameState): void {

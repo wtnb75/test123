@@ -48,7 +48,7 @@ import {
 } from '../logic/layout';
 import { previewForPhase } from '../logic/preview';
 import {
-    ageShotLines, createGame, type Enemy, type GameState, messageText, selectTool, startWave, tapCell, update
+    ageShotLines, createGame, type Enemy, type GameState, messageText, type Phase, runFrame, selectTool, startWave, tapCell, toggleSpeed
 } from '../logic/world';
 
 export interface ResultData {
@@ -124,7 +124,8 @@ const BUTTON_LABELS: Readonly<Record<ButtonId, string>> = {
     slow: `減速塔\n${SLOW_TOWER_COST}`,
     splash: `範囲砲\n${SPLASH_TOWER_COST}`,
     sell: `売却\n${Math.round(SELL_RATE * 100)}%`,
-    start: '開始'
+    start: '開始',
+    speed: '倍速 ×1'
 };
 
 type RangeTool = 'turret' | 'slow' | 'splash';
@@ -202,7 +203,7 @@ export class Game extends Scene {
         for (const id of BUTTON_IDS) {
             const r = BUTTONS[id];
             this.buttonTexts[id] = this.add
-                .text(r.x + r.w / 2, r.y + r.h / 2, BUTTON_LABELS[id], { fontFamily: FONT, fontSize: 20, color: '#ffffff', align: 'center' })
+                .text(r.x + r.w / 2, r.y + r.h / 2, BUTTON_LABELS[id], { fontFamily: FONT, fontSize: id === 'speed' ? 26 : 20, color: '#ffffff', align: 'center' })
                 .setOrigin(0.5);
         }
         this.createEffectTexts();
@@ -222,6 +223,9 @@ export class Game extends Scene {
                 },
                 get wave() {
                     return state.wave;
+                },
+                get speed() {
+                    return state.speed;
                 },
                 get lives() {
                     return state.lives;
@@ -326,7 +330,11 @@ export class Game extends Scene {
     }
 
     private stepWave(dt: number) {
-        const phase = update(this.state, dt);
+        // At 2x this runs the logic twice; each update's events are read before the next one clears them.
+        runFrame(this.state, dt, (phase) => this.afterStep(phase));
+    }
+
+    private afterStep(phase: Phase) {
         const { events } = this.state;
         for (let i = 0; i < events.killX.length; i++) this.popups.spawn(events.killX[i], events.killY[i], events.killReward[i]);
         if (events.leaks > 0) {
@@ -335,6 +343,7 @@ export class Game extends Scene {
         }
         if (phase === 'gameover' || phase === 'cleared') {
             this.refreshHud();
+            this.drawButtons();
             this.beginEnding(phase === 'cleared');
         } else if (phase === 'build') {
             this.showBanner(this.state.wave - 1);
@@ -387,6 +396,12 @@ export class Game extends Scene {
             this.buttonFlash.start.start();
             this.banner.stop();
             this.redrawStatic();
+            return;
+        }
+        if (button === 'speed') {
+            if (!toggleSpeed(this.state)) return;
+            this.buttonFlash.speed.start();
+            this.drawButtons();
             return;
         }
         if (button) {
@@ -625,14 +640,15 @@ export class Game extends Scene {
         g.clear();
         for (const id of BUTTON_IDS) {
             const r = BUTTONS[id];
-            const disabled = id === 'start' && s.phase !== 'build';
+            const disabled = (id === 'start' && s.phase !== 'build') || (id === 'speed' && s.phase !== 'wave');
             let color = COLOR.button;
             // Flash wins over the disabled look: a valid Start tap flashes even though the wave has begun.
             if (this.buttonFlash[id].active) color = COLOR.buttonFlash;
             else if (disabled) color = COLOR.buttonDisabled;
-            else if (id === s.tool) color = COLOR.buttonSelected;
+            else if (id === 'speed' ? s.speed > 1 : id === s.tool) color = COLOR.buttonSelected;
             g.fillStyle(color).fillRoundedRect(r.x, r.y, r.w, r.h, 10);
             this.buttonTexts[id].setAlpha(disabled ? 0.4 : 1);
+            if (id === 'speed') this.buttonTexts[id].setText(`倍速 ×${s.speed}`);
         }
     }
 
