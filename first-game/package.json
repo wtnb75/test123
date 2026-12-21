@@ -19,7 +19,8 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "dev": "vite --config vite/config.dev.mjs",
-    "build": "vite build --config vite/config.prod.mjs"
+    "build": "vite build --config vite/config.prod.mjs",
+    "measure:generator": "node scripts/measure-generator.mjs"
   },
   "devDependencies": {
     "@eslint/js": "catalog:",
