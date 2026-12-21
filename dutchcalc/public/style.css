@@ -83,6 +83,17 @@ canvas {
     cursor: not-allowed;
 }
 
+.dutchcalc-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.dutchcalc-actions .dutchcalc-btn {
+    min-height: 44px;
+    font-size: 14px;
+}
+
 .dutchcalc-btn-primary {
     background: var(--accent);
     color: #fff;
