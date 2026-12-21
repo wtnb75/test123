@@ -1,24 +1,26 @@
 import { generateStage } from './generate';
 import type { Stage } from './generate';
 import { mulberry32, seedFor } from './random';
-import type { RunSummary } from './run';
+import type { GameMode, RunSummary } from './run';
 
 export interface SetStart {
     date: number;
     setNo: number;
+    mode: GameMode;
 }
 
 /** Starting a game from the Title: set 1 of the given (already fixed) date. */
-export const firstSet = (date: number): SetStart => ({ date, setNo: 1 });
+export const firstSet = (date: number, mode: GameMode = 'still'): SetStart => ({ date, setNo: 1, mode });
 
 /** The set to play after a Result: the next number when cleared, the same set (same pictures) when it failed. */
-export const setAfter = (summary: Pick<RunSummary, 'date' | 'setNo' | 'won'>): SetStart => ({
+export const setAfter = (summary: Pick<RunSummary, 'date' | 'setNo' | 'won'> & { mode?: GameMode }): SetStart => ({
     date: summary.date,
+    mode: summary.mode ?? 'still',
     setNo: summary.won ? summary.setNo + 1 : summary.setNo,
 });
 
 /** Stage generator of one set: the pictures depend only on (date, set number, stage). */
 export const makeStageFor =
-    (date: number, setNo: number) =>
+    (date: number, setNo: number, mode: GameMode = 'still') =>
     (stage: number): Stage =>
-        generateStage(stage, mulberry32(seedFor(date, setNo, stage)));
+        generateStage(stage, mulberry32(seedFor(date, setNo, stage)), mode === 'motion');

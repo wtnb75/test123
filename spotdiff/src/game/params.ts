@@ -42,6 +42,9 @@ export const PARAMS = {
     moveDist: [60, 44, 32, 24, 18],
     scaleDelta: [0.6, 0.45, 0.35, 0.28, 0.22],
     missPenalty: 5,
+    // Motion mode (docs/spec/motion-mode.md): the swing's amplitude (panel px), its period (ms), and the speed factor of the
+    // difference shapes in the second picture.
+    motion: { amplitude: 12, periodMs: 3000, fastRatio: 1.7 },
     // HINT (see docs/spec.md "ヒント"): time cost, how long the circle shows, its radius over the judging circle
     hintPenaltySec: 5,
     hintShowMs: 1500,
@@ -114,7 +117,7 @@ export const PARAMS = {
     demoRingColor: 0xffffff,
     // Title layout per layout kind: text rows (centre y), the panels' display scale (spec: `titlePanelScale`) and top (portrait: the two tops).
     titleLayout: {
-        portrait: { nameY: 130, taglineY: 230, dateY: 300, promptY: 1540, panelScale: 1.25, panelY: [380, 920] },
+        portrait: { nameY: 130, taglineY: 230, dateY: 300, promptY: 1480, panelScale: 1.25, panelY: [380, 920] },
         landscape: { nameY: 60, taglineY: 125, dateY: 175, promptY: 700, panelScale: 1, panelY: [220, 220] },
         wide: { nameY: 60, taglineY: 125, dateY: 175, promptY: 700, panelScale: 1, panelY: [220, 220] },
     },
@@ -123,9 +126,15 @@ export const PARAMS = {
     helpInputLockMs: 300,
     // "HOW TO PLAY" button on the Title per layout kind: centre, size and text size, in canvas px.
     helpButton: {
-        portrait: { x: 384, y: 1612, w: 360, h: 88, size: 32 },
+        portrait: { x: 572, y: 1590, w: 360, h: 88, size: 32 },
         landscape: { x: 840, y: 700, w: 240, h: 60, size: 28 },
         wide: { x: 1464, y: 690, w: 320, h: 110, size: 40 },
+    },
+    // "MOTION MODE" button on the Title (same sizes as the HOW TO PLAY button; left of the prompt, portrait: left of the HOW TO PLAY button).
+    motionButton: {
+        portrait: { x: 196, y: 1590, w: 360, h: 88, size: 32 },
+        landscape: { x: 184, y: 700, w: 240, h: 60, size: 28 },
+        wide: { x: 200, y: 690, w: 320, h: 110, size: 40 },
     },
     // Help screen per layout kind: heading, the six lines, the grid of difference figures (cell centres `cols`, swatch tops `rowTops`), prompt.
     helpLayout: {

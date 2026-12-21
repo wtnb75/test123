@@ -2,8 +2,11 @@ import { PARAMS } from '../params';
 import type { Stage } from './generate';
 import { hintTarget } from './hint';
 import { judgeClick } from './judge';
+import { Side, diffsAt } from './motion';
 
 export type Phase = 'play' | 'clear' | 'won' | 'over' | 'paused';
+/** 'still': the usual pictures; 'motion': every shape swings (docs/spec/motion-mode.md). */
+export type GameMode = 'still' | 'motion';
 export type ClickOutcome = 'ignored' | 'hit' | 'miss';
 /** What `tick` asks the Scene to do: draw the next stage, or leave for the Result Scene. */
 export type TickEvent = 'none' | 'stage' | 'result';
@@ -12,6 +15,7 @@ export interface RunOptions {
     date: number;
     setNo: number;
     makeStage: (stage: number) => Stage;
+    mode?: GameMode;
     /** The page is already hidden when the run starts: begin in `paused`. */
     startHidden?: boolean;
 }
@@ -19,6 +23,7 @@ export interface RunOptions {
 export interface RunSummary {
     date: number;
     setNo: number;
+    mode: GameMode;
     won: boolean;
     stage: number;
     score: number;
@@ -33,6 +38,7 @@ type ActivePhase = Exclude<Phase, 'paused'>;
 export class Run {
     readonly date: number;
     readonly setNo: number;
+    readonly mode: GameMode;
     stageNo = 1;
     stage: Stage;
     found = new Set<number>();
@@ -45,6 +51,8 @@ export class Run {
     hintUsed = false;
     /** Milliseconds the HINT circle still shows (counted only while playing). */
     hintMs = 0;
+    /** Milliseconds since the stage began (motion mode's clock); frozen while paused, back to 0 at each stage. */
+    motionMs = 0;
     private hintIndex = -1;
 
     private readonly makeStage: (stage: number) => Stage;
@@ -57,6 +65,7 @@ export class Run {
     constructor(opts: RunOptions) {
         this.date = opts.date;
         this.setNo = opts.setNo;
+        this.mode = opts.mode ?? 'still';
         this.makeStage = opts.makeStage;
         this.stage = this.makeStage(1);
         this.timeLeft = PARAMS.timeLimits[0];
@@ -78,13 +87,14 @@ export class Run {
     }
 
     summary(): RunSummary {
-        return { date: this.date, setNo: this.setNo, won: this.won, stage: this.stageNo, score: this.score };
+        return { date: this.date, setNo: this.setNo, mode: this.mode, won: this.won, stage: this.stageNo, score: this.score };
     }
 
-    /** A pointer press at panel-local coordinates. */
-    click(x: number, y: number): ClickOutcome {
+    /** A tap at panel-local coordinates of the picture `panel` (in motion mode the hit circles are where that picture's shapes are now). */
+    click(x: number, y: number, panel: Side = 0): ClickOutcome {
         if (this.phase !== 'play') return 'ignored';
-        const hit = judgeClick(this.stage.diffs, this.found, x, y);
+        const diffs = this.stage.motion ? diffsAt(this.stage, panel, this.motionMs) : this.stage.diffs;
+        const hit = judgeClick(diffs, this.found, x, y);
         if (hit < 0) {
             this.timeLeft = Math.max(0, this.timeLeft - PARAMS.missPenalty);
             if (this.timeLeft <= 0) this.timeUp();
@@ -104,6 +114,7 @@ export class Run {
             if (this.visible) this.lockMs = Math.max(0, this.lockMs - dtMs);
             return 'none';
         }
+        this.motionMs += dtMs;
         if (this.phase === 'play') {
             this.timeLeft -= dtMs / 1000;
             this.hintMs = Math.max(0, this.hintMs - dtMs);
@@ -179,6 +190,7 @@ export class Run {
         this.hintUsed = false;
         this.hintMs = 0;
         this.hintIndex = -1;
+        this.motionMs = 0;
         this.timeLeft = PARAMS.timeLimits[this.stageNo - 1];
         this.phase = 'play';
     }
