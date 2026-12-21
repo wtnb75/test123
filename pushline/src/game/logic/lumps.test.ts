@@ -1,7 +1,7 @@
 // Linked blocks (docs/spec/linked-blocks.md): two movable blocks that move, clear and thin out together.
 // ASCII boards: `<>` is a horizontal lump, `^` over `v` a vertical one (see testkit).
 import { describe, expect, it } from 'vitest';
-import { canPush, DIRS, isLump, LINK_DELTA, pushUnit, reachableFrom, unitAt, widenGrid } from './grid';
+import { canPush, DIRS, isLump, LINK_DELTA, pushUnit, reachableFrom, unitAt, growGrid } from './grid';
 import { hasSingleBlockClear, relocateFixed } from './floor';
 import { canUndo, createState, move, tapOutcome, undo } from './rules';
 import { minClearLine, minClearMoves, minClearPlan } from './solve';
@@ -480,7 +480,7 @@ describe('generating boards with lumps', () => {
 describe('the board growing with lumps on it', () => {
     it('adds a column on the right without moving or splitting lumps', () => {
         const s = board(['.....', '.....', '.....', '@<>..', '..^..', '..v<>']);
-        widenGrid(s.grid, 6);
+        growGrid(s.grid, 6, s.grid.length);
         expect(renderGrid(s.grid)).toEqual(['......', '......', '......', '.<>...', '..^...', '..v<>.']);
         expect(lumpsWellFormed(s.grid)).toBeNull();
     });

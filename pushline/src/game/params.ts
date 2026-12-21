@@ -6,10 +6,12 @@ export const PARAMS = {
     cols: 5,
     rows: 6,
     cellSize: 80,
-    // growing board (docs/spec.md "盤面の広がり"): once, when the line count reaches growLines
-    growLines: 10,
-    grownCols: 6,
-    grownCellSize: 66,
+    // growing board (docs/spec/board-expansion.md): each stage applies at the first clear that reaches its line count
+    growStages: [
+        { lines: 10, cols: 6, rows: 6, cellSize: 66 },
+        { lines: 20, cols: 6, rows: 7, cellSize: 66 },
+        { lines: 30, cols: 7, rows: 7, cellSize: 56 },
+    ],
     cellInset: 4,
     lumpRadius: 10,
     playerStartX: 2,

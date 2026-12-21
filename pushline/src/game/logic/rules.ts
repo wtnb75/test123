@@ -1,14 +1,18 @@
 // The rules of one run: state, moves, line clears, undo and the outcome of a tap.
 import { PARAMS } from '../params';
 import { topUpFixed } from './fixed';
-import { canPush, colFull, DIR_LIST, DIRS, emptyGrid, inBounds, isLump, isMovable, LINK_DELTA, pushUnit, rowFull, widenGrid } from './grid';
+import { canPush, colFull, DIR_LIST, DIRS, emptyGrid, inBounds, isLump, isMovable, LINK_DELTA, pushUnit, growGrid, rowFull } from './grid';
 import { findPath } from './path';
 import { minClearMoves } from './solve';
 import { generateBlocks } from './spawn';
 import {
     EMPTY, FIXED,
-    type Deps, type Dir, type LineRef, type MoveResult, type Pt, type Snapshot, type State, type TapOutcome,
+    type Deps, type Dir, type GrowStage, type LineRef, type MoveResult, type Pt, type Snapshot, type State, type TapOutcome,
 } from './types';
+
+/** The last growth stage a line count has reached, or undefined before the first. */
+export const growStageAt = (score: number, stages: readonly GrowStage[]): GrowStage | undefined =>
+    stages.filter((st) => st.lines <= score).pop();
 
 /** Initial board: character at the bottom centre, fixed blocks topped up, one generation. */
 export function createState(deps: Deps): State {
@@ -104,10 +108,9 @@ function clearLines(state: State, dests: Pt[], res: MoveResult, deps: Deps): voi
 
     const lines = res.clearedRows.length + res.clearedCols.length;
     state.score += lines;
-    // the board grows once, when the line count first reaches growLines (docs/spec.md "盤面の広がり")
-    if (grid[0].length < PARAMS.grownCols && state.score >= (deps.growLines ?? PARAMS.growLines)) {
-        widenGrid(grid, PARAMS.grownCols);
-    }
+    // the board grows in stages, at the first clear that reaches a stage's line count (docs/spec/board-expansion.md)
+    const stage = growStageAt(state.score, deps.growStages ?? PARAMS.growStages);
+    if (stage && (grid[0].length < stage.cols || grid.length < stage.rows)) growGrid(grid, stage.cols, stage.rows);
     const movesBefore = state.moves;
     res.bonus = earnsShortestBonus(state.spent, state.shortest);
     if (res.bonus) state.bonusCount += 1;

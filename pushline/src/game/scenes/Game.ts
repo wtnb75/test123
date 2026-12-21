@@ -183,7 +183,7 @@ export class Game extends Scene {
 
     /** Tap on the board: walk to an empty cell, push an adjacent block, or fail with a small shake. */
     private onTap(x: number, y: number) {
-        const cell = cellAt(this.layout, x, y, this.state.grid[0].length);
+        const cell = cellAt(this.layout, x, y, this.state.grid[0].length, this.state.grid.length);
         if (!cell) return;
         this.flow.cancelWalk();
         const outcome = tapOutcome(this.state, cell.x, cell.y);

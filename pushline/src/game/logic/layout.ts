@@ -114,15 +114,16 @@ export const inRect = (r: Rect, x: number, y: number): boolean =>
 export const resultBestY = (layout: Layout): number =>
     layout.resultLines.y + PARAMS.resultShortestGap + PARAMS.resultBestGap;
 
-/** Cell size for a board of `cols` columns: 80 px at the start, 66 px once the board has grown. */
-export const cellSizeOf = (cols: number): number => (cols >= PARAMS.grownCols ? PARAMS.grownCellSize : PARAMS.cellSize);
+/** Cell size for a board of `cols` columns: 80 px at the start, then the cell size of the widest stage reached (66 px, 56 px). */
+export const cellSizeOf = (cols: number): number =>
+    [...PARAMS.growStages].reverse().find((st) => st.cols <= cols)?.cellSize ?? PARAMS.cellSize;
 
-/** The board cell under a canvas point (`cols` is the current board width), or null outside the board. */
-export function cellAt(layout: Layout, x: number, y: number, cols: number): Pt | null {
+/** The board cell under a canvas point (`cols` x `rows` is the current board), or null outside the board. */
+export function cellAt(layout: Layout, x: number, y: number, cols: number, rows: number = PARAMS.rows): Pt | null {
     const size = cellSizeOf(cols);
     const cx = Math.floor((x - layout.boardX) / size);
     const cy = Math.floor((y - layout.boardY) / size);
-    if (cx < 0 || cy < 0 || cx >= cols || cy >= PARAMS.rows) return null;
+    if (cx < 0 || cy < 0 || cx >= cols || cy >= rows) return null;
     return { x: cx, y: cy };
 }
 
