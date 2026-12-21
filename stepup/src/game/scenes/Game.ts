@@ -259,10 +259,10 @@ export class Game extends Scene {
     }
 
     private onDown(p: Input.Pointer) {
+        if (!p.wasTouch && !p.leftButtonDown()) return; // only a touch or the left mouse button plays or resumes
         // A tap while paused resumes (and is that finger's only act); under the rotate notice it does not.
         if (pausePointerDown(this.pause, this.guard.active)) return;
         if (!this.accepting()) return;
-        if (!p.wasTouch && !p.leftButtonDown()) return; // only the left mouse button plays
         // Phaser's own down / up times come from the browser event: a stalled frame must not turn a long press
         // into a tap, and both ends of a press use the same clock.
         this.pending += this.touch.down(p.id, p.x, p.y, p.downTime);

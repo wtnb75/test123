@@ -130,7 +130,7 @@ Title のゲーム名は `FONT_TITLE` 36、Result の「クリア！」「ゲー
 | `playing` | 入力を受け付ける。スクロール・弾・足場の寿命・物理が進む | 終わりの判定（下）のどれかが成立した → `ending`（結果の種類と高さを記録） |
 | `ending` | 時間・スクロール・弾・予告・足場・入力をすべて止める（画面はそのまま残す。演出の時計だけは進み、失敗・クリアの合図と、出ている土煙が最後まで動く） | `RESULT_DELAY` 秒たった → Result へ（結果の種類・高さを渡す） |
 
-- Game の 1 フレームの順序（`dt` は実時間の差を `DT_MAX` で打ち切ったもの）:
+- Game の 1 フレームの順序（`dt` は実時間の差を `DT_MAX` で打ち切ったもの。一時停止中は `dt` が 0 で、以下の手順をすべて飛ばす: [`spec/pause.md`](spec/pause.md)）:
   1. 入力の適用: たまっていたアクション（`pressAction`）を届いた順に 1 つずつ処理する
   2. 足場の年齢を `dt` 進め、寿命（`PLATFORM_LIFE`）に達した足場を消す。足場づくりのロックを `lock = max(0, lock − dt)` にする。無敵の残り時間を `invuln = max(0, invuln − dt)` にする（[`spec/lives.md`](spec/lives.md)）
   3. スクロール: `viewTop = max(goalY − GOAL_VIEW_MARGIN, viewTop − scrollSpeed(高さ) × dt)`（ゴールが画面の上端から `GOAL_VIEW_MARGIN` の位置に来たら止まる）

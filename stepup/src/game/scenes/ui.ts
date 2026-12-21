@@ -245,7 +245,7 @@ export class SceneExit {
  * Runs `handler` with the key's name (see `keyName`: IME-safe) on a keydown, ignoring auto-repeat and
  * Ctrl / Alt / Meta combinations; removed on Scene shutdown.
  */
-export function onKeyDown(scene: Scene, handler: (key: string, event: KeyboardEvent) => void): void {
+export function onKeyDown(scene: Scene, handler: (key: string) => void): void {
     const kb = scene.input.keyboard;
     if (!kb) return;
     const isNew = firstTimeOnly<KeyboardEvent>();
@@ -255,7 +255,7 @@ export function onKeyDown(scene: Scene, handler: (key: string, event: KeyboardEv
         if (event.repeat) return;
         const key = keyName(event);
         if (isImeCommitKey(key, event.isComposing)) return; // confirming IME text, not a game key
-        handler(key, event);
+        handler(key);
     };
     kb.on('keydown', listener);
     scene.events.once('shutdown', () => kb.off('keydown', listener));
