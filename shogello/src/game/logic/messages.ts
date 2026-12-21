@@ -1,4 +1,3 @@
-import { MOVE_LIMIT } from '../params';
 import { countPieces } from './board';
 import type { GameState, Outcome } from './rules';
 
@@ -17,7 +16,7 @@ export function hudLines(state: GameState): HudLines {
     const who = state.outcome ? '' : state.turn === 0 ? 'あなたの番' : 'CPU の番';
     return {
         pieces: `あなた ${mine}  vs  CPU ${theirs}`,
-        turn: `${state.plies}/${MOVE_LIMIT} 手  ${who}`.trimEnd(),
+        turn: `${state.plies}/${state.moveLimit} 手  ${who}`.trimEnd(),
         turnHighlight: state.outcome === null && state.turn === 0,
         stones: `持ち石  あなた ${state.stock[0]} / CPU ${state.stock[1]}`,
     };

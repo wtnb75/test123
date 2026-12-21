@@ -54,6 +54,7 @@ interface Snapshot {
     cursor: Cell | null;
     keyboardUsed: boolean;
     promoteFocus: boolean;
+    record: Move[];
 }
 
 interface GameData {
@@ -74,6 +75,8 @@ interface PopSprite {
 export class Game extends Scene {
     private state!: GameState;
     private last: LastMove | null = null;
+    /** Every move played so far, in order: the record that Result writes out (it is not part of GameState). */
+    private record: Move[] = [];
     private ix: Interaction = IDLE;
     /** The keyboard cursor on the board; null until an arrow key moves it (and again after a pointer press). */
     private cursor: Cell | null = null;
@@ -107,6 +110,7 @@ export class Game extends Scene {
     init(data: GameData) {
         this.state = data.resume?.state ?? newGame();
         this.last = data.resume?.last ?? null;
+        this.record = data.resume?.record ?? [];
         this.ix = data.resume?.ix ?? IDLE;
         this.cursor = data.resume?.cursor ?? null;
         this.keyboardUsed = data.resume?.keyboardUsed ?? false;
@@ -134,6 +138,7 @@ export class Game extends Scene {
                 scene: { get: () => 'Game' },
                 phase: { get: () => (this.flow === 'idle' ? this.ix.phase : this.flow) },
                 plies: { get: () => this.state.plies },
+                recorded: { get: () => this.record.length },
                 turn: { get: () => this.state.turn },
                 outcome: { get: () => this.state.outcome },
                 stock: { get: () => this.state.stock },
@@ -278,8 +283,8 @@ export class Game extends Scene {
     private onResize() {
         // Rebuild at the new logical size, keeping the game in progress.
         if (screenSizeChanged(this)) {
-            const { state, last, ix, cursor, keyboardUsed, promoteFocus } = this;
-            this.exit.to('Game', { resume: { state, last, ix, cursor, keyboardUsed, promoteFocus } });
+            const { state, last, ix, cursor, keyboardUsed, promoteFocus, record } = this;
+            this.exit.to('Game', { resume: { state, last, ix, cursor, keyboardUsed, promoteFocus, record } });
         }
     }
 
@@ -288,6 +293,7 @@ export class Game extends Scene {
     private play(move: Move) {
         const result = applyMove(this.state, move);
         this.state = result.state;
+        this.record.push(move);
         this.last = { from: move.from, to: move.to, flips: result.flips };
         this.ix = IDLE;
         this.render();
@@ -301,7 +307,7 @@ export class Game extends Scene {
         this.flow = flowAfter(this.state);
         this.render();
         if (this.flow === 'ended') {
-            this.time.delayedCall(RESULT_DELAY_MS, () => this.exit.to('Result', { state: this.state }));
+            this.time.delayedCall(RESULT_DELAY_MS, () => this.exit.to('Result', { state: this.state, record: this.record }));
         } else if (this.flow === 'cpu') {
             this.time.delayedCall(CPU_THINK_MS, () => this.cpuTurn());
         }

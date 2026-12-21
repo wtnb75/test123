@@ -20,6 +20,8 @@ export interface GameState {
     turn: Owner;
     /** Moves played so far, both sides together (a stone placement counts). */
     plies: number;
+    /** The move limit this game is judged by (`MOVE_LIMIT` unless a record asks for another). */
+    moveLimit: number;
     outcome: Outcome | null;
 }
 
@@ -29,8 +31,8 @@ export interface MoveResult {
     flips: Cell[];
 }
 
-export function newGame(): GameState {
-    return { board: createBoard(), stock: [STONE_STOCK, STONE_STOCK], turn: 0, plies: 0, outcome: null };
+export function newGame(stoneStock: number = STONE_STOCK, moveLimit: number = MOVE_LIMIT): GameState {
+    return { board: createBoard(), stock: [stoneStock, stoneStock], turn: 0, plies: 0, moveLimit, outcome: null };
 }
 
 /** How the opponent's king fell with this move, and where. */
@@ -40,9 +42,16 @@ interface FallenKing {
 }
 
 /** The result of the game when `mover` has just moved and the board is `board`; null while it goes on. */
-function judge(board: Board, mover: Owner, plies: number, stock: [number, number], fallen: FallenKing | null): Outcome | null {
+function judge(
+    board: Board,
+    mover: Owner,
+    plies: number,
+    stock: [number, number],
+    fallen: FallenKing | null,
+    moveLimit: number,
+): Outcome | null {
     if (fallen) return { winner: mover, ...fallen };
-    if (plies >= MOVE_LIMIT) {
+    if (plies >= moveLimit) {
         const mine = countPieces(board, 0);
         const theirs = countPieces(board, 1);
         const winner = mine === theirs ? 'draw' : mine > theirs ? 0 : 1;
@@ -80,7 +89,14 @@ export function applyMove(state: GameState, move: Move): MoveResult {
     }
     const plies = state.plies + 1;
     return {
-        state: { board, stock, turn: opponent(mover), plies, outcome: judge(board, mover, plies, stock, fallen) },
+        state: {
+            board,
+            stock,
+            turn: opponent(mover),
+            plies,
+            moveLimit: state.moveLimit,
+            outcome: judge(board, mover, plies, stock, fallen, state.moveLimit),
+        },
         flips,
     };
 }

@@ -1,19 +1,32 @@
-import { Scale, Scene } from 'phaser';
+import { type GameObjects, Scale, Scene } from 'phaser';
+import { copyText } from '../logic/clipboard';
+import { formatKifu } from '../logic/kifu';
 import { resultLayout } from '../logic/layout';
 import { resultTexts } from '../logic/messages';
+import type { Move } from '../logic/moves';
 import type { GameState } from '../logic/rules';
-import { FONT_RESULT_INFO, FONT_RESULT_WINNER } from '../params';
+import { FONT_BUTTON, FONT_RESULT_INFO, FONT_RESULT_WINNER } from '../params';
+import { isKifuOverlayOpen, showKifuOverlay } from './kifuOverlay';
 import { addButton, addLabel, applyScreenSize, COLOR, onKeyDown, RotateGuard, SceneExit, screenSizeChanged } from './ui';
 
 export interface ResultData {
     /** The finished game (its `outcome` is set). */
     state: GameState;
+    /** Every move of the game, in order (what the record is written from). */
+    record: Move[];
 }
+
+const COPIED_TEXT = '棋譜をコピーした';
+const COPIED_FLASH_MS = 150;
 
 export class Result extends Scene {
     private guard!: RotateGuard;
     private exit!: SceneExit;
     private data0!: ResultData;
+    private copyStatus!: GameObjects.Text;
+    private kifu = '';
+    /** False once the Scene has shut down: a copy that finishes later must not touch its objects. */
+    private alive = false;
 
     constructor() {
         super('Result');
@@ -34,15 +47,24 @@ export class Result extends Scene {
         addLabel(this, cx, layout.pliesY, texts.plies, FONT_RESULT_INFO);
         this.guard = new RotateGuard(this);
         this.exit = new SceneExit(this);
-        const accepting = () => !this.guard.active;
+        this.kifu = formatKifu(this.data0.record);
+        this.copyStatus = addLabel(this, cx, layout.copyStatusY, '', FONT_BUTTON, COLOR.accent);
+        const accepting = () => !this.guard.active && !isKifuOverlayOpen();
+        addButton(this, layout.copy, '棋譜をコピー', () => void this.copy(), accepting);
         addButton(this, layout.again, 'もう一度', () => this.again(), accepting);
         addButton(this, layout.title, 'タイトルへ', () => this.toTitle(), accepting);
         onKeyDown(this, (key) => {
+            if (!accepting()) return;
             if (key === 'Enter') this.again();
             else if (key === 'Escape') this.toTitle();
+            else if (key === 'c' || key === 'C') void this.copy();
         });
+        this.alive = true;
         this.scale.on(Scale.Events.RESIZE, this.onResize, this);
-        this.events.once('shutdown', () => this.scale.off(Scale.Events.RESIZE, this.onResize, this));
+        this.events.once('shutdown', () => {
+            this.alive = false;
+            this.scale.off(Scale.Events.RESIZE, this.onResize, this);
+        });
 
         if (import.meta.env.DEV) {
             const qa = {};
@@ -50,6 +72,8 @@ export class Result extends Scene {
                 scene: { get: () => 'Result' },
                 winner: { get: () => this.data0.state.outcome?.winner },
                 guard: { get: () => this.guard.active },
+                kifu: { get: () => this.kifu },
+                size: { get: () => ({ w: this.scale.gameSize.width, h: this.scale.gameSize.height }) },
             });
             (window as unknown as { __qa: unknown }).__qa = qa;
         }
@@ -58,6 +82,20 @@ export class Result extends Scene {
     private onResize() {
         // Rebuild at the new logical size, keeping the same result.
         if (screenSizeChanged(this)) this.exit.to('Result', this.data0);
+    }
+
+    /** Copies the record; when the clipboard cannot be written, shows it as text to select instead. */
+    private async copy() {
+        if (this.guard.active) return;
+        const ok = await copyText(this.kifu);
+        if (!this.alive) return;
+        if (ok) {
+            this.copyStatus.setText(COPIED_TEXT);
+            this.tweens.add({ targets: this.copyStatus, alpha: { from: 0.3, to: 1 }, duration: COPIED_FLASH_MS });
+        } else {
+            this.copyStatus.setText('');
+            showKifuOverlay(this.kifu);
+        }
     }
 
     private again() {

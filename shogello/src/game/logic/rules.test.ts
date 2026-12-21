@@ -22,6 +22,21 @@ describe('newGame', () => {
         expect(s.stock).toEqual([STONE_STOCK, STONE_STOCK]);
         expect(s.outcome).toBeNull();
         expect(countPieces(s.board, 0)).toBe(20);
+        expect(s.moveLimit).toBe(MOVE_LIMIT);
+    });
+
+    it('takes the stone stock and the move limit as arguments', () => {
+        const s = newGame(3, 2);
+        expect(s.stock).toEqual([3, 3]);
+        expect(s.moveLimit).toBe(2);
+    });
+
+    it('judges the move limit by the state\'s own limit and keeps it through moves', () => {
+        const first = applyMove(newGame(10, 2), move(4, 6, 4, 5)).state;
+        expect(first.moveLimit).toBe(2);
+        expect(first.outcome).toBeNull();
+        const second = applyMove(first, move(4, 2, 4, 3)).state;
+        expect(second.outcome).toMatchObject({ reason: 'limit', winner: 'draw' });
     });
 });
 
