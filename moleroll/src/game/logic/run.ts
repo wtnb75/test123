@@ -6,19 +6,22 @@ import {
     KEY_ROTATE_RAD_PER_SEC,
     LIFE_SEC,
     LOW_TIME_SECONDS,
-    NORMA,
-    TIME_LIMIT_SEC,
+    type StageParams,
 } from '../params';
 import { findHit, popScreen } from './hit';
 import { initialRotation, spun, type Mat3, type Point } from './math';
 import type { Kind, Pop } from './pop';
 import type { Shape } from './shape';
 import { pickSpawn, tickSpawnTimer } from './spawn';
+import { normalizeStage, stageParams } from './stage';
 
 export type Phase = 'playing' | 'ending';
 export type Outcome = 'clear' | 'fail';
 
 export interface Run {
+    /** Stage number (1-based) and its parameters. */
+    stage: number;
+    params: StageParams;
     rot: Mat3;
     pops: Pop[];
     /** Moles hit, minus cat penalties (never below 0). */
@@ -32,12 +35,15 @@ export interface Run {
     elapsed: number;
 }
 
-export function createRun(): Run {
+export function createRun(stage = 1): Run {
+    const params = stageParams(stage);
     return {
+        stage: normalizeStage(stage),
+        params,
         rot: initialRotation(),
         pops: [],
         progress: 0,
-        timeLeft: TIME_LIMIT_SEC,
+        timeLeft: params.timeLimitSec,
         spawnTimer: FIRST_SPAWN_SEC,
         phase: 'playing',
         outcome: null,
@@ -52,8 +58,8 @@ export function applyHit(progress: number, kind: Kind): number {
 }
 
 /** Clear wins over time-up (a hit that reaches the norma in the update where time runs out counts). */
-export function evaluate(progress: number, timeLeft: number): Outcome | null {
-    if (progress >= NORMA) return 'clear';
+export function evaluate(progress: number, timeLeft: number, norma: number): Outcome | null {
+    if (progress >= norma) return 'clear';
     if (timeLeft <= 0) return 'fail';
     return null;
 }
@@ -121,17 +127,17 @@ export function step(run: Run, dt: number, keys: KeyDir, shape: Shape, rng: () =
         if (run.pops[i].age >= LIFE_SEC) run.pops.splice(i, 1);
     }
 
-    run.outcome = evaluate(run.progress, run.timeLeft);
+    run.outcome = evaluate(run.progress, run.timeLeft, run.params.norma);
     if (run.outcome) {
         run.phase = 'ending';
         run.pops = [];
         return 'ended';
     }
 
-    const tick = tickSpawnTimer(run.spawnTimer, dt, run.pops.length);
+    const tick = tickSpawnTimer(run.spawnTimer, dt, run.pops.length, run.params.maxActive);
     run.spawnTimer = tick.timer;
     if (tick.spawn) {
-        const pick = pickSpawn(shape.holes, new Set(run.pops.map((p) => p.hole.id)), run.rot, rng);
+        const pick = pickSpawn(shape.holes, new Set(run.pops.map((p) => p.hole.id)), run.rot, rng, run.params);
         if (pick) run.pops.push({ hole: pick.hole, kind: pick.kind, decoy: pick.decoy, age: 0 });
     }
     return 'none';

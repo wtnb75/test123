@@ -7,7 +7,7 @@ import {
     LOW_TIME_PULSE_SEC,
     LOW_TIME_SCALE,
     MAX_TOUCH_POINTERS,
-    NORMA,
+    STAGE_HUD_FONT_PX,
 } from '../params';
 import { PointerTracker, type PointerKind } from '../logic/pointers';
 import {
@@ -22,6 +22,7 @@ import {
     type Run,
 } from '../logic/run';
 import { buildCube } from '../logic/shape';
+import { normalizeStage } from '../logic/stage';
 import { arrowFor, hasArrow } from '../logic/arrow';
 import { popScreen } from '../logic/hit';
 import { dragRotation, isFacing, type Point } from '../logic/math';
@@ -30,6 +31,8 @@ import { floatText, hitRing, shakeForCat } from './effects';
 import { addLabel, applyScreenSize, DEPTH, fadeInScene, onKeyPress, SceneExit, UI_FONT } from './ui';
 
 export interface ResultData {
+    /** The stage that was played (1-based). */
+    stage: number;
     outcome: Outcome;
     progress: number;
     timeLeft: number;
@@ -38,6 +41,8 @@ export interface ResultData {
 const SHAPE = buildCube();
 const HUD_COLOR = '#ffffff';
 const LOW_TIME_COLOR = '#ff6b6b';
+/** The stage label sits under the progress text (docs/spec/stages.md "Game の HUD"). */
+const STAGE_DY = 40;
 
 export class Game extends Scene {
     private run!: Run;
@@ -47,6 +52,7 @@ export class Game extends Scene {
     private exit!: SceneExit;
     private hudProgress!: Phaser.GameObjects.Text;
     private hudTime!: Phaser.GameObjects.Text;
+    private stage = 1;
     private banner!: Phaser.GameObjects.Text;
     private cursors!: Types.Input.Keyboard.CursorKeys;
     /** What the HUD texts currently show (-1: nothing yet). */
@@ -59,11 +65,16 @@ export class Game extends Scene {
         super('Game');
     }
 
+    /** Scene start data: the stage number (1-based; missing or invalid means stage 1). */
+    init(data: { stage?: number }) {
+        this.stage = normalizeStage(data?.stage);
+    }
+
     create() {
         const { width, height } = applyScreenSize(this);
         fadeInScene(this);
         this.origin = { x: width / 2, y: height / 2 };
-        this.run = createRun();
+        this.run = createRun(this.stage);
         this.tracker.reset();
         this.exit = new SceneExit(this);
         this.shownProgress = -1;
@@ -72,6 +83,12 @@ export class Game extends Scene {
         this.view = new CubeView(this, SHAPE, this.origin);
         const hud = { fontFamily: UI_FONT, fontSize: `${HUD_FONT_PX}px`, color: HUD_COLOR };
         this.hudProgress = this.add.text(HUD_MARGIN_PX, HUD_MARGIN_PX, '', hud).setDepth(DEPTH.hud);
+        this.add
+            .text(HUD_MARGIN_PX, HUD_MARGIN_PX + STAGE_DY, `STAGE ${this.run.stage}`, {
+                ...hud,
+                fontSize: `${STAGE_HUD_FONT_PX}px`,
+            })
+            .setDepth(DEPTH.hud);
         this.hudTime = this.add
             .text(width - HUD_MARGIN_PX, HUD_MARGIN_PX, '', hud)
             .setOrigin(1, 0)
@@ -90,6 +107,7 @@ export class Game extends Scene {
                 configurable: true,
                 get: () => ({
                     scene: 'Game',
+                    stage: this.run.stage,
                     phase: this.run.phase,
                     outcome: this.run.outcome,
                     progress: this.run.progress,
@@ -188,6 +206,7 @@ export class Game extends Scene {
         if (event === 'ended') this.beginEnding();
         else if (event === 'finished') {
             this.exit.to('Result', {
+                stage: this.run.stage,
                 outcome: this.run.outcome ?? 'fail',
                 progress: this.run.progress,
                 timeLeft: this.run.timeLeft,
@@ -213,7 +232,7 @@ export class Game extends Scene {
         const seconds = displaySeconds(this.run.timeLeft);
         if (this.shownProgress !== this.run.progress) {
             this.shownProgress = this.run.progress;
-            this.hudProgress.setText(`モグラ ${this.run.progress}/${NORMA}`);
+            this.hudProgress.setText(`モグラ ${this.run.progress}/${this.run.params.norma}`);
         }
         if (this.shownSeconds !== seconds) {
             const first = this.shownSeconds === -1;

@@ -38,7 +38,7 @@ describe('evaluate', () => {
         [14, 0.001, null],
         [14, -0.5, 'fail'],
     ] as const)('progress %i with %f s left → %s', (progress, left, expected) => {
-        expect(evaluate(progress, left)).toBe(expected);
+        expect(evaluate(progress, left, 15)).toBe(expected);
     });
 });
 
