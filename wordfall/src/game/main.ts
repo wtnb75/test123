@@ -3,6 +3,7 @@ import { computeScreenSize } from './logic/screen';
 import { Game as GameScene } from './scenes/Game';
 import { Result } from './scenes/Result';
 import { Title } from './scenes/Title';
+import { Wordbook } from './scenes/Wordbook';
 import { BG_COLOR } from './scenes/ui';
 
 const StartGame = (parent: string) => {
@@ -19,7 +20,7 @@ const StartGame = (parent: string) => {
             mode: Scale.FIT,
             autoCenter: Scale.CENTER_BOTH,
         },
-        scene: [Title, GameScene, Result],
+        scene: [Title, GameScene, Result, Wordbook],
     };
     return new Game(config);
 };

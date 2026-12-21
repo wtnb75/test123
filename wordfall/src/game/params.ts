@@ -121,5 +121,9 @@ export const RESULT_BUTTON_FROM_BOTTOM = 44;
 export const RESULT_LIST_TOP = 124;
 export const RESULT_LIST_BOTTOM_MARGIN = 78;
 export const RESULT_ROW_H = 26;
+/** Title: how far below START the wordbook button's center sits (BUTTON_H 52 + a gap of 12). */
+export const WORDBOOK_BUTTON_STEP = 64;
+/** Wordbook: top of the list region (below the count line). */
+export const WORDBOOK_LIST_TOP = 80;
 /** Rows the list scrolls per mouse-wheel notch. */
 export const RESULT_WHEEL_ROWS = 2;

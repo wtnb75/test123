@@ -74,6 +74,7 @@ import {
     SceneExit,
     SLOT_STROKE,
     UI_FONT,
+    wordbook,
 } from './ui';
 
 type CueStyle = 'none' | 'near' | 'reach';
@@ -634,6 +635,7 @@ export class Game extends Scene {
     // ---- ending --------------------------------------------------------------------------------------
 
     private toResult() {
+        wordbook.add(this.round.completedWords);
         this.exit.to('Result', {
             score: this.round.score,
             completedCount: this.round.completedCount,
