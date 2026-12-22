@@ -1,5 +1,5 @@
 import {
-    EDGE_MARGIN, EDGE_WEIGHTS_LANDSCAPE, EDGE_WEIGHTS_PORTRAIT, ENEMY_SPECS, ENTER_SPEED,
+    ARMORED_Y_RATIO, EDGE_MARGIN, EDGE_WEIGHTS_LANDSCAPE, EDGE_WEIGHTS_PORTRAIT, ENEMY_SPECS, ENTER_SPEED,
     GRUNT_DIVE_MAX_INTERVAL, GRUNT_DIVE_MIN_INTERVAL, GRUNT_DIVE_SPEED, GRUNT_MAX_Y_RATIO, GRUNT_MIN_Y_RATIO,
     GRUNT_WARN, GRUNT_WEAVE_AMPLITUDE, GRUNT_WEAVE_PERIOD,
     HEAVY_CHARGE_AT, HEAVY_CHARGE_SPEED, HEAVY_CHARGE_SPEED_LATE, HEAVY_CYCLE, HEAVY_LATE_FROM, HEAVY_RING_RADIUS,
@@ -22,7 +22,7 @@ import type { ScreenSize } from './screen';
 
 export type EnemyState =
     | 'enter'        // coming in from off screen to the station
-    | 'sway'         // grunt / shooter: swaying at the station
+    | 'sway'         // grunt / shooter / armored: swaying at the station
     | 'warn'         // grunt / rammer: telegraphing an attack
     | 'dive'         // grunt: weaving dive toward the locked target
     | 'sweep-warn'   // shooter: telegraphing a sweep
@@ -116,6 +116,7 @@ function topStationY(kind: ActorKind, rng: Rng, height: number): number {
         case 'shooter': return height * SHOOTER_Y_RATIO;
         case 'heavy': return height * HEAVY_Y_RATIO;
         case 'splitter': return height * SPLITTER_Y_RATIO;
+        case 'armored': return height * ARMORED_Y_RATIO;
         default: return height * RAMMER_Y_RATIO;
     }
 }
@@ -208,6 +209,9 @@ function arrive(e: Enemy, rng: Rng): void {
         case 'shooter':
             e.actionTimer = SHOOTER_SWEEP_INTERVAL;
             e.bobTime = 0;
+            setState(e, 'sway');
+            break;
+        case 'armored':
             setState(e, 'sway');
             break;
         case 'heavy':
@@ -542,6 +546,7 @@ export function updateEnemy(e: Enemy, dt: number, ctx: EnemyContext): boolean {
         case 'heavy': updateHeavy(e, dt, ctx); break;
         case 'splitter': updateSplitter(e, dt, ctx); break;
         case 'splitterChild': updateSplitterChild(e, dt, ctx); break;
+        case 'armored': sway(e, dt, ctx.screen.width); break;
         default: updateRammer(e, dt, ctx);
     }
     if (e.removed || !canFire(e, ctx.screen)) return false;

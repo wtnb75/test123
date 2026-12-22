@@ -1,6 +1,9 @@
-import { PREVIEW_RING_MARGIN } from './constants';
+import {
+    ARMORED_PREVIEW_HALF_ANGLE, ARMORED_PREVIEW_MIN_DISTANCE, ARMORED_PREVIEW_MIN_PLAYER_Y, PREVIEW_RING_MARGIN
+} from './constants';
 import type { Enemy } from './enemy';
-import { distanceSq } from './geometry';
+import { distanceSq, type Point } from './geometry';
+import { shieldBlocks } from './shield';
 import { shortfall, type World } from './world';
 
 /**
@@ -9,6 +12,8 @@ import { shortfall, type World } from './world';
  * its shortfall from what is left. An enemy counts only when it was short (shortfall >= 1) and got
  * all of it; the first enemy that cannot be filled ends the list, since nothing is left for the
  * ones behind it. The surplus round-robin is not used. Read-only: the world is not touched.
+ * An armored enemy still takes its share but is not listed while the player stands where the bullets
+ * would be lost: see `deflects`.
  *
  * `out` receives the result and `scratch` holds the sorted candidates; both are cleared and refilled
  * so a caller drawing every frame allocates nothing.
@@ -36,9 +41,15 @@ export function previewKills(world: World, out: Enemy[], scratch: Enemy[]): Enem
         if (need === 0) continue;
         if (need > left) break;
         left -= need;
-        out.push(e);
+        if (e.kind !== 'armored' || !deflects(e, p)) out.push(e);
     }
     return out;
+}
+
+/** Whether bullets released from `from` are likely to be lost: on an armored enemy's shield or off the screen. */
+function deflects(e: Enemy, from: Point): boolean {
+    return from.y < ARMORED_PREVIEW_MIN_PLAYER_Y || shieldBlocks(e, from, ARMORED_PREVIEW_HALF_ANGLE)
+        || distanceSq(e.x, e.y, from.x, from.y) < ARMORED_PREVIEW_MIN_DISTANCE ** 2;
 }
 
 /** Radius of the preview ring around an enemy: its hit radius plus the margin. */

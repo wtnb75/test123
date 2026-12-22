@@ -238,6 +238,28 @@ export const SPLIT_RING_DURATION = 0.2;
 export const SPLIT_RING_MAX_RADIUS = 40;
 export const SPLIT_RING_WIDTH = 3;
 
+/** Armored enemy (docs/spec/armored.md): a shield fixed facing screen-down swallows release bullets. */
+export const ARMORED_HP = 4;
+export const ARMORED_SCORE = 600;
+export const ARMORED_RADIUS = 18;
+export const ARMORED_FIRE_INTERVAL = 1.5;
+/** Station height of a top entry, lower than the others so the player can get above it. */
+export const ARMORED_Y_RATIO = 0.4;
+/** The shield covers this far to each side of straight down (radians; 60 degrees). */
+export const ARMORED_SHIELD_HALF_ANGLE = Math.PI / 3;
+/**
+ * The release preview marks an armored enemy only where a release reliably gets through: the player more than
+ * this angle from straight down (a margin over the shield, since bullets curve)...
+ */
+export const ARMORED_PREVIEW_HALF_ANGLE = (Math.PI * 7) / 18;
+/** ...at least this far from it (closer, bullets fired up loop round into the shield)... */
+export const ARMORED_PREVIEW_MIN_DISTANCE = 220;
+/** ...and not higher than this, or bullets fired up leave the screen before they can turn back. */
+export const ARMORED_PREVIEW_MIN_PLAYER_Y = 200;
+/** The shield arc is drawn this far outside the hit radius, this wide. */
+export const ARMORED_SHIELD_GAP = 7;
+export const ARMORED_SHIELD_WIDTH = 4;
+
 export const CARRIER_HP = 12;
 export const CARRIER_SCORE = 1500;
 export const CARRIER_RADIUS = 30;
@@ -303,7 +325,7 @@ export const LEECH_FIELD_TINT_MAX = 0.8;
 /** The stock gauge turns red for this long after a drain took stock. */
 export const LEECH_HUD_FLASH = 0.15;
 
-export type EnemyKind = 'grunt' | 'shooter' | 'heavy' | 'rammer' | 'splitter';
+export type EnemyKind = 'grunt' | 'shooter' | 'heavy' | 'rammer' | 'splitter' | 'armored';
 
 export interface EnemySpec {
     hp: number;
@@ -318,7 +340,8 @@ export const ENEMY_SPECS: Record<EnemyKind, EnemySpec> = {
     shooter: { hp: 4, score: 400, radius: 16, fireInterval: 1.5 },
     heavy: { hp: 8, score: 1600, radius: 28, fireInterval: 2.0 },
     rammer: { hp: 3, score: 300, radius: 14, fireInterval: 0 },
-    splitter: { hp: SPLITTER_HP, score: SPLITTER_SCORE, radius: SPLITTER_RADIUS, fireInterval: SPLITTER_FIRE_INTERVAL }
+    splitter: { hp: SPLITTER_HP, score: SPLITTER_SCORE, radius: SPLITTER_RADIUS, fireInterval: SPLITTER_FIRE_INTERVAL },
+    armored: { hp: ARMORED_HP, score: ARMORED_SCORE, radius: ARMORED_RADIUS, fireInterval: ARMORED_FIRE_INTERVAL }
 };
 
 /** A splitter's child: never spawned on its own, so kept out of EnemyKind and the spawn tables. */

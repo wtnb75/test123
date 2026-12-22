@@ -12,6 +12,8 @@ export function volleyAngles(kind: ActorKind, from: Point, target: Point): numbe
     switch (kind) {
         case 'grunt':
             return [aim];
+        case 'armored':
+            return [aimAt(from, target)];
         case 'splitter':
             // A drifting splitter can come to rest on an invulnerable player; aim straight down then.
             return [aimAt(from, target)];

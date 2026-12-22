@@ -8,7 +8,7 @@ import {
     ButtonEffects, buttonColor, buttonFillAlpha, buttonPressKind, buttonRadius, buttonStrokeAlpha
 } from '../logic/buttonFx';
 import {
-    ABSORB_RING_WIDTH, ABSORB_TRAIL_COUNT, BOSS_BAR_HEIGHT, BUTTON_INSET, BOSS_BAR_WIDTH_RATIO, BOSS_HIT_FLASH_WIDTH, BOSS_LABEL_SIZE,
+    ABSORB_RING_WIDTH, ABSORB_TRAIL_COUNT, ARMORED_SHIELD_GAP, ARMORED_SHIELD_HALF_ANGLE, ARMORED_SHIELD_WIDTH, BOSS_BAR_HEIGHT, BUTTON_INSET, BOSS_BAR_WIDTH_RATIO, BOSS_HIT_FLASH_WIDTH, BOSS_LABEL_SIZE,
     CHAIN_BAR_W, CHAIN_FONT, CHAIN_TEXT_TOP, CHAIN_X, DEBRIS_COUNT, ENDING_DURATION,
     ENEMY_BULLET_RADIUS, FIELD_EDGE_ALPHA, FIELD_EDGE_WIDTH, GRUNT_WARN, HUD_HEIGHT, PLAYER_RADIUS, RELEASE_RADIUS,
     HIT_RING_WIDTH, MULTIKILL_FONT_BASE, PAUSE_DIM_ALPHA, RELEASE_SHAKE_AMPLITUDE, RELEASE_SHAKE_DURATION, SPLIT_RING_WIDTH,
@@ -59,6 +59,8 @@ const COLORS = {
     gaugeBack: 0x263238,
     gaugeFill: 0x4dd0e1,
     explosion: 0xffcc80,
+    /** The armored enemy's shield. */
+    shield: 0xeceff1,
     /** The carrier's reward item, the boosted field's edge and the pickup ring. */
     powerup: POWERUP_COLOR,
     childOutline: 0xffffff,
@@ -96,6 +98,7 @@ const DEBRIS_COLORS: Record<DefeatKind, number> = {
     heavy: debrisColor('heavy', COLORS.heavy),
     rammer: debrisColor('rammer', COLORS.rammer),
     splitter: debrisColor('splitter', COLORS.splitter),
+    armored: debrisColor('armored', COLORS.armored),
     carrier: debrisColor('carrier', COLORS.carrier),
     leech: debrisColor('leech', COLORS.leech)
 };
@@ -114,6 +117,10 @@ const CARRIER_TOP_RATIO = 0.5;
 const CARRIER_MARK_RATIO = 0.6;
 /** Half-width of the splitter diamond relative to its (vertical) half-height, the hit radius. */
 const DIAMOND_WIDTH_RATIO = 0.8;
+/** Armored pentagon: half-width, shoulder height and bottom height relative to the hit radius. */
+const ARMORED_WIDTH_RATIO = 0.87;
+const ARMORED_SHOULDER_RATIO = 0.3;
+const ARMORED_BOTTOM_RATIO = 0.5;
 /** Leech ellipse: half-height relative to its half-width (the hit radius), and the eye's radius within it. */
 const LEECH_HEIGHT_RATIO = 0.7;
 const LEECH_EYE_RATIO = 0.35;
@@ -962,6 +969,10 @@ export class Game extends Scene {
                 }
                 break;
             }
+            case 'armored': {
+                this.drawArmored(e);
+                break;
+            }
             case 'carrier': {
                 // A wide grey hexagon with a mark in the colour of the kind it drops.
                 const h = r * CARRIER_HEIGHT_RATIO;
@@ -1002,10 +1013,28 @@ export class Game extends Scene {
         }
         // Remaining HP as small pips under each enemy; the flat carrier hull keeps them snug and hull-wide.
         const carrier = e.kind === 'carrier';
-        const below = carrier ? r * CARRIER_HEIGHT_RATIO : e.kind === 'leech' ? r * LEECH_HEIGHT_RATIO : r;
+        // The armored pips sit below its shield.
+        const below = carrier ? r * CARRIER_HEIGHT_RATIO : e.kind === 'leech' ? r * LEECH_HEIGHT_RATIO
+            : e.kind === 'armored' ? r + ARMORED_SHIELD_GAP + ARMORED_SHIELD_WIDTH / 2 : r;
         const pitch = carrier ? CARRIER_PIP_PITCH : PIP_PITCH;
         g.fillStyle(0xffffff, 0.8);
         for (let i = 0; i < e.hp; i++) g.fillRect(e.x - (e.hp * pitch) / 2 + i * pitch, e.y + below + 4, 4, 3);
+    }
+
+    /** A pointed pentagon with its shield, an arc that always faces screen-down, under it. */
+    private drawArmored(e: Enemy) {
+        const g = this.gfx;
+        const r = e.radius;
+        const w = r * ARMORED_WIDTH_RATIO;
+        const shoulder = e.y - r * ARMORED_SHOULDER_RATIO;
+        const bottom = e.y + r * ARMORED_BOTTOM_RATIO;
+        g.fillStyle(COLORS.armored, 1);
+        g.fillTriangle(e.x, e.y - r, e.x + w, shoulder, e.x - w, shoulder);
+        g.fillRect(e.x - w, shoulder, w * 2, bottom - shoulder);
+        g.lineStyle(ARMORED_SHIELD_WIDTH, COLORS.shield, 1);
+        g.beginPath();
+        g.arc(e.x, e.y, r + ARMORED_SHIELD_GAP, Math.PI / 2 - ARMORED_SHIELD_HALF_ANGLE, Math.PI / 2 + ARMORED_SHIELD_HALF_ANGLE);
+        g.strokePath();
     }
 
     /** A spiked gold disc with a dark core; flashes white while telegraphing a charge. */
