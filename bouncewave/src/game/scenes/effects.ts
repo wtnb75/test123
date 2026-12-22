@@ -128,7 +128,7 @@ export class GameFx {
         });
     }
 
-    /** The boss was hit and still stands. */
+    /** The boss or a tough enemy was hit and still stands. */
     hit(r: Rect): void {
         this.flash(r, 1);
     }

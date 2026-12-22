@@ -206,7 +206,7 @@ describe('demoBot', () => {
 
     it('limits the angle to the paddle edge: a far target gives offset 1, target = ball x - 55', () => {
         const run = runWith([ball(1, 200, 413, 0, 240)]);
-        run.formation.enemies = [{ id: 1, col: 0, row: 0, baseX: 500, rect: { x: 500, y: 450, w: 56, h: 30 } }];
+        run.formation.enemies = [{ id: 1, col: 0, row: 0, kind: 'normal', baseX: 500, rect: { x: 500, y: 450, w: 56, h: 30 } }];
         expect(demoBot(run).targetX).toBeCloseTo(200 - PADDLE_WIDTH / 2, 6);
     });
 
@@ -218,7 +218,7 @@ describe('demoBot', () => {
 
     it('keeps the target inside the paddle range (63..477)', () => {
         const run = runWith([ball(1, 20, 413, 0, 240)]);
-        run.formation.enemies = [{ id: 1, col: 0, row: 0, baseX: 500, rect: { x: 500, y: 450, w: 56, h: 30 } }];
+        run.formation.enemies = [{ id: 1, col: 0, row: 0, kind: 'normal', baseX: 500, rect: { x: 500, y: 450, w: 56, h: 30 } }];
         expect(demoBot(run).targetX).toBe(63);
     });
 
