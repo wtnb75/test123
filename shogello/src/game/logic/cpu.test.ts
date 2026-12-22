@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CPU_FLIP_SCORE, CPU_KING_FLIP_SCORE, CPU_PROMOTE_SCORE } from '../params';
+import { CPU_FLIP_SCORE, CPU_KING_DANGER_SCORE, CPU_KING_FLIP_SCORE, CPU_PROMOTE_SCORE } from '../params';
 import { chooseMove, chooseMoveAtDepth, scoreMove } from './cpu';
 import { boardFrom, rowsWith, seeded, stateFrom } from './fixtures';
 import { allMoves, type Move } from './moves';
@@ -202,6 +202,16 @@ describe('chooseMove at normal: the CPU keeps its own king safe', () => {
         expect(sameMove(chooseMove(s, mid)!, goldTakesPawn)).toBe(true); // weak is the default
         expect(leavesKingOpen(s, goldTakesPawn)).toBe(true);
     });
+
+    it('normal picks a move with the highest value after the king danger', () => {
+        // With rand = 0.5 the jitter factor is 1 and the tie-break is equal for every move. The rook line makes the
+        // greedy best move unsafe, so the penalty decides; the random-game positions cover ordinary choices.
+        for (const s of [rookLine(), ...randomPositions(3, 20)]) {
+            const value = (m: Move) => scoreMove(s, m) - (leavesKingOpen(s, m) ? CPU_KING_DANGER_SCORE : 0);
+            const best = Math.max(...allMoves(s.board, s.turn, s.stock[s.turn]).map(value));
+            expect(value(chooseMove(s, mid, 'normal')!)).toBe(best);
+        }
+    }, 120000);
 
     it('normal does not take the pawn when the rook could then take the king', () => {
         const s = rookLine();
