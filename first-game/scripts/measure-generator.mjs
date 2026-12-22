@@ -15,7 +15,7 @@
 //   - the share of floors whose every room is solvable by deduction (from the room's start and from every door it
 //     may be entered through, the same condition the generator checks) and the share of rooms that are;
 //   - the share of rooms that hit the generation limit (1000 tries or 1500 ms): the generator then returns its
-//     deepest candidate, which is no longer guaranteed to be solvable. A room returned early satisfies the
+//     deepest solvable candidate, or, when none is solvable, its deepest candidate (not solvable). A room returned early satisfies the
 //     generator's own acceptance (solvable from every start and depth >= target), so a room that fails it is
 //     a limit fallback; `limit but solvable` counts those that happen to be solvable anyway;
 //   - the generation time of a floor (median / 95th percentile / max) and of the rooms that were accepted early.

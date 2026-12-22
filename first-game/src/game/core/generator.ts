@@ -130,7 +130,10 @@ export const generateStage = (stageNo: number, options?: GenerateOptions): Stage
   let bombPenalty = 0;
   let retries = 0;
 
+  // The fallback when a limit is hit: a solvable candidate (from every start) beats any depth; then the deepest wins,
+  // and the first of equal ones stays.
   let bestStage: Stage | null = null;
+  let bestSolvable = false;
   let bestDepth = -1;
 
   while (retries < maxRetries) {
@@ -142,25 +145,29 @@ export const generateStage = (stageNo: number, options?: GenerateOptions): Stage
     const stage = createRandomStage(params, rng, role, heading, roomOptions);
     const analysis = analyzeSolvability(stage);
 
-    if (analysis.depth > bestDepth) {
-      bestDepth = analysis.depth;
-      bestStage = stage;
-      bestStage.generation.solverDepth = analysis.depth;
-      bestStage.generation.depthTarget = depthTarget;
-      bestStage.generation.retries = retries;
-      bestStage.generation.generationMs = Date.now() - startedAt;
-    }
-
-    if (
+    // The other doors cost a solver run each: check them only if the candidate could be accepted or kept as solvable.
+    const solvable =
       analysis.solvable &&
-      analysis.depth >= depthTarget &&
-      altStarts.every((alt) => analyzeSolvability({ ...stage, start: alt }).solvable)
-    ) {
+      (analysis.depth >= depthTarget || !bestSolvable || analysis.depth > bestDepth) &&
+      altStarts.every((alt) => analyzeSolvability({ ...stage, start: alt }).solvable);
+    const accepted = solvable && analysis.depth >= depthTarget;
+    const better = solvable === bestSolvable ? analysis.depth > bestDepth : solvable;
+
+    if (accepted || better) {
       stage.generation.solverDepth = analysis.depth;
       stage.generation.depthTarget = depthTarget;
       stage.generation.retries = retries;
       stage.generation.generationMs = Date.now() - startedAt;
+    }
+
+    if (accepted) {
       return stage;
+    }
+
+    if (better) {
+      bestStage = stage;
+      bestSolvable = solvable;
+      bestDepth = analysis.depth;
     }
 
     if (retries % 250 === 0) {

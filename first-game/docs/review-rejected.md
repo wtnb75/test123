@@ -5,7 +5,7 @@
 - `src/game/core/title.ts`（`isStartKey` が pushline の `logic/titleGate.ts` と同じ 1 行の複製）: 共有パッケージに無い — 理由: 共有に移すには `shared/title-demo` と pushline も触る。1 行の複製で、3 本目のゲームで同じ判定が要るときに共通化すれば足りる
 - `src/game/scenes/Title.ts`（幅 32 px 以下の画面でボタンの幅が 0 になり、押せない）: 極端に狭い画面 — 理由: spec は幅 240 px 未満を保証しない（Enter / Space では始まる）。現実にない画面
 - `src/game/scenes/Title.ts`（後始末を `shutdown` だけで行い、`destroy` では行わない）: シーンを削除するとリスナーが残る — 理由: `Title` は停止されるだけで削除されない。`Game` も同じ書き方
-- `src/game/core/generator.ts`（上限に達したとき、解決不能な候補を使う恐れ）: 全ステージ解決可能の保証に反する — 理由: 既存の挙動で、spec に例外として明記した。候補の選び方を変えるのは、難しさに関わる別の変更（`docs/backlog.md` の `generator-reliability`）
+- `src/game/core/generator.ts`（上限に達し、解決可能な候補が 1 つも無いとき、解決不能な候補を使う）: 全ステージ解決可能の保証に反する — 理由: spec に例外として明記した。上限や深さ目標の下げ方は変えないと決めている
 - `src/game/scenes/Game.ts`（差分に solver テスト・GOAL 矢印・backlog が混ざり「1 変更 1 目的」に反する）— 理由: 承認済みの修正 spec（入力の頑健化の項目 10・11、backlog の更新）に含まれ、1 本の修正 PR にまとめると合意済み
 - `src/game/scenes/Game.ts`（死亡・ゴール・キャンセル時のパッド解除が Scene のコードにあり単体テストが無い）— 理由: Scene はカバレッジ対象外。QA のシナリオ（spec 完了条件）で確認する
 - `src/game/scenes/Game.ts`（`refreshHud` が更新のたびに localStorage を読む）— 理由: 元のコードも毎回読んでいた。最適化は別の変更（`docs/backlog.md` の `render-cost` の近く）
@@ -74,7 +74,6 @@
 - `src/game/scenes/Game.ts`（`EXIT_ARROW_TOP_GAP` = 18 が spec の定数と別に書かれ、文字の大きさから導かれていない）— 理由: spec の `ExitArrowTopGap` が値の持ち主。文字の大きさを変えるときは spec が先
 - `src/game/scenes/Game.ts`（`exitMarkers(…, undefined, inset)` の引数の位置）— 理由: 呼び出しは 1 か所で、定数 `pad` の既定値を使う意図が分かる
 - `core/floorLoops.ts` 輪の扉のマスが ▼ と同じマスになり、到着しても降りられない: ▼ は内側のマス（`STAIRS_MARGIN`）で扉のマスは壁に接するマスなので、同じマスにならない（隣になる場合は 1 歩で降りられる）。同じマスにならないことは `generator.loops.test.ts` が固定 — 理由: 起こらない状況
-- `core/generator.ts` 置き直した部屋の fallback が altStarts を満たす候補を優先しない: 仕様手順 10 は「そのとき得た最も深い候補」。上限に届くのはステージ 40 以降 — 理由: 仕様どおり。変えるなら仕様の改訂（`generator-reliability` で扱う）
 - `core/generator.loops.test.ts` 置き直しの要否の式が実装と二重: 仕様に書かれた規則をそのまま書いたもの。`enterableDoors` の手計算の例と fixture が別に固定している — 理由: 仕様の独立した記述である
 - `core/generator.loops.test.ts` 「置き直した部屋は plain と違う」が `some` で弱い: 置き直しが走ったことは `remade > 10` の別のテストが見ている — 理由: 重複しており、弱さは別のテストが補う
 - `scenes/Game.ts` 全体図の `mapKey` が文字列で実質 boolean: 動作に影響しない整理で、差分が増える — 理由: 整理だけ
