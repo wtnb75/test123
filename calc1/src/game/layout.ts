@@ -68,6 +68,12 @@ export const RESULT_BUTTON_Y = 824;
 export const RESULT_BUTTON_WIDTH = 240;
 export const RESULT_BUTTON_HEIGHT = 77;
 
+/** Hint button (play only): on the result button's row and height, right of it so a late tap cannot hit `Title`. */
+export const HINT_BUTTON_X = 420;
+export const HINT_BUTTON_WIDTH = 104;
+/** Centre x of the "hint used" note on the top line of a result, between the level and the remaining time. */
+export const HINT_USED_TEXT_X = 200;
+
 /** Logical canvas height for a viewport: fit the aspect ratio, never below CANVAS_MIN_HEIGHT. */
 export function canvasHeight(viewWidth: number, viewHeight: number): number {
     if (viewWidth <= 0) return CANVAS_MIN_HEIGHT;

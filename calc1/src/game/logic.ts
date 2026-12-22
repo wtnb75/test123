@@ -396,6 +396,46 @@ export function findShortestSolutionFromOptions(
     return null;
 }
 
+// ────────────────────────────────────────────────────────────
+// Hint: the first move of the winning line, paid with time (docs/spec.md: ヒント)
+
+export const HINT_COST_MS = 10000;
+/** A hint press this soon after the round starts is ignored: it is the second tap of "continue" on a result. */
+export const HINT_ARM_MS = 500;
+
+export type HintMove = { turnIndex: number; operation: Operation };
+
+/** The first turn of the path that is not a skip, or null when the path has no move. */
+export function firstWinningMove(path: HistoryEntry[]): HintMove | null {
+    const turnIndex = path.findIndex((entry) => entry.operation !== null);
+    return turnIndex < 0 ? null : { turnIndex, operation: path[turnIndex].operation! };
+}
+
+/** Once per round, and only while more time than the hint costs is left (taking it never ends the round at once). */
+export function canUseHint(remainingMs: number, used: boolean): boolean {
+    return !used && remainingMs > HINT_COST_MS;
+}
+
+/** The move to show and the new deadline, or null when no hint can be taken now. */
+export function takeHint(input: {
+    nowMs: number;
+    deadlineMs: number;
+    used: boolean;
+    path: HistoryEntry[];
+}): { move: HintMove; deadlineMs: number } | null {
+    const move = firstWinningMove(input.path);
+    const remainingMs = input.deadlineMs - input.nowMs;
+    const tooSoon = remainingMs > ROUND_TIME_MS - HINT_ARM_MS;
+    if (move === null || tooSoon || !canUseHint(remainingMs, input.used)) return null;
+    return { move, deadlineMs: input.deadlineMs - HINT_COST_MS };
+}
+
+/** The status line of a hint; the line assumes the turns before the move are left as skip. */
+export function hintMessage(move: HintMove): string {
+    const note = move.turnIndex > 0 ? '（前はスキップ）' : '';
+    return `ヒント: 第${move.turnIndex + 1}手は ${move.operation.label}${note}`;
+}
+
 /**
  * Check if a problem has a solution.
  */

@@ -3,6 +3,7 @@ import {
     BUTTON_CENTERS_X, BUTTON_HEIGHT, BUTTON_WIDTH, canvasHeight, HEADER_TEXT_X, HEADER_TEXT_Y, LEVEL_TEXT_X,
     rowCenterY, RESULT_BUTTON_HEIGHT, RESULT_BUTTON_WIDTH, RESULT_BUTTON_X, RESULT_BUTTON_Y, scoreY, statusY,
     TABLE_TOP, TIMER_TEXT_RIGHT_X, TOP_TEXT_SIZE, TOP_TEXT_Y, ROW_HEIGHT, CANVAS_WIDTH, tableMetrics, valuePairScale,
+    HINT_BUTTON_WIDTH, HINT_BUTTON_X, HINT_USED_TEXT_X,
 } from './layout';
 import { OPERATION_POOL } from './logic';
 
@@ -183,5 +184,32 @@ describe('valuePairScale (result-fit)', () => {
 
     it('has no lower bound: a very wide pair shrinks well below 0.7', () => {
         expect(valuePairScale(400, 200)).toBeCloseTo(122 / 600, 6);
+    });
+});
+
+describe('hint button', () => {
+    const left = HINT_BUTTON_X - HINT_BUTTON_WIDTH / 2;
+    const right = HINT_BUTTON_X + HINT_BUTTON_WIDTH / 2;
+
+    it('sits inside the canvas, to the right of the TITLE / restart button without overlapping it', () => {
+        expect(left).toBeGreaterThan(RESULT_BUTTON_X + RESULT_BUTTON_WIDTH / 2);
+        expect(right).toBeLessThanOrEqual(CANVAS_WIDTH);
+    });
+
+    it('is at least 44 px on screen on iPhone SE portrait (it shares the result button row and height)', () => {
+        const scale = Math.min(375 / CANVAS_WIDTH, 550 / 960);
+        expect(HINT_BUTTON_WIDTH * scale).toBeGreaterThanOrEqual(44);
+        expect(RESULT_BUTTON_HEIGHT * scale).toBeGreaterThanOrEqual(44);
+    });
+
+    it('sits between the 12-row table and the status line', () => {
+        expect(RESULT_BUTTON_Y - RESULT_BUTTON_HEIGHT / 2).toBeGreaterThan(TABLE_TOP + 12 * ROW_HEIGHT);
+        expect(RESULT_BUTTON_Y + RESULT_BUTTON_HEIGHT / 2).toBeLessThan(STATUS_TEXT_TOP);
+    });
+
+    it('leaves the "hint used" note between the level and the remaining time', () => {
+        // Widths at 26 px, read off the QA screenshots: "Lv. 10" about 80, the timer about 160, the note about 130.
+        expect(HINT_USED_TEXT_X - 130 / 2).toBeGreaterThan(LEVEL_TEXT_X + 80);
+        expect(HINT_USED_TEXT_X + 130 / 2).toBeLessThan(TIMER_TEXT_RIGHT_X - 160);
     });
 });
