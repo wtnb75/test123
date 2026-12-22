@@ -170,6 +170,17 @@ describe('generateStage retry policy', () => {
     expect(analyzeSolvability).toHaveBeenCalledTimes(4);
   });
 
+  it('accepts a later solvable candidate that meets the lowered target, though no deeper than the fallback held', () => {
+    // Depth 2 is held while the target is 3; the target drops to 2 at retry 250, and retry 251 reaches it.
+    const stage = generateToLimit([
+      { solvable: true, depth: 2 },
+      ...Array.from({ length: 249 }, () => ({ solvable: false, depth: 1 })),
+      { solvable: true, depth: 2 }
+    ]);
+
+    expect(stage.generation).toMatchObject({ retries: 251, depthTarget: 2, solverDepth: 2 });
+  });
+
   it('stops retrying once the generation time budget is spent', () => {
     let clock = 0;
     vi.spyOn(Date, 'now').mockImplementation(() => {
