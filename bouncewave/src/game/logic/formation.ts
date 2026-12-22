@@ -1,11 +1,13 @@
 // Enemy formation: layout per wave, sideways movement, and who shoots.
 import {
+    BALL_RADIUS,
     BOSS_HP,
     ENEMY_BALL_SPEED,
     ENEMY_BALL_SPREAD,
     ENEMY_COLS,
     ENEMY_GAP,
     ENEMY_HEIGHT,
+    ENEMY_KINDS,
     ENEMY_ROWS_BASE,
     ENEMY_ROWS_EVERY_WAVES,
     ENEMY_ROWS_MAX,
@@ -21,16 +23,24 @@ import {
     FIELD_RIGHT,
     GHOST_ALPHA_FROM,
     GHOST_ALPHA_TO,
+    PADDLE_HEIGHT,
     RESPAWN_WARN,
+    SNIPER_MAX_ANGLE,
+    SNIPER_SHOT_SPEED,
+    SNIPER_SPREAD,
+    WAVE_MIX,
 } from '../params';
 import type { Rect } from './physics';
+
+export type EnemyKind = keyof typeof ENEMY_KINDS | 'boss';
 
 export interface Enemy {
     id: number;
     col: number;
     /** Row from the top (0 is the top row). */
     row: number;
-    /** Hits left; set only on the boss. */
+    kind: EnemyKind;
+    /** Hits left; set only on enemies that take more than one (the boss and tough ones). */
     hp?: number;
     /** Center x when the formation offset is 0. */
     baseX: number;
@@ -93,11 +103,43 @@ export function bossColumn(r: number): number {
     return ENEMY_COLS / 2 - (r < 0.5 ? 1 : 0);
 }
 
+/** The row of WAVE_MIX that applies to `wave`. */
+export function mixForWave(wave: number): (typeof WAVE_MIX)[number] {
+    let mix: (typeof WAVE_MIX)[number] = WAVE_MIX[0];
+    for (const row of WAVE_MIX) if (row.wave <= wave) mix = row;
+    return mix;
+}
+
+/** Turns randomly picked small fry into the wave's tough and sniper enemies (one draw per pick). */
+function mixKinds(enemies: Enemy[], wave: number, rng: () => number): void {
+    const pool = enemies.filter((e) => e.kind !== 'boss');
+    const mix = mixForWave(wave);
+    const tough = Math.round(mix.tough * pool.length);
+    const picks = tough + Math.round(mix.sniper * pool.length);
+    for (let i = 0; i < picks; i++) {
+        const j = i + Math.floor(rng() * (pool.length - i)); // partial Fisher-Yates
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+        setKind(pool[i], i < tough ? 'tough' : 'sniper');
+    }
+}
+
+function setKind(e: Enemy, kind: keyof typeof ENEMY_KINDS): void {
+    e.kind = kind;
+    restoreHits(e);
+}
+
+/** Gives a small fry that takes several hits all of them again. */
+export function restoreHits(e: Enemy): void {
+    if (e.kind === 'boss') return;
+    const { hits } = ENEMY_KINDS[e.kind];
+    if (hits > 1) e.hp = hits;
+}
+
 /**
  * A new, horizontally centered formation moving right; ids start at firstId. The top-row enemy of column
- * `bossCol` (if given) is the boss.
+ * `bossCol` (if given) is the boss. `rng` (if given) places the wave's other enemy kinds.
  */
-export function createFormation(wave: number, firstId: number, dangerY: number, bossCol?: number): Formation {
+export function createFormation(wave: number, firstId: number, dangerY: number, bossCol?: number, rng?: () => number): Formation {
     const rows = rowsForWave(wave);
     const totalW = ENEMY_COLS * ENEMY_WIDTH + (ENEMY_COLS - 1) * ENEMY_GAP;
     const left = (FIELD_LEFT + FIELD_RIGHT - totalW) / 2; // centred between the walls
@@ -106,11 +148,15 @@ export function createFormation(wave: number, firstId: number, dangerY: number, 
         for (let col = 0; col < ENEMY_COLS; col++) {
             const x = left + col * (ENEMY_WIDTH + ENEMY_GAP) + ENEMY_WIDTH / 2;
             const y = FORMATION_TOP + row * (ENEMY_HEIGHT + ENEMY_GAP) + ENEMY_HEIGHT / 2;
-            const e: Enemy = { id: firstId + enemies.length, col, row, baseX: x, rect: { x, y, w: ENEMY_WIDTH, h: ENEMY_HEIGHT } };
-            if (row === 0 && col === bossCol) e.hp = BOSS_HP;
+            const e: Enemy = { id: firstId + enemies.length, col, row, kind: 'normal', baseX: x, rect: { x, y, w: ENEMY_WIDTH, h: ENEMY_HEIGHT } };
+            if (row === 0 && col === bossCol) {
+                e.kind = 'boss';
+                e.hp = BOSS_HP;
+            }
             enemies.push(e);
         }
     }
+    if (rng) mixKinds(enemies, wave, rng);
     return { enemies, fallen: [], offsetX: 0, dir: 1, total: enemies.length, drop: formationDrop(rows, dangerY) };
 }
 
@@ -162,15 +208,20 @@ export function ghostAlpha(timer: number): number {
     return GHOST_ALPHA_FROM + (GHOST_ALPHA_TO - GHOST_ALPHA_FROM) * near;
 }
 
-/** The lowest living small fry of each column that still has one, ordered left to right (the boss never shoots). */
+/**
+ * Who may shoot: the lowest living small fry of each column that still has one and every sniper, ordered left to
+ * right, then top to bottom (the boss never shoots).
+ */
 export function shooters(enemies: readonly Enemy[]): Enemy[] {
     const lowest: (Enemy | undefined)[] = [];
     for (const e of enemies) {
-        if (e.hp !== undefined) continue;
+        if (e.kind === 'boss') continue;
         const cur = lowest[e.col];
         if (!cur || e.rect.y > cur.rect.y) lowest[e.col] = e;
     }
-    return lowest.filter((e): e is Enemy => e !== undefined);
+    return enemies
+        .filter((e) => e.kind !== 'boss' && (e.kind === 'sniper' || lowest[e.col] === e))
+        .sort((a, b) => a.col - b.col || a.row - b.row);
 }
 
 /** Picks one shooter with r in [0, 1); undefined when there is none. */
@@ -184,4 +235,15 @@ export function pickShooter(enemies: readonly Enemy[], r: number): Enemy | undef
 export function enemyShotVelocity(r: number): { vx: number; vy: number } {
     const a = ((2 * r - 1) * ENEMY_BALL_SPREAD * Math.PI) / 180;
     return { vx: Math.sin(a) * ENEMY_BALL_SPEED, vy: Math.cos(a) * ENEMY_BALL_SPEED };
+}
+
+/**
+ * Initial velocity of a sniper's shot from (x, y): towards where the paddle would catch it, scattered by r in
+ * [0, 1) and no flatter than SNIPER_MAX_ANGLE from straight down.
+ */
+export function aimedShotVelocity(x: number, y: number, paddleX: number, paddleY: number, r: number): { vx: number; vy: number } {
+    const aim = Math.atan2(paddleX - x, paddleY - PADDLE_HEIGHT / 2 - BALL_RADIUS - y);
+    const max = (SNIPER_MAX_ANGLE * Math.PI) / 180;
+    const a = Math.max(-max, Math.min(max, aim + ((2 * r - 1) * SNIPER_SPREAD * Math.PI) / 180));
+    return { vx: Math.sin(a) * SNIPER_SHOT_SPEED, vy: Math.cos(a) * SNIPER_SHOT_SPEED };
 }

@@ -146,7 +146,7 @@ describe('demoBot', () => {
         const run = createRun(630, () => 0); // boss in column 2 (x 235)
         run.balls = [ball(4, 270, 413, 0, 240)];
         expect(demoBot(run).targetX).toBeCloseTo(276.16, 1);
-        run.formation.enemies = run.formation.enemies.filter((e) => e.col !== 2 || e.hp !== undefined);
+        run.formation.enemies = run.formation.enemies.filter((e) => e.col !== 2 || e.kind === 'boss');
         // dx = -35, dy = 530 - 145 = 385 -> -5.19 deg -> offset -0.0866 -> 270 + 4.76
         expect(demoBot(run).targetX).toBeCloseTo(274.76, 1);
     });

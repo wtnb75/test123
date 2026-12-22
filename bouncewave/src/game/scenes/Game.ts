@@ -166,7 +166,7 @@ export class Game extends Scene {
     private playEffects(dt: number) {
         const run = this.run;
         for (const k of run.kills) this.fx.kill(k);
-        for (const r of run.bossHits) this.fx.bossHit(r);
+        for (const r of run.hits) this.fx.hit(r);
         for (const r of run.swept) this.fx.vanish(r);
         if (run.kills.length > 0) this.fx.scoreBump(this.scoreText, Math.max(...run.kills.map((k) => k.tier)));
         this.fx.catches(run.caught);

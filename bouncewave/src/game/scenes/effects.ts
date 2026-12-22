@@ -129,7 +129,7 @@ export class GameFx {
     }
 
     /** The boss was hit and still stands. */
-    bossHit(r: Rect): void {
+    hit(r: Rect): void {
         this.flash(r, 1);
     }
 

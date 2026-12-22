@@ -37,6 +37,24 @@ export const FIRE_INTERVAL_BASE = 1.2; // s
 export const FIRE_INTERVAL_DECAY = 0.85;
 export const FIRE_INTERVAL_MIN = 0.45; // s
 
+// Enemy kinds (docs/spec/enemy-kinds.md).
+/** Own-ball hits to bring a small fry down, and whether its shots aim at the paddle. */
+export const ENEMY_KINDS = {
+    normal: { hits: 1, aimed: false },
+    tough: { hits: 2, aimed: false },
+    sniper: { hits: 1, aimed: true },
+} as const;
+/** Share of tough and sniper enemies among the small fry from `wave` on (the last matching row applies). */
+export const WAVE_MIX = [
+    { wave: 1, tough: 0, sniper: 0 },
+    { wave: 2, tough: 0.2, sniper: 0.1 },
+    { wave: 3, tough: 0.25, sniper: 0.15 },
+    { wave: 5, tough: 0.35, sniper: 0.2 },
+] as const;
+export const SNIPER_SHOT_SPEED = 300; // px/s
+export const SNIPER_SPREAD = 4; // degrees either side of the paddle
+export const SNIPER_MAX_ANGLE = 45; // degrees from straight down
+
 // Boss and reviving small fry (docs/spec/boss-target.md).
 export const BOSS_HP = 3; // own-ball hits to bring the boss down
 export const SCORE_PER_BOSS = 100; // x wave x tier
