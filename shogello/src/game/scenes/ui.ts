@@ -101,7 +101,7 @@ export function addButton(
 }
 
 /**
- * A tappable choice (one of a pair): the same accept / cancel rules as `addButton` (without the pressed look);
+ * A tappable choice (one of a group): the same accept / cancel rules as `addButton` (without the pressed look);
  * it only shows whether it is the chosen one.
  * Returns a function that sets the look (chosen = bright with a yellow frame, otherwise dim).
  */

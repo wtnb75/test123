@@ -114,21 +114,22 @@ describe('titleLayout', () => {
         }
     });
 
-    it('puts the two strength buttons side by side right above START with a 16px gap', () => {
+    it('puts the three strength buttons side by side right above START with a 16px gap', () => {
         for (const h of HEIGHTS) {
             const t = titleLayout(h);
             expect(t.button.y).toBe(h - 162); // START itself did not move
             expect(t.weak.y).toBeGreaterThanOrEqual((h * 2) / 3); // both rows are in the bottom third
-            for (const b of [t.weak, t.normal]) {
+            for (const b of [t.weak, t.normal, t.strong]) {
                 expect(b.y).toBe(h - 242);
                 expect(b.y + b.h).toBe(h - 178);
                 expect(b.h).toBe(BUTTON_H);
+                expect(b.w).toBe(t.button.w / 3);
                 expect(t.button.y - (b.y + b.h)).toBe(16);
             }
             expect(t.weak.x).toBe(BOARD_MARGIN);
-            expect(t.weak.w).toBe(t.button.w / 2);
             expect(t.normal.x).toBe(t.weak.x + t.weak.w);
-            expect(t.normal.x + t.normal.w).toBe(t.button.x + t.button.w);
+            expect(t.strong.x).toBe(t.normal.x + t.normal.w);
+            expect(t.strong.x + t.strong.w).toBe(t.button.x + t.button.w);
         }
     });
 
@@ -143,10 +144,10 @@ describe('titleLayout', () => {
         expect(titleLayout(740).weak.y).toBe(498);
     });
 
-    it('keeps the strength buttons wide enough to tap at 375px (about 174 x 44 on screen)', () => {
+    it('keeps the strength buttons wide enough to tap at 375px (about 116 x 44 on screen)', () => {
         const scale = 375 / SCREEN_WIDTH;
         const t = titleLayout(792);
-        expect(t.weak.w * scale).toBeGreaterThan(170);
+        expect(t.weak.w * scale).toBeGreaterThan(115);
         expect(t.weak.h * scale).toBeGreaterThanOrEqual(44);
     });
 
