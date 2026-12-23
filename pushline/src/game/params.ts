@@ -68,6 +68,8 @@ export const PARAMS = {
     clearShrinkScale: 0.2,
     popMs: 220,
     popDelayMs: 110,
+    // columns / rows added by a growing board fade in (docs/spec/board-expansion.md)
+    growFadeMs: 150,
     pruneBlinkMs: 120,
     pruneBlinkAlpha: 0.25,
     pruneFadeMs: 500,
