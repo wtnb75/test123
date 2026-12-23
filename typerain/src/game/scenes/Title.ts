@@ -17,7 +17,7 @@ import { typingInput } from './typingInput';
 import { logicalSize, RenderScaleSync } from './render';
 import { showGameListLink } from 'game-list-link';
 
-const HELP_LINES = ['降ってくる英単語を打って消す', '床に着くとライフが 1 減る（3 つで終了）', '打ち間違えるとコンボが切れる'];
+const HELP_LINES = ['降ってくる英単語を打って消す', '床でライフ -1（0 で終了）、金の単語で +1', '打ち間違えるとコンボが切れる'];
 
 export class Title extends Scene {
     private guard!: RotateGuard;
