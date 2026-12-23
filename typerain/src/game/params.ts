@@ -15,6 +15,10 @@ export const TEXT_PAD_BOTTOM = 6;
 
 // Run
 export const LIVES = 3;
+/** A clear that brings the combo to a multiple of this books a gold word (the next one to spawn). */
+export const GOLD_COMBO_INTERVAL = 10;
+/** Lives a typed-out gold word gives back (never above LIVES). */
+export const GOLD_HEAL = 1;
 export const WORD_MIN_LEN = 3;
 export const WORD_MAX_LEN = 8;
 export const WORD_MAX_LEN_START = 4;
@@ -63,6 +67,8 @@ export const WIPE_FADE_MS = 250;
 export const WIPE_SHRINK_SCALE = 0.6;
 export const LOCK_BAND_ALPHA = 0.15;
 export const LOCK_PAD_X = 4;
+export const GOLD_FRAME_WIDTH = 2;
+export const GOLD_FRAME_ALPHA = 0.18;
 /** Typed characters are read from the hidden input's value; past this length it is emptied. */
 export const INPUT_MAX_LENGTH = 24;
 
