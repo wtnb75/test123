@@ -40,23 +40,37 @@ const DIRS: readonly CellPos[] = [
 
 export const UNREACHABLE = -1;
 
-/** The game's terrain: the fixed rocks and swamps, everything else plain. */
-export function initialTerrain(): Terrain[] {
+/** A full-size terrain with the given rocks and swamps as [row, col] pairs, everything else plain. */
+export function terrainFrom(
+    rocks: ReadonlyArray<readonly [number, number]>,
+    swamps: ReadonlyArray<readonly [number, number]>
+): Terrain[] {
     const terrain = new Array<Terrain>(GRID_COLS * GRID_ROWS).fill('plain');
-    for (const [row, col] of INITIAL_ROCKS) terrain[row * GRID_COLS + col] = 'rock';
-    for (const [row, col] of INITIAL_SWAMPS) terrain[row * GRID_COLS + col] = 'swamp';
+    for (const [row, col] of rocks) terrain[row * GRID_COLS + col] = 'rock';
+    for (const [row, col] of swamps) terrain[row * GRID_COLS + col] = 'swamp';
     return terrain;
 }
 
+/** The terrain of the default map. */
+export function initialTerrain(): Terrain[] {
+    return terrainFrom(INITIAL_ROCKS, INITIAL_SWAMPS);
+}
+
+/** Where S and G are. */
+export interface Ends {
+    start: CellPos;
+    goal: CellPos;
+}
+
 /** A board with no buildings; without `terrain` every cell is plain (the terrain-less board tests use). */
-export function createBoard(cols = GRID_COLS, rows = GRID_ROWS, terrain?: readonly Terrain[]): Board {
+export function createBoard(cols = GRID_COLS, rows = GRID_ROWS, terrain?: readonly Terrain[], ends?: Ends): Board {
     return {
         cols,
         rows,
         cells: new Array<CellKind>(cols * rows).fill('empty'),
         terrain: terrain ? [...terrain] : new Array<Terrain>(cols * rows).fill('plain'),
-        start: { col: START_COL, row: 0 },
-        goal: { col: GOAL_COL, row: rows - 1 }
+        start: { ...(ends?.start ?? { col: START_COL, row: 0 }) },
+        goal: { ...(ends?.goal ?? { col: GOAL_COL, row: rows - 1 }) }
     };
 }
 

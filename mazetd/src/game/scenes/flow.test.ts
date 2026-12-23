@@ -1,0 +1,200 @@
+// The Title -> Game -> Result flow, driven through the real Scenes with Phaser replaced by a stand-in.
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { RESULT_INPUT_DELAY } from '../logic/config';
+import { MAPS, createMapGame, DEFAULT_MAP_ID } from '../logic/maps';
+import { MAP_CARDS, RESULT_BUTTONS, TITLE_START } from '../logic/menu';
+import type { Rect } from '../logic/layout';
+import type { GameState } from '../logic/world';
+import StartGame from '../main';
+import { Game, type ResultData } from './Game';
+import { Result } from './Result';
+import { Title } from './Title';
+
+vi.mock('phaser', () => ({
+    Scene: class {},
+    AUTO: 0,
+    Scale: { FIT: 1, CENTER_BOTH: 1 },
+    Game: class {
+        constructor(readonly config: unknown) {}
+    }
+}));
+vi.mock('game-list-link', () => ({ showGameListLink: vi.fn() }));
+
+/** Any method of a display object: does nothing and returns another stand-in, so chains work. */
+function stub(): never {
+    const target = () => undefined;
+    const proxy: unknown = new Proxy(target, {
+        get: (_t, prop) => {
+            if (prop === 'then') return undefined;
+            if (prop === 'width') return 100;
+            return () => proxy;
+        }
+    });
+    return proxy as never;
+}
+
+interface Harness {
+    start: ReturnType<typeof vi.fn>;
+    tap: (rect: Rect) => void;
+    advance: (ms: number) => void;
+}
+
+/** Gives a Scene the parts of Phaser it uses and returns handles to drive it. */
+function mount(scene: object): Harness {
+    type Listener = (p: { x: number; y: number }) => void;
+    const listeners = new Map<Listener, Listener>();
+    const timers: { ms: number; fn: () => void }[] = [];
+    const start = vi.fn();
+    Object.assign(scene, {
+        add: stub(),
+        make: stub(),
+        cameras: { main: stub() },
+        events: { once: () => undefined },
+        input: {
+            on: (_e: string, fn: Listener, context?: unknown) => listeners.set(fn, fn.bind(context)),
+            off: (_e: string, fn: Listener) => listeners.delete(fn)
+        },
+        time: { delayedCall: (ms: number, fn: () => void) => timers.push({ ms, fn }) },
+        scene: { start }
+    });
+    return {
+        start,
+        tap: (r) => [...listeners.values()].forEach((fn) => fn({ x: r.x + r.w / 2, y: r.y + r.h / 2 })),
+        advance: (ms) => {
+            for (const t of timers.splice(0)) {
+                if (t.ms <= ms) t.fn();
+                else timers.push({ ms: t.ms - ms, fn: t.fn });
+            }
+        }
+    };
+}
+
+function startGame(data: { mapId?: string }) {
+    const game = new Game();
+    const harness = mount(game);
+    game.create(data as never);
+    return { ...harness, state: (game as unknown as { state: GameState }).state };
+}
+
+function openTitle(data: { mapId?: string } = {}) {
+    const title = new Title();
+    const harness = mount(title);
+    title.create(data as never);
+    return harness;
+}
+
+const result: ResultData = { cleared: false, kills: 3, bossKills: 0, lives: 0, wave: 2, mapId: MAPS[2].id };
+
+function openResult(data: ResultData = result) {
+    const scene = new Result();
+    const harness = mount(scene);
+    scene.create(data);
+    return harness;
+}
+
+beforeEach(() => {
+    vi.stubGlobal('window', {});
+});
+
+describe('boot', () => {
+    it('starts on Title', () => {
+        const booted = StartGame('game-container') as unknown as { config: { scene: unknown[] } };
+        expect(booted.config.scene[0]).toBe(Title);
+    });
+});
+
+describe('Title to Game', () => {
+    it.each(MAPS.map((m, i) => [m.id, i] as const))('START begins the Game of the selected map %s', (id, i) => {
+        const title = openTitle();
+        title.tap(MAP_CARDS[i]);
+        title.tap(TITLE_START);
+        expect(title.start).toHaveBeenCalledExactlyOnceWith('Game', { mapId: id });
+
+        const { state } = startGame({ mapId: id });
+        const expected = createMapGame(id);
+        expect(state.board.start).toEqual(expected.board.start);
+        expect(state.board.goal).toEqual(expected.board.goal);
+        expect(state.board.terrain).toEqual(expected.board.terrain);
+    });
+
+    it('starts the default map when nothing was chosen', () => {
+        const title = openTitle();
+        title.tap(TITLE_START);
+        expect(title.start).toHaveBeenCalledExactlyOnceWith('Game', { mapId: DEFAULT_MAP_ID });
+    });
+
+    it('does not start on a card tap or a tap on empty space', () => {
+        const title = openTitle();
+        title.tap(MAP_CARDS[1]);
+        title.tap({ x: 0, y: 0, w: 2, h: 2 });
+        expect(title.start).not.toHaveBeenCalled();
+    });
+
+    it('starts only once for a burst of START taps', () => {
+        const title = openTitle();
+        title.tap(TITLE_START);
+        title.tap(TITLE_START);
+        expect(title.start).toHaveBeenCalledTimes(1);
+    });
+
+    it('carries the map of the Game into the Result data', () => {
+        const game = new Game();
+        const harness = mount(game);
+        let done: () => void = () => undefined;
+        Object.assign(game, {
+            cameras: {
+                main: {
+                    setBackgroundColor: () => undefined,
+                    fadeOut: () => done(),
+                    once: (_e: string, fn: () => void) => (done = fn)
+                }
+            }
+        });
+        game.create({ mapId: MAPS[1].id });
+        (game as unknown as { beginEnding: (cleared: boolean) => void }).beginEnding(false);
+        expect(harness.start).toHaveBeenCalledWith('Result', expect.objectContaining({ mapId: MAPS[1].id }));
+    });
+});
+
+describe('Result', () => {
+    const delay = RESULT_INPUT_DELAY * 1000;
+
+    it('retries the same map', () => {
+        const scene = openResult();
+        scene.advance(delay);
+        scene.tap(RESULT_BUTTONS.retry);
+        expect(scene.start).toHaveBeenCalledExactlyOnceWith('Game', { mapId: MAPS[2].id });
+    });
+
+    it('goes back to Title, where the map is still selected', () => {
+        const scene = openResult();
+        scene.advance(delay);
+        scene.tap(RESULT_BUTTONS.title);
+        expect(scene.start).toHaveBeenCalledExactlyOnceWith('Title', { mapId: MAPS[2].id });
+
+        const title = openTitle({ mapId: MAPS[2].id });
+        title.tap(TITLE_START);
+        expect(title.start).toHaveBeenCalledExactlyOnceWith('Game', { mapId: MAPS[2].id });
+    });
+
+    it.each(['retry', 'title'] as const)('ignores the %s button until RESULT_INPUT_DELAY has passed', (button) => {
+        const scene = openResult();
+        scene.tap(RESULT_BUTTONS[button]);
+        scene.advance(delay - 1);
+        scene.tap(RESULT_BUTTONS[button]);
+        expect(scene.start).not.toHaveBeenCalled();
+        scene.advance(1);
+        scene.tap(RESULT_BUTTONS[button]);
+        expect(scene.start).toHaveBeenCalledTimes(1);
+    });
+
+    it('does nothing for a tap outside the buttons and reacts only once', () => {
+        const scene = openResult();
+        scene.advance(delay);
+        scene.tap({ x: 0, y: 0, w: 2, h: 2 });
+        expect(scene.start).not.toHaveBeenCalled();
+        scene.tap(RESULT_BUTTONS.retry);
+        scene.tap(RESULT_BUTTONS.title);
+        expect(scene.start).toHaveBeenCalledTimes(1);
+    });
+});

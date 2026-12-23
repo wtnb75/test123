@@ -33,6 +33,7 @@ import {
     type CellKind,
     type CellPos,
     createBoard,
+    type Ends,
     findPath,
     getCell,
     getTerrain,
@@ -137,9 +138,12 @@ const COST: Readonly<Record<Exclude<CellKind, 'empty'>, number>> = {
     splash: SPLASH_TOWER_COST
 };
 
-/** A new game; without `terrain` the board is all plain (the terrain-less board the unit tests use). */
-export function createGame(terrain?: readonly Terrain[]): GameState {
-    const board = createBoard(undefined, undefined, terrain);
+/**
+ * A new game; without `terrain` the board is all plain (the terrain-less board the unit tests use). Without `ends`, S
+ * and G are in the middle column.
+ */
+export function createGame(terrain?: readonly Terrain[], ends?: Ends): GameState {
+    const board = createBoard(undefined, undefined, terrain, ends);
     const state: GameState = {
         phase: 'build',
         wave: 1,

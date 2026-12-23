@@ -39,17 +39,19 @@ import {
     WAVE_BONUS,
     WAVE_MAX
 } from '../logic/config';
-import { getCell, getTerrain, indexOf, initialTerrain, isGoal, isStart } from '../logic/board';
+import { getCell, getTerrain, indexOf, isGoal, isStart } from '../logic/board';
 import { CellTimers, Countdown, PopupPool } from '../logic/effects';
 import { type EnemyKind, kindRadius } from '../logic/wave';
 import { showsFlightLine, visibleRoute } from '../logic/flight';
 import {
     BOARD_RECT, BUTTONS, type ButtonId, buttonAt, cellCenterX, cellCenterY, fittedFontSize, hpBarTop, pointToCell, type Tool
 } from '../logic/layout';
+import { createMapGame, mapById, type MapId } from '../logic/maps';
 import { previewForPhase } from '../logic/preview';
 import {
-    ageShotLines, createGame, type Enemy, type GameState, messageText, type Phase, runFrame, selectTool, startWave, tapCell, toggleSpeed
+    ageShotLines, type Enemy, type GameState, messageText, type Phase, runFrame, selectTool, startWave, tapCell, toggleSpeed
 } from '../logic/world';
+import { BOARD_COLOR } from './palette';
 
 export interface ResultData {
     cleared: boolean;
@@ -57,20 +59,15 @@ export interface ResultData {
     bossKills: number;
     lives: number;
     wave: number;
+    mapId: MapId;
 }
 
 const FONT = 'sans-serif';
 const COLOR = {
-    board: 0x223344,
+    ...BOARD_COLOR,
     grid: 0x2f4558,
-    start: 0x2e7d32,
-    goal: 0xc62828,
     wall: 0x8d8d8d,
-    rock: 0x6d5f55,
-    rockEdge: 0x3e342d,
     rockLight: 0x8c7b6e,
-    swamp: 0x1d5a57,
-    swampWave: 0x4fa89a,
     turretBase: 0x37474f,
     turret: 0x4fc3f7,
     range: 0x4fc3f7,
@@ -90,8 +87,6 @@ const COLOR = {
     invalid: 0xff1744,
     leak: 0xff1744,
     killRing: 0xffe082,
-    button: 0x37474f,
-    buttonSelected: 0x0288d1,
     buttonDisabled: 0x263238,
     buttonFlash: 0x81d4fa
 };
@@ -146,6 +141,7 @@ function isRangeTool(tool: Tool): tool is RangeTool {
 
 export class Game extends Scene {
     private state!: GameState;
+    private mapId!: MapId;
     private boardGfx!: GameObjects.Graphics;
     private rangeFillTex!: GameObjects.RenderTexture;
     private rangeShapeGfx!: GameObjects.Graphics;
@@ -182,8 +178,9 @@ export class Game extends Scene {
         super('Game');
     }
 
-    create() {
-        this.state = createGame(initialTerrain());
+    create(data: { mapId?: string }) {
+        this.mapId = mapById(data?.mapId).id;
+        this.state = createMapGame(this.mapId);
         this.initEffects();
         this.cameras.main.setBackgroundColor(BG_COLOR);
 
@@ -217,7 +214,10 @@ export class Game extends Scene {
         if (import.meta.env.DEV) {
             const state = this.state;
             const preview = this.previewHud;
+            const mapId = this.mapId;
             const qa = {
+                scene: 'Game',
+                map: mapId,
                 get phase() {
                     return state.phase;
                 },
@@ -427,7 +427,7 @@ export class Game extends Scene {
 
     private beginEnding(cleared: boolean) {
         const { kills, bossKills, lives, wave } = this.state;
-        const data: ResultData = { cleared, kills, bossKills, lives, wave };
+        const data: ResultData = { cleared, kills, bossKills, lives, wave, mapId: this.mapId };
         this.ending = true;
         this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Result', data));
         this.cameras.main.fadeOut(FADE_TIME * 1000, 0, 0, 0);
