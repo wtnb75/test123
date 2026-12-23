@@ -1,12 +1,12 @@
 import {
     GOAL_H,
-    GOAL_METERS,
     GOAL_VIEW_MARGIN,
     INVULN_SEC,
     LIVES,
     PLATFORM_H,
     PLAYER_H,
     PX_PER_METER,
+    type StageDef,
     START_Y_RATIO,
 } from '../params';
 import { type BulletField, bulletHitsPlayer, createBulletField, stepBullets } from './bullets';
@@ -20,10 +20,12 @@ import {
     stepPlayer,
     tickTimers,
 } from './physics';
+import { FIRST_STAGE } from './stages';
 
 export type Outcome = 'clear' | 'hit' | 'left-behind';
 
 export interface Sim {
+    stage: StageDef;
     /** Logical height of the screen. */
     height: number;
     startY: number;
@@ -45,10 +47,11 @@ export interface Sim {
 /** World y of the start ground's top surface for a screen height. */
 export const startYFor = (height: number): number => Math.round(height * START_Y_RATIO);
 
-export function createSim(height: number): Sim {
+export function createSim(height: number, stage: StageDef = FIRST_STAGE): Sim {
     const startY = startYFor(height);
-    const goalY = startY - GOAL_METERS * PX_PER_METER;
+    const goalY = startY - stage.goalMeters * PX_PER_METER;
     return {
+        stage,
         height,
         startY,
         goalY,
@@ -110,6 +113,6 @@ export function stepSim(s: Sim, dir: number, actions: number, dt: number, rng: (
     s.viewTop = Math.max(s.goalY - GOAL_VIEW_MARGIN, s.viewTop - scrollSpeed(simMeters(s)) * dt);
     stepPlayer(s.player, dir, dt, s.platforms, s.viewTop);
     s.highestFeetY = Math.min(s.highestFeetY, s.player.y);
-    stepBullets(s.field, dt, s.viewTop, s.height, simMeters(s), rng);
+    stepBullets(s.field, dt, s.viewTop, s.height, simMeters(s), rng, s.stage);
     s.outcome = judge(s, resolveHits(s));
 }

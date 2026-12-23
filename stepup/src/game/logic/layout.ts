@@ -11,6 +11,7 @@ import {
     RESULT_REASON_Y,
     RESULT_STAGE_Y,
     RESULT_TITLE_Y,
+    type StageDef,
     TITLE_BUTTON_FROM_BOTTOM,
     TITLE_HELP_STEP,
     TITLE_HELP_Y,
@@ -19,6 +20,7 @@ import {
     TITLE_SUB_Y,
 } from '../params';
 import type { Outcome } from './sim';
+import { FIRST_STAGE, isLastStage } from './stages';
 
 /** Center y of each element of Title for a screen height H (docs/spec.md "Title"). */
 export function titleLayout(height: number) {
@@ -55,8 +57,11 @@ export const HELP_LINES = [
 
 export const HINT_LINES = ['左右にスワイプで移動', 'タップ: ジャンプ ／ 空中で足場'] as const;
 
-/** `137 / 200 m`: the climbed height (already truncated and capped) against the goal. */
-export const hudText = (shownMeters: number): string => `${shownMeters} / ${GOAL_METERS} m`;
+/** `137 / 200 m` (`ステージ2 137 / 220 m` later): the climbed height (truncated and capped) against the goal. */
+export const hudText = (shownMeters: number, stage: StageDef = FIRST_STAGE): string => {
+    const prefix = stage.number === FIRST_STAGE.number ? '' : `ステージ${stage.number} `;
+    return `${prefix}${shownMeters} / ${stage.goalMeters} m`;
+};
 
 /** The life display: LIVES hearts, the first `lives` of them kept and the rest lost (always LIVES in all). */
 export function livesDisplay(lives: number): { kept: string; lost: string } {
@@ -64,13 +69,14 @@ export function livesDisplay(lives: number): { kept: string; lost: string } {
     return { kept: '♥'.repeat(kept), lost: '♥'.repeat(LIVES - kept) };
 }
 
-/** The texts of Result for an outcome and the shown height. */
-export function resultTexts(outcome: Outcome, shownMeters: number) {
-    return {
-        title: outcome === 'clear' ? 'クリア！' : 'ゲームオーバー',
-        reason: outcome === 'clear' ? 'ゴールにとうたつ！' : outcome === 'hit' ? '弾に当たった' : '下に取り残された',
-        height: `高さ ${shownMeters} / ${GOAL_METERS} m`,
-    };
+/** The texts of Result for an outcome, the shown height and the stage just played. */
+export function resultTexts(outcome: Outcome, shownMeters: number, stage: StageDef = FIRST_STAGE) {
+    const height = `高さ ${shownMeters} / ${stage.goalMeters} m`;
+    if (outcome !== 'clear') {
+        return { title: 'ゲームオーバー', reason: outcome === 'hit' ? '弾に当たった' : '下に取り残された', height };
+    }
+    if (isLastStage(stage)) return { title: '全クリア！', reason: `${stage.number} つのステージをクリア！`, height };
+    return { title: 'クリア！', reason: 'ゴールにとうたつ！', height };
 }
 
 /** Result accepts buttons and keys only from RESULT_INPUT_GUARD_MS after it started. */

@@ -2,6 +2,7 @@ import { Scale, Scene } from 'phaser';
 import { FONT_HELP, FONT_SUB, FONT_TITLE } from '../params';
 import { titleBestText } from '../logic/best';
 import { HELP_LINES, titleLayout } from '../logic/layout';
+import { TITLE_START_STAGE } from '../logic/stages';
 import {
     bestStore,
     addButton,
@@ -65,6 +66,6 @@ export class Title extends Scene {
     }
 
     private start() {
-        if (!this.guard.active) this.exit.to('Game');
+        if (!this.guard.active) this.exit.to('Game', { stage: TITLE_START_STAGE });
     }
 }

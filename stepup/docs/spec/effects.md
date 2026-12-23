@@ -29,7 +29,7 @@ Game と Result の見た目の演出・UI（下端の危険表示、進行バ�
 
 **2. 進行バー（`playing` と `ending`）**
 
-- 画面の右端に縦のバー（幅 `BAR_W`、右端から `BAR_RIGHT` の位置）。上端 y = `BAR_TOP`、下端 y = H − `BAR_BOTTOM_MARGIN`。薄い色の溝を全長に引き、下端が 0 m、上端がゴール（`GOAL_METERS`）。現在の高さの印（横長の小さな長方形 `BAR_MARKER_W` × `BAR_MARKER_H`、中心 x = バーの中心 x（W − 6。印は x = W − 12〜W）、中心 y = `barMarkerY(m, H)`）と、上端にゴールの印（緑の同じ大きさの長方形）を出す
+- 画面の右端に縦のバー（幅 `BAR_W`、右端から `BAR_RIGHT` の位置）。上端 y = `BAR_TOP`、下端 y = H − `BAR_BOTTOM_MARGIN`。薄い色の溝を全長に引き、下端が 0 m、上端がゴール（`GOAL_METERS`。これはステージ 1 の値で、ステージ 2・3 はそのステージのゴール。[`stages.md`](stages.md)。下の式と手順の `GOAL_METERS`・200 m も同じ）。現在の高さの印（横長の小さな長方形 `BAR_MARKER_W` × `BAR_MARKER_H`、中心 x = バーの中心 x（W − 6。印は x = W − 12〜W）、中心 y = `barMarkerY(m, H)`）と、上端にゴールの印（緑の同じ大きさの長方形）を出す
 - 印の位置は、切り捨てない実数の高さ m を `[0, GOAL_METERS]` に収めて決める: `barMarkerY = (H − BAR_BOTTOM_MARGIN) − (clamp(m, 0, GOAL_METERS) ÷ GOAL_METERS) × (H − BAR_BOTTOM_MARGIN − BAR_TOP)`。H = 528 では、0 m で 512、100 m で 284、200 m で 56。下がっても印は戻らない（高さは最高点なので）
 - HUD（左上）と重ならない（バーは HUD より下から始まり、右端にある）。予告はバーより手前に描かれるので、画面の右端近く（x ≈ 346）の斜めの予告が脈動で拡大したとき、先端がゴールの印（y = 54〜58）と数 px 重なってよい（予告が手前）
 - 現在の印とゴールの印が同じ位置（200 m）になったときは、現在の印を手前に描く（ゴールの印は緑、現在の印は別の明るい色。細部は実装裁量）

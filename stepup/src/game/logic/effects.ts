@@ -56,9 +56,9 @@ export function endingDangerAlpha(t: number): number {
 }
 
 /** Centre y of the progress-bar marker for a (real) height in metres and the screen height. */
-export function barMarkerY(m: number, height: number): number {
+export function barMarkerY(m: number, height: number, goalMeters: number = GOAL_METERS): number {
     const bottom = height - BAR_BOTTOM_MARGIN;
-    return bottom - (clamp(m, 0, GOAL_METERS) / GOAL_METERS) * (bottom - BAR_TOP);
+    return bottom - (clamp(m, 0, goalMeters) / goalMeters) * (bottom - BAR_TOP);
 }
 
 export type PlayerLook = 'normal' | 'red';

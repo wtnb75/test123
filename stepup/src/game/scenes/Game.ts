@@ -57,6 +57,7 @@ import {
 import { HINT_LINES, hudText, livesDisplay } from '../logic/layout';
 import { createPause, pauseKeyDown, pausePointerDown } from '../logic/pause';
 import { createSim, simMeters, stepSim, type Sim } from '../logic/sim';
+import { stageDef } from '../logic/stages';
 import { combineDir, TouchTracker } from '../logic/touch';
 import {
     addLabel,
@@ -112,10 +113,10 @@ export class Game extends Scene {
         super('Game');
     }
 
-    create() {
+    create(data: { stage?: number } = {}) {
         // The logical size is decided here and stays for Game and Result.
         const { height } = applyScreenSize(this);
-        this.sim = createSim(height);
+        this.sim = createSim(height, stageDef(data.stage));
         this.touch = new TouchTracker();
         this.pause = createPause();
         this.pending = 0;
@@ -136,7 +137,7 @@ export class Game extends Scene {
         this.overlay = this.add.graphics().setScrollFactor(0).setDepth(DEPTH.overlay);
         this.warnLayer = this.add.graphics().setScrollFactor(0).setDepth(DEPTH.warn);
         this.hud = this.add
-            .text(HUD_X, HUD_Y, hudText(0), { fontFamily: UI_FONT, fontSize: `${FONT_HUD}px`, color: COLOR.text })
+            .text(HUD_X, HUD_Y, hudText(0, this.sim.stage), { fontFamily: UI_FONT, fontSize: `${FONT_HUD}px`, color: COLOR.text })
             .setScrollFactor(0)
             .setDepth(DEPTH.hud);
         const heartStyle = { fontFamily: UI_FONT, fontSize: `${FONT_LIVES}px` };
@@ -194,6 +195,7 @@ export class Game extends Scene {
                 state: {
                     get: () => ({
                         outcome: this.sim.outcome,
+                        stage: this.sim.stage.number,
                         meters: simMeters(this.sim),
                         viewTop: this.sim.viewTop,
                         player: { ...this.sim.player },
@@ -309,7 +311,11 @@ export class Game extends Scene {
         } else {
             this.endingFor += dt;
             if (this.endingFor >= RESULT_DELAY) {
-                this.exit.to('Result', { outcome: this.sim.outcome, meters: displayMeters(simMeters(this.sim)) });
+                this.exit.to('Result', {
+                    outcome: this.sim.outcome,
+                    meters: displayMeters(simMeters(this.sim), this.sim.stage),
+                    stage: this.sim.stage.number,
+                });
             }
         }
         this.render();
@@ -348,7 +354,7 @@ export class Game extends Scene {
         this.cameras.main.scrollY = s.viewTop;
         this.renderWorld();
         this.renderOverlay();
-        this.hud.setText(hudText(displayMeters(simMeters(s))));
+        this.hud.setText(hudText(displayMeters(simMeters(s), s.stage), s.stage));
         this.renderLives();
     }
 
@@ -424,7 +430,7 @@ export class Game extends Scene {
         o.fillStyle(COLOR.goal, 1);
         o.fillRect(centreX - BAR_MARKER_W / 2, BAR_TOP - BAR_MARKER_H / 2, BAR_MARKER_W, BAR_MARKER_H);
         o.fillStyle(COLOR.barMarker, 1);
-        o.fillRect(centreX - BAR_MARKER_W / 2, barMarkerY(simMeters(s), height) - BAR_MARKER_H / 2, BAR_MARKER_W, BAR_MARKER_H);
+        o.fillRect(centreX - BAR_MARKER_W / 2, barMarkerY(simMeters(s), height, s.stage.goalMeters) - BAR_MARKER_H / 2, BAR_MARKER_W, BAR_MARKER_H);
 
         const w = this.warnLayer;
         w.clear();
