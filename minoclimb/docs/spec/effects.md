@@ -1,6 +1,6 @@
 # 演出・UI
 
-`docs/spec.md` の一部。`Game` Scene の演出・UI（GOAL ラベル・危険域ラベル・操作ヒント・固定の光・行消しの光・結果の揺れ・クリアの演出）と、その単体テスト観点・完了条件を、独立して書いたもの。パラメータ名（`HINT_TIME`、`LOCK_FLASH_TIME` など）と節名は `docs/spec.md` のものを指す。`docs/spec.md` と合わせて 1 つの spec である。
+`docs/spec.md` の一部。`Game` Scene の演出・UI（GOAL ラベル・危険域ラベル・操作ヒント・固定の光・行消しの光・結果の揺れ）と、クリアで `Result` Scene に出すクリアの演出（紙吹雪・見出しの弾み）と、その単体テスト観点・完了条件を、独立して書いたもの。パラメータ名（`HINT_TIME`、`LOCK_FLASH_TIME` など）と節名は `docs/spec.md` のものを指す。`docs/spec.md` と合わせて 1 つの spec である。
 
 ## 概要
 
