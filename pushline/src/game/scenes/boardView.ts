@@ -98,9 +98,8 @@ export class BoardView {
 
     /** The board just grew from `from` to `cols` columns: plays the move to the new look. */
     grow(from: BoardSize, cols: number): void {
-        const next = cellSizeOf(cols);
-        if (next !== this.target) this.discardEffects();
-        this.target = next;
+        // effects of an earlier clear play on: `apply` moves them to the new cell size
+        this.target = cellSizeOf(cols);
         this.growth.start(from, cols, this.scene.time.now);
         this.addedAlpha = 0;
         this.dirty = true;
@@ -126,6 +125,11 @@ export class BoardView {
         this.placed.forEach((p, rect) => {
             const box = blockBox(this.cellOrigin(p.x, p.y), this.cell, p.kind);
             rect.setPosition(box.x + box.w / 2, box.y + box.h / 2).setSize(box.w, box.h);
+        });
+        this.popping.forEach((pop, k) => {
+            if (!pop.mark) return;
+            const [x, y] = k.split(',').map(Number);
+            this.drawCross(pop.mark.clear(), this.cellOrigin(x, y));
         });
         this.dirty = true;
     }

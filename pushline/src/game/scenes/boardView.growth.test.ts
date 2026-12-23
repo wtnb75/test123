@@ -4,7 +4,7 @@ import type { Scene } from 'phaser';
 import { PORTRAIT, LANDSCAPE } from '../logic/layout';
 import { NEXT_EFFECT_MS } from '../logic/staging';
 import { PARAMS } from '../params';
-import type { Grid, MoveResult } from '../logic/types';
+import { FIXED, type Grid, type MoveResult } from '../logic/types';
 import { BoardView } from './boardView';
 
 vi.mock('phaser', () => ({ Scale: { Events: { RESIZE: 'resize' } } }));
@@ -30,6 +30,16 @@ function setup() {
     const rects: ReturnType<typeof fakeRect>[] = [];
     const dot = { x: 0, y: 0, radius: 0 };
     let alpha = 1;
+    /** Start points of the lines of the cross drawn on its own Graphics (a completed fixed pop-in). */
+    const mark: { x: number; y: number }[] = [];
+    const markGraphics = {
+        setDepth: () => markGraphics,
+        clear: () => { mark.length = 0; return markGraphics; },
+        lineStyle: () => markGraphics,
+        lineBetween: (x: number, y: number) => { mark.push({ x, y }); return markGraphics; },
+        destroy: () => {},
+    };
+    let graphicsMade = 0;
     const graphics = {
         setDepth: () => graphics,
         clear: () => { cells.length = 0; return graphics; },
@@ -45,7 +55,8 @@ function setup() {
     const scene = {
         time,
         add: {
-            graphics: () => graphics,
+            // the board's own Graphics first, then the cross marks
+            graphics: () => (graphicsMade++ === 0 ? graphics : markGraphics),
             circle: () => circle,
             rectangle: (x: number, y: number, w: number, h: number) => {
                 const r = fakeRect(x, y, w, h);
@@ -55,13 +66,13 @@ function setup() {
         },
         tweens: { add: () => {}, chain: () => {}, killTweensOf: () => {} },
     } as unknown as Scene;
-    return { view: new BoardView(scene, PORTRAIT), time, cells, rects, dot };
+    return { view: new BoardView(scene, PORTRAIT), time, cells, rects, dot, mark };
 }
 
 const grid = (cols: number, rows: number): Grid => Array.from({ length: rows }, () => Array(cols).fill(0));
 const state = { grid: grid(6, 6), px: 2, py: 5 };
 const cleared: MoveResult = {
-    moved: true, clearedRows: [0], clearedCols: [], cleared: [{ x: 1, y: 1, kind: 1 }],
+    moved: true, pushed: true, clearedRows: [0], clearedCols: [], cleared: [{ x: 1, y: 1, kind: 1 }],
     spawned: [], pruned: [], relocated: [], recovered: 0, bonus: false,
 };
 
@@ -107,6 +118,23 @@ describe('BoardView growth', () => {
             expect(r.x).toBeCloseTo(PORTRAIT.boardX + 1.5 * cell);
             expect(r.w).toBeCloseTo(cell - 2 * inset);
         }
+    });
+
+    it('keeps the effects of an earlier clear and moves them to the new cell size', () => {
+        const { view, rects, mark, time } = setup();
+        view.setCols(5);
+        view.playBlockEffects({ ...cleared, pruned: [{ x: 3, y: 3, kind: 1 }], spawned: [{ x: 2, y: 2, kind: FIXED }] });
+        view.completeStaging(); // the input of the next clear
+        time.now = 100;
+        view.grow({ cols: 5, rows: 6 }, 6);
+        time.now = 100 + NEXT_EFFECT_MS;
+        view.update();
+        expect(rects.length).toBeGreaterThan(0);
+        expect(rects.every((r) => !r.destroyed && r.w === 66 - 2 * inset)).toBe(true);
+        expect(mark[0]).toEqual({
+            x: PORTRAIT.boardX + 2 * 66 + PARAMS.crossInset,
+            y: PORTRAIT.boardY + 2 * 66 + PARAMS.crossInset,
+        });
     });
 
     it('keeps the logical cell size final from the start', () => {
