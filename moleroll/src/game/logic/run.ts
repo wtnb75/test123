@@ -1,6 +1,7 @@
 // One play: the state of a run and its update order (docs/spec.md "Game の進行フェーズ").
 import {
     CAT_PENALTY,
+    COMBO_SIZE,
     ENDING_SEC,
     FIRST_SPAWN_SEC,
     KEY_ROTATE_RAD_PER_SEC,
@@ -12,7 +13,7 @@ import { findHit, popScreen } from './hit';
 import { initialRotation, spun, type Mat3, type Point } from './math';
 import type { Kind, Pop } from './pop';
 import type { Shape } from './shape';
-import { pickSpawn, tickSpawnTimer } from './spawn';
+import { pickCombo, pickSpawn, tickSpawnTimer } from './spawn';
 import { normalizeStage, stageParams } from './stage';
 
 export type Phase = 'playing' | 'ending';
@@ -136,9 +137,18 @@ export function step(run: Run, dt: number, keys: KeyDir, shape: Shape, rng: () =
 
     const tick = tickSpawnTimer(run.spawnTimer, dt, run.pops.length, run.params.maxActive);
     run.spawnTimer = tick.timer;
-    if (tick.spawn) {
-        const pick = pickSpawn(shape.holes, new Set(run.pops.map((p) => p.hole.id)), run.rot, rng, run.params);
-        if (pick) run.pops.push({ hole: pick.hole, kind: pick.kind, decoy: pick.decoy, age: 0 });
-    }
+    if (tick.spawn) spawn(run, shape, rng);
     return 'none';
+}
+
+/** One spawn: a single Pop, or a combo of moles when the pick is a mole and all of them fit under maxActive. */
+function spawn(run: Run, shape: Shape, rng: () => number): void {
+    const occupied = new Set(run.pops.map((p) => p.hole.id));
+    const pick = pickSpawn(shape.holes, occupied, run.rot, rng, run.params);
+    if (!pick) return;
+    const fits = run.params.maxActive - run.pops.length >= COMBO_SIZE;
+    const extra =
+        pick.kind === 'mole' && fits ? pickCombo(shape.holes, pick.hole, occupied, run.params.comboRatio, rng) : [];
+    run.pops.push({ hole: pick.hole, kind: pick.kind, decoy: pick.decoy, age: 0 });
+    for (const hole of extra) run.pops.push({ hole, kind: 'mole', decoy: false, age: 0 });
 }

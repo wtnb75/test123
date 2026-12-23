@@ -7,7 +7,7 @@ import { popIn, SHAPE, seeded } from './testing';
 describe('the stage table', () => {
     it('has two stages and stage 1 keeps the original values', () => {
         expect(STAGE_COUNT).toBe(2);
-        expect(STAGES[0]).toEqual({ norma: 15, timeLimitSec: 45, catRatio: 0.2, decoyRatio: 0.5, maxActive: 4 });
+        expect(STAGES[0]).toEqual({ norma: 15, timeLimitSec: 45, catRatio: 0.2, decoyRatio: 0.5, maxActive: 4, comboRatio: 0.2 });
     });
 
     it('stage 2 is harder than stage 1 and every ratio stays a valid share', () => {
@@ -22,6 +22,8 @@ describe('the stage table', () => {
             expect(s.catRatio).toBeLessThanOrEqual(1);
             expect(s.decoyRatio).toBeGreaterThanOrEqual(0);
             expect(s.decoyRatio).toBeLessThanOrEqual(1);
+            expect(s.comboRatio).toBeGreaterThan(0);
+            expect(s.comboRatio).toBeLessThanOrEqual(1);
             expect(Number.isInteger(s.maxActive) && s.maxActive >= 1).toBe(true);
             expect(s.norma).toBeGreaterThan(0);
             expect(s.timeLimitSec).toBeGreaterThan(0);
