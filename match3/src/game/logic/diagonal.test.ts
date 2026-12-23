@@ -88,13 +88,15 @@ describe('hint and stuck board follow the diagonal rule', () => {
     it('asks for a shuffle when the turn leaves no diagonal move', () => {
         const ctl = controlled(3);
         const round = new Round(ctl.rng, { stages: [{ goal: 100000, moves: 5, swapPartners: diagonalPartners }] });
-        setBoard(round.board, diagonalOnly());
+        // A neighbour move away from the refilled columns: (6,7) down to (7,7) completes row 7.
+        setBoard(round.board, stamp(diagonalOnly(), 8, [[7, 5], [7, 6], [6, 7]]));
         // Refills that match nothing: the refilled row gets colours 0, 1, 2 (rng = colour / 6).
         ctl.next(0, 0.2, 0.4);
         const out = round.swap(pos(6, 1), pos(7, 2));
         expect(out.accepted).toBe(true);
         expect(findMatches(round.board)).toEqual([]);
-        expect(out).toMatchObject({ next: hasMove(round.board, diagonalPartners) ? 'idle' : 'shuffle' });
+        expect(hasMove(round.board)).toBe(true);
+        expect(hasMove(round.board, diagonalPartners)).toBe(false);
         expect(out).toMatchObject({ next: 'shuffle' });
     });
 
@@ -110,6 +112,20 @@ describe('hint and stuck board follow the diagonal rule', () => {
                 expect.fail(`seed ${seed}: bad board after a reshuffle`);
             }
         }
+    });
+
+    it('passes the rule on to the board it builds, when the default board would be stuck', () => {
+        // Such seeds are rare (found by scanning): the neighbour rule accepts a board with no diagonal move.
+        const seed = 84289;
+        expect(hasMove(createBoard(8, 8, 6, seeded(seed)), diagonalPartners)).toBe(false);
+        const rebuilt = uniqueBoard(8, 8);
+        shuffleBoard(rebuilt, 6, seeded(seed), 0, undefined, diagonalPartners);
+        const boards = [
+            createBoard(8, 8, 6, seeded(seed), diagonalPartners),
+            new Round(seeded(seed), { index: 3 }).board,
+            rebuilt,
+        ];
+        for (const board of boards) expect(hasMove(board, diagonalPartners)).toBe(true);
     });
 
     it('keeps the rule when a shuffle has to build the board anew', () => {
