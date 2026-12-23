@@ -1,6 +1,7 @@
-import { Scene } from 'phaser';
+import { Scale, Scene, Scenes } from 'phaser';
 import type { GameConfig, Highlight, KogoEntry } from '../logic/types';
 import { findExampleSentences } from '../logic/kogodrop';
+import { followCanvas } from '../logic/overlaySync';
 import { exampleSentences } from '../data/exampleSentences';
 import { isReviewCompact, reviewRetryLabel, uniqueEntries, type RetryGameData } from '../logic/retry';
 
@@ -17,6 +18,7 @@ export class Review extends Scene {
     private config!: GameConfig;
     private isRetry = false;
     private overlayEl: HTMLElement | null = null;
+    private stopFollowing: (() => void) | null = null;
 
     constructor() {
         super('Review');
@@ -33,21 +35,16 @@ export class Review extends Scene {
 
     create() {
         this.cameras.main.setBackgroundColor('#1a1a2e');
+        // Phaser does not call a shutdown() method by itself: the clean-up has to be subscribed.
+        this.events.once(Scenes.Events.SHUTDOWN, this.destroyOverlay, this);
         this.buildDomOverlay();
     }
 
     private buildDomOverlay() {
-        const canvas = this.game.canvas;
-        const rect = canvas.getBoundingClientRect();
-
         const overlay = document.createElement('div');
         overlay.id = 'review-overlay';
         overlay.style.cssText = [
             `position:fixed`,
-            `left:${rect.left}px`,
-            `top:${rect.top}px`,
-            `width:${rect.width}px`,
-            `height:${rect.height}px`,
             `background:#1a1a2e`,
             `color:#f0f0f0`,
             `font-family:sans-serif`,
@@ -104,7 +101,7 @@ export class Review extends Scene {
         this.renderList(list, false);
         overlay.appendChild(list);
 
-        const compact = isReviewCompact(rect.height);
+        const compact = isReviewCompact(this.game.canvas.getBoundingClientRect().height);
         const retryRoundBtn = this.wrongEntries.length > 0 ? this.buildRetryRoundButton(this.wrongEntries, compact) : null;
 
         if (retryRoundBtn && !compact) {
@@ -117,7 +114,7 @@ export class Review extends Scene {
         const btnRow = document.createElement('div');
         btnRow.style.cssText = compact
             ? 'display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:4px;flex-shrink:0;'
-            : 'display:flex;gap:12px;justify-content:center;padding:12px 16px;flex-shrink:0;';
+            : 'display:flex;flex-wrap:wrap;gap:12px;justify-content:center;padding:12px 16px;flex-shrink:0;';
         if (retryRoundBtn && compact) btnRow.appendChild(retryRoundBtn);
 
         const bottomPadding = compact ? 'padding:6px 10px' : 'padding:12px 20px';
@@ -162,6 +159,7 @@ export class Review extends Scene {
 
         document.body.appendChild(overlay);
         this.overlayEl = overlay;
+        this.stopFollowing = followCanvas(overlay.style, this.game.canvas, this.scale, Scale.Events.RESIZE);
     }
 
     private buildRetryRoundButton(missedEntries: KogoEntry[], compact: boolean): HTMLButtonElement {
@@ -333,11 +331,9 @@ export class Review extends Scene {
         return fragment;
     }
 
-    shutdown() {
-        this.destroyOverlay();
-    }
-
     private destroyOverlay() {
+        this.stopFollowing?.();
+        this.stopFollowing = null;
         if (this.overlayEl) {
             this.overlayEl.remove();
             this.overlayEl = null;
