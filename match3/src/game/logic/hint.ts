@@ -1,5 +1,5 @@
 // Which move the hint points at (docs/spec.md "ヒントの手"). Pure: no Phaser, no randomness, the board is not changed.
-import { type Board, type Kinds, type Pos, swapPartners } from './board';
+import { type Board, type Kinds, type Partners, type Pos, swapPartners } from './board';
 import { planClear } from './special';
 
 function swapIn<T>(grid: T[][], a: Pos, b: Pos): void {
@@ -11,10 +11,10 @@ function swapIn<T>(grid: T[][], a: Pos, b: Pos): void {
 /**
  * The hint's move: among the moves that clear something, the one whose lower stone sits on the lowest row (largest
  * row number); then the one that counts the most stones in its first clear (special-stone and colour-stone effects
- * included); then the first in search order (top row, left to right, right partner before the one below).
+ * included); then the first in search order (top row, left to right, then the order of the swap rule).
  * The count is taken as if the earlier stone of the pair had been picked first. Returns null when stuck.
  */
-export function findHint(board: Board, kinds: Kinds): [Pos, Pos] | null {
+export function findHint(board: Board, kinds: Kinds, partners: Partners = swapPartners): [Pos, Pos] | null {
     const rows = board.length;
     const cols = rows > 0 ? board[0].length : 0;
     const trial = board.map((row) => [...row]);
@@ -23,7 +23,7 @@ export function findHint(board: Board, kinds: Kinds): [Pos, Pos] | null {
     for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
             const a = { r, c };
-            for (const b of swapPartners(a, rows, cols)) {
+            for (const b of partners(a, rows, cols)) {
                 if (b.r * cols + b.c < r * cols + c) continue; // each pair once, from its earlier stone
                 swapIn(trial, a, b);
                 swapIn(trialKinds, a, b);

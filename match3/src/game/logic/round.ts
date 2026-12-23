@@ -6,6 +6,7 @@ import {
     type Board,
     type Fall,
     type Kinds,
+    type Partners,
     type Pos,
     type Rng,
     canSwap,
@@ -16,6 +17,7 @@ import {
     refill,
     shuffleBoard,
     swapCells,
+    swapPartners,
 } from './board';
 import { scoreFor } from './score';
 import { STAGES, afterTurn, type StageDef } from './stages';
@@ -63,12 +65,17 @@ export class Round {
         this.index = options.index ?? 0;
         this.moves = this.stage.moves;
         this.score = options.score ?? 0;
-        this.board = createBoard(ROWS, COLS, COLORS, rng);
+        this.board = createBoard(ROWS, COLS, COLORS, rng, this.partners);
         this.kinds = normalKinds(ROWS, COLS);
     }
 
     private get stage(): StageDef {
         return this.stages[this.index];
+    }
+
+    /** The swap rule of this stage: who may swap with whom. */
+    get partners(): Partners {
+        return this.stage.swapPartners ?? swapPartners;
     }
 
     /** The goal score of this stage. */
@@ -87,7 +94,7 @@ export class Round {
      * replays `steps`.
      */
     swap(a: Pos, b: Pos): SwapOutcome {
-        if (this.moves <= 0 || !canSwap(a, b, ROWS, COLS, this.stage.swapPartners)) return { accepted: false };
+        if (this.moves <= 0 || !canSwap(a, b, ROWS, COLS, this.partners)) return { accepted: false };
         this.swapStones(a, b);
         const first = planClear(this.board, this.kinds, [a, b]);
         if (!first) {
@@ -101,7 +108,7 @@ export class Round {
 
     /** Rearranges a stuck board. Returns true when it had to be built anew. */
     reshuffle(): boolean {
-        return shuffleBoard(this.board, COLORS, this.rng, SHUFFLE_MAX_TRIES, this.kinds);
+        return shuffleBoard(this.board, COLORS, this.rng, SHUFFLE_MAX_TRIES, this.kinds, this.partners);
     }
 
     private swapStones(a: Pos, b: Pos) {
@@ -115,7 +122,7 @@ export class Round {
         const end = afterTurn(this.stages, this.index, this.score, this.moves);
         if (end === 'fail') return 'ending';
         if (end !== 'continue') return end;
-        return hasMove(this.board) ? 'idle' : 'shuffle';
+        return hasMove(this.board, this.partners) ? 'idle' : 'shuffle';
     }
 
     private resolve(first: ClearPlan): Step[] {

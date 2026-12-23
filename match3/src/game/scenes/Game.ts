@@ -23,7 +23,7 @@ import {
     STAGE_START_MS,
     SWAP_MS,
 } from '../params';
-import { type Kind, type Pos } from '../logic/board';
+import { isDiagonalRule, type Kind, type Pos } from '../logic/board';
 import { findHint } from '../logic/hint';
 import { cellAt, initialInput, isBoardKey, pressKey, swipe, swipeFrom, tapStone, touchOutside } from '../logic/input';
 import { boardRect, cellCenter, hudLayout, type HudLayout, type Rect } from '../logic/layout';
@@ -98,8 +98,12 @@ export class Game extends Scene {
 
         this.round = new Round(Math.random);
         if (import.meta.env.DEV) {
-            // Dev-only QA aid: `?qamoves=<n>` starts with n moves so the ending can be reached quickly.
-            const n = Number(new URLSearchParams(window.location.search).get('qamoves'));
+            // Dev-only QA aids: `?qastage=<n>` starts on stage n; `?qamoves=<n>` starts with n moves so the
+            // ending can be reached quickly.
+            const query = new URLSearchParams(window.location.search);
+            const stage = Number(query.get('qastage'));
+            if (stage > 1 && stage <= STAGES.length) this.round = new Round(Math.random, { index: stage - 1 });
+            const n = Number(query.get('qamoves'));
             if (n > 0) this.round.moves = n;
         }
         this.phase = 'idle';
@@ -191,7 +195,7 @@ export class Game extends Scene {
                 size: { get: () => ({ w: this.scale.gameSize.width, h: this.scale.gameSize.height }) },
                 guard: { get: () => this.guard.active },
                 hinting: { get: () => this.hintGems.length > 0 },
-                move: { get: () => findHint(this.round.board, this.round.kinds) },
+                move: { get: () => findHint(this.round.board, this.round.kinds, this.round.partners) },
             });
             (window as unknown as { __qa: unknown }).__qa = qa;
             if (new URLSearchParams(window.location.search).has('qapopups')) {
@@ -262,7 +266,10 @@ export class Game extends Scene {
     }
 
     private refreshHud() {
-        this.stageText.setText(`STAGE ${this.round.stageNumber} / ${STAGES.length}`);
+        // The stage line also says when the swap rule is diagonal, for the whole stage.
+        const diagonal = isDiagonalRule(this.round.partners);
+        this.stageText.setText(`STAGE ${this.round.stageNumber} / ${STAGES.length}${diagonal ? ' ナナメ' : ''}`);
+        this.stageText.setColor(diagonal ? COLOR.accent : COLOR.muted);
         this.goalText.setText(`GOAL ${this.round.goal}`);
         this.scoreText.setText(String(this.shownScore));
         this.movesText.setText(String(this.shownMoves));
@@ -312,7 +319,7 @@ export class Game extends Scene {
     private onMove(p: Input.Pointer) {
         const d = this.down;
         if (!d || p.id !== d.id || !p.isDown || this.blocked()) return;
-        const s = swipe(d.pos, p.x - d.x, p.y - d.y);
+        const s = swipe(d.pos, p.x - d.x, p.y - d.y, this.round.partners);
         if (s === 'pending') return;
         this.down = null;
         this.inp = swipeFrom(this.inp, d.pos);
@@ -329,7 +336,7 @@ export class Game extends Scene {
             this.scheduleHint();
             return;
         }
-        const out = tapStone(this.inp, d.pos);
+        const out = tapStone(this.inp, d.pos, this.round.partners);
         this.inp = out.state;
         this.syncMarkers();
         if (out.swap) void this.attempt(out.swap[0], out.swap[1]);
@@ -347,7 +354,7 @@ export class Game extends Scene {
     private onKey(key: string) {
         if (this.blocked() || !isBoardKey(key)) return;
         this.clearHint();
-        const out = pressKey(this.inp, key);
+        const out = pressKey(this.inp, key, this.round.partners);
         this.inp = out.state;
         this.syncMarkers();
         if (out.swap) void this.attempt(out.swap[0], out.swap[1]);
@@ -375,7 +382,7 @@ export class Game extends Scene {
     /** Pulses the two stones of the hint's move (the lowest, biggest clear) until the player acts. */
     private showHint() {
         this.hintTimer = null;
-        const move = this.phase === 'idle' ? findHint(this.round.board, this.round.kinds) : null;
+        const move = this.phase === 'idle' ? findHint(this.round.board, this.round.kinds, this.round.partners) : null;
         if (!move) return;
         this.hintGems = move.map((p) => this.gems[p.r][p.c] as Gem);
         this.tweens.add({ targets: this.hintGems, scale: HINT_SCALE, duration: HINT_HALF_MS, yoyo: true, repeat: -1 });
@@ -535,7 +542,8 @@ export class Game extends Scene {
         this.syncMarkers();
         this.buildGems();
         this.refreshHud();
-        this.showNotice(`STAGE ${this.round.stageNumber}\nGOAL ${this.round.goal}`);
+        const rule = isDiagonalRule(this.round.partners) ? '\nナナメの隣と交換' : '';
+        this.showNotice(`STAGE ${this.round.stageNumber}\nGOAL ${this.round.goal}${rule}`);
         await this.wait(STAGE_START_MS);
         this.notice.setVisible(false);
         this.goIdle();

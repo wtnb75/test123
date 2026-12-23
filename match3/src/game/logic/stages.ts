@@ -1,6 +1,6 @@
 // The stages (docs/spec/stages.md): each has a goal score and its own moves. Pure; the Scene only switches.
 import { MOVES } from '../params';
-import type { Partners } from './board';
+import { diagonalPartners, type Partners } from './board';
 
 export interface StageDef {
     /** The score (carried over from the earlier stages) to reach before the moves run out. */
@@ -14,6 +14,7 @@ export const STAGES: readonly StageDef[] = [
     { goal: 1500, moves: MOVES },
     { goal: 3300, moves: 25 },
     { goal: 5000, moves: 20 },
+    { goal: 7500, moves: 20, swapPartners: diagonalPartners },
 ];
 
 /** What follows a finished turn: stage cleared, whole game cleared, moves out below the goal, or carry on. */
