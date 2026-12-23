@@ -35,6 +35,13 @@ export const FLIPPER_SPEED = 18; // rad/s
 export const FLIPPER_LEFT_PIVOT = { x: 95, y: 560 } as const;
 export const FLIPPER_RIGHT_PIVOT = { x: 235, y: 560 } as const;
 
+// Slingshots above the flippers: the left triangle (the right one is its mirror about FIELD_W / 2). The face
+// from `top` to `inner` kicks; the other two sides are walls.
+export const SLING_LEFT = { top: { x: 38, y: 445 }, bottom: { x: 38, y: 494 }, inner: { x: 74, y: 515 } } as const;
+// Picked by simulation: at 450 and below, and at 600-650, balls could rally between the two slings for good.
+export const SLING_MIN_OUT = 520; // px/s
+export const SLING_E = 1;
+
 // Plunger
 export const LAUNCH_MIN = 450; // px/s
 export const LAUNCH_MAX = 1100; // px/s
@@ -56,6 +63,7 @@ export const STAGE_COUNT = 5;
 export const LIVES = 3;
 export const SCORE_BLOCK = 100;
 export const BUMPER_SCORE = 10;
+export const SLING_SCORE = 10;
 /** The chain multiplier tops out here: the k-th block a ball breaks in a row scores SCORE_BLOCK * min(k, CHAIN_MAX). */
 export const CHAIN_MAX = 5;
 export const CLEAR_PAUSE = 1.0; // s

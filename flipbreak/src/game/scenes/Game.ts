@@ -175,6 +175,7 @@ export class Game extends Scene {
             this.effects.blockBroken(s.world.blocks[ev.brokenBlocks[i]], ev.blockChain[i]);
         }
         for (const index of ev.hitBumpers) this.effects.bumperHit(index);
+        for (const index of ev.hitSlings) this.effects.slingHit(index);
         if (ev.ballsLost > 0) this.effects.ballLost();
         if (s.score > this.lastScore) this.effects.scoreGained();
         this.lastScore = s.score;
