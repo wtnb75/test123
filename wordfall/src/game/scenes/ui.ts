@@ -1,6 +1,6 @@
 import { Scale, type GameObjects, type Input, type Scene } from 'phaser';
 import { BUTTON_H, BUTTON_PRESS_SCALE, BUTTON_W, FONT_BUTTON } from '../params';
-import { BestStore } from 'best-store';
+import { createBestStores } from '../logic/mode';
 import { Wordbook } from '../logic/wordbook';
 import { ButtonPress, buttonLook } from '../logic/buttons';
 import { firstTimeOnly, isImeCommitKey, keyName } from '../logic/keys';
@@ -65,8 +65,8 @@ export const DEPTH = {
     hud: 7,
 } as const;
 
-/** One store for the whole page, so the in-memory fallback survives Scene changes. */
-export const bestStore = new BestStore('wordfall');
+/** One set of stores for the whole page, so the in-memory fallback survives Scene changes. */
+export const bestStores = createBestStores();
 
 /** Likewise for the wordbook (docs/spec/wordbook.md). */
 export const wordbook = new Wordbook();

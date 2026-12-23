@@ -90,6 +90,8 @@ export const FONT_TITLE_SUB = 16;
 export const FONT_HUD = 18;
 export const FONT_TARGET = 24;
 export const FONT_MEANING = 14;
+/** Spell mode: the meaning line is the question itself (docs/spec/spell-mode.md). */
+export const FONT_MEANING_SPELL = 16;
 export const FONT_LETTER = 26;
 export const FONT_TRAY = 22;
 export const FONT_HINT = 13;

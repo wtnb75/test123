@@ -15,13 +15,14 @@ import {
 } from '../params';
 import { formatBest, recordBest } from '../logic/best';
 import { blinkTween, countUpValue } from '../logic/effects';
+import { modeOf, type Mode } from '../logic/mode';
 import { WORDS } from '../logic/words';
 import { clampScroll, isDragLive, resultInputBlocked, wheelStep, type ResultRow } from '../logic/results';
 import {
     addButton,
     addLabel,
     BG_COLOR,
-    bestStore,
+    bestStores,
     type ButtonHandle,
     COLOR,
     MONO_FONT,
@@ -31,6 +32,7 @@ import {
 } from './ui';
 
 export interface ResultData {
+    mode: Mode;
     score: number;
     completedCount: number;
     rows: ResultRow[];
@@ -76,7 +78,8 @@ export class Result extends Scene {
         this.scroll = 0;
         this.drag = null;
 
-        const { best, isNew } = recordBest(bestStore, data.score);
+        const mode = modeOf(data);
+        const { best, isNew } = recordBest(bestStores[mode], data.score);
         addLabel(this, cx, 24, 'TIME UP', FONT_RESULT_TITLE);
         const scoreText = addLabel(this, cx, 56, `SCORE ${data.score}`, FONT_RESULT_SCORE, COLOR.accent);
         addLabel(this, cx, 84, `WORDS ${data.completedCount}   ${formatBest(best)}`, FONT_RESULT);
@@ -99,12 +102,12 @@ export class Result extends Scene {
         const dx = (RESULT_BUTTON_W + RESULT_BUTTON_GAP) / 2;
         const accepting = () => !this.blocked();
         buttons.push(
-            addButton(this, cx - dx, buttonY, 'もう一度', () => this.exit.to('Game'), RESULT_BUTTON_W, accepting),
+            addButton(this, cx - dx, buttonY, 'もう一度', () => this.exit.to('Game', { mode }), RESULT_BUTTON_W, accepting),
             addButton(this, cx + dx, buttonY, 'タイトルへ', () => this.exit.to('Title'), RESULT_BUTTON_W, accepting),
         );
         onKeyDown(this, (key) => {
             if (this.blocked()) return;
-            if (key === ' ' || key === 'Enter') this.exit.to('Game');
+            if (key === ' ' || key === 'Enter') this.exit.to('Game', { mode });
         });
         onKeyDown(
             this,

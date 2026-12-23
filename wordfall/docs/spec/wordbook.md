@@ -33,7 +33,7 @@ Title は START の下に「単語帳」ボタンを足す。Game・Result は�
 
 ### Title（変更）
 
-- 「単語帳」ボタン（`BUTTON_W` × `BUTTON_H`、文字は `FONT_BUTTON`）を、START の中心から `WORDBOOK_BUTTON_STEP` 下に置く（中心 y = H − `TITLE_BUTTON_FROM_BOTTOM` + `WORDBOOK_BUTTON_STEP`。H = 528 で 462、下端 488 ≤ 528。H = 520 でも 454、下端 480）。START の位置・大きさ・文言、他の要素の配置は変えない。ボタンの見た目・押しの規則は START と同じ（`docs/spec.md` の「ボタン（Title・Result）」の対象に加える）
+- 「単語帳」ボタン（`RESULT_BUTTON_W` × `BUTTON_H`、文字は `FONT_BUTTON`）を、START の中心から `WORDBOOK_BUTTON_STEP` 下の行の右側に置く（左側は[意味から綴る](spell-mode.md)のボタン。中心 y = H − `TITLE_BUTTON_FROM_BOTTOM` + `WORDBOOK_BUTTON_STEP`。H = 528 で 462、下端 488 ≤ 528。H = 520 でも 454、下端 480）。START の位置・大きさ・文言、他の要素の配置は変えない。ボタンの見た目・押しの規則は START と同じ（`docs/spec.md` の「ボタン（Title・Result）」の対象に加える）
 - 「← ゲーム一覧」のリンクの領域（左上）には何も置かない（従来どおり）
 
 ### Wordbook
