@@ -83,7 +83,8 @@ status_publish: done
 |---|---|---|---|
 | HUD（SCORE / TIME） | `FONT_HUD` 18 | 16 / 19 | 主 |
 | お題の英単語 | `FONT_TARGET` 24 | 21 / 25 | 主 |
-| お題の下の意味行 | `FONT_MEANING` 14 | 12.5 / 14.6 | 補助 |
+| お題の下の意味行（通常モード） | `FONT_MEANING` 14 | 12.5 / 14.6 | 補助 |
+| お題の下の意味行（[意味から綴るモード](spec/spell-mode.md)。問題文） | `FONT_MEANING_SPELL` 16 | 14.2 / 16.6 | 主 |
 | 落ちてくる文字 | `FONT_LETTER` 26 | 23 / 27 | 主 |
 | トレイの文字 | `FONT_TRAY` 22 | 19.6 / 23 | 主 |
 | トレイの説明 | `FONT_HINT` 13 | 11.6 / 13.5 | 補助 |
@@ -93,7 +94,7 @@ status_publish: done
 | ポップアップ（`+170  +7s`） | `FONT_POP` 18 | 16 / 19 | 主 |
 | Title の `WORDFALL` | `FONT_TITLE_SUB` 16 | 14.2 / 16.6 | 主 |
 
-主な情報（論理 16 以上）は、補助の文字（論理 14 以下）より小さくならない。横長で案内が出ない最小の縮小率は `ROTATE_PROMPT_SCALE`（0.875）で、そのとき `FONT_RESULT`（16）は実寸 14、意味行 `FONT_MEANING`（14）は 12.25、トレイの説明 `FONT_HINT`（13）は 11.4 になり、基準（主 14 / 補助 11）を満たす。`ROTATE_PROMPT_SCALE` は、主な情報の最小（論理 16）が実寸 14 px を保てる下限（14 ÷ 16 = 0.875）から決めた。
+主な情報（論理 16 以上）は、補助の文字（論理 14 以下）より小さくならない。横長で案内が出ない最小の縮小率は `ROTATE_PROMPT_SCALE`（0.875）で、そのとき `FONT_RESULT`（16）は実寸 14、通常モードの意味行 `FONT_MEANING`（14）は 12.25（意味から綴るモードの意味行 `FONT_MEANING_SPELL`（16）は主な情報で 14）、トレイの説明 `FONT_HINT`（13）は 11.4 になり、基準（主 14 / 補助 11）を満たす。`ROTATE_PROMPT_SCALE` は、主な情報の最小（論理 16）が実寸 14 px を保てる下限（14 ÷ 16 = 0.875）から決めた。
 
 ### Title
 
@@ -251,7 +252,7 @@ status_publish: done
 | `TRAY_BOTTOM_MARGIN` / `HINT_GAP` | 6 / 16 | トレイの下の余白 / 説明の行とトレイの間 |
 | `BUTTON_W` / `BUTTON_H` | 180 / 52 | Title の START の大きさ（Result のボタンも高さはこれ） |
 | `TITLE_BUTTON_FROM_BOTTOM` | 130 | Title の START の中心 y = H − この値 |
-| `RESULT_BUTTON_W` / `RESULT_BUTTON_GAP` / `RESULT_BUTTON_FROM_BOTTOM` | 156 / 16 / 44 | Result の 2 つのボタン（2 × 156 + 16 = 328 ≤ 360） |
+| `RESULT_BUTTON_W` / `RESULT_BUTTON_GAP` / `RESULT_BUTTON_FROM_BOTTOM` | 156 / 16 / 44 | 幅とすき間は、Result の 2 つのボタンと Title の下の行の 2 つのボタン（2 × 156 + 16 = 328 ≤ 360）。`RESULT_BUTTON_FROM_BOTTOM` は Result のボタンと Wordbook の「タイトルへ」の位置 |
 | `RESULT_LIST_TOP` / `RESULT_LIST_BOTTOM_MARGIN` | 124 / 78 | 一覧の領域 |
 | `RESULT_ROW_H` | 26 | Result の一覧の 1 行の高さ |
 | `RESULT_WHEEL_ROWS` | 2 | ホイールの 1 目盛りで動く一覧の行数 |

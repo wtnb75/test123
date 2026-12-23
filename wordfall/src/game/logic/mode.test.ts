@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { KeyValueStorage } from 'best-store';
 import { PANEL_RATIO } from '../params';
 import { loadBest, recordBest } from './best';
@@ -105,8 +105,18 @@ describe('createBestStores', () => {
     });
 
     it('uses the browser storage by default', () => {
-        const stores = createBestStores();
-        expect(stores.normal.key).toBe('wordfall.best');
-        expect(stores.spell.key).toBe('wordfall-spell.best');
+        const data = new Map<string, string>();
+        vi.stubGlobal('localStorage', {
+            getItem: (k: string) => data.get(k) ?? null,
+            setItem: (k: string, v: string) => void data.set(k, v),
+        });
+        try {
+            const stores = createBestStores();
+            recordBest(stores.normal, 500);
+            recordBest(stores.spell, 100);
+            expect([...data.keys()]).toEqual(['wordfall.best', 'wordfall-spell.best']);
+        } finally {
+            vi.unstubAllGlobals();
+        }
     });
 });
