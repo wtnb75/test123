@@ -34,6 +34,14 @@ describe('pickCombo', () => {
         expect(triples).not.toContain('0,4,8');
     });
 
+    it('numbers the triples in dictionary order of the two extra holes', () => {
+        const picked = Array.from({ length: 14 }, (_, i) => {
+            const rng = sequence([0, (i + 0.5) / 14]).rng;
+            return pickCombo(SHAPE.holes, SHAPE.holes[4], new Set(), 1, rng).map((h) => h.id).join();
+        });
+        expect(picked).toEqual(['0,1', '0,3', '1,2', '1,3', '1,5', '1,7', '2,5', '3,5', '3,6', '3,7', '5,7', '5,8', '6,7', '7,8']);
+    });
+
     it('never crosses to another face', () => {
         for (const hole of SHAPE.holes) {
             for (const triple of triplesFrom(hole.id)) {
