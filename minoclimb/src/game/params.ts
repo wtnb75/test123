@@ -63,6 +63,15 @@ export const P = {
     CLEAR_FLASH_TIME: 0.2,
     RESULT_SHAKE_TIME: 0.2,
     RESULT_SHAKE_INTENSITY: 0.006,
+    // Clear celebration on the Result (docs/spec/effects.md): confetti from the heading, which bounces in
+    CLEAR_CONFETTI_TIME: 1.2,
+    CLEAR_CONFETTI_COUNT: 36,
+    CLEAR_CONFETTI_SIZE: 8,
+    CLEAR_CONFETTI_SPEED: 160,
+    CLEAR_CONFETTI_SPEED_STEP: 60,
+    CLEAR_CONFETTI_GRAVITY: 420,
+    CLEAR_POP_TIME: 0.45,
+    CLEAR_POP_FROM: 0.3,
     // Rising rows (docs/spec/rising.md): from this stage on, a row pushes up from below every RISE_INTERVAL seconds
     RISE_FROM_STAGE: 2,
     RISE_INTERVAL: 12,
