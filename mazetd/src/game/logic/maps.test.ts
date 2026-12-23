@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { findPath, getTerrain, indexOf, initialTerrain } from './board';
 import { GRID_COLS, GRID_ROWS } from './config';
+import { routePoint } from './flight';
 import { DEFAULT_MAP_ID, MAPS, createMapGame, mapById } from './maps';
 import { createGame } from './world';
 
@@ -59,6 +60,20 @@ describe('maps', () => {
         for (const map of MAPS) {
             const { route } = createMapGame(map.id);
             expect(route.len).toBeCloseTo(Math.hypot((map.goal.col - map.start.col) * 56, (map.goal.row - map.start.row) * 56));
+        }
+    });
+
+    // Cell centres are x = 46 + 56 * col and y = 124 + 56 * row.
+    it.each([
+        ['crag', [102, 124], [270, 432], [438, 740]],
+        ['marsh', [382, 124], [270, 432], [158, 740]]
+    ])('%s: moves a flyer diagonally from S through the middle to G', (id, start, middle, goal) => {
+        const { route } = createMapGame(id);
+        const p = { x: -1, y: -1 };
+        for (const [traveled, [x, y]] of [[0, start], [route.len / 2, middle], [route.len, goal]] as const) {
+            routePoint(route, traveled, p);
+            expect(p.x).toBeCloseTo(x);
+            expect(p.y).toBeCloseTo(y);
         }
     });
 
