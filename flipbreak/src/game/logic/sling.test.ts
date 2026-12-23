@@ -111,6 +111,43 @@ describe.each(SIDES)('the %s sling kick', (_name, i, s) => {
         expect(Math.hypot(b.vx, b.vy)).toBeCloseTo(50, 6);
     });
 
+    /** The velocity along the face, from the top end toward the inner one. */
+    const alongFace = (b: Ball): number =>
+        (b.vx * (sling.bx - sling.ax) + b.vy * (sling.by - sling.ay)) /
+        Math.hypot(sling.bx - sling.ax, sling.by - sling.ay);
+
+    it.each([
+        ['keeps the speed along the face, down it', -600, 200, 200],
+        ['keeps the speed along the face, up it', -600, -200, -200],
+        ['cuts the speed down the face to the normal one', -10, 900, SLING_MIN_OUT],
+        ['cuts the speed up the face to the normal one', -10, -900, -SLING_MIN_OUT],
+    ])('%s', (_case, vn, vt, expected) => {
+        const b = atFace(sling, 0.5, vn, vt);
+        collideSling(b, sling);
+        expect(alongFace(b)).toBeCloseTo(expected, 6);
+    });
+
+    it.each([
+        ['top', -0.001],
+        ['inner', 1.001],
+    ])('does not kick a ball touching the %s end of the face', (_end, t) => {
+        const b = atFace(sling, t, -200, 0);
+        const before = { ...b };
+        expect(collideSling(b, sling)).toBe(false);
+        expect(b).not.toEqual(before); // it did touch: the end is a plain wall
+        expect(ballSpeed(b)).toBeLessThanOrEqual(200);
+    });
+
+    it('scores two balls hitting it in one frame twice, and lists it once', () => {
+        const session = new GameSession();
+        session.world.bumpers = [];
+        session.world.ball = atFace(sling, 0.3, -200, 0);
+        session.world.extras.push(atFace(sling, 0.7, -200, 0));
+        const ev = session.frame({ left: false, right: false, charge: false }, 1000 / 240);
+        expect(session.score).toBe(2 * SLING_SCORE);
+        expect(ev.hitSlings).toEqual([i]);
+    });
+
     it('is a plain wall on the outer side: a ball from the side wall bounces back without a kick', () => {
         const b = ball(sling.ax - s * (BALL_R - 1), (sling.ay + sling.cy) / 2, s * 100, 0);
         expect(collideSling(b, sling)).toBe(false);
@@ -169,6 +206,18 @@ describe.each(SIDES)('the %s sling kick', (_name, i, s) => {
         session.frame({ left: false, right: false, charge: false }, 1000 / 240);
         const ev = session.frame({ left: false, right: false, charge: false }, 1000 / 240);
         expect(ev.hitSlings).toEqual([]);
+    });
+});
+
+describe('both slings in one frame', () => {
+    it('lists them in ascending order, even when the right one kicks first', () => {
+        const session = new GameSession();
+        session.world.bumpers = [];
+        session.world.ball = atFace(SLINGS[1], 0.5, -200, 0);
+        session.world.extras.push(atFace(SLINGS[0], 0.5, -200, 0));
+        const ev = session.frame({ left: false, right: false, charge: false }, 1000 / 240);
+        expect(ev.hitSlings).toEqual([0, 1]);
+        expect(session.score).toBe(2 * SLING_SCORE);
     });
 });
 
