@@ -23,6 +23,7 @@ import { volleyAngles } from './patterns';
 import { advanceBoost, boostFieldRadius, itemDropPoint, stepItem, type PowerupItem } from './powerup';
 import type { ScreenSize } from './screen';
 import { releaseScore } from './scoring';
+import { contactPoint, shieldBlocks } from './shield';
 
 export type Phase = 'ready' | 'playing' | 'ending' | 'over';
 
@@ -147,7 +148,7 @@ export class World {
     releaseBullets: ReleaseBullet[] = [];
     openGroups: ReleaseGroup[] = [];
     private nextId = 1;
-    /** Seconds until the next grunt/shooter/heavy spawn (public so tests can pause spawning). */
+    /** Seconds until the next regular enemy spawn (public so tests can pause spawning). */
     spawnTimer = 0;
     /** Seconds until the next rammer spawn. */
     rammerTimer = FIRST_RAMMER_AT;
@@ -677,7 +678,7 @@ export class World {
             b.x += Math.cos(b.heading) * RELEASE_SPEED * dt;
             b.y += Math.sin(b.heading) * RELEASE_SPEED * dt;
             b.age += dt;
-            if (canHit) this.hitEnemy(b);
+            if (canHit) this.hitEnemy(b, RELEASE_SPEED * dt);
             if (b.removed || b.age >= RELEASE_LIFETIME || isFullyOffScreen(b, RELEASE_RADIUS, this.screen)) {
                 b.removed = true;
                 setTarget(b, null);
@@ -693,10 +694,12 @@ export class World {
     }
 
     /** Applies one bullet's damage to the first enemy it touches. */
-    private hitEnemy(b: ReleaseBullet): void {
+    private hitEnemy(b: ReleaseBullet, travel: number): void {
         for (const e of this.enemies) {
             if (e.removed || !circlesOverlap(b, RELEASE_RADIUS, e, e.radius)) continue;
             b.removed = true;
+            // An armored enemy's shield swallows a bullet that comes in from below.
+            if (e.kind === 'armored' && shieldBlocks(e, contactPoint(b, e, e.radius + RELEASE_RADIUS, travel))) return;
             e.hp--;
             if (e.hp <= 0) {
                 if (e.kind !== 'boss') this.defeatedEnemies.push({ x: e.x, y: e.y, kind: reportedKind(e.kind), heading: b.heading });

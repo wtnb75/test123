@@ -246,8 +246,8 @@ describe('carrier schedule', () => {
         expect(carriers(w)).toHaveLength(0);
     });
 
-    it('carries the kind the current spawn ratios pick (60–120 s: 30 / 30 / 25 / 15)', () => {
-        for (const [r, kind] of [[0.29, 'grunt'], [0.3, 'shooter'], [0.6, 'heavy'], [0.85, 'splitter']] as const) {
+    it('carries the kind the current spawn ratios pick (60–120 s: 25 / 25 / 25 / 15 / 10)', () => {
+        for (const [r, kind] of [[0.24, 'grunt'], [0.25, 'shooter'], [0.5, 'heavy'], [0.75, 'splitter'], [0.9, 'armored']] as const) {
             const w = quietWorld(() => r);
             w.elapsed = 80;
             w.nextCarrierAt = 0;
@@ -256,9 +256,9 @@ describe('carrier schedule', () => {
         }
     });
 
-    it('uses the ratios of the stage it appears in (120 s and later: 20 / 30 / 35 / 15)', () => {
-        // 0.19 and 0.2 are both grunts at 60–120 s (grunt below 0.3), but split grunt / shooter from 120 s.
-        for (const [r, kind] of [[0.19, 'grunt'], [0.2, 'shooter']] as const) {
+    it('uses the ratios of the stage it appears in (120 s and later: 15 / 25 / 35 / 15 / 10)', () => {
+        // 0.14 and 0.15 are both grunts at 60–120 s (grunt below 0.25), but split grunt / shooter from 120 s.
+        for (const [r, kind] of [[0.14, 'grunt'], [0.15, 'shooter']] as const) {
             const w = quietWorld(() => r);
             w.elapsed = 130;
             w.nextCarrierAt = 0;

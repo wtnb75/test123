@@ -24,10 +24,10 @@ describe('getStage', () => {
     });
 
     it('uses the spec weights for each stage', () => {
-        expect(getStage(0).weights).toEqual({ grunt: 100, shooter: 0, heavy: 0, splitter: 0 });
-        expect(getStage(30).weights).toEqual({ grunt: 50, shooter: 25, heavy: 15, splitter: 10 });
-        expect(getStage(60).weights).toEqual({ grunt: 30, shooter: 30, heavy: 25, splitter: 15 });
-        expect(getStage(120).weights).toEqual({ grunt: 20, shooter: 30, heavy: 35, splitter: 15 });
+        expect(getStage(0).weights).toEqual({ grunt: 100, shooter: 0, heavy: 0, splitter: 0, armored: 0 });
+        expect(getStage(30).weights).toEqual({ grunt: 50, shooter: 25, heavy: 15, splitter: 10, armored: 0 });
+        expect(getStage(60).weights).toEqual({ grunt: 25, shooter: 25, heavy: 25, splitter: 15, armored: 10 });
+        expect(getStage(120).weights).toEqual({ grunt: 15, shooter: 25, heavy: 35, splitter: 15, armored: 10 });
     });
 });
 
@@ -46,22 +46,31 @@ describe('pickEnemyKind', () => {
         expect(pickEnemyKind(30, () => 0.9999)).toBe('splitter');
     });
 
-    it('splits 60–120 s at 30 / 30 / 25 / 15', () => {
-        expect(pickEnemyKind(60, () => 0.2999)).toBe('grunt');
-        expect(pickEnemyKind(60, () => 0.3)).toBe('shooter');
-        expect(pickEnemyKind(60, () => 0.5999)).toBe('shooter');
-        expect(pickEnemyKind(60, () => 0.6)).toBe('heavy');
-        expect(pickEnemyKind(60, () => 0.8499)).toBe('heavy');
-        expect(pickEnemyKind(60, () => 0.85)).toBe('splitter');
+    it('splits 60–120 s at 25 / 25 / 25 / 15 / 10', () => {
+        expect(pickEnemyKind(60, () => 0.2499)).toBe('grunt');
+        expect(pickEnemyKind(60, () => 0.25)).toBe('shooter');
+        expect(pickEnemyKind(60, () => 0.4999)).toBe('shooter');
+        expect(pickEnemyKind(60, () => 0.5)).toBe('heavy');
+        expect(pickEnemyKind(60, () => 0.7499)).toBe('heavy');
+        expect(pickEnemyKind(60, () => 0.75)).toBe('splitter');
+        expect(pickEnemyKind(60, () => 0.8999)).toBe('splitter');
+        expect(pickEnemyKind(60, () => 0.9)).toBe('armored');
+        expect(pickEnemyKind(60, () => 0.9999)).toBe('armored');
     });
 
-    it('splits 120 s and later at 20 / 30 / 35 / 15', () => {
-        expect(pickEnemyKind(200, () => 0.1999)).toBe('grunt');
-        expect(pickEnemyKind(200, () => 0.2)).toBe('shooter');
-        expect(pickEnemyKind(200, () => 0.4999)).toBe('shooter');
-        expect(pickEnemyKind(200, () => 0.5)).toBe('heavy');
-        expect(pickEnemyKind(200, () => 0.8499)).toBe('heavy');
-        expect(pickEnemyKind(200, () => 0.85)).toBe('splitter');
+    it('splits 120 s and later at 15 / 25 / 35 / 15 / 10', () => {
+        expect(pickEnemyKind(200, () => 0.1499)).toBe('grunt');
+        expect(pickEnemyKind(200, () => 0.15)).toBe('shooter');
+        expect(pickEnemyKind(200, () => 0.3999)).toBe('shooter');
+        expect(pickEnemyKind(200, () => 0.4)).toBe('heavy');
+        expect(pickEnemyKind(200, () => 0.7499)).toBe('heavy');
+        expect(pickEnemyKind(200, () => 0.75)).toBe('splitter');
+        expect(pickEnemyKind(200, () => 0.8999)).toBe('splitter');
+        expect(pickEnemyKind(200, () => 0.9)).toBe('armored');
+    });
+
+    it('never picks an armored enemy before 60 seconds', () => {
+        expect(pickEnemyKind(59.999, () => 0.9999)).toBe('splitter');
     });
 
     it('never picks a splitter in the first 30 seconds, even at the top of the roll', () => {
@@ -75,12 +84,13 @@ describe('pickEnemyKind', () => {
     it('matches the stage weights over many seeded draws', () => {
         let seed = 12345;
         const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-        const counts = { grunt: 0, shooter: 0, heavy: 0, splitter: 0 };
+        const counts = { grunt: 0, shooter: 0, heavy: 0, splitter: 0, armored: 0 };
         const n = 20000;
         for (let i = 0; i < n; i++) counts[pickEnemyKind(60, rng)]++;
-        expect(counts.grunt / n).toBeCloseTo(0.3, 1);
-        expect(counts.shooter / n).toBeCloseTo(0.3, 1);
+        expect(counts.grunt / n).toBeCloseTo(0.25, 1);
+        expect(counts.shooter / n).toBeCloseTo(0.25, 1);
         expect(counts.heavy / n).toBeCloseTo(0.25, 1);
         expect(counts.splitter / n).toBeCloseTo(0.15, 1);
+        expect(counts.armored / n).toBeCloseTo(0.1, 1);
     });
 });
