@@ -47,6 +47,21 @@ export function swapPartners(p: Pos, rows: number, cols: number): Pos[] {
 /** A swap rule: the stones `p` may be swapped with (a stage can bring its own; docs/spec/stages.md). */
 export type Partners = (p: Pos, rows: number, cols: number) => Pos[];
 
+/** The diagonal stage's rule: the four diagonal neighbours (down-right, down-left, up-left, up-right). */
+export const diagonalPartners: Partners = (p, rows, cols) => {
+    const all = [
+        { r: p.r + 1, c: p.c + 1 },
+        { r: p.r + 1, c: p.c - 1 },
+        { r: p.r - 1, c: p.c - 1 },
+        { r: p.r - 1, c: p.c + 1 },
+    ];
+    return all.filter((q) => inBoard(q, rows, cols));
+};
+
+/** Whether a rule lets stones swap diagonally (the controls and the HUD differ then). */
+export const isDiagonalRule = (partners: Partners): boolean =>
+    partners({ r: 1, c: 1 }, 3, 3).some((q) => q.r !== 1 && q.c !== 1);
+
 export const canSwap = (a: Pos, b: Pos, rows: number, cols: number, partners: Partners = swapPartners): boolean =>
     inBoard(a, rows, cols) && partners(a, rows, cols).some((q) => samePos(q, b));
 
@@ -98,17 +113,17 @@ export function findMatches(board: Board): Pos[] {
 
 /**
  * The first swap that makes a match, or null when stuck. Order: stones top row first, left to right; for each
- * stone the partner to the right is tried before the one below. A swap with a colour stone always counts (it
- * needs no match). The board is left as it was.
+ * stone the partners are tried in the order of the rule (right before below; diagonal: down-right before
+ * down-left). A swap with a colour stone always counts (it needs no match). The board is left as it was.
  */
-export function findMove(board: Board): [Pos, Pos] | null {
+export function findMove(board: Board, partners: Partners = swapPartners): [Pos, Pos] | null {
     const rows = board.length;
     const cols = rows > 0 ? board[0].length : 0;
     for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
             const a = { r, c };
-            for (const b of swapPartners(a, rows, cols)) {
-                if (b.r * cols + b.c < r * cols + c) continue; // each pair once, from its earlier stone
+            for (const b of partners(a, rows, cols)) {
+                if (!inBoard(b, rows, cols) || b.r * cols + b.c < r * cols + c) continue; // each pair once, from its earlier stone
                 if (board[a.r][a.c] === RAINBOW || board[b.r][b.c] === RAINBOW) return [a, b];
                 swapCells(board, a, b);
                 const ok = findMatches(board).length > 0;
@@ -120,7 +135,8 @@ export function findMove(board: Board): [Pos, Pos] | null {
     return null;
 }
 
-export const hasMove = (board: Board): boolean => findMove(board) !== null;
+export const hasMove = (board: Board, partners: Partners = swapPartners): boolean =>
+    findMove(board, partners) !== null;
 
 /** A cell's colour is forbidden when it would complete a run with the already placed stones to its left / above. */
 function forbiddenColors(board: Board, r: number, c: number): Set<number> {
@@ -138,7 +154,13 @@ function forbiddenColors(board: Board, r: number, c: number): Set<number> {
  * A full board with no match and at least one move. Each cell takes the `floor(rng × n)`-th of the colours that
  * don't complete a run, so any rng finishes. Boards without a move are discarded (BOARD_MAX_TRIES is a safety net).
  */
-export function createBoard(rows: number, cols: number, colors: number, rng: Rng): Board {
+export function createBoard(
+    rows: number,
+    cols: number,
+    colors: number,
+    rng: Rng,
+    partners: Partners = swapPartners,
+): Board {
     let board: Board = [];
     for (let attempt = 0; attempt < BOARD_MAX_TRIES; attempt++) {
         board = Array.from({ length: rows }, () => new Array<Cell>(cols).fill(null));
@@ -149,7 +171,7 @@ export function createBoard(rows: number, cols: number, colors: number, rng: Rng
                 board[r][c] = allowed[Math.floor(rng() * allowed.length)];
             }
         }
-        if (hasMove(board)) return board;
+        if (hasMove(board, partners)) return board;
     }
     return board;
 }
@@ -205,7 +227,14 @@ export function refill(board: Board, colors: number, rng: Rng): Added[] {
  * built anew instead (the colour mix changes, and with it every special stone is gone). Returns true when it was
  * rebuilt. With `kinds`, each stone keeps its kind while it moves.
  */
-export function shuffleBoard(board: Board, colors: number, rng: Rng, maxTries: number, kinds?: Kinds): boolean {
+export function shuffleBoard(
+    board: Board,
+    colors: number,
+    rng: Rng,
+    maxTries: number,
+    kinds?: Kinds,
+    partners: Partners = swapPartners,
+): boolean {
     const rows = board.length;
     const cols = rows > 0 ? board[0].length : 0;
     const flat = board.flat();
@@ -222,9 +251,9 @@ export function shuffleBoard(board: Board, colors: number, rng: Rng, maxTries: n
                 if (kinds) kinds[r][c] = flatKinds[r * cols + c];
             }
         }
-        if (findMatches(board).length === 0 && hasMove(board)) return false;
+        if (findMatches(board).length === 0 && hasMove(board, partners)) return false;
     }
-    const fresh = createBoard(rows, cols, colors, rng);
+    const fresh = createBoard(rows, cols, colors, rng, partners);
     for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
             board[r][c] = fresh[r][c];

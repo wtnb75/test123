@@ -1,19 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { MOVES } from '../params';
-import { swapPartners } from './board';
+import { diagonalPartners, swapPartners } from './board';
 import { Round } from './round';
 import { STAGES, afterTurn, type StageDef } from './stages';
 import { controlled, pos, setBoard, stamp, uniqueBoard } from './testing';
 
 describe('STAGES (docs/spec/stages.md "面のデータ")', () => {
-    it('has three stages with a growing goal', () => {
-        expect(STAGES).toHaveLength(3);
-        expect(STAGES.map((s) => s.goal)).toEqual([1500, 3300, 5000]);
-        expect(STAGES.map((s) => s.moves)).toEqual([MOVES, 25, 20]);
+    it('has four stages with a growing goal', () => {
+        expect(STAGES).toHaveLength(4);
+        expect(STAGES.map((s) => s.goal)).toEqual([1500, 3300, 5000, 7500]);
+        expect(STAGES.map((s) => s.moves)).toEqual([MOVES, 25, 20, 20]);
     });
 
-    it('leaves swapPartners out of every current stage (the rule stays the neighbours)', () => {
-        expect(STAGES.every((s) => s.swapPartners === undefined)).toBe(true);
+    it('replaces swapPartners on stage 4 only (the diagonal neighbours)', () => {
+        expect(STAGES.map((s) => s.swapPartners)).toEqual([undefined, undefined, undefined, diagonalPartners]);
     });
 });
 
@@ -23,8 +23,9 @@ describe('afterTurn (docs/spec/stages.md "面の進み方")', () => {
         expect(afterTurn(STAGES, 0, 1499, 5)).toBe('continue');
     });
 
-    it('clears the last stage as an all clear', () => {
-        expect(afterTurn(STAGES, 2, 5000, 3)).toBe('allClear');
+    it('goes on from stage 3 to stage 4, and clearing stage 4 is the all clear', () => {
+        expect(afterTurn(STAGES, 2, 5000, 3)).toBe('stageClear');
+        expect(afterTurn(STAGES, 3, 7500, 3)).toBe('allClear');
     });
 
     it('lets the clear win over running out of moves, and fails at 0 moves below the goal', () => {
