@@ -58,9 +58,34 @@ export const diagonalPartners: Partners = (p, rows, cols) => {
     return all.filter((q) => inBoard(q, rows, cols));
 };
 
+/**
+ * The knight stages' rule: the eight knight positions (down 2 right 1, down 2 left 1, down 1 right 2,
+ * down 1 left 2, up 1 right 2, up 1 left 2, up 2 right 1, up 2 left 1), keeping only cells on the board.
+ */
+export const knightPartners: Partners = (p, rows, cols) => {
+    const all = [
+        { r: p.r + 2, c: p.c + 1 },
+        { r: p.r + 2, c: p.c - 1 },
+        { r: p.r + 1, c: p.c + 2 },
+        { r: p.r + 1, c: p.c - 2 },
+        { r: p.r - 1, c: p.c + 2 },
+        { r: p.r - 1, c: p.c - 2 },
+        { r: p.r - 2, c: p.c + 1 },
+        { r: p.r - 2, c: p.c - 1 },
+    ];
+    return all.filter((q) => inBoard(q, rows, cols));
+};
+
 /** Whether a rule lets stones swap diagonally (the controls and the HUD differ then). */
 export const isDiagonalRule = (partners: Partners): boolean =>
-    partners({ r: 1, c: 1 }, 3, 3).some((q) => q.r !== 1 && q.c !== 1);
+    partners({ r: 2, c: 2 }, 5, 5).some((q) => Math.abs(q.r - 2) === 1 && Math.abs(q.c - 2) === 1);
+
+/** Whether a rule swaps stones at the knight's positions (the controls and the HUD differ then). */
+export const isKnightRule = (partners: Partners): boolean =>
+    partners({ r: 2, c: 2 }, 5, 5).some((q) => Math.abs(q.r - 2) * Math.abs(q.c - 2) === 2);
+
+/** Whether a rule swaps with any stone beyond the four neighbours (the keyboard moves the cursor to swap). */
+export const isJumpRule = (partners: Partners): boolean => isDiagonalRule(partners) || isKnightRule(partners);
 
 export const canSwap = (a: Pos, b: Pos, rows: number, cols: number, partners: Partners = swapPartners): boolean =>
     inBoard(a, rows, cols) && partners(a, rows, cols).some((q) => samePos(q, b));

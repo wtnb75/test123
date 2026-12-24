@@ -23,7 +23,7 @@ import {
     STAGE_START_MS,
     SWAP_MS,
 } from '../params';
-import { isDiagonalRule, type Kind, type Pos } from '../logic/board';
+import { isDiagonalRule, isKnightRule, type Kind, type Pos } from '../logic/board';
 import { findHint } from '../logic/hint';
 import { cellAt, initialInput, isBoardKey, pressKey, swipe, swipeFrom, tapStone, touchOutside } from '../logic/input';
 import { boardRect, cellCenter, hudLayout, type HudLayout, type Rect } from '../logic/layout';
@@ -266,10 +266,12 @@ export class Game extends Scene {
     }
 
     private refreshHud() {
-        // The stage line also says when the swap rule is diagonal, for the whole stage.
+        // The stage line also says when the swap rule is diagonal or knight, for the whole stage.
         const diagonal = isDiagonalRule(this.round.partners);
-        this.stageText.setText(`STAGE ${this.round.stageNumber} / ${STAGES.length}${diagonal ? ' ナナメ' : ''}`);
-        this.stageText.setColor(diagonal ? COLOR.accent : COLOR.muted);
+        const knight = isKnightRule(this.round.partners);
+        const tag = diagonal ? ' ナナメ' : knight ? ' 桂馬' : '';
+        this.stageText.setText(`STAGE ${this.round.stageNumber} / ${STAGES.length}${tag}`);
+        this.stageText.setColor(diagonal || knight ? COLOR.accent : COLOR.muted);
         this.goalText.setText(`GOAL ${this.round.goal}`);
         this.scoreText.setText(String(this.shownScore));
         this.movesText.setText(String(this.shownMoves));
@@ -542,7 +544,11 @@ export class Game extends Scene {
         this.syncMarkers();
         this.buildGems();
         this.refreshHud();
-        const rule = isDiagonalRule(this.round.partners) ? '\nナナメの隣と交換' : '';
+        const rule = isDiagonalRule(this.round.partners)
+            ? '\nナナメの隣と交換'
+            : isKnightRule(this.round.partners)
+              ? '\n桂馬の位置と交換'
+              : '';
         this.showNotice(`STAGE ${this.round.stageNumber}\nGOAL ${this.round.goal}${rule}`);
         await this.wait(STAGE_START_MS);
         this.notice.setVisible(false);

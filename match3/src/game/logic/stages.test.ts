@@ -1,19 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import { MOVES } from '../params';
-import { diagonalPartners, swapPartners } from './board';
+import { diagonalPartners, knightPartners, swapPartners } from './board';
 import { Round } from './round';
 import { STAGES, afterTurn, type StageDef } from './stages';
 import { controlled, pos, setBoard, stamp, uniqueBoard } from './testing';
 
 describe('STAGES (docs/spec/stages.md "面のデータ")', () => {
-    it('has four stages with a growing goal', () => {
-        expect(STAGES).toHaveLength(4);
-        expect(STAGES.map((s) => s.goal)).toEqual([1500, 3300, 5000, 7500]);
-        expect(STAGES.map((s) => s.moves)).toEqual([MOVES, 25, 20, 20]);
+    it('has nine stages with a growing goal (stages 1-4 unchanged)', () => {
+        expect(STAGES).toHaveLength(9);
+        expect(STAGES.slice(0, 4).map((s) => s.goal)).toEqual([1500, 3300, 5000, 7500]);
+        expect(STAGES.slice(0, 4).map((s) => s.moves)).toEqual([MOVES, 25, 20, 20]);
+        for (let i = 1; i < STAGES.length; i++) expect(STAGES[i].goal).toBeGreaterThan(STAGES[i - 1].goal);
     });
 
-    it('replaces swapPartners on stage 4 only (the diagonal neighbours)', () => {
-        expect(STAGES.map((s) => s.swapPartners)).toEqual([undefined, undefined, undefined, diagonalPartners]);
+    it('replaces swapPartners on stages 4-6 (diagonal) and 7-9 (knight)', () => {
+        expect(STAGES.map((s) => s.swapPartners)).toEqual([
+            undefined,
+            undefined,
+            undefined,
+            diagonalPartners,
+            diagonalPartners,
+            diagonalPartners,
+            knightPartners,
+            knightPartners,
+            knightPartners,
+        ]);
     });
 });
 
@@ -23,9 +34,13 @@ describe('afterTurn (docs/spec/stages.md "面の進み方")', () => {
         expect(afterTurn(STAGES, 0, 1499, 5)).toBe('continue');
     });
 
-    it('goes on from stage 3 to stage 4, and clearing stage 4 is the all clear', () => {
+    it('goes on from stage 6 to stage 7, and clearing stage 9 is the all clear', () => {
         expect(afterTurn(STAGES, 2, 5000, 3)).toBe('stageClear');
-        expect(afterTurn(STAGES, 3, 7500, 3)).toBe('allClear');
+        expect(afterTurn(STAGES, 3, 7500, 3)).toBe('stageClear');
+        expect(afterTurn(STAGES, 5, STAGES[5].goal, 3)).toBe('stageClear');
+        expect(afterTurn(STAGES, 6, STAGES[6].goal, 3)).toBe('stageClear');
+        expect(afterTurn(STAGES, 7, STAGES[7].goal, 3)).toBe('stageClear');
+        expect(afterTurn(STAGES, 8, STAGES[8].goal, 3)).toBe('allClear');
     });
 
     it('lets the clear win over running out of moves, and fails at 0 moves below the goal', () => {
@@ -59,6 +74,14 @@ describe('Round with stages', () => {
         const out = round.swap(pos(6, 2), pos(7, 2));
         expect(out).toMatchObject({ accepted: true, next: 'stageClear' });
         expect(round.moves).toBe(4);
+    });
+
+    it('reports allClear from stage 9 of STAGES once the goal is reached', () => {
+        const ctl = controlled(3);
+        const round = new Round(ctl.rng, { index: 8, score: STAGES[8].goal - 30 });
+        // A knight swap: (5,1) down 2 right 1 to (7,2) completes row 7 (30 points).
+        setBoard(round.board, stamp(uniqueBoard(8, 8), 9, [[7, 0], [7, 1], [5, 1]]));
+        expect(round.swap(pos(5, 1), pos(7, 2))).toMatchObject({ accepted: true, next: 'allClear' });
     });
 
     it('reports allClear on the last stage, even with the last move', () => {

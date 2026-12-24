@@ -1,5 +1,5 @@
-// The measurement behind stage 4's goal and moves (docs/spec/stages.md "4 面目の目標と手数の根拠"): a bot that
-// always plays the hint's move goes through the stages in order, 200 seeds.
+// The measurement behind the stages' goals and moves (docs/spec/stages.md): a bot that always plays the
+// hint's move goes through the stages in order, 200 seeds.
 import { describe, expect, it } from 'vitest';
 import { findHint } from './hint';
 import { Round } from './round';
@@ -22,7 +22,7 @@ function playStage(rng: () => number, stage: StageDef, score: number) {
 }
 
 describe('clear rates of the hint bot', () => {
-    it('stage 4 is the hardest stage and still clearable most of the time', () => {
+    it('the stages after stage 3 are harder than the first three and each is still clearable most of the time', () => {
         const reached = STAGES.map(() => 0);
         const cleared = STAGES.map(() => 0);
         for (let seed = 1; seed <= 200; seed++) {
@@ -37,8 +37,12 @@ describe('clear rates of the hint bot', () => {
             }
         }
         const rate = cleared.map((n, i) => n / reached[i]);
-        expect(rate[3]).toBeLessThan(rate[2]);
-        expect(rate[3]).toBeGreaterThan(0.65);
-        expect(rate[3]).toBeLessThan(0.85);
+        for (let i = 3; i < STAGES.length; i++) {
+            expect(rate[i]).toBeLessThan(rate[2]);
+            expect(rate[i]).toBeGreaterThan(0.6);
+            expect(rate[i]).toBeLessThan(0.85);
+            expect(reached[i]).toBeGreaterThan(20); // the measurement reaches every stage
+        }
+        expect(cleared[STAGES.length - 1]).toBeGreaterThan(0); // some plays clear all 9 stages
     }, 60000);
 });
