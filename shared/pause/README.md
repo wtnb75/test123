@@ -2,9 +2,9 @@
 
 時間で進むゲームの自動一時停止の状態を、ゲームに依存しない形でそろえる共有パッケージです（ゲームではありません。公開の一覧には出ません）。
 
-- Phaser に依存しない純粋なクラス `PauseState`。`absorb` の実装を切り出したもの。
+- 状態は Phaser に依存しない純粋なクラス `PauseState`（`absorb` の実装を切り出したもの）。Scene への結線 `bindPauseTriggers` と幕の表示 `createPauseOverlay` は `src/scene.ts` にあり、Phaser は型だけを使う。
 - 停止のきっかけ（ページが見えなくなった・ウィンドウがフォーカスを失った）で止まり、戻っても勝手には動き出さない。再開はプレイヤーの操作（停止の後に押し直した再開キー、またはクリック・タップ）だけ。
-- Phaser のイベント（`Core.Events.HIDDEN` / `Core.Events.BLUR`）をつなぐ部分、暗幕と文字の表示は、各ゲームの Scene に置く（このパッケージには入れない）。
+- 各ゲームの Scene に置くのは、再開の操作の受け方（どのキー・指を捨てるか）と、停止が始まったときに飛行中の入力や揺れを片付ける処理だけ。
 
 ## 約束
 
@@ -18,13 +18,18 @@
 ## 使い方
 
 ```ts
-import { PauseState } from 'pause';
+import { bindPauseTriggers, createPauseOverlay, PauseState } from 'pause';
 
 const pause = new PauseState({ maxDt: 0.05, resumeKeyCodes: [32, 88, 13] }); // both optional
 
-// Scene.create: hook the Phaser events and remove them on shutdown
-events.on(Core.Events.HIDDEN, () => pause.trigger());
-events.on(Core.Events.BLUR, () => pause.trigger());
+// Scene.create: stop on the game's hidden / blur events (removed on scene shutdown)
+bindPauseTriggers(this, pause);
+// hidden veil with a title and a hint; fixed to the screen, shown by the scene
+const veil = createPauseOverlay(this, {
+    width, height, dimAlpha: 0.6, depth: 80,
+    title: { x: width / 2, y: height / 2 - 30, text: 'PAUSED', style: { fontSize: '40px' } },
+    hint: { x: width / 2, y: height / 2 + 20, text: 'タップで再開', style: { fontSize: '18px' } },
+});
 
 // keydown: act only when keyDown returns true
 if (pause.keyDown(event.keyCode, event.repeat)) doAction();
@@ -33,6 +38,7 @@ if (pause.pointerDown()) return;
 
 // Scene.update
 const dt = pause.frame(delta); // seconds; 0 while paused
+veil.setVisible(pause.isPaused);
 if (pause.pausedThisFrame) dropInputInFlight();
 if (pause.isPaused) return;
 ```
@@ -43,4 +49,6 @@ if (pause.isPaused) return;
 
 - `new PauseState({ maxDt?, resumeKeyCodes? })` — 既定は `maxDt = 0.05`（秒）、`resumeKeyCodes = [32, 88, 13]`（Space・X・Enter）。
 - `trigger()` / `keyDown(keyCode, repeat)` / `pointerDown()` / `frame(deltaMs)`
+- `bindPauseTriggers(scene, pause)` — `hidden` と `blur` で `pause.trigger()` を呼び、Scene の `shutdown` で外す。`create()` のたびに 1 回呼ぶ。
+- `createPauseOverlay(scene, { width, height, dimAlpha, depth, title, hint })` — 黒い幕と 2 行の文字（中心が `x`・`y`）をまとめた `Container`。非表示で、画面に固定（`setScrollFactor(0)`）。
 - `isPaused` — 停止中か。`pausedThisFrame` — 停止が始まったフレームだけ `true`（飛行中の入力を捨てるのに使う）。

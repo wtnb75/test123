@@ -44,6 +44,7 @@
 - 玉・フリッパーの位置と動き（物理の刻みの持ち越しも進めない）、溜め、詰まりの救済の計時（`STALL_TIME`）、`stageClear` の待ち（`CLEAR_PAUSE`）、`ending` の待ち（`RESULT_DELAY`）、玉の軌跡の記録、演出の経過時間
 - 一時停止していた時間は、どの時間にも数えない。再開したフレームは、通常のフレームと同じく、そのフレームの経過時間（上限 `FRAME_DT_MAX`）だけ進める。
 - 一時停止の状態は Phaser 非依存の純粋なクラス（共有パッケージ `shared/pause` の `PauseState`。`src/game/logic/pause.ts` の `createPause` が上限 `FRAME_DT_MAX` と再開のキーを渡して作る）にし、そのフレームに使う経過時間（一時停止中は 0、それ以外は上限つきの delta）を返す。
+- `HIDDEN`・`BLUR` の結線と暗幕の表示は、`shared/pause` の `bindPauseTriggers` / `createPauseOverlay` を使う。
 - Phaser の tween・`camera.shake` で動く演出（面クリアの文字の現れ方など）は、Phaser の時計で動くので、止めなくてよい（実装裁量）。ただし、一時停止が始まったときに画面の揺れは打ち切る（暗幕が揺れた画面の上に載らないように）。
 
 ### 入力の後始末

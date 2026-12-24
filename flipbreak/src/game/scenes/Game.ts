@@ -31,7 +31,7 @@ import {
     SPECIAL_STAR_R,
     W,
 } from '../params';
-import type { PauseState } from 'pause';
+import { bindPauseTriggers, createPauseOverlay, type PauseState } from 'pause';
 import { InputRouter, type PointerState } from '../logic/input';
 import { applyPause, createPause, type PauseGate } from '../logic/pause';
 import { ballText, chargeColor, scoreText, stageText } from '../logic/hud';
@@ -262,24 +262,27 @@ export class Game extends Scene {
 
     /** Auto-pause: the page going hidden or the window losing focus pauses; a tap resumes (docs/spec/pause.md). */
     private registerPause() {
-        const events = this.game.events;
-        const trigger = () => this.pause.trigger();
+        bindPauseTriggers(this, this.pause);
         const tap = () => void this.pause.pointerDown();
-        events.on(Core.Events.HIDDEN, trigger);
-        events.on(Core.Events.BLUR, trigger);
         this.input.on('pointerdown', tap);
-        this.events.once('shutdown', () => {
-            events.off(Core.Events.HIDDEN, trigger);
-            events.off(Core.Events.BLUR, trigger);
-            this.input.off('pointerdown', tap);
-        });
+        this.events.once('shutdown', () => this.input.off('pointerdown', tap));
     }
 
     private buildPauseLayer() {
-        const veil = this.add.rectangle(W / 2, H / 2, W, H, 0x000000, PAUSE_DIM_ALPHA);
-        const title = addLabel(this, FIELD_W / 2, PAUSE_TITLE_Y, 'PAUSED', PAUSE_TITLE_FONT_SIZE);
-        const hint = addLabel(this, FIELD_W / 2, PAUSE_HINT_Y, 'タップかキーで再開', PAUSE_HINT_FONT_SIZE, '#aaaaaa');
-        this.pauseLayer = this.add.container(0, 0, [veil, title, hint]).setDepth(DEPTH.pause).setVisible(false);
+        const text = (y: number, content: string, size: number, color = '#ffffff') => ({
+            x: FIELD_W / 2,
+            y,
+            text: content,
+            style: { fontFamily: UI_FONT, fontSize: `${size}px`, color, align: 'center' },
+        });
+        this.pauseLayer = createPauseOverlay(this, {
+            width: W,
+            height: H,
+            dimAlpha: PAUSE_DIM_ALPHA,
+            depth: DEPTH.pause,
+            title: text(PAUSE_TITLE_Y, 'PAUSED', PAUSE_TITLE_FONT_SIZE),
+            hint: text(PAUSE_HINT_Y, 'タップかキーで再開', PAUSE_HINT_FONT_SIZE, '#aaaaaa'),
+        });
     }
 
     /** Shows the veil while paused (and hides the centre message under it); drops the input in flight at the start. */

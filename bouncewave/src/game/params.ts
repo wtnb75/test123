@@ -128,3 +128,11 @@ export const DEMO_IDLE_SPEED = 150; // px/s while none is
 export const PROMPT_MAX_FONT_SIZE = 83; // logical px cap: 6 characters per 500 px line (normally 2 lines; always fits)
 export const BUTTON_WIDTH = 220;
 export const BUTTON_HEIGHT = 84;
+
+// Auto-pause (docs/spec/pause.md): presentation only, no rule reads this.
+export const PAUSE_DIM_ALPHA = 0.6;
+export const PAUSE_TITLE_FONT_SIZE = 40;
+export const PAUSE_HINT_FONT_SIZE = 18;
+/** Centres of the two texts, from the middle of the screen. */
+export const PAUSE_TITLE_OFFSET_Y = -30;
+export const PAUSE_HINT_OFFSET_Y = 20;
