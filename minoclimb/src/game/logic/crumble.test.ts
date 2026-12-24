@@ -199,7 +199,7 @@ const reference = (
         return open;
     };
     if (visit(c0, r0)) return { sealed: false, cell: null };
-    const INF = 1e9;
+    const INF: number = 1e9;
     const cost = g.map((row, r) => row.map((v, c) => (v === 0 && !pocket.has(`${c},${r}`) ? 0 : INF)));
     for (let changed = true; changed;) {
         changed = false;

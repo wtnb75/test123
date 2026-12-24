@@ -146,7 +146,7 @@ export const generateStage = (stageNo: number, options?: GenerateOptions): Stage
     const analysis = analyzeSolvability(stage);
 
     // The other doors cost a solver run each: check them only if the candidate could be accepted or kept as solvable.
-    const solvable =
+    const solvable: boolean =
       analysis.solvable &&
       (analysis.depth >= depthTarget || !bestSolvable || analysis.depth > bestDepth) &&
       altStarts.every((alt) => analyzeSolvability({ ...stage, start: alt }).solvable);

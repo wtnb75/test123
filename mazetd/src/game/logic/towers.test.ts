@@ -20,7 +20,7 @@ function waveWith(cells: [number, number, CellKind][] = [], terrain?: Terrain[])
 
 /** An enemy `traveled` px along the straight path (the position the game would give it). */
 function enemyAt(s: GameState, traveled: number, hp = 100) {
-    const e = { id: s.nextEnemyId++, hp, maxHp: hp, traveled, x: PATH_X, y: PATH_Y0 + traveled };
+    const e: GameState['enemies'][number] = { id: s.nextEnemyId++, hp, maxHp: hp, traveled, x: PATH_X, y: PATH_Y0 + traveled };
     s.enemies.push(e);
     return e;
 }

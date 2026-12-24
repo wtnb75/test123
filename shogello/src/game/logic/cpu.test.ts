@@ -396,7 +396,7 @@ function randomPositions(seed: number, every: number): GameState[] {
     return out;
 }
 
-const counted = (s: GameState, run: (rand: () => number) => unknown): number => {
+const counted = (run: (rand: () => number) => unknown): number => {
     let n = 0;
     run(() => {
         n += 1;
@@ -427,7 +427,7 @@ describe('chooseMoveAtDepth: 1 is normal', () => {
     it('picks the same move as normal and draws the same random numbers', () => {
         for (const s of randomPositions(3, 20)) {
             expect(chooseMoveAtDepth(s, seeded(9), 1)).toEqual(chooseMove(s, seeded(9), 'normal'));
-            expect(counted(s, (r) => chooseMoveAtDepth(s, r, 1))).toBe(counted(s, (r) => chooseMove(s, r, 'weak')));
+            expect(counted((r) => chooseMoveAtDepth(s, r, 1))).toBe(counted((r) => chooseMove(s, r, 'weak')));
         }
     });
 });
@@ -451,7 +451,7 @@ describe('chooseMove at strong: reads the best reply', () => {
     it('is depth 2, and draws the same random numbers as weak (two per legal move)', () => {
         const s = defended();
         expect(chooseMoveAtDepth(s, seeded(4), 2)).toEqual(chooseMove(s, seeded(4), 'strong'));
-        expect(counted(s, (r) => chooseMove(s, r, 'strong'))).toBe(2 * allMoves(s.board, 1, 0).length);
+        expect(counted((r) => chooseMove(s, r, 'strong'))).toBe(2 * allMoves(s.board, 1, 0).length);
     });
 
     it('picks a move with the highest net value in positions from random games', () => {

@@ -110,7 +110,7 @@ export type CellGlyph = {
  */
 export type CellShape = {
   kind: 'rect' | 'triangle';
-  points: number[];
+  points: readonly number[];
   color: number;
 };
 

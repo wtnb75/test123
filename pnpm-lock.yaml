@@ -9,6 +9,9 @@ catalogs:
     '@eslint/js':
       specifier: ^10.0.1
       version: 10.0.1
+    '@types/node':
+      specifier: ^22.12.0
+      version: 22.20.8
     '@vitest/coverage-v8':
       specifier: ^5.0.5
       version: 5.0.5
@@ -73,10 +76,10 @@ importers:
         version: 8.71.2(eslint@10.13.0)(typescript@6.0.3)
       vite:
         specifier: 'catalog:'
-        version: 8.3.4(terser@5.51.2)
+        version: 8.3.4(@types/node@22.20.8)(terser@5.51.2)
       vitest:
         specifier: 'catalog:'
-        version: 5.0.5(@vitest/coverage-v8@5.0.5)(vite@8.3.4(terser@5.51.2))
+        version: 5.0.5(@types/node@22.20.8)(@vitest/coverage-v8@5.0.5)(vite@8.3.4(@types/node@22.20.8)(terser@5.51.2))
 
   bouncewave:
     dependencies:
@@ -113,10 +116,10 @@ importers:
         version: 8.71.2(eslint@10.13.0)(typescript@6.0.3)
       vite:
         specifier: 'catalog:'
-        version: 8.3.4(terser@5.51.2)
+        version: 8.3.4(@types/node@22.20.8)(terser@5.51.2)
       vitest:
         specifier: 'catalog:'
-        version: 5.0.5(@vitest/coverage-v8@5.0.5)(vite@8.3.4(terser@5.51.2))
+        version: 5.0.5(@types/node@22.20.8)(@vitest/coverage-v8@5.0.5)(vite@8.3.4(@types/node@22.20.8)(terser@5.51.2))
 
   calc1:
     dependencies:
@@ -153,10 +156,10 @@ importers:
         version: 8.71.2(eslint@10.13.0)(typescript@6.0.3)
       vite:
         specifier: 'catalog:'
-        version: 8.3.4(terser@5.51.2)
+        version: 8.3.4(@types/node@22.20.8)(terser@5.51.2)
       vitest:
         specifier: 'catalog:'
-        version: 5.0.5(@vitest/coverage-v8@5.0.5)(vite@8.3.4(terser@5.51.2))
+        version: 5.0.5(@types/node@22.20.8)(@vitest/coverage-v8@5.0.5)(vite@8.3.4(@types/node@22.20.8)(terser@5.51.2))
 
   digdle:
     dependencies:
@@ -193,10 +196,10 @@ importers:
         version: 8.71.2(eslint@10.13.0)(typescript@6.0.3)
       vite:
         specifier: 'catalog:'
-        version: 8.3.4(terser@5.51.2)
+        version: 8.3.4(@types/node@22.20.8)(terser@5.51.2)
       vitest:
         specifier: 'catalog:'
-        version: 5.0.5(@vitest/coverage-v8@5.0.5)(vite@8.3.4(terser@5.51.2))
+        version: 5.0.5(@types/node@22.20.8)(@vitest/coverage-v8@5.0.5)(vite@8.3.4(@types/node@22.20.8)(terser@5.51.2))
 
   dutchcalc:
     dependencies:
@@ -210,6 +213,9 @@ importers:
       '@eslint/js':
         specifier: 'catalog:'
         version: 10.0.1(eslint@10.13.0)
+      '@types/node':
+        specifier: 'catalog:'
+        version: 22.20.8
       '@vitest/coverage-v8':
         specifier: 'catalog:'
         version: 5.0.5(vitest@5.0.5)
@@ -224,10 +230,10 @@ importers:
         version: 8.71.2(eslint@10.13.0)(typescript@6.0.3)
       vite:
         specifier: 'catalog:'
-        version: 8.3.4(terser@5.51.2)
+        version: 8.3.4(@types/node@22.20.8)(terser@5.51.2)
       vitest:
         specifier: 'catalog:'
-        version: 5.0.5(@vitest/coverage-v8@5.0.5)(vite@8.3.4(terser@5.51.2))
+        version: 5.0.5(@types/node@22.20.8)(@vitest/coverage-v8@5.0.5)(vite@8.3.4(@types/node@22.20.8)(terser@5.51.2))
 
   first-game:
     dependencies:
@@ -250,6 +256,9 @@ importers:
       '@eslint/js':
         specifier: 'catalog:'
         version: 10.0.1(eslint@10.13.0)
+      '@types/node':
+        specifier: 'catalog:'
+        version: 22.20.8
       '@vitest/coverage-v8':
         specifier: 'catalog:'
         version: 5.0.5(vitest@5.0.5)
@@ -264,10 +273,10 @@ importers:
         version: 8.71.2(eslint@10.13.0)(typescript@6.0.3)
       vite:
         specifier: 'catalog:'
-        version: 8.3.4(terser@5.51.2)
+        version: 8.3.4(@types/node@22.20.8)(terser@5.51.2)
       vitest:
         specifier: 'catalog:'
-        version: 5.0.5(@vitest/coverage-v8@5.0.5)(vite@8.3.4(terser@5.51.2))
+        version: 5.0.5(@types/node@22.20.8)(@vitest/coverage-v8@5.0.5)(vite@8.3.4(@types/node@22.20.8)(terser@5.51.2))
 
   flipbreak:
     dependencies:
@@ -304,10 +313,10 @@ importers:
         version: 8.71.2(eslint@10.13.0)(typescript@6.0.3)
       vite:
         specifier: 'catalog:'
-        version: 8.3.4(terser@5.51.2)
+        version: 8.3.4(@types/node@22.20.8)(terser@5.51.2)
       vitest:
         specifier: 'catalog:'
-        version: 5.0.5(@vitest/coverage-v8@5.0.5)(vite@8.3.4(terser@5.51.2))
+        version: 5.0.5(@types/node@22.20.8)(@vitest/coverage-v8@5.0.5)(vite@8.3.4(@types/node@22.20.8)(terser@5.51.2))
 
   kogodrop:
     dependencies:
@@ -338,10 +347,10 @@ importers:
         version: 8.71.2(eslint@10.13.0)(typescript@6.0.3)
       vite:
         specifier: 'catalog:'
-        version: 8.3.4(terser@5.51.2)
+        version: 8.3.4(@types/node@22.20.8)(terser@5.51.2)
       vitest:
         specifier: 'catalog:'
-        version: 5.0.5(@vitest/coverage-v8@5.0.5)(vite@8.3.4(terser@5.51.2))
+        version: 5.0.5(@types/node@22.20.8)(@vitest/coverage-v8@5.0.5)(vite@8.3.4(@types/node@22.20.8)(terser@5.51.2))
 
   match3:
     dependencies:
@@ -378,10 +387,10 @@ importers:
         version: 8.71.2(eslint@10.13.0)(typescript@6.0.3)
       vite:
         specifier: 'catalog:'
-        version: 8.3.4(terser@5.51.2)
+        version: 8.3.4(@types/node@22.20.8)(terser@5.51.2)
       vitest:
         specifier: 'catalog:'
-        version: 5.0.5(@vitest/coverage-v8@5.0.5)(vite@8.3.4(terser@5.51.2))
+        version: 5.0.5(@types/node@22.20.8)(@vitest/coverage-v8@5.0.5)(vite@8.3.4(@types/node@22.20.8)(terser@5.51.2))
 
   mazetd:
     dependencies:
@@ -412,10 +421,10 @@ importers:
         version: 8.71.2(eslint@10.13.0)(typescript@6.0.3)
       vite:
         specifier: 'catalog:'
-        version: 8.3.4(terser@5.51.2)
+        version: 8.3.4(@types/node@22.20.8)(terser@5.51.2)
       vitest:
         specifier: 'catalog:'
-        version: 5.0.5(@vitest/coverage-v8@5.0.5)(vite@8.3.4(terser@5.51.2))
+        version: 5.0.5(@types/node@22.20.8)(@vitest/coverage-v8@5.0.5)(vite@8.3.4(@types/node@22.20.8)(terser@5.51.2))
 
   minoclimb:
     dependencies:
@@ -446,10 +455,10 @@ importers:
         version: 8.71.2(eslint@10.13.0)(typescript@6.0.3)
       vite:
         specifier: 'catalog:'
-        version: 8.3.4(terser@5.51.2)
+        version: 8.3.4(@types/node@22.20.8)(terser@5.51.2)
       vitest:
         specifier: 'catalog:'
-        version: 5.0.5(@vitest/coverage-v8@5.0.5)(vite@8.3.4(terser@5.51.2))
+        version: 5.0.5(@types/node@22.20.8)(@vitest/coverage-v8@5.0.5)(vite@8.3.4(@types/node@22.20.8)(terser@5.51.2))
 
   moleroam:
     dependencies:
@@ -486,10 +495,10 @@ importers:
         version: 8.71.2(eslint@10.13.0)(typescript@6.0.3)
       vite:
         specifier: 'catalog:'
-        version: 8.3.4(terser@5.51.2)
+        version: 8.3.4(@types/node@22.20.8)(terser@5.51.2)
       vitest:
         specifier: 'catalog:'
-        version: 5.0.5(@vitest/coverage-v8@5.0.5)(vite@8.3.4(terser@5.51.2))
+        version: 5.0.5(@types/node@22.20.8)(@vitest/coverage-v8@5.0.5)(vite@8.3.4(@types/node@22.20.8)(terser@5.51.2))
 
   moleroll:
     dependencies:
@@ -520,10 +529,10 @@ importers:
         version: 8.71.2(eslint@10.13.0)(typescript@6.0.3)
       vite:
         specifier: 'catalog:'
-        version: 8.3.4(terser@5.51.2)
+        version: 8.3.4(@types/node@22.20.8)(terser@5.51.2)
       vitest:
         specifier: 'catalog:'
-        version: 5.0.5(@vitest/coverage-v8@5.0.5)(vite@8.3.4(terser@5.51.2))
+        version: 5.0.5(@types/node@22.20.8)(@vitest/coverage-v8@5.0.5)(vite@8.3.4(@types/node@22.20.8)(terser@5.51.2))
 
   primtris:
     dependencies:
@@ -560,10 +569,10 @@ importers:
         version: 8.71.2(eslint@10.13.0)(typescript@6.0.3)
       vite:
         specifier: 'catalog:'
-        version: 8.3.4(terser@5.51.2)
+        version: 8.3.4(@types/node@22.20.8)(terser@5.51.2)
       vitest:
         specifier: 'catalog:'
-        version: 5.0.5(@vitest/coverage-v8@5.0.5)(vite@8.3.4(terser@5.51.2))
+        version: 5.0.5(@types/node@22.20.8)(@vitest/coverage-v8@5.0.5)(vite@8.3.4(@types/node@22.20.8)(terser@5.51.2))
 
   pushline:
     dependencies:
@@ -600,10 +609,10 @@ importers:
         version: 8.71.2(eslint@10.13.0)(typescript@6.0.3)
       vite:
         specifier: 'catalog:'
-        version: 8.3.4(terser@5.51.2)
+        version: 8.3.4(@types/node@22.20.8)(terser@5.51.2)
       vitest:
         specifier: 'catalog:'
-        version: 5.0.5(@vitest/coverage-v8@5.0.5)(vite@8.3.4(terser@5.51.2))
+        version: 5.0.5(@types/node@22.20.8)(@vitest/coverage-v8@5.0.5)(vite@8.3.4(@types/node@22.20.8)(terser@5.51.2))
 
   shared/best-store:
     devDependencies:
@@ -624,7 +633,7 @@ importers:
         version: 8.71.2(eslint@10.13.0)(typescript@6.0.3)
       vitest:
         specifier: 'catalog:'
-        version: 5.0.5(@vitest/coverage-v8@5.0.5)(vite@8.3.4(terser@5.51.2))
+        version: 5.0.5(@types/node@22.20.8)(@vitest/coverage-v8@5.0.5)(vite@8.3.4(@types/node@22.20.8)(terser@5.51.2))
 
   shared/game-list-link:
     devDependencies:
@@ -645,7 +654,7 @@ importers:
         version: 8.71.2(eslint@10.13.0)(typescript@6.0.3)
       vitest:
         specifier: 'catalog:'
-        version: 5.0.5(@vitest/coverage-v8@5.0.5)(vite@8.3.4(terser@5.51.2))
+        version: 5.0.5(@types/node@22.20.8)(@vitest/coverage-v8@5.0.5)(vite@8.3.4(@types/node@22.20.8)(terser@5.51.2))
 
   shared/pause:
     devDependencies:
@@ -666,7 +675,7 @@ importers:
         version: 8.71.2(eslint@10.13.0)(typescript@6.0.3)
       vitest:
         specifier: 'catalog:'
-        version: 5.0.5(@vitest/coverage-v8@5.0.5)(vite@8.3.4(terser@5.51.2))
+        version: 5.0.5(@types/node@22.20.8)(@vitest/coverage-v8@5.0.5)(vite@8.3.4(@types/node@22.20.8)(terser@5.51.2))
 
   shared/title-demo:
     devDependencies:
@@ -687,7 +696,7 @@ importers:
         version: 8.71.2(eslint@10.13.0)(typescript@6.0.3)
       vitest:
         specifier: 'catalog:'
-        version: 5.0.5(@vitest/coverage-v8@5.0.5)(vite@8.3.4(terser@5.51.2))
+        version: 5.0.5(@types/node@22.20.8)(@vitest/coverage-v8@5.0.5)(vite@8.3.4(@types/node@22.20.8)(terser@5.51.2))
 
   shogello:
     dependencies:
@@ -718,10 +727,10 @@ importers:
         version: 8.71.2(eslint@10.13.0)(typescript@6.0.3)
       vite:
         specifier: 'catalog:'
-        version: 8.3.4(terser@5.51.2)
+        version: 8.3.4(@types/node@22.20.8)(terser@5.51.2)
       vitest:
         specifier: 'catalog:'
-        version: 5.0.5(@vitest/coverage-v8@5.0.5)(vite@8.3.4(terser@5.51.2))
+        version: 5.0.5(@types/node@22.20.8)(@vitest/coverage-v8@5.0.5)(vite@8.3.4(@types/node@22.20.8)(terser@5.51.2))
 
   shoot1:
     dependencies:
@@ -749,10 +758,10 @@ importers:
         version: 8.71.2(eslint@10.13.0)(typescript@6.0.3)
       vite:
         specifier: 'catalog:'
-        version: 8.3.4(terser@5.51.2)
+        version: 8.3.4(@types/node@22.20.8)(terser@5.51.2)
       vitest:
         specifier: 'catalog:'
-        version: 5.0.5(@vitest/coverage-v8@5.0.5)(vite@8.3.4(terser@5.51.2))
+        version: 5.0.5(@types/node@22.20.8)(@vitest/coverage-v8@5.0.5)(vite@8.3.4(@types/node@22.20.8)(terser@5.51.2))
 
   spotdiff:
     dependencies:
@@ -786,10 +795,10 @@ importers:
         version: 8.71.2(eslint@10.13.0)(typescript@6.0.3)
       vite:
         specifier: 'catalog:'
-        version: 8.3.4(terser@5.51.2)
+        version: 8.3.4(@types/node@22.20.8)(terser@5.51.2)
       vitest:
         specifier: 'catalog:'
-        version: 5.0.5(@vitest/coverage-v8@5.0.5)(vite@8.3.4(terser@5.51.2))
+        version: 5.0.5(@types/node@22.20.8)(@vitest/coverage-v8@5.0.5)(vite@8.3.4(@types/node@22.20.8)(terser@5.51.2))
 
   stepup:
     dependencies:
@@ -826,10 +835,10 @@ importers:
         version: 8.71.2(eslint@10.13.0)(typescript@6.0.3)
       vite:
         specifier: 'catalog:'
-        version: 8.3.4(terser@5.51.2)
+        version: 8.3.4(@types/node@22.20.8)(terser@5.51.2)
       vitest:
         specifier: 'catalog:'
-        version: 5.0.5(@vitest/coverage-v8@5.0.5)(vite@8.3.4(terser@5.51.2))
+        version: 5.0.5(@types/node@22.20.8)(@vitest/coverage-v8@5.0.5)(vite@8.3.4(@types/node@22.20.8)(terser@5.51.2))
 
   typerain:
     dependencies:
@@ -863,10 +872,10 @@ importers:
         version: 8.71.2(eslint@10.13.0)(typescript@6.0.3)
       vite:
         specifier: 'catalog:'
-        version: 8.3.4(terser@5.51.2)
+        version: 8.3.4(@types/node@22.20.8)(terser@5.51.2)
       vitest:
         specifier: 'catalog:'
-        version: 5.0.5(@vitest/coverage-v8@5.0.5)(vite@8.3.4(terser@5.51.2))
+        version: 5.0.5(@types/node@22.20.8)(@vitest/coverage-v8@5.0.5)(vite@8.3.4(@types/node@22.20.8)(terser@5.51.2))
 
   wordfall:
     dependencies:
@@ -900,10 +909,10 @@ importers:
         version: 8.71.2(eslint@10.13.0)(typescript@6.0.3)
       vite:
         specifier: 'catalog:'
-        version: 8.3.4(terser@5.51.2)
+        version: 8.3.4(@types/node@22.20.8)(terser@5.51.2)
       vitest:
         specifier: 'catalog:'
-        version: 5.0.5(@vitest/coverage-v8@5.0.5)(vite@8.3.4(terser@5.51.2))
+        version: 5.0.5(@types/node@22.20.8)(@vitest/coverage-v8@5.0.5)(vite@8.3.4(@types/node@22.20.8)(terser@5.51.2))
 
 packages:
 
@@ -1152,6 +1161,9 @@ packages:
 
   '@types/json-schema@7.0.15':
     resolution: {integrity: sha512-5+fP8P8MFNC+AyZCDxrB2pkZFPGzqQWUzpSeuuVLvm8VMcorNYavBqoFcxK8bQz4Qsbn4oUEEem4wDLfcysGHA==}
+
+  '@types/node@22.20.8':
+    resolution: {integrity: sha512-HIbu2jGjtyPQptTmB/D/rtGXwdz5ZRxQ9AkMJCT/t7jNNg/+91X+pOBGV9/PC1Qt78QXrnptUfkssoDQyWgsAA==}
 
   '@typescript-eslint/eslint-plugin@8.71.2':
     resolution: {integrity: sha512-K72/pvT7qpm8q3k8G5u93NCSN1RcLxX5h7Gw0bQpbMXviBHeY6Nx1WEwmk9wP+eKTSQ8ecxvcgt/ZX/rB938xQ==}
@@ -1680,6 +1692,9 @@ packages:
     engines: {node: '>=14.17'}
     hasBin: true
 
+  undici-types@6.21.0:
+    resolution: {integrity: sha512-iwDZqg0QAGrg9Rav5H4n0M64c3mkR59cJ6wQp+7C4nI0gsmExaedaYLNO44eT4AtBBwjbTiGPMlt2Md0T9H9JQ==}
+
   uri-js@4.4.1:
     resolution: {integrity: sha512-7rKUyy33Q1yc98pQ1DAmLtwX109F7TIfWlW1Ydo8Wl1ii1SeHieeh0HHfPeL2fMXK6z0s8ecKs9frCuLJvndBg==}
 
@@ -1988,6 +2003,10 @@ snapshots:
 
   '@types/json-schema@7.0.15': {}
 
+  '@types/node@22.20.8':
+    dependencies:
+      undici-types: 6.21.0
+
   '@typescript-eslint/eslint-plugin@8.71.2(@typescript-eslint/parser@8.71.2(eslint@10.13.0)(typescript@6.0.3))(eslint@10.13.0)(typescript@6.0.3)':
     dependencies:
       '@eslint-community/regexpp': 4.12.4
@@ -2089,7 +2108,7 @@ snapshots:
       obug: 3.0.0
       std-env: 4.3.0
       tinyrainbow: 3.2.1
-      vitest: 5.0.5(@vitest/coverage-v8@5.0.5)(vite@8.3.4(terser@5.51.2))
+      vitest: 5.0.5(@types/node@22.20.8)(@vitest/coverage-v8@5.0.5)(vite@8.3.4(@types/node@22.20.8)(terser@5.51.2))
 
   '@vitest/istanbul-lib-coverage@1.0.2': {}
 
@@ -2097,14 +2116,14 @@ snapshots:
     dependencies:
       '@vitest/istanbul-lib-coverage': 1.0.2
 
-  '@vitest/mocker@5.0.5(vite@8.3.4(terser@5.51.2))':
+  '@vitest/mocker@5.0.5(vite@8.3.4(@types/node@22.20.8)(terser@5.51.2))':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@vitest/spy': 5.0.5
       estree-walker: 3.0.3
       magic-string: 1.5.1
     optionalDependencies:
-      vite: 8.3.4(terser@5.51.2)
+      vite: 8.3.4(@types/node@22.20.8)(terser@5.51.2)
 
   '@vitest/spy@5.0.5': {}
 
@@ -2514,11 +2533,13 @@ snapshots:
 
   typescript@6.0.3: {}
 
+  undici-types@6.21.0: {}
+
   uri-js@4.4.1:
     dependencies:
       punycode: 2.3.1
 
-  vite@8.3.4(terser@5.51.2):
+  vite@8.3.4(@types/node@22.20.8)(terser@5.51.2):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
@@ -2526,13 +2547,14 @@ snapshots:
       rolldown: 1.2.19
       tinyglobby: 0.2.17
     optionalDependencies:
+      '@types/node': 22.20.8
       fsevents: 2.3.3
       terser: 5.51.2
 
-  vitest@5.0.5(@vitest/coverage-v8@5.0.5)(vite@8.3.4(terser@5.51.2)):
+  vitest@5.0.5(@types/node@22.20.8)(@vitest/coverage-v8@5.0.5)(vite@8.3.4(@types/node@22.20.8)(terser@5.51.2)):
     dependencies:
       '@types/chai': 5.2.3
-      '@vitest/mocker': 5.0.5(vite@8.3.4(terser@5.51.2))
+      '@vitest/mocker': 5.0.5(vite@8.3.4(@types/node@22.20.8)(terser@5.51.2))
       chai: 6.3.0
       es-module-lexer: 2.3.2
       expect-type: 1.4.0
@@ -2543,9 +2565,10 @@ snapshots:
       tinybench: 6.2.5
       tinyexec: 1.5.1
       tinyglobby: 0.2.17
-      vite: 8.3.4(terser@5.51.2)
+      vite: 8.3.4(@types/node@22.20.8)(terser@5.51.2)
       why-is-node-running: 3.2.1
     optionalDependencies:
+      '@types/node': 22.20.8
       '@vitest/coverage-v8': 5.0.5(vitest@5.0.5)
     transitivePeerDependencies:
       - msw

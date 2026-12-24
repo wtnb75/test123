@@ -14,7 +14,7 @@
   "scripts": {
     "dev": "vite --config vite/config.dev.mjs",
     "build": "vite build --config vite/config.prod.mjs",
-    "lint": "eslint src --ext .ts",
+    "lint": "tsc --noEmit -p tsconfig.json && eslint src --ext .ts",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage"
   },

@@ -14,7 +14,8 @@ import {
     resolvePlacement,
     splitDigits,
     stackDigits,
-    type Difficulty
+    type Difficulty,
+    type QueueState
 } from './primtris';
 
 describe('splitDigits', () => {
@@ -108,7 +109,7 @@ describe('queue helpers', () => {
     });
 
     it('advances the queue by one and appends a new value', () => {
-        const queue = { current: 10, next: [19, 28] };
+        const queue: QueueState = { current: 10, next: [19, 28] };
         const advanced = advanceQueue(queue, difficulty, () => 0.3);
 
         expect(advanced).toEqual({

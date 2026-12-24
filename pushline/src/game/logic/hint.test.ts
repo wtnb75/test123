@@ -63,7 +63,7 @@ describe('minClearLine: the line the shortest way completes', () => {
             const oracle = oracleSolve(render(s), PARAMS.maxMoves);
             if (!line || !plan) expect.fail(`seed ${seed}: a generated board must have a clear (line ${JSON.stringify(line)})`);
             if (oracle?.length !== plan.length) expect.fail(`seed ${seed}: plan ${plan.length} moves, oracle ${oracle?.length ?? null}`);
-            const last = plan.map((dir) => move(s, dir, depsOf(seed))).at(-1);
+            const last = plan.map((dir) => move(s, dir, depsOf(seed))).slice(-1)[0];
             const cleared = line.horizontal ? last?.clearedRows : last?.clearedCols;
             if (!cleared?.includes(line.index)) expect.fail(`seed ${seed}: the plan did not complete ${JSON.stringify(line)}`);
             checked += 1;
