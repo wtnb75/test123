@@ -1,4 +1,5 @@
-import { GameObjects, Scene, Types } from 'phaser';
+import { GameObjects, Input, Scene, Types } from 'phaser';
+import { bindPauseTriggers, createPauseOverlay } from 'pause';
 import {
     FIELD_LEFT,
     FIELD_RIGHT,
@@ -6,13 +7,19 @@ import {
     FRAME_WIDTH,
     HUD_FONT_SIZE,
     PADDLE_BOTTOM_MARGIN,
+    PAUSE_DIM_ALPHA,
+    PAUSE_HINT_FONT_SIZE,
+    PAUSE_HINT_OFFSET_Y,
+    PAUSE_TITLE_FONT_SIZE,
+    PAUSE_TITLE_OFFSET_Y,
     SCREEN_WIDTH,
     SHAKE_DURATION,
     SHAKE_INTENSITY,
 } from '../params';
 import { shouldHideHint } from '../logic/hud';
 import { nextPaddleX } from '../logic/paddle';
-import { createRun, frameDt, stepRun, type Run } from '../logic/run';
+import { createPause, TouchGate } from '../logic/pause';
+import { createRun, stepRun, type Run } from '../logic/run';
 import { AimView } from './aimView';
 import { fadeInScene, GameFx } from './effects';
 import { FormationView } from './formationView';
@@ -57,6 +64,10 @@ export class Game extends Scene {
     private shownWave = -1;
     private shownScore = -1;
     private shownClear = false;
+    private pause = createPause();
+    private touches = new TouchGate();
+    /** Veil and texts shown over the field while auto-paused. */
+    private pauseLayer!: GameObjects.Container;
 
     constructor() {
         super('Game');
@@ -73,6 +84,8 @@ export class Game extends Scene {
         this.shownClear = false;
         this.elapsed = 0;
         this.hintDone = false;
+        this.pause = createPause();
+        this.touches = new TouchGate();
         fadeInScene(this);
 
         this.drawFrame(height);
@@ -86,12 +99,20 @@ export class Game extends Scene {
         this.formationView.reset(this.run);
 
         this.keys = this.input.keyboard!.createCursorKeys();
-        this.input.on('pointerdown', this.onPointer, this);
-        this.input.on('pointermove', this.onPointer, this);
+        this.input.on('pointerdown', this.onPointerDown, this);
+        this.input.on('pointermove', this.onPointerMove, this);
+        this.input.on('pointerup', this.onPointerUp, this);
+        this.input.on('pointerupoutside', this.onPointerUp, this);
+        this.input.keyboard!.on('keydown', this.onKeyDown, this);
         this.events.once('shutdown', () => {
-            this.input.off('pointerdown', this.onPointer, this);
-            this.input.off('pointermove', this.onPointer, this);
+            this.input.off('pointerdown', this.onPointerDown, this);
+            this.input.off('pointermove', this.onPointerMove, this);
+            this.input.off('pointerup', this.onPointerUp, this);
+            this.input.off('pointerupoutside', this.onPointerUp, this);
+            this.input.keyboard?.off('keydown', this.onKeyDown, this);
         });
+        bindPauseTriggers(this, this.pause);
+        this.createPauseLayer(height);
         this.guard = new RotateGuard(this);
         this.exit = new SceneExit(this);
         this.exposeQa();
@@ -133,8 +154,56 @@ export class Game extends Scene {
         this.updateHud();
     }
 
-    private onPointer(pointer: { x: number }) {
-        this.pointerX = pointer.x;
+    private onPointerDown(p: Input.Pointer) {
+        // Under the rotate notice nothing is offered to the pause: the notice takes all input.
+        const taken = !this.guard.active && this.pause.pointerDown();
+        // A mouse steers by hovering, so only its resuming click is ignored; a finger waits until it is lifted.
+        // Under the notice the pause takes nothing, yet a finger put down while paused still waits.
+        if (p.wasTouch) this.touches.press(p.id, taken || this.pause.isPaused);
+        if (!taken) this.pointerX = p.x;
+    }
+
+    private onPointerMove(p: Input.Pointer) {
+        if (!this.pause.isPaused && this.touches.accepts(p.id)) this.pointerX = p.x;
+    }
+
+    private onPointerUp(p: Input.Pointer) {
+        this.touches.release(p.id);
+    }
+
+    private onKeyDown(event: KeyboardEvent) {
+        // Game has no key that acts on a press (the arrows are polled), so only the pause listens.
+        if (!this.guard.active) this.pause.keyDown(event.keyCode, event.repeat);
+    }
+
+    private createPauseLayer(height: number) {
+        const text = (offsetY: number, content: string, size: number, color: string) => ({
+            x: SCREEN_WIDTH / 2,
+            y: height / 2 + offsetY,
+            text: content,
+            style: { fontFamily: UI_FONT, fontSize: `${size}px`, color, align: 'center' },
+        });
+        this.pauseLayer = createPauseOverlay(this, {
+            width: SCREEN_WIDTH,
+            height,
+            dimAlpha: PAUSE_DIM_ALPHA,
+            depth: DEPTH.pause,
+            title: text(PAUSE_TITLE_OFFSET_Y, 'PAUSED', PAUSE_TITLE_FONT_SIZE, '#ffffff'),
+            hint: text(PAUSE_HINT_OFFSET_Y, 'タップか Space / Enter で再開', PAUSE_HINT_FONT_SIZE, '#aaaaaa'),
+        });
+    }
+
+    /** Shows the veil while paused (hiding the centre text under it); drops the input in flight at the start. */
+    private syncPause() {
+        const paused = this.pause.isPaused;
+        this.pauseLayer.setVisible(paused);
+        this.centerText.setVisible(!paused);
+        if (!this.pause.pausedThisFrame) return;
+        this.pointerX = null;
+        this.touches.block(this.input.manager.pointers.filter((p) => p.isDown && p.wasTouch).map((p) => p.id));
+        this.input.keyboard?.resetKeys();
+        // A shake running at the stop would leave the veil on a shifted view.
+        this.cameras.main.shakeEffect.reset();
     }
 
     update(_time: number, deltaMs: number) {
@@ -142,8 +211,13 @@ export class Game extends Scene {
             this.pointerX = null;
             return;
         }
+        const dt = this.pause.frame(deltaMs);
+        this.syncPause();
+        if (this.pause.isPaused) {
+            this.pointerX = null;
+            return; // time stands still; the last frame stays under the veil
+        }
         const run = this.run;
-        const dt = frameDt(deltaMs / 1000);
         if (run.phase !== 'ending') {
             this.paddleX = nextPaddleX(this.paddleX, this.pointerX, this.keys.left.isDown, this.keys.right.isDown, dt);
             this.paddle.x = this.paddleX;
@@ -236,6 +310,7 @@ export class Game extends Scene {
                     paddleX: this.paddleX,
                     paddleY: this.run.paddleY,
                     prompt: this.guard.active,
+                    paused: this.pause.isPaused,
                     run: this.run, // live state, so QA can stage a situation
                 }),
             });

@@ -20,6 +20,8 @@
 
 Scene は増えない。Game に「一時停止中かどうか」を持たせる。一時停止は Game の `playing`・`ending` のどちらでも起き、再開すると止まったときと同じ状態の続きから進む。Title・Result では一時停止しない（Title は何も進まず、Result はボタンの受け付けない時間 `RESULT_INPUT_GUARD_MS` があるため）。
 
+停止のきっかけは `shared/pause` の `bindPauseTriggers`（Phaser の `HIDDEN`・`BLUR`）で受け、幕は `createPauseOverlay` で作る。
+
 ### 状態遷移
 
 | 状態 | 内容 | 遷移 |
@@ -104,6 +106,5 @@ Scene は増えない。Game に「一時停止中かどうか」を持たせる
 
 ## 実装裁量
 
-- 停止のきっかけを受ける方法（Phaser の `HIDDEN`・`BLUR`、または DOM の `visibilitychange`・`blur`）
 - 幕と文字の書体・位置の細部（画面の中央付近に収まること）
 - 再開後、止まる前に押していた移動キー（← →）の扱い（Phaser が blur でキーの状態を消すので、押し直すまで動かなくてよい）

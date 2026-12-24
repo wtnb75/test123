@@ -55,6 +55,7 @@ import {
     warnPulseScale,
 } from '../logic/effects';
 import { HINT_LINES, hudText, livesDisplay } from '../logic/layout';
+import { bindPauseTriggers, createPauseOverlay } from 'pause';
 import { createPause, pauseKeyDown, pausePointerDown } from '../logic/pause';
 import { createSim, simMeters, stepSim, type Sim } from '../logic/sim';
 import { stageDef } from '../logic/stages';
@@ -172,14 +173,11 @@ export class Game extends Scene {
         // A finger lifted while the window was not looking never reports its release: forget them all.
         this.game.events.on(Core.Events.BLUR, this.onBlur, this);
         // The page going hidden or the window losing focus pauses the run until the player resumes it.
-        this.game.events.on(Core.Events.HIDDEN, this.onAway, this);
-        this.game.events.on(Core.Events.BLUR, this.onAway, this);
+        bindPauseTriggers(this, this.pause);
         // No camera clean-up here: Phaser shuts the camera manager down first (and destroying a camera resets
         // its effects); `create` resets the shake at the start of the next run.
         this.events.once('shutdown', () => {
             this.game.events.off(Core.Events.BLUR, this.onBlur, this);
-            this.game.events.off(Core.Events.HIDDEN, this.onAway, this);
-            this.game.events.off(Core.Events.BLUR, this.onAway, this);
             this.input.off('pointerdown', this.onDown, this);
             this.input.off('pointermove', this.onMove, this);
             this.input.off('pointerup', this.onUp, this);
@@ -237,18 +235,20 @@ export class Game extends Scene {
     /** The pause veil: a dark layer with the title and the hint, in screen space. */
     private createPauseLayer() {
         const { width, height } = this.scale.gameSize;
-        const veil = this.add.rectangle(width / 2, height / 2, width, height, 0x000000, PAUSE_DIM_ALPHA);
-        const title = addLabel(this, width / 2, height / 2 - FONT_PAUSE_TITLE / 2, '一時停止', FONT_PAUSE_TITLE);
-        const hint = addLabel(this, width / 2, height / 2 + FONT_PAUSE_HINT, 'タップかキーで再開', FONT_PAUSE_HINT, COLOR.sub);
-        this.pauseLayer = this.add
-            .container(0, 0, [veil, title, hint])
-            .setScrollFactor(0)
-            .setDepth(DEPTH.pause)
-            .setVisible(false);
-    }
-
-    private onAway() {
-        this.pause.trigger();
+        const text = (y: number, content: string, size: number, color: string = COLOR.text) => ({
+            x: width / 2,
+            y,
+            text: content,
+            style: { fontFamily: UI_FONT, fontSize: `${size}px`, color, align: 'center' },
+        });
+        this.pauseLayer = createPauseOverlay(this, {
+            width,
+            height,
+            dimAlpha: PAUSE_DIM_ALPHA,
+            depth: DEPTH.pause,
+            title: text(height / 2 - FONT_PAUSE_TITLE / 2, '一時停止', FONT_PAUSE_TITLE),
+            hint: text(height / 2 + FONT_PAUSE_HINT, 'タップかキーで再開', FONT_PAUSE_HINT, COLOR.sub),
+        });
     }
 
     /** Input counts only while playing, not paused, and with no rotate notice. */

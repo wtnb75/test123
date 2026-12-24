@@ -1,4 +1,4 @@
-import { Core, GameObjects, Input, Math as PhaserMath, Scene, type Types } from 'phaser';
+import { GameObjects, Input, Math as PhaserMath, Scene, type Types } from 'phaser';
 import {
     AbsorbEffects, absorbRingProgress, absorbRingRadius, edgeAlpha, edgeWidth, lerpColor, suckCoord, suckProgress,
     suckRadius, trailAlpha, trailProgress, type Suck
@@ -15,6 +15,7 @@ import {
     LEECH_PARTICLE_RADIUS, LEECH_TETHER_ALPHA, POWERUP_COLOR, POWERUP_ITEM_RADIUS, POWERUP_PICKUP_RING_WIDTH, PREVIEW_RING_ALPHA, PREVIEW_RING_COLOR, PREVIEW_RING_WIDTH, SPLITTER_CHILD_OUTLINE_ALPHA, SPLITTER_CHILD_OUTLINE_WIDTH, STOCK_MAX, type DefeatKind
 } from '../logic/constants';
 import { chainBarFraction, chainColor, chainLabel, chainLayout, chainVisible } from '../logic/chain';
+import { bindPauseTriggers, createPauseOverlay } from 'pause';
 import { createPause } from '../logic/pause';
 import {
     StartEffects, chargeRadius, digitAlpha, digitLabel, digitScale, digitTime, goAlpha, goProgress, goScale, hudAlpha,
@@ -308,29 +309,20 @@ export class Game extends Scene {
     protected setupControls(): void {
         this.setupKeyboard();
         this.setupPointer();
-        this.setupPauseTriggers();
+        bindPauseTriggers(this, this.pause);
     }
 
     private createPauseLayer(width: number, height: number) {
-        const veil = this.add.graphics().fillStyle(0x000000, PAUSE_DIM_ALPHA).fillRect(0, 0, width, height);
-        const title = this.add.text(width / 2, height / 2 + PAUSE_TITLE_OFFSET_Y, 'PAUSED', {
-            fontFamily: 'monospace', fontSize: PAUSE_TITLE_SIZE, color: PAUSE_TITLE_CSS_COLOR
-        }).setOrigin(0.5);
-        const hint = this.add.text(width / 2, height / 2 + PAUSE_HINT_OFFSET_Y, 'Tap or press SPACE to resume', {
-            fontFamily: 'monospace', fontSize: PAUSE_HINT_SIZE, color: PAUSE_HINT_CSS_COLOR
-        }).setOrigin(0.5);
-        this.pauseLayer = this.add.container(0, 0, [veil, title, hint]).setDepth(PAUSE_LAYER_DEPTH).setVisible(false);
-    }
-
-    /** The page going hidden or the window losing focus pauses the run until the player resumes it. */
-    private setupPauseTriggers() {
-        const events = this.game.events;
-        const trigger = () => this.pause.trigger();
-        events.on(Core.Events.HIDDEN, trigger);
-        events.on(Core.Events.BLUR, trigger);
-        this.events.once('shutdown', () => {
-            events.off(Core.Events.HIDDEN, trigger);
-            events.off(Core.Events.BLUR, trigger);
+        const text = (offsetY: number, content: string, fontSize: number, color: string) => ({
+            x: width / 2, y: height / 2 + offsetY, text: content, style: { fontFamily: 'monospace', fontSize, color }
+        });
+        this.pauseLayer = createPauseOverlay(this, {
+            width,
+            height,
+            dimAlpha: PAUSE_DIM_ALPHA,
+            depth: PAUSE_LAYER_DEPTH,
+            title: text(PAUSE_TITLE_OFFSET_Y, 'PAUSED', PAUSE_TITLE_SIZE, PAUSE_TITLE_CSS_COLOR),
+            hint: text(PAUSE_HINT_OFFSET_Y, 'Tap or press SPACE to resume', PAUSE_HINT_SIZE, PAUSE_HINT_CSS_COLOR)
         });
     }
 

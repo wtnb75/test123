@@ -1,6 +1,6 @@
 {
   "name": "pause",
-  "description": "Auto-pause state shared by every timed game: a trigger (page hidden or window blur) pauses, and only a fresh key press or a click/tap made while paused resumes. Phaser-free.",
+  "description": "Auto-pause state shared by every timed game: a trigger (page hidden or window blur) pauses, and only a fresh key press or a click/tap made while paused resumes. Also the scene wiring and veil; only types come from Phaser.",
   "version": "0.1.0",
   "type": "module",
   "private": true,
@@ -21,6 +21,7 @@
   "devDependencies": {
     "typescript": "catalog:",
     "@eslint/js": "catalog:",
+    "phaser": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "eslint": "catalog:",
     "typescript-eslint": "catalog:",

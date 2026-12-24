@@ -58,6 +58,7 @@ export const DEPTH = {
     damage: 55,
     hud: 60,
     center: 70,
+    pause: 80,
     prompt: 100,
 } as const;
 

@@ -89,6 +89,9 @@ importers:
       game-list-link:
         specifier: workspace:*
         version: link:../shared/game-list-link
+      pause:
+        specifier: workspace:*
+        version: link:../shared/pause
       phaser:
         specifier: 'catalog:'
         version: 4.2.1
@@ -667,6 +670,9 @@ importers:
       eslint:
         specifier: 'catalog:'
         version: 10.13.0
+      phaser:
+        specifier: 'catalog:'
+        version: 4.2.1
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
