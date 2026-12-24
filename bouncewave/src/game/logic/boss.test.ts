@@ -16,7 +16,7 @@ const quietRun = (rng: () => number = half): Run => {
     return run;
 };
 
-const bossOf = (run: Run): Enemy => run.formation.enemies.find((e) => e.hp !== undefined)!;
+const bossOf = (run: Run): Enemy => run.formation.enemies.find((e) => e.kind === 'boss')!;
 
 const addBall = (run: Run, over: Partial<Ball>): Ball => {
     const b: Ball = { id: run.nextId++, x: 270, y: 500, vx: 0, vy: 0, owner: 'mine', tier: 1, ...over };
@@ -51,7 +51,7 @@ describe('boss placement', () => {
         [0.999, 3],
     ])('turns one enemy of the top row into the boss with 3 HP (r = %s -> column %s)', (r, col) => {
         const run = createRun(H, () => r);
-        const bosses = run.formation.enemies.filter((e) => e.hp !== undefined);
+        const bosses = run.formation.enemies.filter((e) => e.kind === 'boss');
         expect(bosses).toHaveLength(1);
         expect(bosses[0]).toMatchObject({ col, row: 0, hp: 3 });
         expect(run.formation.enemies).toHaveLength(18);
@@ -71,7 +71,7 @@ describe('hitting the boss', () => {
         const ball = hit(run, boss);
         step(run);
         expect(boss.hp).toBe(2);
-        expect(run.bossHits).toHaveLength(1);
+        expect(run.hits).toHaveLength(1);
         expect(run.kills).toEqual([]);
         expect(run.score).toBe(0);
         expect(run.formation.enemies).toContain(boss);
@@ -103,7 +103,7 @@ describe('hitting the boss', () => {
         let hits = 0;
         for (let i = 0; i < 10; i++) {
             stepRun(run, 1 / 60, AWAY, half);
-            hits += run.bossHits.length;
+            hits += run.hits.length;
         }
         expect(hits).toBe(1);
         expect(boss.hp).toBe(2);

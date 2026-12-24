@@ -4,7 +4,7 @@ import type { GameObjects, Scene } from 'phaser';
 import { RESPAWN_POP_DURATION, RESPAWN_POP_FROM } from '../params';
 import { ghostAlpha, insideWalls, type Enemy } from '../logic/formation';
 import type { Run } from '../logic/run';
-import { enemyTexture, TEX } from './ui';
+import { enemyTexture } from './ui';
 
 export class FormationView {
     private readonly enemies = new Map<number, GameObjects.Image>();
@@ -67,7 +67,7 @@ export class FormationView {
             }
             let s = this.ghosts.get(enemy.id);
             if (!s) {
-                s = this.scene.add.image(enemy.rect.x, enemy.rect.y, TEX.enemy);
+                s = this.scene.add.image(enemy.rect.x, enemy.rect.y, enemyTexture(enemy));
                 this.place(s);
                 this.ghosts.set(enemy.id, s);
             }

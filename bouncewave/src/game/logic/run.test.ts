@@ -598,7 +598,7 @@ describe('stepRun: seeded plays keep the rules invariant', () => {
                 const risingIds = new Set(run.balls.filter((b) => b.owner === 'mine' && b.vy < 0).map((b) => b.id));
                 const phaseBefore = run.phase;
                 const before = new Map(run.balls.map((b) => [b.id, { owner: b.owner, tier: b.tier }]));
-                const bossId = run.formation.enemies.find((e) => e.hp !== undefined)?.id;
+                const bossId = run.formation.enemies.find((e) => e.kind === 'boss')?.id;
                 stepRun(run, 1 / 60, paddle, rng);
                 // Oracle for tiers: a catch makes tier 1 (enemy ball) or tier + 1 up to 4 (own ball); nothing else moves it.
                 const caughtIds = new Set(run.caught.map((c) => c.id));

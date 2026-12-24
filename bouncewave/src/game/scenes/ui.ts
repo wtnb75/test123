@@ -61,7 +61,15 @@ export const DEPTH = {
     prompt: 100,
 } as const;
 
-export const TEX = { paddle: 'paddle', enemy: 'enemy', enemyBall: 'eball', myBall: 'mball' } as const;
+export const TEX = {
+    paddle: 'paddle',
+    enemy: 'enemy',
+    tough: 'tough',
+    toughHit: 'toughHit',
+    sniper: 'sniper',
+    enemyBall: 'eball',
+    myBall: 'mball',
+} as const;
 
 /** Texture key of an own ball at `tier` (tier 1 keeps the base key). */
 export const myBallTexture = (tier: number): string => (tier <= 1 ? TEX.myBall : `${TEX.myBall}${tier}`);
@@ -108,6 +116,42 @@ const INVADER = [
     '...XX.XX...',
 ];
 
+/** Tough: an armoured block, pale and cracked once it has one hit left. */
+const TOUGH = [
+    '.XXXXXXXXX.',
+    'XXXXXXXXXXX',
+    'XX..XXX..XX',
+    'XX..XXX..XX',
+    'XXXXXXXXXXX',
+    'XXXXXXXXXXX',
+    'XXX.....XXX',
+    'XX.......XX',
+];
+const TOUGH_HIT = [
+    '.XXXX.XXXX.',
+    'XXXX.XXXXXX',
+    'XX..X.X..XX',
+    'XX..XX...XX',
+    'XXXXX.XXXXX',
+    'XXXX.XXXXXX',
+    'XXX.....XXX',
+    'XX.......XX',
+];
+/** Sniper: one big eye over a point aimed down. */
+const SNIPER = [
+    '...XXXXX...',
+    '.XXXXXXXXX.',
+    'XXX.....XXX',
+    'XX..XXX..XX',
+    'XXX.....XXX',
+    '.XXXXXXXXX.',
+    '...XXXXX...',
+    '.....X.....',
+];
+const TOUGH_COLOR = 0x4f7dff;
+const TOUGH_HIT_COLOR = 0xa9c1ff;
+const SNIPER_COLOR = 0xffa226;
+
 /** The boss: a purple invader inside a frame. */
 const BOSS_COLOR = 0xb98cff;
 const BOSS_FRAME_COLOR = 0xff8ae8;
@@ -115,8 +159,19 @@ const BOSS_FRAME = 3; // px
 
 const bossTexture = (hp: number): string => `boss${hp}`;
 
-/** Texture key of an enemy: the boss's shows its hits left. */
-export const enemyTexture = (e: Enemy): string => (e.hp === undefined ? TEX.enemy : bossTexture(e.hp));
+/** Texture key of an enemy by kind; the boss's and a tough one's show the hits left (a fallen one's is whole). */
+export function enemyTexture(e: Enemy): string {
+    switch (e.kind) {
+        case 'boss':
+            return bossTexture(e.hp!);
+        case 'tough':
+            return e.hp === 1 ? TEX.toughHit : TEX.tough;
+        case 'sniper':
+            return TEX.sniper;
+        default:
+            return TEX.enemy;
+    }
+}
 
 /** The boss's frame in BOSS_HP parts from the left; only the first `hp` of them are left. */
 function drawBoss(g: GameObjects.Graphics, hp: number): void {
@@ -131,11 +186,11 @@ function drawBoss(g: GameObjects.Graphics, hp: number): void {
     if (hp === BOSS_HP) g.fillRect(ENEMY_WIDTH - BOSS_FRAME, 0, BOSS_FRAME, ENEMY_HEIGHT);
 }
 
-function drawInvader(g: GameObjects.Graphics, color = 0x7cd35a, insetX = 0, insetY = 0): void {
-    const cw = (ENEMY_WIDTH - 2 * insetX) / INVADER[0].length;
-    const ch = (ENEMY_HEIGHT - 2 * insetY) / INVADER.length;
+function drawInvader(g: GameObjects.Graphics, color = 0x7cd35a, insetX = 0, insetY = 0, art = INVADER): void {
+    const cw = (ENEMY_WIDTH - 2 * insetX) / art[0].length;
+    const ch = (ENEMY_HEIGHT - 2 * insetY) / art.length;
     g.fillStyle(color);
-    INVADER.forEach((row, r) => {
+    art.forEach((row, r) => {
         for (let c = 0; c < row.length; c++) {
             if (row[c] === 'X') g.fillRect(insetX + c * cw, insetY + r * ch, Math.ceil(cw), Math.ceil(ch));
         }
@@ -152,6 +207,15 @@ export function makeTextures(scene: Scene): void {
     drawInvader(g);
     g.generateTexture(TEX.enemy, ENEMY_WIDTH, ENEMY_HEIGHT);
     g.clear();
+    for (const [key, color, art] of [
+        [TEX.tough, TOUGH_COLOR, TOUGH],
+        [TEX.toughHit, TOUGH_HIT_COLOR, TOUGH_HIT],
+        [TEX.sniper, SNIPER_COLOR, SNIPER],
+    ] as const) {
+        drawInvader(g, color, 0, 0, art);
+        g.generateTexture(key, ENEMY_WIDTH, ENEMY_HEIGHT);
+        g.clear();
+    }
     for (let hp = 1; hp <= BOSS_HP; hp++) {
         drawBoss(g, hp);
         g.generateTexture(bossTexture(hp), ENEMY_WIDTH, ENEMY_HEIGHT);

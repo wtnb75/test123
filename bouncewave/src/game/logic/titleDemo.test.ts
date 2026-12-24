@@ -146,7 +146,7 @@ describe('demoBot', () => {
         const run = createRun(630, () => 0); // boss in column 2 (x 235)
         run.balls = [ball(4, 270, 413, 0, 240)];
         expect(demoBot(run).targetX).toBeCloseTo(276.16, 1);
-        run.formation.enemies = run.formation.enemies.filter((e) => e.col !== 2 || e.hp !== undefined);
+        run.formation.enemies = run.formation.enemies.filter((e) => e.col !== 2 || e.kind === 'boss');
         // dx = -35, dy = 530 - 145 = 385 -> -5.19 deg -> offset -0.0866 -> 270 + 4.76
         expect(demoBot(run).targetX).toBeCloseTo(274.76, 1);
     });
@@ -206,7 +206,7 @@ describe('demoBot', () => {
 
     it('limits the angle to the paddle edge: a far target gives offset 1, target = ball x - 55', () => {
         const run = runWith([ball(1, 200, 413, 0, 240)]);
-        run.formation.enemies = [{ id: 1, col: 0, row: 0, baseX: 500, rect: { x: 500, y: 450, w: 56, h: 30 } }];
+        run.formation.enemies = [{ id: 1, col: 0, row: 0, kind: 'normal', baseX: 500, rect: { x: 500, y: 450, w: 56, h: 30 } }];
         expect(demoBot(run).targetX).toBeCloseTo(200 - PADDLE_WIDTH / 2, 6);
     });
 
@@ -218,7 +218,7 @@ describe('demoBot', () => {
 
     it('keeps the target inside the paddle range (63..477)', () => {
         const run = runWith([ball(1, 20, 413, 0, 240)]);
-        run.formation.enemies = [{ id: 1, col: 0, row: 0, baseX: 500, rect: { x: 500, y: 450, w: 56, h: 30 } }];
+        run.formation.enemies = [{ id: 1, col: 0, row: 0, kind: 'normal', baseX: 500, rect: { x: 500, y: 450, w: 56, h: 30 } }];
         expect(demoBot(run).targetX).toBe(63);
     });
 

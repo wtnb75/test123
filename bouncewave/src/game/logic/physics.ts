@@ -22,8 +22,8 @@ export interface Ball {
     owner: Owner;
     /** Combo tier of an own ball (1..COMBO_MAX_TIER); enemy balls carry 1. */
     tier: number;
-    /** Id of the boss this own ball has hit and not yet left: that contact counts only once. */
-    onBoss?: number;
+    /** Id of the multi-hit enemy this own ball has hit and not yet left: that contact counts only once. */
+    touching?: number;
 }
 
 /** Axis-aligned rectangle given by its center and size. */

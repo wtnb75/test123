@@ -94,7 +94,7 @@ export interface BotCommand {
  * enemies in the lowest row, counting from the left (0-based).
  */
 function botTarget(enemies: readonly Enemy[], id: number): Enemy {
-    const boss = id % 2 === 0 ? enemies.find((e) => e.hp !== undefined) : undefined;
+    const boss = id % 2 === 0 ? enemies.find((e) => e.kind === 'boss') : undefined;
     if (boss) {
         let target = boss;
         for (const e of enemies) if (e.col === boss.col && e.rect.y > target.rect.y) target = e;
