@@ -44,6 +44,34 @@ export const INITIAL_SWAMPS: ReadonlyArray<readonly [number, number]> = [
     [3, 3], [3, 4], [4, 3], [7, 3], [7, 4], [9, 2], [9, 3], [10, 5], [10, 6]
 ];
 
+// Selectable maps (spec/maps.md). The first one is the default and is the game's original terrain.
+export const MAP_DEFS = [
+    {
+        id: 'meadow',
+        name: '草原',
+        start: { col: START_COL, row: 0 },
+        goal: { col: GOAL_COL, row: GRID_ROWS - 1 },
+        rocks: INITIAL_ROCKS,
+        swamps: INITIAL_SWAMPS
+    },
+    {
+        id: 'crag',
+        name: '岩場',
+        start: { col: 1, row: 0 },
+        goal: { col: 7, row: GRID_ROWS - 1 },
+        rocks: [[3, 0], [3, 1], [3, 2], [3, 3], [5, 6], [7, 5], [7, 6], [7, 7], [7, 8], [9, 2]],
+        swamps: [[5, 3], [5, 4], [9, 4]]
+    },
+    {
+        id: 'marsh',
+        name: '湿地',
+        start: { col: 6, row: 0 },
+        goal: { col: 2, row: GRID_ROWS - 1 },
+        rocks: [[2, 2], [6, 6], [9, 5]],
+        swamps: [[3, 5], [3, 6], [3, 7], [4, 4], [4, 5], [4, 6], [4, 7], [4, 8], [7, 0], [7, 1], [7, 2], [7, 3], [8, 2], [8, 3]]
+    }
+] as const;
+
 export const ENEMY_COUNT_BASE = 8;
 export const ENEMY_COUNT_STEP = 2;
 export const ENEMY_HP_BASE = 3;
@@ -127,6 +155,19 @@ export const SPLASH_FLASH = 0.3;
 export const INVALID_FLASH = 0.3;
 export const DT_MAX = 0.1;
 export const RESULT_INPUT_DELAY = 0.5;
+
+// Title and Result buttons (px).
+export const MAP_CARD_W = 160;
+export const MAP_CARD_H = 240;
+export const MAP_CARD_GAP = 12;
+export const MAP_CARD_Y = 350;
+export const TITLE_START_W = 336;
+export const TITLE_START_H = 96;
+export const TITLE_START_Y = 700;
+export const RESULT_BUTTON_W = 336;
+export const RESULT_BUTTON_H = 96;
+export const RESULT_RETRY_Y = 660;
+export const RESULT_TITLE_Y = 800;
 
 export const SCORE_PER_KILL = 10;
 export const SCORE_PER_LIFE = 50;

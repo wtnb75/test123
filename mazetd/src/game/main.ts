@@ -1,5 +1,6 @@
 import { Game as MainGame } from './scenes/Game';
 import { Result } from './scenes/Result';
+import { Title } from './scenes/Title';
 import { AUTO, Game, Scale, Types } from 'phaser';
 import { BG_COLOR, CANVAS_H, CANVAS_W } from './logic/config';
 
@@ -20,6 +21,7 @@ const config: Types.Core.GameConfig = {
         autoCenter: Scale.CENTER_BOTH
     },
     scene: [
+        Title,
         MainGame,
         Result
     ]
