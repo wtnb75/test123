@@ -144,12 +144,12 @@ describe('step', () => {
         expect(early.pops).toHaveLength(0);
 
         const run = createRun();
-        const { rng, calls } = sequence([0.5, 0, 0.5]);
+        const { rng, calls } = sequence([0.5, 0, 0.5, 0.9]); // the last one: no combo
         step(run, 0.3, NO_KEYS, SHAPE, rng);
         expect(run.pops).toHaveLength(1);
         expect(run.pops[0].age).toBe(0);
         expect(run.spawnTimer).toBe(0.9);
-        expect(calls()).toBe(3);
+        expect(calls()).toBe(4);
     });
 
     it('carries the decoy flag from the spawn pick onto the new Pop (cat: four draws; mole: not a decoy)', () => {
@@ -160,11 +160,11 @@ describe('step', () => {
         expect(catRng.calls()).toBe(4);
 
         const mole = createRun();
-        step(mole, 0.3, NO_KEYS, SHAPE, sequence([0.5, 0, 0.5]).rng);
+        step(mole, 0.3, NO_KEYS, SHAPE, sequence([0.5, 0, 0.5, 0.9]).rng);
         expect(mole.pops[0]).toMatchObject({ kind: 'mole', decoy: false });
     });
 
-    it('spawns at most one Pop per update, even after a long frame', () => {
+    it('makes at most one spawn per update, even after a long frame', () => {
         const run = createRun();
         step(run, 10, NO_KEYS, SHAPE, seeded(1));
         expect(run.pops).toHaveLength(1);

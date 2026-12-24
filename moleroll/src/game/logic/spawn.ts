@@ -1,5 +1,5 @@
 // Spawning (docs/spec.md "ルール" 出現判定・出現の選び方).
-import { BACK_SPAWN_RATIO, SPAWN_INTERVAL_SEC, type StageParams } from '../params';
+import { BACK_SPAWN_RATIO, HOLE_SPACING, SPAWN_INTERVAL_SEC, type StageParams } from '../params';
 import { isHiddenSide, type Mat3 } from './math';
 import type { Kind } from './pop';
 import type { Hole } from './shape';
@@ -32,6 +32,47 @@ export function pickSpawn(
     const kind: Kind = rng() < stage.catRatio ? 'cat' : 'mole';
     const decoy = kind === 'cat' && rng() < stage.decoyRatio;
     return { hole, kind, decoy };
+}
+
+/** Holes of the same face one hole spacing apart (no diagonals). */
+function isAdjacent(a: Hole, b: Hole): boolean {
+    if (a.faceIndex !== b.faceIndex || a.id === b.id) return false;
+    const [dx, dy, dz] = [0, 1, 2].map((i) => a.center[i] - b.center[i]);
+    return Math.abs(Math.hypot(dx, dy, dz) - HOLE_SPACING) < 1e-6;
+}
+
+/**
+ * The pairs of free holes that make a connected triple with `anchor` (the anchor at an end or in the middle),
+ * each pair in id order, the list sorted by those ids.
+ */
+function comboPartners(holes: readonly Hole[], anchor: Hole, occupied: ReadonlySet<number>): Hole[][] {
+    const free = holes.filter((h) => !occupied.has(h.id));
+    const pairs = new Map<string, Hole[]>();
+    for (const a of free.filter((h) => isAdjacent(anchor, h))) {
+        for (const b of free) {
+            if (b.id === anchor.id || b.id === a.id) continue;
+            if (!isAdjacent(anchor, b) && !isAdjacent(a, b)) continue;
+            const pair = a.id < b.id ? [a, b] : [b, a];
+            pairs.set(pair.map((h) => h.id).join(), pair);
+        }
+    }
+    return [...pairs.values()].sort((p, q) => p[0].id - q[0].id || p[1].id - q[1].id);
+}
+
+/**
+ * The combo lottery for a mole coming out in `anchor`: the two extra holes, or none. Draws nothing when no free
+ * triple exists; otherwise one draw against `ratio`, and on success one more to choose the triple.
+ */
+export function pickCombo(
+    holes: readonly Hole[],
+    anchor: Hole,
+    occupied: ReadonlySet<number>,
+    ratio: number,
+    rng: () => number,
+): readonly Hole[] {
+    const pairs = comboPartners(holes, anchor, occupied);
+    if (pairs.length === 0 || rng() >= ratio) return [];
+    return pairs[Math.floor(rng() * pairs.length)];
 }
 
 export interface SpawnTick {

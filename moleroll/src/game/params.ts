@@ -9,6 +9,8 @@ export const FIRST_SPAWN_SEC = 0.3;
 export const SPAWN_INTERVAL_SEC = 0.9;
 export const LIFE_SEC = 2.2;
 export const BACK_SPAWN_RATIO = 0.6;
+/** Moles that come out together in a combo (pickCombo builds triples). */
+export const COMBO_SIZE = 3;
 
 // Stages (docs/spec/stages.md). Index 0 is stage 1.
 export interface StageParams {
@@ -22,10 +24,12 @@ export interface StageParams {
     decoyRatio: number;
     /** Most Pops out at the same time. */
     maxActive: number;
+    /** Chance that a mole spawn brings out COMBO_SIZE moles in adjacent holes (only when they all fit). */
+    comboRatio: number;
 }
 export const STAGES: readonly StageParams[] = [
-    { norma: 15, timeLimitSec: 45, catRatio: 0.2, decoyRatio: 0.5, maxActive: 4 },
-    { norma: 22, timeLimitSec: 40, catRatio: 0.35, decoyRatio: 0.7, maxActive: 5 },
+    { norma: 15, timeLimitSec: 45, catRatio: 0.2, decoyRatio: 0.5, maxActive: 4, comboRatio: 0.2 },
+    { norma: 22, timeLimitSec: 40, catRatio: 0.35, decoyRatio: 0.7, maxActive: 5, comboRatio: 0.1 },
 ];
 
 // Cube and holes (lengths in cube units: the half edge is 1)
