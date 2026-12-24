@@ -6,7 +6,9 @@ import { BestKeeper, bestLabel, browserStorage } from '../logic/best';
 import { Flow, QuitConfirm, type PointerAction } from '../logic/flow';
 import { HOW_TO_PLAY_TEXT, HowToPlayNote, pageHowToPlay } from '../logic/howToPlay';
 import { cellAt, type Layout } from '../logic/layout';
-import { canUndo, createState, move, tapOutcome, undo } from '../logic/rules';
+import { canUndo, createState, growStageAt, measureShortest, move, tapOutcome, undo } from '../logic/rules';
+import { growGrid } from '../logic/grid';
+import { generateBlocks } from '../logic/spawn';
 import { minClearPlan } from '../logic/solve';
 import { tensionOf, type Tension } from '../logic/tension';
 import { BoardView, qaRows } from './boardView';
@@ -60,11 +62,18 @@ export class Game extends Scene {
         this.deps = { rng: Math.random, now: () => performance.now() };
         this.state = createState(this.deps);
         // Dev build only: start at a line count (?qaLines=9) so the board growth can be checked in a browser.
+        // With a count past a growth stage, the board starts at that stage's size with blocks made for it.
         // ?qaSolve replays the shortest path to the next line clear, so the growth itself can be seen.
         if (import.meta.env.DEV) {
             const qa = new URLSearchParams(window.location.search);
             const lines = Number(qa.get('qaLines'));
             if (lines > 0) this.state.score = lines;
+            const stage = growStageAt(this.state.score, PARAMS.growStages);
+            if (stage) {
+                growGrid(this.state.grid, stage.cols, stage.rows);
+                generateBlocks(this.state, this.deps.rng, [], this.deps.now);
+                this.state.shortest = measureShortest(this.state);
+            }
             if (qa.has('qaSolve')) {
                 const plan = minClearPlan(this.state.grid, this.state.px, this.state.py, PARAMS.maxMoves) ?? [];
                 let next = 0;
@@ -116,6 +125,7 @@ export class Game extends Scene {
     update() {
         const now = this.deps.now();
         this.pump(now);
+        this.view.update(); // a growing board
         this.updateHowTo(now);
         if (this.quitShown) this.refreshQuitButton(now); // takes the label back when the time is up
         if (this.view.takeDirty()) this.render();
@@ -242,6 +252,7 @@ export class Game extends Scene {
     private quitNow() {
         if (this.flow.phase !== 'playing') return;
         this.flow.cancelWalk();
+        this.view.discardEffects();
         this.scene.start('Title');
     }
 
@@ -262,17 +273,20 @@ export class Game extends Scene {
         if (tick.walkStep && !this.step(tick.walkStep)) this.flow.cancelWalk();
         if (tick.ended) {
             const best = this.best.update(this.state.score);
+            this.view.discardEffects();
             this.scene.start('Result', { lines: this.state.score, shortest: this.state.bonusCount, best });
         }
     }
 
     /** One move; returns false when blocked. Starts the `ending` wait when the moves run out. */
     private step(dir: Dir): boolean {
+        const size = { cols: this.state.grid[0].length, rows: this.state.grid.length };
         const result = move(this.state, dir, this.deps);
         if (!result.moved) return false;
         if (this.hint.onMoved()) this.drawHint(); // redraws with no line: erases the frame
-        // a board that grew on this clear is drawn at its new cell size from this move on (instant switch)
-        this.view.setCols(this.state.grid[0].length);
+        // a board that grew on this clear moves to its new look while the cleared line shrinks
+        const cols = this.state.grid[0].length;
+        if (cols !== size.cols || this.state.grid.length !== size.rows) this.view.grow(size, cols);
         this.view.dropStalePops(this.state.grid);
         this.playEffects(result);
         this.render();

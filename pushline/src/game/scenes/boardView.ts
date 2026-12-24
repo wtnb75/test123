@@ -1,5 +1,6 @@
 import type { GameObjects, Scene } from 'phaser';
 import { PARAMS } from '../params';
+import { BoardGrowth, type BoardSize, type GrowthFrame } from '../logic/boardGrowth';
 import { cellSizeOf, type Layout } from '../logic/layout';
 import { stalePopKeys } from '../logic/pops';
 import { NEXT_EFFECT_MS, spawnDelayMs, STAGING_END_MS } from '../logic/staging';
@@ -61,8 +62,14 @@ export class BoardView {
     /** The board needs redrawing (set by effect completions, handled once per frame by the Scene). */
     private dirty = false;
     private alpha = 1;
-    /** Cell size of the board on screen: 80 px at the start, 66 px once the board has grown. */
+    /** Cell size the board is drawn with: between two sizes only while the board is growing. */
     private cell: number = PARAMS.cellSize;
+    /** Cell size of the logical board: 80 px at the start, 66 px / 56 px once it has grown. */
+    private target: number = PARAMS.cellSize;
+    private readonly growth = new BoardGrowth();
+    private addedAlpha = 1;
+    /** The board cell each effect rectangle stands on, so it can follow a growing board. */
+    private readonly placed = new Map<GameObjects.Rectangle, KindPt>();
 
     constructor(
         private readonly scene: Scene,
@@ -74,18 +81,56 @@ export class BoardView {
             .setDepth(DEPTH.player);
     }
 
+    /** Cell size of the logical board (input and hints use it, even while the growth is still drawn). */
     get cellSize(): number {
-        return this.cell;
+        return this.target;
     }
 
-    /** Sets the cell size for a board of `cols` columns (the switch when the board grows is instant). */
+    /** Sets the cell size for a board of `cols` columns at once (nothing to do when it has that size). */
     setCols(cols: number): void {
         const next = cellSizeOf(cols);
-        if (next === this.cell) return;
+        if (next === this.target) return;
         // effects still playing keep the old cell geometry: drop them, as a layout change does
         this.discardEffects();
-        this.cell = next;
-        this.dot.setRadius(next * PARAMS.playerRadiusRatio);
+        this.target = next;
+        this.apply({ cell: next, addedAlpha: 1 });
+    }
+
+    /** The board just grew from `from` to `cols` columns: plays the move to the new look. */
+    grow(from: BoardSize, cols: number): void {
+        // effects of an earlier clear play on: `apply` moves them to the new cell size
+        this.target = cellSizeOf(cols);
+        this.growth.start(from, cols, this.scene.time.now);
+        this.addedAlpha = 0;
+        this.dirty = true;
+    }
+
+    /** Advances the growth; call once per frame. */
+    update(): void {
+        const frame = this.growth.at(this.scene.time.now);
+        if (frame) this.apply(frame);
+    }
+
+    /** Draws the growth as complete at once. */
+    private finishGrowth(): void {
+        if (!this.growth.active) return;
+        this.growth.finish();
+        this.apply({ cell: this.target, addedAlpha: 1 });
+    }
+
+    private apply(frame: GrowthFrame): void {
+        this.cell = frame.cell;
+        this.addedAlpha = frame.addedAlpha;
+        this.dot.setRadius(this.cell * PARAMS.playerRadiusRatio);
+        this.placed.forEach((p, rect) => {
+            const box = blockBox(this.cellOrigin(p.x, p.y), this.cell, p.kind);
+            rect.setPosition(box.x + box.w / 2, box.y + box.h / 2).setSize(box.w, box.h);
+        });
+        this.popping.forEach((pop, k) => {
+            if (!pop.mark) return;
+            const [x, y] = k.split(',').map(Number);
+            this.drawCross(pop.mark.clear(), this.cellOrigin(x, y));
+        });
         this.dirty = true;
     }
 
@@ -124,7 +169,8 @@ export class BoardView {
             const o = this.cellOrigin(x, y);
             if (isLump(shown) && this.drawLump(g, o, shown, shownAt, x, y)) return;
             const box = blockBox(o, size, shown);
-            g.fillStyle(shown === 0 ? COLORS.empty : fillOf(shown)).fillRect(box.x, box.y, box.w, box.h);
+            const alpha = this.growth.isAdded(x, y) ? this.addedAlpha : 1;
+            g.fillStyle(shown === 0 ? COLORS.empty : fillOf(shown), alpha).fillRect(box.x, box.y, box.w, box.h);
             if (shown === FIXED) this.drawCross(g, o);
         }));
         const p = this.cellOrigin(state.px, state.py);
@@ -218,11 +264,12 @@ export class BoardView {
     }
 
     /**
-     * An input arrived while a clear is staged: the pop-ins and the relocations, begun or not, jump to their
-     * final look so no block the grid already holds stays unseen. Glow, shrink and thinning play on.
+     * An input arrived while a clear is staged: a growing board, the pop-ins and the relocations, begun or not,
+     * jump to their final look so no block the grid already holds stays unseen. Glow, shrink and thinning play on.
      * The caller redraws the board.
      */
     completeStaging(): void {
+        this.finishGrowth(); // first: the crosses below are drawn at the final cells
         let completed = false;
         this.popping.forEach((pop, k) => {
             if (pop.done) return;
@@ -264,6 +311,7 @@ export class BoardView {
     release(obj: GameObjects.GameObject): void {
         this.effects.delete(obj);
         this.relocating.delete(obj);
+        this.placed.delete(obj as GameObjects.Rectangle);
         obj.destroy();
     }
 
@@ -272,6 +320,7 @@ export class BoardView {
         this.effects.forEach((o) => this.dispose(o));
         this.popping.clear();
         this.relocating.clear();
+        this.finishGrowth();
     }
 
     /** An effect cut short: its tweens must not run their completion handlers either. */
@@ -309,6 +358,7 @@ export class BoardView {
             .rectangle(box.x + box.w / 2, box.y + box.h / 2, box.w, box.h, fill)
             .setDepth(depth);
         this.effects.add(rect);
+        this.placed.set(rect, p);
         return rect;
     }
 }
