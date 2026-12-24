@@ -61,6 +61,11 @@ export interface RecordResult {
     isNew: boolean;
 }
 
+export interface RecordOptions {
+    /** A score below this is not recorded (a game where 0 means "nothing to record" passes 1). */
+    minScore?: number;
+}
+
 export class BestStore {
     readonly key: string;
     /** Holds the best when the storage can't be written (lives for this page only). */
@@ -87,12 +92,14 @@ export class BestStore {
 
     /**
      * Records a finished play. Only a score strictly above the current best replaces it.
-     * A score that is not a finite number is ignored. A storage failure keeps the record in memory instead.
+     * A score that is not a finite number is ignored (null). A score below `minScore` writes nothing and returns the
+     * existing best as not new, or null without one. A storage failure keeps the record in memory instead.
      */
-    record(score: number, label: string): RecordResult | null {
+    record(score: number, label: string, options: RecordOptions = {}): RecordResult | null {
         if (!Number.isFinite(score)) return null;
         const prev = this.load();
-        if (prev && score <= prev.score) return { best: prev, isNew: false };
+        const tooLow = options.minScore !== undefined && score < options.minScore;
+        if (tooLow || (prev && score <= prev.score)) return prev ? { best: prev, isNew: false } : null;
         const best: Best = { score, label, date: this.today() };
         this.memory = best;
         try {

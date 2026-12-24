@@ -29,7 +29,8 @@ import { BestStore } from 'best-store';
 const store = new BestStore('bouncewave');          // key: "bouncewave.best"
 
 store.load();                                       // { score, label } | null
-const r = store.record(score, `WAVE ${wave}`);      // { best, isNew } | null (null: score is not finite)
+const r = store.record(score, `WAVE ${wave}`);      // { best, isNew } | null (null: not finite, or below minScore with no record)
+store.record(score, `SCORE ${score}`, { minScore: 1 }); // 0 is not recorded
 ```
 
 使うゲームは `package.json` に `"best-store": "workspace:*"` と宣言する。
@@ -38,5 +39,5 @@ const r = store.record(score, `WAVE ${wave}`);      // { best, isNew } | null (n
 
 - `new BestStore(game, storage?, today?)` — `storage` は `() => KeyValueStorage | null`（既定は `browserStorage`）。呼ぶたびに読むので、あとから使えなくなっても落ちない。`today` は記録に書く日付を返す `() => string`（既定は `localDateString`。テストで固定できる）。
 - `load()` — 今のベスト（保存済みか、メモリ上のもののうち高い方）。なければ `null`。
-- `record(score, label)` — 終わったプレイを記録する。`{ best, isNew }` を返す。`score` が有限でなければ `null` を返して何もしない。
+- `record(score, label, options?)` — 終わったプレイを記録する。`{ best, isNew }` を返す。`score` が有限でなければ `null` を返して何もしない。`options.minScore` を渡すと、それ未満のスコアは書かない（今のベストがあれば `{ best, isNew: false }`、無ければ `null`）。渡さなければ下限は無く、0 も記録する。
 - `bestKey(game)` / `parseBest(raw)` / `browserStorage()` / `localDateString(now?)` — トップページや移行のコードが、同じ約束で読むための部品。

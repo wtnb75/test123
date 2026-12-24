@@ -212,3 +212,43 @@ describe('localDateString', () => {
         expect(localDateString()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     });
 });
+
+describe('BestStore.record with minScore', () => {
+    const make = (storage: KeyValueStorage) => new BestStore('game', () => storage, () => TODAY);
+
+    it('writes nothing below the minimum and returns null without a record', () => {
+        const storage = memoryStorage();
+        const best = make(storage);
+        expect(best.record(0, 'SCORE 0', { minScore: 1 })).toBeNull();
+        expect(storage.data).toEqual({});
+        expect(best.load()).toBeNull();
+    });
+
+    it('returns the existing record, not new, below the minimum', () => {
+        const storage = memoryStorage({ 'game.best': '{"score":-5,"label":"old"}' });
+        expect(make(storage).record(0, 'SCORE 0', { minScore: 1 })).toEqual({
+            best: { score: -5, label: 'old' },
+            isNew: false
+        });
+        expect(storage.data['game.best']).toBe('{"score":-5,"label":"old"}');
+    });
+
+    it('records a score equal to the minimum', () => {
+        expect(make(memoryStorage()).record(1, 'SCORE 1', { minScore: 1 })?.isNew).toBe(true);
+    });
+
+    it('still returns null for a score that is not finite', () => {
+        const storage = memoryStorage({ 'game.best': '{"score":5,"label":"old"}' });
+        expect(make(storage).record(Number.NaN, 'x', { minScore: 1 })).toBeNull();
+    });
+
+    it('returns the best kept in memory below the minimum when the storage throws', () => {
+        const best = make(throwing);
+        best.record(7, 'SCORE 7', { minScore: 1 });
+        expect(best.record(0, 'SCORE 0', { minScore: 1 })?.best.score).toBe(7);
+    });
+
+    it('records 0 when no minimum is given', () => {
+        expect(make(memoryStorage()).record(0, 'SCORE 0')?.isNew).toBe(true);
+    });
+});

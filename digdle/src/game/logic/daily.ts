@@ -1,5 +1,6 @@
 import { applyGuess, ATTEMPT_LIMITS } from './game';
 import { createRng, type PrimeMap } from './primes';
+import { browserStorage } from 'best-store';
 import { DIGIT_OPTIONS } from './selectLayout';
 import type { DigitOption, RoundState } from '../types';
 
@@ -177,14 +178,8 @@ export const createDailyStorage = (backend: DailyBackend | null): DailyStorage =
     };
 };
 
-/** `window.localStorage`, or `null` when there is no window or reaching it throws (blocked storage). */
-export const browserBackend = (): DailyBackend | null => {
-    try {
-        return typeof window === 'undefined' ? null : window.localStorage;
-    } catch {
-        return null;
-    }
-};
+/** The browser storage, or `null` when there is none or reaching it throws (blocked storage). */
+export const browserBackend: () => DailyBackend | null = browserStorage;
 
 let sharedStorage: DailyStorage | null = null;
 

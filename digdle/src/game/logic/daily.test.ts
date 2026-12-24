@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
     browserBackend, createDailyRound, createDailyStorage, DAILY_STORAGE_KEY, dailyAnswer, dailyDateKey, dailySeed,
     digitLabel, dropsDailyResultRepeat, fnv1a32, getDailyStorage, loadDailyResults, loadDailyRound, parseDailySave, replayGuesses,
@@ -326,26 +326,35 @@ describe('loadDailyResults and digitLabel', () => {
 });
 
 describe('browserBackend and getDailyStorage', () => {
-    it('has no backend without a window', () => {
-        expect(browserBackend()).toBeNull();
-    });
-
-    it('uses window.localStorage when there is one, and none when reaching it throws', () => {
-        const store = fakeBackend().backend;
-
-        const withStorage = globalThis as { window?: unknown };
+    it('has no backend without a localStorage', () => {
+        vi.stubGlobal('localStorage', undefined);
         try {
-            withStorage.window = { localStorage: store };
-            expect(browserBackend()).toBe(store);
-
-            withStorage.window = {
-                get localStorage(): never {
-                    throw new Error('SecurityError');
-                }
-            };
             expect(browserBackend()).toBeNull();
         } finally {
-            delete withStorage.window;
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it('uses localStorage when there is one, and none when reaching it throws', () => {
+        const store = fakeBackend().backend;
+        const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+        try {
+            Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: store });
+            expect(browserBackend()).toBe(store);
+
+            Object.defineProperty(globalThis, 'localStorage', {
+                configurable: true,
+                get(): never {
+                    throw new Error('SecurityError');
+                }
+            });
+            expect(browserBackend()).toBeNull();
+        } finally {
+            if (original) {
+                Object.defineProperty(globalThis, 'localStorage', original);
+            } else {
+                Reflect.deleteProperty(globalThis, 'localStorage');
+            }
         }
     });
 
