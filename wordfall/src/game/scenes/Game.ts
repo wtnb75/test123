@@ -6,6 +6,7 @@ import {
     FONT_HUD,
     FONT_LETTER,
     FONT_MEANING,
+    FONT_MEANING_SPELL,
     FONT_POP,
     FONT_TARGET,
     FONT_TRAY,
@@ -32,7 +33,6 @@ import {
     TRAY_CAPACITY,
 } from '../params';
 import {
-    cueState,
     haloAlpha,
     NO_CUE,
     nextReachClock,
@@ -53,13 +53,14 @@ import {
     shouldBumpTime,
 } from '../logic/effects';
 import { fallDistance, hasLanded, stepSpawn } from '../logic/falling';
+import { cueFor, modeOf, panelRatioFor, targetFaces, type Mode } from '../logic/mode';
 import { planSpawn } from '../logic/panel';
 import { columnX, fieldGeometry, panelBandW, panelX, traySlotAt, traySlotRect, type FieldGeometry } from '../logic/layout';
 import { buildResultList } from '../logic/results';
 import { Round } from '../logic/round';
 import { scoreFor } from '../logic/scoring';
 import { letterAtPoint, lowestLetterWithChar, type FallingLetter } from '../logic/targeting';
-import { isPanel, matchedMask } from '../logic/tray';
+import { isPanel } from '../logic/tray';
 import { WORDS, type Word } from '../logic/words';
 import {
     addLabel,
@@ -135,25 +136,29 @@ export class Game extends Scene {
     private reachClock = -1;
     private rowRims: GameObjects.Rectangle[] = [];
     private panelRatio = PANEL_RATIO;
+    private mode: Mode = 'normal';
 
     constructor() {
         super('Game');
     }
 
-    create() {
+    create(data?: { mode?: Mode }) {
+        this.mode = modeOf(data);
         // The logical size is re-decided every time a play starts, and kept until its Result.
         const size = applyScreenSize(this);
         this.height = size.height;
         this.geom = fieldGeometry(size.height);
         this.round = new Round(Math.random);
+        let panelRatio = PANEL_RATIO; // the Scene instance is reused: decided anew for every play
         if (import.meta.env.DEV) {
             // Dev-only QA aid: `?qatime=<seconds>` shortens the clock (set before the HUD is first drawn).
             const qaTime = Number(new URLSearchParams(window.location.search).get('qatime'));
             if (qaTime > 0) this.round.timeLeft = qaTime;
             // `?qapanel=<ratio>` replaces the panel chance (0 = no panels, 1 = every spawn tries a panel).
             const qaPanel = new URLSearchParams(window.location.search).get('qapanel');
-            this.panelRatio = !qaPanel || Number.isNaN(Number(qaPanel)) ? PANEL_RATIO : Number(qaPanel);
+            if (qaPanel && !Number.isNaN(Number(qaPanel))) panelRatio = Number(qaPanel);
         }
+        this.panelRatio = panelRatioFor(this.mode, panelRatio);
         this.letters = [];
         this.spawnAcc = 0;
         this.endElapsed = 0;
@@ -197,6 +202,8 @@ export class Game extends Scene {
             const qa = {};
             Object.defineProperties(qa, {
                 scene: { get: () => 'Game' },
+                mode: { get: () => this.mode },
+                faces: { get: () => this.targetRows.map((r) => r.letters.map((t) => t.text).join('')) },
                 phase: { get: () => this.round.phase },
                 size: { get: () => ({ w: this.scale.gameSize.width, h: this.scale.gameSize.height }) },
                 timeLeft: { get: () => this.round.timeLeft },
@@ -472,7 +479,7 @@ export class Game extends Scene {
 
     /** Recomputes the cue from the tray and the words (after any change of either) and restyles what shows it. */
     private refreshCue() {
-        this.cue = cueState(this.round.tray, this.round.targets);
+        this.cue = cueFor(this.mode, this.round.tray, this.round.targets);
         this.reachClock = nextReachClock(this.reachClock, this.cue.reach);
         this.letters.forEach((l) => this.styleLetter(l));
         this.rowRims.forEach((r, row) => r.setVisible(this.cue.reachRows.includes(row)));
@@ -567,8 +574,9 @@ export class Game extends Scene {
     }
 
     /**
-     * The three targets: letters green where the tray covers them, grey otherwise, and the meaning line.
-     * A row's Text objects are rebuilt only when its word changes; otherwise only colours that changed are set.
+     * The three targets: letters green where the tray covers them, grey otherwise, and the meaning line. The spell
+     * mode also hides the letters not covered yet (see `targetFaces`).
+     * A row's Text objects are rebuilt only when its word changes; otherwise only letters that changed are set.
      */
     private refreshTargets() {
         this.round.targets.forEach((word, row) => {
@@ -579,11 +587,13 @@ export class Game extends Scene {
                 view = this.buildTargetRow(row, word);
                 this.targetRows[row] = view;
             }
-            const mask = matchedMask(this.round.tray, word.en);
+            const faces = targetFaces(this.mode, this.round.tray, word.en);
             view.letters.forEach((t, i) => {
-                if (view.matched[i] === mask[i]) return;
-                view.matched[i] = mask[i];
-                t.setColor(mask[i] ? COLOR.good : COLOR.muted);
+                const face = faces[i];
+                if (view.matched[i] === face.matched) return;
+                view.matched[i] = face.matched;
+                t.setText(face.ch);
+                t.setColor(face.matched ? COLOR.good : COLOR.muted);
             });
         });
     }
@@ -591,16 +601,19 @@ export class Game extends Scene {
     private buildTargetRow(row: number, word: Word): TargetRowView {
         const y = TARGET_Y0 + TARGET_ROW_STEP * row;
         const x0 = SCREEN_WIDTH / 2 - (word.en.length * TARGET_LETTER_STEP) / 2 + TARGET_LETTER_STEP / 2;
-        const letters = [...word.en].map((c, i) =>
-            addLabel(this, x0 + i * TARGET_LETTER_STEP, y, c, FONT_TARGET, COLOR.muted, MONO_FONT).setDepth(DEPTH.targets),
+        // Built as for an empty tray (nothing matched); refreshTargets then applies the tray.
+        const letters = targetFaces(this.mode, [], word.en).map((face, i) =>
+            addLabel(this, x0 + i * TARGET_LETTER_STEP, y, face.ch, FONT_TARGET, COLOR.muted, MONO_FONT).setDepth(
+                DEPTH.targets,
+            ),
         );
         const meaning = addLabel(
             this,
             SCREEN_WIDTH / 2,
             y + MEANING_OFFSET,
             `${word.ja}（${word.en.length}文字 +${scoreFor(word.en.length)}）`,
-            FONT_MEANING,
-            COLOR.sub,
+            this.mode === 'spell' ? FONT_MEANING_SPELL : FONT_MEANING,
+            this.mode === 'spell' ? COLOR.text : COLOR.sub,
         ).setDepth(DEPTH.targets);
         return { en: word.en, letters, matched: letters.map(() => false), meaning };
     }
@@ -637,6 +650,7 @@ export class Game extends Scene {
     private toResult() {
         wordbook.add(this.round.completedWords);
         this.exit.to('Result', {
+            mode: this.mode,
             score: this.round.score,
             completedCount: this.round.completedCount,
             rows: buildResultList(this.round.appeared, this.round.completedWords),

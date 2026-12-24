@@ -4,17 +4,20 @@ import {
     FONT_RESULT,
     FONT_TITLE,
     FONT_TITLE_SUB,
+    RESULT_BUTTON_GAP,
+    RESULT_BUTTON_W,
     TITLE_BUTTON_FROM_BOTTOM,
     TRAY_CAPACITY,
     WORDBOOK_BUTTON_STEP,
 } from '../params';
 import { formatBest, loadBest } from '../logic/best';
+import type { Mode } from '../logic/mode';
 import {
     addButton,
     addLabel,
     type ButtonHandle,
     applyScreenSize,
-    bestStore,
+    bestStores,
     COLOR,
     onKeyDown,
     RotateGuard,
@@ -63,11 +66,14 @@ export class Title extends Scene {
                 wordWrap: { width: width - HELP_WRAP_MARGIN, useAdvancedWrap: true },
             })
             .setOrigin(0.5, 0);
-        addLabel(this, cx, help.y + help.height + BEST_GAP, formatBest(loadBest(bestStore)), FONT_RESULT, COLOR.accent);
+        addLabel(this, cx, help.y + help.height + BEST_GAP, formatBest(loadBest(bestStores.normal)), FONT_RESULT, COLOR.accent);
         // The notice first: it reports to the button below when it appears or goes away.
         const buttons: ButtonHandle[] = [];
         this.guard = new RotateGuard(this, () => buttons.forEach((b) => b.reset()));
         this.exit = new SceneExit(this);
+        // The second row: the other mode on the left, the wordbook on the right.
+        const rowY = height - TITLE_BUTTON_FROM_BOTTOM + WORDBOOK_BUTTON_STEP;
+        const dx = (RESULT_BUTTON_W + RESULT_BUTTON_GAP) / 2;
         buttons.push(
             addButton(
                 this,
@@ -80,11 +86,20 @@ export class Title extends Scene {
             ),
             addButton(
                 this,
-                cx,
-                height - TITLE_BUTTON_FROM_BOTTOM + WORDBOOK_BUTTON_STEP,
+                cx - dx,
+                rowY,
+                '意味から綴る',
+                () => this.start('spell'),
+                RESULT_BUTTON_W,
+                () => !this.guard.active,
+            ),
+            addButton(
+                this,
+                cx + dx,
+                rowY,
                 '単語帳',
                 () => this.openWordbook(),
-                undefined,
+                RESULT_BUTTON_W,
                 () => !this.guard.active,
             ),
         );
@@ -110,8 +125,8 @@ export class Title extends Scene {
         if (screenSizeChanged(this)) this.exit.to('Title');
     }
 
-    private start() {
-        if (!this.guard.active) this.exit.to('Game');
+    private start(mode: Mode = 'normal') {
+        if (!this.guard.active) this.exit.to('Game', { mode });
     }
 
     private openWordbook() {
