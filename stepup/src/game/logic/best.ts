@@ -3,6 +3,7 @@
 import type { BestStore } from 'best-store';
 import { BEST_MIN_METERS, GOAL_METERS } from '../params';
 import type { Outcome } from './sim';
+import { FIRST_STAGE } from './stages';
 
 /** The record of a finished run: the score that orders records and the label shown for it. */
 export interface RunRecord {
@@ -31,8 +32,17 @@ export interface ResultBestRow {
     isNew: boolean;
 }
 
-/** Records the run (once) and returns the row Result shows: `NEW BEST!` on a new record, else the saved best. */
-export function recordRun(store: BestStore, outcome: Outcome, shownMeters: number): ResultBestRow | null {
+/**
+ * Records the run (once) and returns the row Result shows: `NEW BEST!` on a new record, else the saved best.
+ * Only stage 1 has a record: later stages neither touch the store nor show a row.
+ */
+export function recordRun(
+    store: BestStore,
+    outcome: Outcome,
+    shownMeters: number,
+    stage: number = FIRST_STAGE.number,
+): ResultBestRow | null {
+    if (stage !== FIRST_STAGE.number) return null;
     const run = runRecord(outcome, shownMeters);
     const result = run ? store.record(run.score, run.label) : null;
     if (result?.isNew) return { text: NEW_BEST_TEXT, isNew: true };

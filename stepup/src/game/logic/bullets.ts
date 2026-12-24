@@ -6,6 +6,7 @@ import {
     PLAYER_H,
     PLAYER_W,
     SCREEN_WIDTH,
+    type StageDef,
     WARN_BACK,
     WARN_HALF_W,
     WARN_TIP,
@@ -14,6 +15,7 @@ import {
 } from '../params';
 import { bulletSpeed, bulletsPerSpawn, pickBulletVx, spawnInterval } from './difficulty';
 import type { Player } from './physics';
+import { FIRST_STAGE } from './stages';
 
 export interface Bullet {
     x: number;
@@ -42,11 +44,11 @@ export function createBulletField(): BulletField {
 }
 
 /** One warning: x, kind, direction drawn from `rng` in that order; speed fixed by the height `m` now. */
-export function createWarn(m: number, rng: () => number): Warn {
+export function createWarn(m: number, rng: () => number, stage: StageDef = FIRST_STAGE): Warn {
     const x = BULLET_X_MARGIN + rng() * (SCREEN_WIDTH - 2 * BULLET_X_MARGIN);
     const kind = rng();
     const sign = rng();
-    return { x, vx: pickBulletVx(m, kind, sign), vy: bulletSpeed(m), t: WARN_TIME };
+    return { x, vx: pickBulletVx(m, kind, sign, stage), vy: bulletSpeed(m), t: WARN_TIME };
 }
 
 /**
@@ -61,6 +63,7 @@ export function stepBullets(
     viewHeight: number,
     m: number,
     rng: () => number,
+    stage: StageDef = FIRST_STAGE,
 ): void {
     for (const b of field.bullets) {
         b.x += b.vx * dt;
@@ -76,8 +79,8 @@ export function stepBullets(
     }
     field.spawnTimer -= dt;
     if (field.spawnTimer <= 0) {
-        for (let i = bulletsPerSpawn(m); i > 0; i--) field.warns.push(createWarn(m, rng));
-        field.spawnTimer = spawnInterval(m);
+        for (let i = bulletsPerSpawn(m, stage); i > 0; i--) field.warns.push(createWarn(m, rng, stage));
+        field.spawnTimer = spawnInterval(m, stage);
     }
     const bottom = viewTop + viewHeight + BULLET_OFFSCREEN;
     for (let i = field.bullets.length - 1; i >= 0; i--) {

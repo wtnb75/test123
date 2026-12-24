@@ -58,6 +58,47 @@ export const WARN_HALF_W = 9;
 export const WARN_BACK = 9;
 export const WARN_TIP = 11;
 
+// Stages (docs/spec/stages.md): only what differs between them; everything else is shared.
+export interface StageDef {
+    number: number;
+    goalMeters: number;
+    spawnIntervalBase: number;
+    spawnIntervalMin: number;
+    doubleSpawnMeters: number;
+    diagonalChanceBase: number;
+    diagonalChanceMax: number;
+}
+
+export const STAGES: readonly StageDef[] = [
+    {
+        number: 1,
+        goalMeters: GOAL_METERS,
+        spawnIntervalBase: SPAWN_INTERVAL_BASE,
+        spawnIntervalMin: SPAWN_INTERVAL_MIN,
+        doubleSpawnMeters: DOUBLE_SPAWN_METERS,
+        diagonalChanceBase: DIAGONAL_CHANCE_BASE,
+        diagonalChanceMax: DIAGONAL_CHANCE_MAX,
+    },
+    {
+        number: 2,
+        goalMeters: 220,
+        spawnIntervalBase: 1.1,
+        spawnIntervalMin: 0.45,
+        doubleSpawnMeters: 80,
+        diagonalChanceBase: 0.35,
+        diagonalChanceMax: 0.7,
+    },
+    {
+        number: 3,
+        goalMeters: 240,
+        spawnIntervalBase: 1.0,
+        spawnIntervalMin: 0.42,
+        doubleSpawnMeters: 70,
+        diagonalChanceBase: 0.45,
+        diagonalChanceMax: 0.75,
+    },
+];
+
 // Touch
 export const TAP_MAX_MOVE = 12;
 export const TAP_MAX_MS = 300;
