@@ -3,9 +3,10 @@
 export default {
     test: {
         environment: 'node',
-        // The CI runs every game's tests in parallel on a small runner; the exhaustive and
-        // property tests take 1-3 s alone but can pass the default 5 s under that load.
-        testTimeout: 20000,
+        // A guard against hung tests, not a speed check. It is wall-clock time: with every package's tests
+        // in parallel on a busy machine, the exhaustive and property tests (up to ~6 s alone) have taken
+        // over 30 s.
+        testTimeout: 120000,
         include: ['src/**/*.test.ts'],
         coverage: {
             provider: 'v8',
