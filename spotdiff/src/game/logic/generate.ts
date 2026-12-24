@@ -24,12 +24,16 @@ export interface Diff {
     r: number;
 }
 
-/** How one shape swings in motion mode: unit direction, phase (radians), and whether the second picture shows it faster. */
+/** How a difference shape moves in the second picture (docs/spec/motion-mode.md "動き"). */
+export type MotionKind = 'speed' | 'direction' | 'circle';
+
+/** How one shape swings in motion mode: the basic line's unit direction and phase, and a difference's trajectory kind. */
 export interface ShapeMotion {
     dx: number;
     dy: number;
     phase: number;
-    fast: boolean;
+    /** The trajectory kind in the second picture; null for a plain shape (the same line swing as the first picture). */
+    kind: MotionKind | null;
 }
 
 export interface Dot {
@@ -210,16 +214,18 @@ const buildPicture = (stage: number, rng: Rng): Stage => {
 };
 
 /**
- * Motion mode: the same shape set, every shape swinging along its own direction; the differences are shapes that swing faster in the
- * right picture. Circles grown by the amplitude never overlap, so a moving hit circle never holds two differences.
+ * Motion mode: the same shape set, every shape swinging along its own direction; a difference shape moves in the second
+ * picture along its kind's trajectory (faster swing, a direction turned 90 degrees, or a circle). Every trajectory stays
+ * within the amplitude of home, so circles grown by twice the amplitude never overlap even while the shapes move.
  */
 const buildMotionPicture = (stage: number, rng: Rng): Stage => {
     const si = stage - 1;
     const shapes = makeShapes(rng, PARAMS.shapeCounts[si], PARAMS.shapeSizeMax[si], kindsAt(si));
     const motion: ShapeMotion[] = shapes.map(() => {
         const ang = rng() * Math.PI * 2;
-        return { dx: Math.cos(ang), dy: Math.sin(ang), phase: rng() * Math.PI * 2, fast: false };
+        return { dx: Math.cos(ang), dy: Math.sin(ang), phase: rng() * Math.PI * 2, kind: null };
     });
+    const wantedKinds: readonly MotionKind[] = PARAMS.motion.kinds[si];
     const diffs: Diff[] = [];
     const want = wantedDiffs(si, shapes.length);
     for (const index of shuffle(shapes.map((_, i) => i), rng)) {
@@ -227,7 +233,7 @@ const buildMotionPicture = (stage: number, rng: Rng): Stage => {
         const s = shapes[index];
         const diff: Diff = { kind: 'motion', index, x: s.x, y: s.y, r: s.size + PARAMS.hitMargin };
         if (!diffs.every((d) => apart(d, diff, PARAMS.motion.amplitude * 2))) continue;
-        motion[index].fast = true;
+        motion[index].kind = wantedKinds[Math.floor(rng() * wantedKinds.length)];
         diffs.push(diff);
     }
     const bgHue = Math.floor(rng() * 360);

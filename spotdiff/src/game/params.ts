@@ -42,9 +42,21 @@ export const PARAMS = {
     moveDist: [60, 44, 32, 24, 18],
     scaleDelta: [0.6, 0.45, 0.35, 0.28, 0.22],
     missPenalty: 5,
-    // Motion mode (docs/spec/motion-mode.md): the swing's amplitude (panel px), its period (ms), and the speed factor of the
-    // difference shapes in the second picture.
-    motion: { amplitude: 12, periodMs: 3000, fastRatio: 1.7 },
+    // Motion mode (docs/spec/motion-mode.md): the swing's amplitude (panel px; the circle radius too), its period (ms),
+    // the speed factor of "speed" difference shapes in the second picture, and the trajectory kinds each stage may
+    // give a difference (indexed by stage - 1; later stages mix in direction and circle).
+    motion: {
+        amplitude: 12,
+        periodMs: 3000,
+        fastRatio: 1.7,
+        kinds: [
+            ['speed'],
+            ['speed', 'direction'],
+            ['speed', 'direction', 'circle'],
+            ['speed', 'direction', 'circle'],
+            ['speed', 'direction', 'circle'],
+        ],
+    },
     // HINT (see docs/spec.md "ヒント"): time cost, how long the circle shows, its radius over the judging circle
     hintPenaltySec: 5,
     hintShowMs: 1500,
