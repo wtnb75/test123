@@ -396,6 +396,62 @@ export function findShortestSolutionFromOptions(
     return null;
 }
 
+// ────────────────────────────────────────────────────────────
+// Hint: the latest turn to change so the current selection can still win, paid with time (docs/spec.md: ヒント)
+
+export const HINT_COST_MS = 10000;
+/** A hint press this soon after the round starts is ignored: it is the second tap of "continue" on a result. */
+export const HINT_ARM_MS = 500;
+
+/** `operation` is null when the turn should be set to skip. */
+export type HintMove = { turnIndex: number; operation: Operation | null };
+
+/**
+ * The latest turn from which the target is still reachable while every earlier selection is kept, and what to
+ * select there. Null only when the problem cannot be solved at all.
+ */
+export function findHintMove(initial: number, target: number, slots: TurnSlot[]): HintMove | null {
+    // values[k] is the value before turn k with the current selection.
+    const values = [initial];
+    for (const slot of slots) {
+        const value = values[values.length - 1];
+        values.push(slot.selected === null ? value : applyOperation(value, slot.selected));
+    }
+    const options = slots.map((slot) => slot.options);
+    for (let k = slots.length - 1; k >= 0; k -= 1) {
+        const path = findShortestSolutionFromOptions(values[k], target, options.slice(k));
+        if (path !== null && path.length > 0) return { turnIndex: k, operation: path[0].operation };
+    }
+    return null;
+}
+
+/** Once per round, and only while more time than the hint costs is left (taking it never ends the round at once). */
+export function canUseHint(remainingMs: number, used: boolean): boolean {
+    return !used && remainingMs > HINT_COST_MS;
+}
+
+/** The move to show and the new deadline, or null when no hint can be taken now. */
+export function takeHint(input: {
+    nowMs: number;
+    deadlineMs: number;
+    used: boolean;
+    initial: number;
+    target: number;
+    slots: TurnSlot[];
+}): { move: HintMove; deadlineMs: number } | null {
+    const remainingMs = input.deadlineMs - input.nowMs;
+    const tooSoon = remainingMs > ROUND_TIME_MS - HINT_ARM_MS;
+    if (tooSoon || !canUseHint(remainingMs, input.used)) return null;
+    const move = findHintMove(input.initial, input.target, input.slots);
+    return move === null ? null : { move, deadlineMs: input.deadlineMs - HINT_COST_MS };
+}
+
+/** The status line of a hint; it assumes the turns before the move stay as they are. */
+export function hintMessage(move: HintMove): string {
+    const note = move.turnIndex > 0 ? '（前は維持）' : '';
+    return `ヒント: 第${move.turnIndex + 1}手は${move.operation === null ? 'スキップ' : ` ${move.operation.label}`}${note}`;
+}
+
 /**
  * Check if a problem has a solution.
  */

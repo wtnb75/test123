@@ -12,6 +12,7 @@ export const C = {
     SKIP: 0x475569,
     DISABLED: 0x1f2937,
     SHORTEST: 0x16a34a,
+    HINT: 0xfacc15,
     WIN: '#4ade80',
     LOSE: '#f87171',
     BTN: 0x3b82f6,

@@ -18,12 +18,17 @@ import {
     saveBest,
     clearResult,
     type Best,
+    type HintMove,
+    canUseHint,
+    takeHint,
+    hintMessage,
 } from '../logic';
 import { C, FONT } from '../palette';
 import {
     BUTTON_HEIGHT, HEADER_TEXT_X, HEADER_TEXT_Y, LEVEL_TEXT_X, RESULT_BUTTON_HEIGHT,
     RESULT_BUTTON_WIDTH, RESULT_BUTTON_X, RESULT_BUTTON_Y, ROW_HEIGHT, rowCenterY, scoreY, statusY, TABLE_TOP,
     TIMER_TEXT_RIGHT_X, TOP_TEXT_SIZE, TOP_TEXT_Y, tableMetrics, VALUE_PAIR_GAP, valuePairScale,
+    HINT_BUTTON_WIDTH, HINT_BUTTON_X, HINT_USED_TEXT_X,
 } from '../layout';
 
 /** 'leaving' is set once the player has chosen to go back to `Title`, so no later input reaches this Scene. */
@@ -49,12 +54,17 @@ export class Game extends Scene {
     private roundDeadline = 0;
     private timerEvent?: Phaser.Time.TimerEvent;
     private swallowNextResultClick = false;
+    /** The hint taken in this round; null while none has been taken. */
+    private hintMove: HintMove | null = null;
+    /** Set while the hint button can still be pressed; dimmed once it cannot. */
+    private hintButton?: RowButton;
 
     private levelText!: Phaser.GameObjects.Text;
     private headerText!: Phaser.GameObjects.Text;
     private timerText!: Phaser.GameObjects.Text;
     private statusText!: Phaser.GameObjects.Text;
     private scoreText!: Phaser.GameObjects.Text;
+    private hintUsedText!: Phaser.GameObjects.Text;
     private tableObjects: Phaser.GameObjects.GameObject[] = [];
     private actionButtons: RowButton[] = [];
 
@@ -92,6 +102,9 @@ export class Game extends Scene {
             align: 'center',
         }).setOrigin(0.5);
 
+        this.hintUsedText = this.add.text(HINT_USED_TEXT_X, TOP_TEXT_Y, '', { fontFamily: FONT, fontSize: topFont, color: C.TEXT })
+            .setOrigin(0.5, 0);
+
         this.setupInputHandlers();
         this.startRound();
     }
@@ -105,6 +118,7 @@ export class Game extends Scene {
         this.roundWon = false;
         this.swallowNextResultClick = false;
         this.shortestPath = [];
+        this.hintMove = null;
         this.roundLevel = this.level;
 
         const problem = generateProblem(this.level);
@@ -121,10 +135,55 @@ export class Game extends Scene {
             loop: true,
         });
 
+        this.createHintButton();
         this.refreshHeader();
         this.renderTable();
-        this.statusText.setText('').setColor(C.TEXT);
+        this.statusText.setFontSize(22).setText('').setColor(C.TEXT);
         this.scoreText.setText('');
+        this.hintUsedText.setText('');
+    }
+
+    private createHintButton(): void {
+        this.hintButton = this.createActionButton(
+            HINT_BUTTON_X,
+            RESULT_BUTTON_Y,
+            HINT_BUTTON_WIDTH,
+            RESULT_BUTTON_HEIGHT,
+            'ヒント\n-10秒',
+            () => this.onHint(),
+        );
+        this.hintButton.txt.setAlign('center');
+        this.actionButtons.push(this.hintButton);
+    }
+
+    /** Dims the hint button once it cannot be used (already used, or too little time left). */
+    private refreshHintButton(restMs: number): void {
+        const used = this.hintMove !== null;
+        if (!this.hintButton || canUseHint(restMs, used)) return;
+        // Reset the hand cursor only after a press: an automatic dimming must not clear it over another button.
+        this.hintButton.bg.setFillStyle(C.DISABLED).disableInteractive(used);
+        this.hintButton.txt.setColor('#64748b');
+        this.hintButton = undefined;
+    }
+
+    private onHint(): void {
+        if (this.mode !== 'playing') return;
+        const nowMs = this.game.loop.time;
+        const hint = takeHint({
+            nowMs,
+            deadlineMs: this.roundDeadline,
+            used: this.hintMove !== null,
+            initial: this.initialValue,
+            target: this.targetValue,
+            slots: this.slots,
+        });
+        if (!hint) return;
+
+        this.hintMove = hint.move;
+        this.roundDeadline = hint.deadlineMs;
+        this.statusText.setFontSize(25).setText(hintMessage(hint.move));
+        this.refreshHeader();
+        this.renderTable();
     }
 
     private refreshHeader(): void {
@@ -139,6 +198,7 @@ export class Game extends Scene {
             (window as unknown as { __qa?: unknown }).__qa = { scene: 'Game', mode: this.mode, level: this.level, restMs };
         }
         const restSec = (restMs / 1000).toFixed(1);
+        this.refreshHintButton(restMs);
         const color = restMs <= 10000 ? C.TIMER_WARN : C.TIMER_OK;
         this.timerText.setText(`残り ${restSec} 秒`).setColor(color);
     }
@@ -173,6 +233,8 @@ export class Game extends Scene {
 
         this.progress = evaluateProgress(this.initialValue, this.targetValue, this.slots);
         this.roundWon = this.progress.won;
+        this.statusText.setFontSize(22);
+        this.hintUsedText.setText(this.hintMove ? 'ヒント使用' : '');
 
         if (this.roundWon) {
             this.level = levelAfterClear(this.level);
@@ -303,6 +365,10 @@ export class Game extends Scene {
 
                 const bg = this.add.rectangle(x, y, btnW, btnH, fill);
                 this.tableObjects.push(bg);
+                const isHint = this.hintMove?.turnIndex === i && this.hintMove.operation?.label === op?.label;
+                if (this.mode === 'playing' && isHint) {
+                    bg.setStrokeStyle(4, C.HINT);
+                }
 
                 const txt = this.add.text(x, y, op?.label ?? '-', {
                     fontFamily: FONT,
@@ -348,6 +414,7 @@ export class Game extends Scene {
             btn.txt.destroy();
         });
         this.actionButtons = [];
+        this.hintButton = undefined;
     }
 
     private stopTimer(): void {
@@ -377,6 +444,7 @@ export class Game extends Scene {
             // The shapes were destroyed with the Scene; forget them so the next start does not touch them.
             this.tableObjects = [];
             this.actionButtons = [];
+            this.hintButton = undefined;
             this.timerEvent = undefined;
         });
     }
