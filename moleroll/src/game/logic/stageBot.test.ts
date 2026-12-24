@@ -7,7 +7,8 @@ import { isHiddenSide } from './math';
 import { hasArrow } from './arrow';
 import { popHeight, type Pop } from './pop';
 import { applyHit, createRun, step, type KeyDir } from './run';
-import { SHAPE, seeded } from './testing';
+import { stageShape } from './stage';
+import { seeded } from './testing';
 
 /** How fast a player is: seconds to tap a Pop in view, and seconds to turn the cube to a hidden one. */
 interface Skill {
@@ -56,7 +57,7 @@ export function playStage(stage: number, skill: Skill, seed: number, override?: 
             job = null;
         }
         if (!job) job = pickJob(run.pops, run.rot, skill, now);
-        step(run, DT, NO_KEYS, SHAPE, rng);
+        step(run, DT, NO_KEYS, stageShape(stage), rng);
         now += DT;
     }
     return run.outcome === 'clear';
@@ -93,14 +94,20 @@ export function clearRate(stage: number, skill: Skill, runs: number, override?: 
 describe('stage bot', () => {
     const RUNS = 300;
 
-    it('a faster player clears more often, and a stage-2 run is cleared less often than stage 1 for every skill', () => {
-        // rates[skill] = [stage 1, stage 2]; skills run slow, average, quick, expert.
-        const rates = SKILLS.map((s) => [clearRate(1, s, RUNS), clearRate(2, s, RUNS)]);
-        for (const [one, two] of rates) expect(two).toBeLessThanOrEqual(one);
+    it('a faster player clears more often, and each stage is cleared less often than the one before for every skill', () => {
+        // rates[skill] = [stage 1, stage 2, stage 3]; skills run slow, average, quick, expert.
+        const rates = SKILLS.map((s) => [1, 2, 3].map((stage) => clearRate(stage, s, RUNS)));
+        for (const [one, two, three] of rates) {
+            expect(two).toBeLessThanOrEqual(one);
+            expect(three).toBeLessThanOrEqual(two);
+        }
         expect(rates[3][0]).toBeGreaterThanOrEqual(rates[0][0]);
-        // Stage 1 is reachable for an average player; stage 2 leaves most average players out but a quick one clears it.
+        // Stage 1 is reachable for an average player; stages 2 and 3 leave most average players out
+        // but a quick one clears them.
         expect(rates[1][0]).toBeGreaterThan(0.9);
         expect(rates[1][1]).toBeLessThanOrEqual(0.5);
         expect(rates[2][1]).toBeGreaterThan(0.8);
+        expect(rates[1][2]).toBeLessThan(rates[1][1]);
+        expect(rates[2][2]).toBeGreaterThan(0.5);
     });
 });

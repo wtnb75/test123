@@ -1,5 +1,6 @@
 import { Scale, Scene } from 'phaser';
 import { showGameListLink } from 'game-list-link';
+import { normalizeStage } from '../logic/stage';
 import {
     addButton,
     addLabel,
@@ -60,6 +61,14 @@ export class Title extends Scene {
     }
 
     private start() {
+        if (import.meta.env.DEV) {
+            // QA only: `?stage=3` starts that stage (stripped from the production bundle; START is stage 1).
+            const raw = new URLSearchParams(window.location.search).get('stage');
+            if (raw !== null) {
+                this.exit.to('Game', { stage: normalizeStage(Number(raw)) });
+                return;
+            }
+        }
         this.exit.to('Game');
     }
 }
