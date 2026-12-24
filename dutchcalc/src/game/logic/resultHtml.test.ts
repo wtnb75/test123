@@ -135,6 +135,22 @@ describe('narrow-screen stylesheet', () => {
         expect(outside).toMatch(/\.dutchcalc-table td\s*{\s*border: 1px solid var\(--line\);\s*padding: 4px 8px;/);
         expect(inside).toMatch(/\.dutchcalc-table td\s*{\s*padding: 4px;/);
     });
+
+    it('shows the result table as cards with a label for each column inside the media query', () => {
+        expect(inside).toMatch(/\.dutchcalc-table thead\s*{\s*display: none;/);
+        expect(inside).toMatch(/\.dutchcalc-table tr\s*{\s*display: block;/);
+        expect(inside).toMatch(/\.dutchcalc-table td\s*{\s*display: block;/);
+        for (const label of ['倍率', '口数', '払戻', '回収率', '損益(円)']) {
+            expect(inside).toContain(`content: "${label}";`);
+        }
+    });
+
+    it('keeps tap targets at least 44px and input text at least 16px inside the media query', () => {
+        expect(inside).toMatch(/\.dutchcalc-btn\s*{\s*min-height: 44px;/);
+        expect(inside).toMatch(
+            /\.dutchcalc-root input,\s*\.dutchcalc-root textarea\s*{\s*min-height: 44px;\s*font-size: 16px;/
+        );
+    });
 });
 
 describe('余り（予算入力のあるときだけ、サマリーの行の後ろに出す）', () => {
