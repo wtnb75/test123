@@ -169,7 +169,14 @@ export class Game extends Scene {
     private onHint(): void {
         if (this.mode !== 'playing') return;
         const nowMs = this.game.loop.time;
-        const hint = takeHint({ nowMs, deadlineMs: this.roundDeadline, used: this.hintMove !== null, path: this.shortestPath });
+        const hint = takeHint({
+            nowMs,
+            deadlineMs: this.roundDeadline,
+            used: this.hintMove !== null,
+            initial: this.initialValue,
+            target: this.targetValue,
+            slots: this.slots,
+        });
         if (!hint) return;
 
         this.hintMove = hint.move;
@@ -358,7 +365,8 @@ export class Game extends Scene {
 
                 const bg = this.add.rectangle(x, y, btnW, btnH, fill);
                 this.tableObjects.push(bg);
-                if (this.mode === 'playing' && this.hintMove?.turnIndex === i && this.hintMove.operation.label === op?.label) {
+                const isHint = this.hintMove?.turnIndex === i && this.hintMove.operation?.label === op?.label;
+                if (this.mode === 'playing' && isHint) {
                     bg.setStrokeStyle(4, C.HINT);
                 }
 
