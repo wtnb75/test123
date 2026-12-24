@@ -1,3 +1,4 @@
+/// <reference types="node" />
 import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import floors from './__fixtures__/floors.json';

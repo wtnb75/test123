@@ -14,7 +14,7 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "lint": "eslint src --ext .ts",
+    "lint": "tsc --noEmit -p tsconfig.json && eslint src --ext .ts",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage"
   },

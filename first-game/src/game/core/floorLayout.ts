@@ -245,7 +245,7 @@ export const extendShape = (shape: readonly Position[], extension: number): Posi
 
 /** The result of `layoutTree`: the placement and each corridor's shape, or the corridor that could not be placed. */
 export type TreeLayout =
-  | { ok: true; placement: FloorPlacement; shapes: Position[][]; extensions: number[] }
+  | { ok: true; placement: FloorPlacement; shapes: (readonly Position[])[]; extensions: number[] }
   | { ok: false; failedCorridor: number };
 
 /**
@@ -262,7 +262,7 @@ export const layoutTree = (
   maxExtension: number,
   retries: number
 ): TreeLayout => {
-  const shapes: Position[][] = [];
+  const shapes: (readonly Position[])[] = [];
   const extensions: number[] = [];
   let placement = placeFloor(rooms.slice(0, 1), { startRoom: graph.startRoom, corridors: [] }, []);
 

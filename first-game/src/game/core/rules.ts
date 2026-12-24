@@ -6,7 +6,7 @@ import type { MoveResult, Position, Stage } from './types';
 export type RuleOutput = {
   stage: Stage;
   result: MoveResult;
-  changedCellIndices: number[];
+  changedCellIndices?: number[];
 };
 
 export const changedCellIndicesFrom = (changed: ReadonlySet<number>): number[] =>

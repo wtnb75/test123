@@ -193,7 +193,7 @@ describe('playing the shortest way, round after round', () => {
                 if (plan === null) break;
                 const before = s.moves;
                 const bonusBefore = s.bonusCount;
-                const res = plan.map((dir) => move(s, dir, deps)).at(-1);
+                const res = plan.map((dir) => move(s, dir, deps)).slice(-1)[0];
                 if (!res?.bonus || s.bonusCount !== bonusBefore + 1) {
                     expect.fail(`seed ${seed}, round ${round}: the shortest way did not earn the bonus`);
                 }

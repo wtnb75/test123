@@ -33,7 +33,7 @@ describe('allocate invariants on random inputs', () => {
             ).toBe(input.totalUnits);
 
             expect(result.totalInvestment, where).toBe(input.totalUnits * input.unitPrice);
-            const payouts = result.candidates.map((c, i) => units[i] * input.odds[i] * input.unitPrice);
+            const payouts = result.candidates.map((_, i) => units[i] * input.odds[i] * input.unitPrice);
             result.candidates.forEach((c, i) => {
                 expect(c.payout, `${where} payout ${i}`).toBeCloseTo(payouts[i], 6);
                 expect(c.returnRate, `${where} returnRate ${i}`).toBeCloseTo(payouts[i] / result.totalInvestment, 9);

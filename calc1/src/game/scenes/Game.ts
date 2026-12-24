@@ -355,7 +355,7 @@ export class Game extends Scene {
                     && ((shortestEntry.operation === null && op === null)
                         || shortestEntry.operation?.label === op?.label);
                 const baseColor = op === null ? C.SKIP : C.UNSELECTED;
-                let fill = selected ? C.SELECTED : baseColor;
+                let fill: number = selected ? C.SELECTED : baseColor;
                 if (isShortestPick) {
                     fill = C.SHORTEST;
                 }
