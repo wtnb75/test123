@@ -70,9 +70,10 @@ export interface TitleLayout {
     nameY: number;
     helpY: readonly number[];
     button: Rect;
-    /** The two strength buttons, side by side right above START. */
+    /** The three strength buttons, side by side right above START. */
     weak: Rect;
     normal: Rect;
+    strong: Rect;
 }
 
 /** Gap between the strength buttons and START (logical px). */
@@ -83,13 +84,14 @@ export function titleLayout(height: number): TitleLayout {
     const helpTop = Math.round(height * 0.38);
     const button = { x: BOARD_MARGIN, y: height - 130 - BUTTON_H / 2, w: BUTTON_W, h: BUTTON_H };
     const levelY = button.y - LEVEL_GAP - BUTTON_H;
-    const half = BUTTON_W / 2;
+    const third = BUTTON_W / 3;
     return {
         nameY,
         helpY: [0, 1, 2, 3].map((i) => helpTop + i * 34),
         button,
-        weak: { x: BOARD_MARGIN, y: levelY, w: half, h: BUTTON_H },
-        normal: { x: BOARD_MARGIN + half, y: levelY, w: half, h: BUTTON_H },
+        weak: { x: BOARD_MARGIN, y: levelY, w: third, h: BUTTON_H },
+        normal: { x: BOARD_MARGIN + third, y: levelY, w: third, h: BUTTON_H },
+        strong: { x: BOARD_MARGIN + third * 2, y: levelY, w: third, h: BUTTON_H },
     };
 }
 

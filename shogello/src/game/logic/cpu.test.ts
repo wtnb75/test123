@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CPU_FLIP_SCORE, CPU_KING_FLIP_SCORE, CPU_PROMOTE_SCORE } from '../params';
-import { chooseMove, scoreMove } from './cpu';
+import { CPU_FLIP_SCORE, CPU_KING_DANGER_SCORE, CPU_KING_FLIP_SCORE, CPU_PROMOTE_SCORE } from '../params';
+import { chooseMove, chooseMoveAtDepth, scoreMove } from './cpu';
 import { boardFrom, rowsWith, seeded, stateFrom } from './fixtures';
 import { allMoves, type Move } from './moves';
 import { applyMove, type GameState, newGame } from './rules';
@@ -203,6 +203,16 @@ describe('chooseMove at normal: the CPU keeps its own king safe', () => {
         expect(leavesKingOpen(s, goldTakesPawn)).toBe(true);
     });
 
+    it('normal picks a move with the highest value after the king danger', () => {
+        // With rand = 0.5 the jitter factor is 1 and the tie-break is equal for every move. The rook line makes the
+        // greedy best move unsafe, so the penalty decides; the random-game positions cover ordinary choices.
+        for (const s of [rookLine(), ...randomPositions(3, 20)]) {
+            const value = (m: Move) => scoreMove(s, m) - (leavesKingOpen(s, m) ? CPU_KING_DANGER_SCORE : 0);
+            const best = Math.max(...allMoves(s.board, s.turn, s.stock[s.turn]).map(value));
+            expect(value(chooseMove(s, mid, 'normal')!)).toBe(best);
+        }
+    }, 120000);
+
     it('normal does not take the pawn when the rook could then take the king', () => {
         const s = rookLine();
         for (const v of [0, 0.5, 0.99]) {
@@ -360,5 +370,118 @@ describe('chooseMove: captures', () => {
     it('takes the king over taking a rook', () => {
         const s = stateWith({ '4,4': 'g', '4,5': 'K', '0,3': 'r', '0,5': 'R', '8,0': 'k' }, { turn: 1, stock: [10, 0] });
         for (const v of [0, 0.5, 0.99]) expect(applyMove(s, chooseMove(s, () => v)!).state.outcome?.reason).toBe('taken');
+    });
+});
+
+/** Independent oracle for depth 2: the own score minus the best raw score the opponent can reply with. */
+const netScore = (s: GameState, move: Move): number => {
+    const after = applyMove(s, move).state;
+    if (after.outcome) return scoreMove(s, move);
+    const replies = allMoves(after.board, after.turn, after.stock[after.turn]);
+    return scoreMove(s, move) - Math.max(...replies.map((r) => scoreMove(after, r)));
+};
+
+/** CPU positions taken from seeded random games, early to late (stones in hand, drops and promotions). */
+function randomPositions(seed: number, every: number): GameState[] {
+    const rand = seeded(seed);
+    const out: GameState[] = [];
+    for (let game = 0; game < 3; game++) {
+        let s = newGame();
+        for (let ply = 0; ply < 90 && !s.outcome; ply++) {
+            if (s.turn === 1 && ply % every === 1) out.push(s);
+            const moves = allMoves(s.board, s.turn, s.stock[s.turn]);
+            s = applyMove(s, moves[Math.floor(rand() * moves.length)]).state;
+        }
+    }
+    return out;
+}
+
+const counted = (s: GameState, run: (rand: () => number) => unknown): number => {
+    let n = 0;
+    run(() => {
+        n += 1;
+        return 0.5;
+    });
+    return n;
+};
+
+describe('scoreMove: agrees with the applied move', () => {
+    it('matches the value derived from applyMove for every move of positions from random games', () => {
+        const value: Record<string, number> = { K: 0, R: 25, B: 25, G: 15, S: 15, N: 10, L: 10, P: 5, O: 5 };
+        for (const s of randomPositions(5, 14)) {
+            for (const move of allMoves(s.board, s.turn, s.stock[s.turn])) {
+                const { state: after, flips } = applyMove(s, move);
+                const taken = s.board[move.to.y][move.to.x];
+                const expected =
+                    flips.length * CPU_FLIP_SCORE +
+                    (taken ? value[taken.kind] + (taken.promoted ? 5 : 0) : 0) +
+                    (move.promote ? CPU_PROMOTE_SCORE : 0) +
+                    (after.outcome?.kingCell ? CPU_KING_FLIP_SCORE : 0);
+                expect(scoreMove(s, move)).toBe(expected);
+            }
+        }
+    });
+});
+
+describe('chooseMoveAtDepth: 1 is normal', () => {
+    it('picks the same move as normal and draws the same random numbers', () => {
+        for (const s of randomPositions(3, 20)) {
+            expect(chooseMoveAtDepth(s, seeded(9), 1)).toEqual(chooseMove(s, seeded(9), 'normal'));
+            expect(counted(s, (r) => chooseMoveAtDepth(s, r, 1))).toBe(counted(s, (r) => chooseMove(s, r, 'weak')));
+        }
+    });
+});
+
+describe('chooseMove at strong: reads the best reply', () => {
+    // The CPU rook (4,0) can take the pawn (4,4), which the player gold (4,5) defends: +5 for a rook (-25).
+    const defended = () => stateWith({ '4,0': 'r', '4,4': 'P', '4,5': 'G', '0,0': 'k', '8,8': 'K' }, { turn: 1, stock: [0, 0] });
+    const rookTakes: Move = { from: { x: 4, y: 0 }, to: { x: 4, y: 4 }, promote: false };
+
+    it('does not take a defended pawn with the rook, although normal does', () => {
+        const s = defended();
+        expect(netScore(s, rookTakes)).toBe(5 - 25);
+        for (const v of [0, 0.5, 0.99]) {
+            expect(sameMove(chooseMove(s, () => v, 'normal')!, rookTakes)).toBe(true);
+            const m = chooseMove(s, () => v, 'strong')!;
+            expect(sameMove(m, rookTakes)).toBe(false);
+            expect(netScore(s, m)).toBeGreaterThanOrEqual(0);
+        }
+    });
+
+    it('is depth 2, and draws the same random numbers as weak (two per legal move)', () => {
+        const s = defended();
+        expect(chooseMoveAtDepth(s, seeded(4), 2)).toEqual(chooseMove(s, seeded(4), 'strong'));
+        expect(counted(s, (r) => chooseMove(s, r, 'strong'))).toBe(2 * allMoves(s.board, 1, 0).length);
+    });
+
+    it('picks a move with the highest net value in positions from random games', () => {
+        // With rand = 0.5 the jitter factor is 1 and the tie-break is equal for every move.
+        for (const s of randomPositions(8, 16)) {
+            const best = Math.max(...allMoves(s.board, s.turn, s.stock[s.turn]).map((m) => netScore(s, m)));
+            expect(netScore(s, chooseMove(s, mid, 'strong')!)).toBe(best);
+        }
+    }, 120000);
+
+    it('fells the player king although its own king would be open afterwards', () => {
+        const s = stateWith(
+            { '4,3': 'p', '4,4': 'K', '4,6': 'g', '0,0': 'k', '0,8': 'R', '8,5': 'g', '8,6': 'R' },
+            { turn: 1, stock: [10, 0] },
+        );
+        for (const v of [0, 0.5, 0.99]) {
+            const m = chooseMove(s, () => v, 'strong')!;
+            expect(applyMove(s, m).state.outcome).toMatchObject({ winner: 1, kingCell: { x: 4, y: 4 } });
+        }
+    });
+
+    it('subtracts nothing from a move that ends the game', () => {
+        // At the move limit no reply exists, so the defended pawn is taken as at weak.
+        const s = { ...defended(), plies: 99 };
+        expect(applyMove(s, rookTakes).state.outcome?.reason).toBe('limit');
+        expect(sameMove(chooseMove(s, mid, 'strong')!, rookTakes)).toBe(true);
+    });
+
+    it('returns null when there is no legal move', () => {
+        const s = stateWith({ '4,8': 'p', '4,0': 'K' }, { turn: 1, stock: [10, 0] });
+        expect(chooseMove(s, mid, 'strong')).toBeNull();
     });
 });

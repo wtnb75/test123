@@ -37,9 +37,11 @@ export class Title extends Scene {
         const accepting = this.accepting;
         const showWeak = addChoice(this, layout.weak, 'CPU よわい', () => this.choose('weak'), accepting);
         const showNormal = addChoice(this, layout.normal, 'CPU ふつう', () => this.choose('normal'), accepting);
+        const showStrong = addChoice(this, layout.strong, 'CPU つよい', () => this.choose('strong'), accepting);
         this.showLevel = (level) => {
             showWeak(level === 'weak');
             showNormal(level === 'normal');
+            showStrong(level === 'strong');
         };
         this.showLevel(parseLevel(this.registry.get(CPU_LEVEL_KEY)));
         addButton(this, layout.button, 'START', () => this.start(), accepting);
@@ -63,7 +65,12 @@ export class Title extends Scene {
                 guard: { get: () => this.guard.active },
                 level: { get: () => parseLevel(this.registry.get(CPU_LEVEL_KEY)) },
                 buttons: {
-                    get: () => ({ weak: rectCenter(layout.weak), normal: rectCenter(layout.normal), start: rectCenter(layout.button) }),
+                    get: () => ({
+                        weak: rectCenter(layout.weak),
+                        normal: rectCenter(layout.normal),
+                        strong: rectCenter(layout.strong),
+                        start: rectCenter(layout.button),
+                    }),
                 },
             });
             (window as unknown as { __qa: unknown }).__qa = qa;
