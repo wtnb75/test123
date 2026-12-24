@@ -6,7 +6,8 @@ import {
     BULLET_RADIUS, ENEMY_RADIUS,
     MINE_RADIUS, MINE_EXPLODE_RADIUS,
     MINE_TIMEOUT_SEC, MINE_BLINK_SEC,
-    MINE_INITIAL_COUNT, SCORE_MULTIPLIER,
+    MINE_INITIAL_COUNT,
+    KILL_POPUP_FONT_PX, KILL_POPUP_MS, KILL_POPUP_RISE,
     MINE_RIPPLE_START_RADIUS, MINE_RIPPLE_ALPHA,
     ITEM_RADIUS, BARRIER_RING_MARGIN,
     BG_STAR_COUNT, BG_STAR_SPEED_MIN, BG_STAR_SPEED_MAX, BG_SCANLINE_GAP, BG_SCANLINE_ALPHA
@@ -16,9 +17,9 @@ import { bulletRotation, countdownRingRadius, isInBlastWarning, rippleState } fr
 import { bulletTextureKey } from './bulletTextures';
 import {
     circlesOverlap,
-    clampPosition, inputToVelocity, joystickToVelocity,
-    calcScore
+    clampPosition, inputToVelocity, joystickToVelocity
 } from '../core/physics';
+import { addExplosionScore, createScoreState, placeKillPopup, totalScore, type Point } from '../core/score';
 import {
     createFieldState, stepField,
     type BulletState, type EnemyState, type FieldEvents
@@ -64,6 +65,8 @@ const BOMB_BTN_RADIUS = 36;
 const MINE_RING_DEPTH = 4.5;
 const ITEM_DEPTH = 3.5;
 const BARRIER_RING_DEPTH = 0.5;
+const KILL_POPUP_DEPTH = 23; // above the virtual controller
+const CAUSE_TEXT_DEPTH = 24; // a popup must not hide the cause of death
 const BARRIER_COLOR = 0x00e5ff;
 
 // Fills a convex polygon given as offsets from the origin (a fan of triangles from the first vertex).
@@ -92,6 +95,8 @@ export class Game extends Scene {
     // 状態
     private mineState!: MineState;
     private barrier: BarrierState = createBarrierState();
+    private scoreState = createScoreState();
+    private framePopups: Point[] = []; // popups placed this update, so later ones keep off them
     private startTime = 0;
     private gameOver = false;
 
@@ -136,6 +141,7 @@ export class Game extends Scene {
         this.mineViews = new Map();
         this.items = [];
         this.barrier = createBarrierState();
+        this.scoreState = createScoreState();
         this.mineState = createMineState(MINE_INITIAL_COUNT);
         // time.now is stale until the first update after a scene restart, so the clock starts there
         this.startTime = -1;
@@ -429,6 +435,9 @@ export class Game extends Scene {
             const delayMs = ex.chainCount * 100;
             const shakeIntensity = 0.008 + ex.chainCount * 0.004;
             const shakeDuration = 250 + ex.chainCount * 100;
+            const points = addExplosionScore(this.scoreState, ex);
+            const popup = points > 0 ? placeKillPopup(ex.x, ex.y, this.framePopups) : null;
+            if (popup) this.framePopups.push(popup);
             this.time.delayedCall(delayMs, () => {
                 const circle = this.add.circle(ex.x, ex.y, ex.radius, color, 0.5).setDepth(6);
                 this.tweens.add({
@@ -440,8 +449,25 @@ export class Game extends Scene {
                     onComplete: () => circle.destroy()
                 });
                 this.cameras.main.shake(shakeDuration, shakeIntensity);
+                if (popup) this.showKillPopup(popup, points);
             });
         }
+    }
+
+    /** Shows the points of one explosion; a tween, so it also plays during the game-over animation. */
+    private showKillPopup({ x, y }: Point, points: number) {
+        const text = this.add.text(x, y, `+${points}`, {
+            fontFamily: 'monospace', fontSize: KILL_POPUP_FONT_PX, color: '#ffee88',
+            stroke: '#000000', strokeThickness: 6
+        }).setOrigin(0.5).setDepth(KILL_POPUP_DEPTH);
+        this.tweens.add({
+            targets: text,
+            y: y - KILL_POPUP_RISE,
+            alpha: 0,
+            duration: KILL_POPUP_MS,
+            ease: 'Cubic.easeIn',
+            onComplete: () => text.destroy()
+        });
     }
 
     /** Blinks the last seconds and updates the rings of the mines still on the field. */
@@ -509,7 +535,9 @@ export class Game extends Scene {
     private triggerGameOver(cause = '') {
         this.gameOver = true;
         const elapsedMs = this.time.now - this.startTime;
-        const score = calcScore(elapsedMs, SCORE_MULTIPLIER);
+        const score = totalScore(this.scoreState, elapsedMs);
+        // the frame that ends the game skips the HUD update, so show the final score here
+        this.hudText.setText(`SCORE: ${score}`);
 
         // プレイヤーを非表示
         this.playerGfx.setVisible(false);
@@ -545,7 +573,7 @@ export class Game extends Scene {
             const causeText = this.add.text(this.px, this.py - 30, cause, {
                 fontFamily: 'monospace', fontSize: 24, color: '#ff4444',
                 stroke: '#000000', strokeThickness: 4
-            }).setOrigin(0.5).setDepth(16);
+            }).setOrigin(0.5).setDepth(CAUSE_TEXT_DEPTH);
             this.tweens.add({
                 targets: causeText,
                 y: this.py - 90,
@@ -564,6 +592,7 @@ export class Game extends Scene {
 
     update(_time: number, delta: number) {
         if (this.gameOver) return;
+        this.framePopups = [];
 
         if (this.startTime < 0) this.startTime = this.time.now;
         const dt = delta / 1000;
@@ -645,7 +674,7 @@ export class Game extends Scene {
         }
 
         // --- HUD 更新 ---
-        const score = calcScore(this.time.now - this.startTime, SCORE_MULTIPLIER);
+        const score = totalScore(this.scoreState, this.time.now - this.startTime);
         this.hudText.setText(`SCORE: ${score}`);
         this.mineText.setText(`MINE: ${mineDots(this.mineState.count)}`);
         this.barrierText.setVisible(this.barrier.owned);

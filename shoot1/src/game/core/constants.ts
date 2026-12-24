@@ -15,6 +15,9 @@ export const MINE_PLACE_GRACE_SEC = 0.5;
 export const MINE_INITIAL_COUNT = 3;
 export const MINE_CHAIN_RADIUS_MULTIPLIER = 1.5;
 export const SCORE_MULTIPLIER = 10;
+// Points for what a mine explosion removes, multiplied by (1 + chain count)
+export const KILL_SCORE_ENEMY = 50;
+export const KILL_SCORE_BULLET = 5;
 
 // Spiral bullets (docs/spec.md 渦巻き弾): one burst of shots, each turned a little from the last
 export const SPIRAL_SHOT_COUNT = 8;
@@ -28,6 +31,15 @@ export const MINE_RIPPLE_SEC = 0.3;
 export const MINE_RIPPLE_ALPHA = 0.8;
 export const BULLET_VISUAL_RADIUS_MAX = 6;
 export const BULLET_TAIL_LENGTH = 14;
+// The "+N" popup of an explosion's points
+export const KILL_POPUP_FONT_PX = 34;
+export const KILL_POPUP_MS = 700;
+export const KILL_POPUP_RISE = 30;
+export const KILL_POPUP_OFFSET_Y = 30;
+export const KILL_POPUP_HALF_WIDTH = 60;
+export const KILL_POPUP_LINE = 38;
+export const KILL_POPUP_MIN_Y = 140;
+export const KILL_POPUP_MARGIN_BOTTOM = 20;
 
 // Backdrop (retro look). Colours are per difficulty stage 1–6.
 export const BG_COLORS = [0x0a0a1a, 0x100a1e, 0x160a22, 0x1c0a26, 0x220a2a, 0x280a2e];
