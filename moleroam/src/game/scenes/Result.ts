@@ -1,18 +1,22 @@
+import { BestStore } from 'best-store';
 import { Scene } from 'phaser';
 import { PARAMS } from '../params';
+import { GAME_ID, recordScore } from '../logic/best';
 import { verticalOffset } from '../logic/layout';
 import { newRun, type ResultData } from '../logic/stage';
 import { addButton, addLabel, applyLayout, drawBackdrop, fadeInScene } from './ui';
 
 /** Vertical positions of the result screen (see docs/spec.md and docs/spec/portrait.md "レイアウト方針"). */
 const POSITIONS = {
-    landscape: { title: 100, stage: 185, label: 250, score: 360, retry: 500, toTitle: 620 },
-    portrait: { title: 220, stage: 330, label: 420, score: 550, retry: 760, toTitle: 890 },
+    landscape: { title: 100, stage: 185, label: 250, score: 360, best: 465, retry: 550, toTitle: 665 },
+    portrait: { title: 220, stage: 330, label: 420, score: 550, best: 665, retry: 760, toTitle: 890 },
 } as const;
 
 export class Result extends Scene {
     private result: ResultData = { stage: 1, score: 0, allClear: false };
     private ready = false;
+    // A field, not created in create(): without storage the best lives in this instance across retries.
+    private readonly bestStore = new BestStore(GAME_ID);
 
     constructor() {
         super('Result');
@@ -36,6 +40,8 @@ export class Result extends Scene {
         addLabel(this, cx, pos.stage + dy, `到達ステージ ${this.result.stage}`, 36);
         addLabel(this, cx, pos.label + dy, '合計スコア', 36, '#e8f5e9');
         addLabel(this, cx, pos.score + dy, String(this.result.score), 140, '#ffee58');
+        const best = recordScore(this.bestStore, this.result.score);
+        addLabel(this, cx, pos.best + dy, best.text, 40, best.isNew ? '#ffb74d' : '#ffffff');
         addButton(this, cx, pos.retry + dy, 'もう一度', () => this.retry());
         addButton(this, cx, pos.toTitle + dy, 'タイトルへ', () => this.toTitle());
         this.input.keyboard?.on('keydown-ENTER', this.onRetryKey, this);
