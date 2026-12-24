@@ -21,6 +21,9 @@ export const COLOR = {
     /** Words cleared by a board wipe (grey, not the red of a word that landed). */
     wiped: '#8a8f9c',
     lockBand: 0xffffff,
+    /** Gold words: the text, and the frame behind it (oranger than the yellow of typed letters). */
+    gold: '#ffaa1f',
+    goldFrame: 0xffaa1f,
     /** The floor line while it glows after a landing (it fades back to `floor`). */
     floorGlow: 0xffffff,
     button: 0x2f6fd6,
@@ -29,7 +32,7 @@ export const COLOR = {
 } as const;
 
 /** Draw order, back to front; the rotate notice is above all of it. */
-export const DEPTH = { base: 0, band: 1, pop: 2, word: 3, typed: 4, fx: 5, hud: 6 } as const;
+export const DEPTH = { base: 0, band: 1, pop: 2, frame: 3, word: 4, typed: 5, fx: 6, hud: 7 } as const;
 
 const BUTTON_LOOK_COLOR = { normal: COLOR.button, pressed: COLOR.buttonPressed, hover: COLOR.buttonHover } as const;
 

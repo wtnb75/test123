@@ -4,6 +4,8 @@
 import {
     DT_MAX_SEC,
     FIRST_SPAWN_SEC,
+    GOLD_COMBO_INTERVAL,
+    GOLD_HEAL,
     LIVES,
     MAX_ON_SCREEN,
     SPAWN_GAP,
@@ -23,6 +25,8 @@ export interface Word {
     p: number;
     /** Letters typed so far (only the locked-on word has any). */
     typed: number;
+    /** A gold word: typing it out gives a life back (absent on normal words). */
+    gold?: boolean;
 }
 
 export type Phase = 'playing' | 'ending';
@@ -65,6 +69,8 @@ export class Round {
     private lastSpawnedId: number | null = null;
     /** Seconds left of the pause after a board wipe, during which nothing spawns (0 when not pausing). */
     private wipePauseLeft = 0;
+    /** The next word to spawn is gold (booked by the combo; does not stack). */
+    private goldPending = false;
 
     constructor(private readonly rng: Rng) {}
 
@@ -92,6 +98,8 @@ export class Round {
         this.score += points;
         this.combo += 1;
         this.cleared += 1;
+        if (this.combo % GOLD_COMBO_INTERVAL === 0) this.goldPending = true;
+        if (target.gold) this.lives = Math.min(LIVES, this.lives + GOLD_HEAL);
         this.remove(target);
         return { kind: 'clear', word: target, points };
     }
@@ -130,6 +138,8 @@ export class Round {
         }
         // Lives remain: a missed word costs a life but also clears the board, and nothing spawns for a moment.
         result.wiped = this.words.splice(0);
+        // A gold word wiped in the step it appeared was never seen: book it again.
+        if (result.spawned?.gold) this.goldPending = true;
         this.targetId = null;
         this.wipePauseLeft = WIPE_PAUSE_SEC;
         // The next word is due as soon as the pause is over, whatever the spawn interval is (it resets at the spawn).
@@ -160,6 +170,10 @@ export class Round {
             this.words.map((w) => w.text),
         );
         const word: Word = { id: this.nextId++, text, x: pickWordX(this.rng, text.length), p: 0, typed: 0 };
+        if (this.goldPending) {
+            word.gold = true;
+            this.goldPending = false;
+        }
         this.words.push(word);
         this.lastSpawnedId = word.id;
         return word;

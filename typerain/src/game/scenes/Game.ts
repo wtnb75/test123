@@ -11,10 +11,13 @@ import {
     FONT_HUD,
     FONT_POP,
     FONT_WORD,
+    GOLD_FRAME_ALPHA,
+    GOLD_FRAME_WIDTH,
     HEART_LOSE_MS,
     HUD_Y,
     LAND_FLASH_MS,
     LOCK_BAND_ALPHA,
+    LOCK_PAD_X,
     MISS_SHAKE_INTENSITY,
     MISS_SHAKE_MS,
     RESULT_DELAY,
@@ -36,8 +39,10 @@ import type { ResultData } from './Result';
 interface WordView {
     base: GameObjects.Text;
     typed: GameObjects.Text;
-    /** Whether `base` is drawn in the locked-on colour (redrawing a Text is costly, so only on change). */
+    /** Whether the lock-on has been applied to the view (redrawing a Text is costly, so only on change). */
     locked: boolean;
+    /** The frame behind a gold word (it stays while the word is locked on). */
+    frame: GameObjects.Rectangle | null;
 }
 
 const HUD_MARGIN = 8;
@@ -121,7 +126,7 @@ export class Game extends Scene {
                 score: { get: () => this.round.score },
                 lives: { get: () => this.round.lives },
                 combo: { get: () => this.round.combo },
-                words: { get: () => this.round.words.map((w) => ({ text: w.text, typed: w.typed, p: w.p })) },
+                words: { get: () => this.round.words.map((w) => ({ text: w.text, typed: w.typed, p: w.p, gold: !!w.gold })) },
                 effects: { get: () => this.effects },
                 lockBand: { get: () => this.lockBand.visible },
                 type: { value: (text: string) => [...text].forEach((c) => this.onChar(c)) },
@@ -170,11 +175,25 @@ export class Game extends Scene {
 
     private addView(word: Word) {
         const style = { fontFamily: MONO_FONT, fontSize: `${FONT_WORD}px` };
+        const color = word.gold ? COLOR.gold : COLOR.word;
+        // Yellow typed letters are too close to gold: a gold word shows them in white.
+        const typedColor = word.gold ? COLOR.locked : COLOR.typed;
+        const base = addText(this, word.x, 0, word.text, { ...style, color }).setDepth(DEPTH.word);
         this.views.set(word.id, {
-            base: addText(this, word.x, 0, word.text, { ...style, color: COLOR.word }).setDepth(DEPTH.word),
-            typed: addText(this, word.x, 0, '', { ...style, color: COLOR.typed }).setDepth(DEPTH.typed),
+            base,
+            typed: addText(this, word.x, 0, '', { ...style, color: typedColor }).setDepth(DEPTH.typed),
             locked: false,
+            frame: word.gold ? this.addGoldFrame(lockBandRect(word.x, word.text.length).width) : null,
         });
+    }
+
+    /** A gold plate the size of the lock-on band (so the two coincide); placeViews moves it with the word. */
+    private addGoldFrame(width: number): GameObjects.Rectangle {
+        return this.add
+            .rectangle(0, 0, width, WORD_H, COLOR.goldFrame, GOLD_FRAME_ALPHA)
+            .setStrokeStyle(GOLD_FRAME_WIDTH, COLOR.goldFrame)
+            .setOrigin(0)
+            .setDepth(DEPTH.frame);
     }
 
     /** Takes a word's views out of the play (it is no longer in the Round); the caller animates the base text. */
@@ -183,6 +202,7 @@ export class Game extends Scene {
         if (!view) return null;
         this.views.delete(id);
         view.typed.destroy();
+        view.frame?.destroy();
         return view.base;
     }
 
@@ -279,10 +299,11 @@ export class Game extends Scene {
             const y = wordYFor(w.p, fallDistance);
             view.base.setPosition(w.x, y);
             view.typed.setPosition(w.x, y);
+            view.frame?.setPosition(w.x - LOCK_PAD_X, y);
             const locked = w.id === this.round.targetId;
             if (locked !== view.locked) {
                 view.locked = locked;
-                view.base.setColor(locked ? COLOR.locked : COLOR.word);
+                if (!w.gold) view.base.setColor(locked ? COLOR.locked : COLOR.word); // a gold word stays gold
                 if (locked) {
                     // The band's size and its offset from the word are fixed once the lock-on starts.
                     const band = lockBandRect(w.x, w.text.length);
