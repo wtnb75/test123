@@ -2,6 +2,7 @@
 import {
     CHARGE_TIME,
     BUMPER_SCORE,
+    SLING_SCORE,
     CLEAR_PAUSE,
     FRAME_DT_MAX,
     LIVES,
@@ -61,6 +62,8 @@ export interface FrameEvents {
     blockChain: number[];
     /** Indices (in `world.bumpers`) of the bumpers hit this frame, each once, in ascending order. */
     hitBumpers: number[];
+    /** Sides (0 left, 1 right) of the slings that kicked this frame, each once, in ascending order. */
+    hitSlings: number[];
     /** Balls lost this frame (0 or 1). */
     ballsLost: number;
 }
@@ -88,6 +91,7 @@ export class GameSession {
         blockPoints: [],
         blockChain: [],
         hitBumpers: [],
+        hitSlings: [],
         ballsLost: 0,
     };
     private readonly sink: StepSink = {
@@ -98,6 +102,9 @@ export class GameSession {
         },
         bumper: (i) => {
             if (!this.events.hitBumpers.includes(i)) this.events.hitBumpers.push(i);
+        },
+        sling: (i) => {
+            if (!this.events.hitSlings.includes(i)) this.events.hitSlings.push(i);
         },
     };
 
@@ -130,6 +137,7 @@ export class GameSession {
         ev.blockPoints.length = 0;
         ev.blockChain.length = 0;
         ev.hitBumpers.length = 0;
+        ev.hitSlings.length = 0;
         ev.ballsLost = 0;
         const dt = Math.min(deltaMs / 1000, FRAME_DT_MAX);
         if (this.phase !== 'playing') {
@@ -139,6 +147,7 @@ export class GameSession {
         ev.launched = this.updatePlunger(input.charge, dt);
         this.runPhysics(input, dt);
         if (ev.hitBumpers.length > 1) ev.hitBumpers.sort((a, b) => a - b);
+        if (ev.hitSlings.length > 1) ev.hitSlings.sort((a, b) => a - b);
         if (this.phase === 'playing') this.updateStall(input, dt);
         return ev;
     }
@@ -177,7 +186,7 @@ export class GameSession {
         while (this.acc >= PHYSICS_DT) {
             this.acc -= PHYSICS_DT;
             const ev = stepWorld(this.world, input.left, input.right, PHYSICS_DT, this.sink);
-            this.score += ev.blockPoints + ev.bumpers * BUMPER_SCORE;
+            this.score += ev.blockPoints + ev.bumpers * BUMPER_SCORE + ev.slings * SLING_SCORE;
             if (ev.blocks > 0) this.blocksVersion += 1;
             if (ev.drained) {
                 this.loseBall();

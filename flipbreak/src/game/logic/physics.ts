@@ -35,6 +35,9 @@ import {
     READY_MAX_VY,
     READY_Y_MARGIN,
     SCORE_BLOCK,
+    SLING_E,
+    SLING_LEFT,
+    SLING_MIN_OUT,
     W,
     WALL_E,
 } from '../params';
@@ -87,6 +90,8 @@ export interface StepEvents {
     blockPoints: number;
     /** Bumper hits in this step. */
     bumpers: number;
+    /** Sling kicks in this step. */
+    slings: number;
     /** No ball is left on the table (the last one fell out). A ball falling while others remain is just removed. */
     drained: boolean;
 }
@@ -96,6 +101,8 @@ export interface StepSink {
     /** `points` and the chain `multiplier` the block gave. */
     block(index: number, points: number, multiplier: number): void;
     bumper(index: number): void;
+    /** A kick by the sling `index` (in SLINGS: 0 left, 1 right). */
+    sling?(index: number): void;
 }
 
 const DEG = Math.PI / 180;
@@ -120,6 +127,40 @@ export const WALLS: readonly Seg[] = [
     [0, LEFT_SLANT_END[1] - SLANT_TAN * LEFT_SLANT_END[0], LEFT_SLANT_END[0], LEFT_SLANT_END[1]],
     [FIELD_W, RIGHT_SLANT_END[1] - SLANT_TAN * (FIELD_W - RIGHT_SLANT_END[0]), RIGHT_SLANT_END[0], RIGHT_SLANT_END[1]],
 ];
+
+/** A slingshot: a triangle whose face a-b kicks; (nx, ny) is that face's outward unit normal. */
+export interface Sling {
+    /** Top vertex, shared by the kicking face and the outer side. */
+    ax: number;
+    ay: number;
+    /** Inner vertex, shared by the kicking face and the bottom side. */
+    bx: number;
+    by: number;
+    /** Outer bottom vertex. */
+    cx: number;
+    cy: number;
+    nx: number;
+    ny: number;
+}
+
+/** The sling on side `s` (+1 left, -1 right): the left one of the params, mirrored for the right. */
+function makeSling(s: 1 | -1): Sling {
+    const mx = (x: number) => (s === 1 ? x : FIELD_W - x);
+    const { top, bottom, inner } = SLING_LEFT;
+    const len = Math.hypot(inner.x - top.x, inner.y - top.y);
+    return {
+        ax: mx(top.x),
+        ay: top.y,
+        bx: mx(inner.x),
+        by: inner.y,
+        cx: mx(bottom.x),
+        cy: bottom.y,
+        nx: (s * (inner.y - top.y)) / len,
+        ny: -(inner.x - top.x) / len,
+    };
+}
+
+export const SLINGS: readonly [Sling, Sling] = [makeSling(1), makeSling(-1)];
 
 /** The ball resting in the plunger lane. */
 export function makeBall(): Ball {
@@ -255,6 +296,37 @@ export function collideBumper(ball: Ball, bu: Bumper): boolean {
     return true;
 }
 
+/**
+ * Bounce off a sling. A ball running into the kicking face (between its ends) leaves at SLING_MIN_OUT at least
+ * along the face's normal; the speed along the face is kept, but no more than the normal one, so the ball always
+ * heads for the middle of the table. Everything else is a wall. Returns whether it was kicked.
+ */
+export function collideSling(ball: Ball, sl: Sling): boolean {
+    const abx = sl.bx - sl.ax;
+    const aby = sl.by - sl.ay;
+    const len = Math.hypot(abx, aby);
+    const tx = abx / len;
+    const ty = aby / len;
+    const along = (ball.x - sl.ax) * tx + (ball.y - sl.ay) * ty;
+    const side = (ball.x - sl.ax) * sl.nx + (ball.y - sl.ay) * sl.ny;
+    let kicked = false;
+    if (along > 0 && along < len && side > 0 && side < BALL_R) {
+        ball.x += sl.nx * (BALL_R - side);
+        ball.y += sl.ny * (BALL_R - side);
+        const vn = ball.vx * sl.nx + ball.vy * sl.ny;
+        if (vn < 0) {
+            const out = Math.max(-vn * SLING_E, SLING_MIN_OUT);
+            const vt = Math.max(-out, Math.min(out, ball.vx * tx + ball.vy * ty));
+            ball.vx = sl.nx * out + tx * vt;
+            ball.vy = sl.ny * out + ty * vt;
+            kicked = true;
+        }
+    }
+    collideSegment(ball, sl.ax, sl.ay, sl.cx, sl.cy, 0, WALL_E);
+    collideSegment(ball, sl.cx, sl.cy, sl.bx, sl.by, 0, WALL_E);
+    return kicked;
+}
+
 /** The drawn (and hit) rectangle of a block: its grid cell, one px smaller on every side. */
 export function blockRect(b: Block): Rect {
     return {
@@ -367,12 +439,12 @@ function settleBalls(w: World, ev: StepEvents): void {
 }
 
 /**
- * One fixed physics step: flippers swing once, then each ball moves under gravity and walls, flippers, bumpers
- * and blocks push and reflect it (in that order). Balls do not touch each other. Afterwards balls are added,
+ * One fixed physics step: flippers swing once, then each ball moves under gravity and walls, slings, flippers,
+ * bumpers and blocks push and reflect it (in that order). Balls do not touch each other. Afterwards balls are added,
  * removed and the lane is checked (docs/spec/multiball.md).
  */
 export function stepWorld(w: World, left: boolean, right: boolean, dt: number, sink?: StepSink): StepEvents {
-    const ev: StepEvents = { blocks: 0, blockPoints: 0, bumpers: 0, drained: false };
+    const ev: StepEvents = { blocks: 0, blockPoints: 0, bumpers: 0, slings: 0, drained: false };
     stepFlipper(w.flippers[0], left, dt);
     stepFlipper(w.flippers[1], right, dt);
     specialBalls.length = 0;
@@ -383,7 +455,7 @@ export function stepWorld(w: World, left: boolean, right: boolean, dt: number, s
     return ev;
 }
 
-/** One ball's share of a physics step (gravity, then walls, flippers, bumpers and blocks). */
+/** One ball's share of a physics step (gravity, then walls, slings, flippers, bumpers and blocks). */
 function stepBall(w: World, ball: Ball, dt: number, ev: StepEvents, sink?: StepSink): void {
     ball.vy += GRAVITY * dt;
     ball.x += ball.vx * dt;
@@ -393,6 +465,12 @@ function stepBall(w: World, ball: Ball, dt: number, ev: StepEvents, sink?: StepS
     for (let i = 0; i < WALLS.length; i++) {
         const seg = WALLS[i];
         collideSegment(ball, seg[0], seg[1], seg[2], seg[3], 0, WALL_E);
+    }
+    for (let i = 0; i < SLINGS.length; i++) {
+        if (collideSling(ball, SLINGS[i])) {
+            ev.slings += 1;
+            sink?.sling?.(i);
+        }
     }
     for (const f of w.flippers) {
         const t = collideSegment(

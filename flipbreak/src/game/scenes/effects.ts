@@ -22,7 +22,7 @@ import {
     W,
 } from '../params';
 import { ghostBall, popColor, popText, scoreBumpScale } from '../logic/hud';
-import { blockRect, type World } from '../logic/physics';
+import { blockRect, SLINGS, type Sling, type World } from '../logic/physics';
 import { STAGES, type Block, type Bumper } from '../logic/stages';
 import { TrailSet, trailAlpha } from '../logic/trail';
 import { DEPTH, UI_FONT } from './ui';
@@ -36,12 +36,29 @@ const popColorCss = (multiplier: number): string => `#${popColor(multiplier).toS
 /** The red overlay runs this far past every edge so a camera shake never uncovers one. */
 const SHAKE_BLEED = 8;
 const BUMPER_COLOR = 0xff4da6;
+const SLING_COLOR = 0x7a3fb0;
+/** The kicking face is drawn bright so it reads as the side that bounces. */
+const SLING_FACE_COLOR = 0xff4da6;
+const SLING_FACE_WIDTH = 4;
 const MAX_BUMPERS = Math.max(...STAGES.map((s) => s.bumpers.length));
+
+/** A sling's triangle, placed at its centroid so that scaling keeps the centre where it is. */
+function buildSling(scene: Scene, sl: Sling): GameObjects.Graphics {
+    const x = (sl.ax + sl.bx + sl.cx) / 3;
+    const y = (sl.ay + sl.by + sl.cy) / 3;
+    const g = scene.add.graphics({ x, y }).setDepth(DEPTH.bumpers);
+    g.fillStyle(SLING_COLOR, 1);
+    g.fillTriangle(sl.ax - x, sl.ay - y, sl.bx - x, sl.by - y, sl.cx - x, sl.cy - y);
+    g.lineStyle(SLING_FACE_WIDTH, SLING_FACE_COLOR, 1);
+    g.lineBetween(sl.ax - x, sl.ay - y, sl.bx - x, sl.by - y);
+    return g;
+}
 
 export class GameEffects {
     private readonly flashes: GameObjects.Rectangle[] = [];
     private readonly pops: GameObjects.Text[] = [];
     private readonly bumpers: GameObjects.Container[] = [];
+    private readonly slings: GameObjects.Graphics[];
     private readonly overlay: GameObjects.Rectangle;
     private readonly trailGfx: GameObjects.Graphics;
     private readonly trails = new TrailSet();
@@ -73,6 +90,7 @@ export class GameEffects {
             const dot = scene.add.circle(0, 0, BUMPER_R * 0.45, 0xffffff);
             this.bumpers.push(scene.add.container(0, 0, [body, dot]).setDepth(DEPTH.bumpers).setVisible(false));
         }
+        this.slings = SLINGS.map((sl) => buildSling(scene, sl));
         // Invisible until a ball is lost: the object's alpha is animated (its fill stays fully opaque).
         this.overlay = scene.add
             .rectangle(W / 2, H / 2, W + 2 * SHAKE_BLEED, H + 2 * SHAKE_BLEED, 0xff3b3b)
@@ -141,11 +159,19 @@ export class GameEffects {
 
     /** A bumper was hit: it swells and settles back (restarting if it was already pulsing). */
     bumperHit(index: number): void {
-        const c = this.bumpers[index];
-        this.scene.tweens.killTweensOf(c);
-        c.setScale(1);
+        this.pulse(this.bumpers[index]);
+    }
+
+    /** A sling kicked: it swells about its centre and settles back, like a bumper. */
+    slingHit(index: number): void {
+        this.pulse(this.slings[index]);
+    }
+
+    private pulse(target: GameObjects.Container | GameObjects.Graphics): void {
+        this.scene.tweens.killTweensOf(target);
+        target.setScale(1);
         this.scene.tweens.add({
-            targets: c,
+            targets: target,
             scale: BUMPER_PULSE_SCALE,
             duration: (BUMPER_PULSE_DURATION / 2) * 1000,
             ease: 'Linear',

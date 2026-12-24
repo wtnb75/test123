@@ -175,6 +175,7 @@ export class Game extends Scene {
             this.effects.blockBroken(s.world.blocks[ev.brokenBlocks[i]], ev.blockChain[i]);
         }
         for (const index of ev.hitBumpers) this.effects.bumperHit(index);
+        for (const index of ev.hitSlings) this.effects.slingHit(index);
         if (ev.ballsLost > 0) this.effects.ballLost();
         if (s.score > this.lastScore) this.effects.scoreGained();
         this.lastScore = s.score;
@@ -276,8 +277,8 @@ export class Game extends Scene {
 
     private buildPauseLayer() {
         const veil = this.add.rectangle(W / 2, H / 2, W, H, 0x000000, PAUSE_DIM_ALPHA);
-        const title = addLabel(this, W / 2, PAUSE_TITLE_Y, 'PAUSED', PAUSE_TITLE_FONT_SIZE);
-        const hint = addLabel(this, W / 2, PAUSE_HINT_Y, 'タップかキーで再開', PAUSE_HINT_FONT_SIZE, '#aaaaaa');
+        const title = addLabel(this, FIELD_W / 2, PAUSE_TITLE_Y, 'PAUSED', PAUSE_TITLE_FONT_SIZE);
+        const hint = addLabel(this, FIELD_W / 2, PAUSE_HINT_Y, 'タップかキーで再開', PAUSE_HINT_FONT_SIZE, '#aaaaaa');
         this.pauseLayer = this.add.container(0, 0, [veil, title, hint]).setDepth(DEPTH.pause).setVisible(false);
     }
 
