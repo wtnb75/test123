@@ -44,6 +44,7 @@
   "dependencies": {
     "phaser": "catalog:",
     "terser": "catalog:",
-    "game-list-link": "workspace:*"
+    "game-list-link": "workspace:*",
+    "screen": "workspace:*"
   }
 }

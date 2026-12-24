@@ -3,6 +3,8 @@
  * viewport's aspect ratio (clamped), so that `Scale.FIT` leaves few black bars. Pure, no Phaser.
  */
 
+import { fitScale, portraitSize, type ScreenSize } from 'screen';
+
 export const SCREEN_WIDTH = 540;
 /** The lowest height at which a 4-digit number, the log and the boxes still do not overlap. */
 export const SCREEN_HEIGHT_MIN = 880;
@@ -19,22 +21,12 @@ export const READY_Y = 220;
 /** Time (s) of the entry fall from the top edge to READY; independent of the logical height. */
 export const entryFallSeconds = (): number => READY_Y / ENTRY_FALL_SPEED;
 
-export interface ScreenSize {
-    width: number;
-    height: number;
-}
+export { fitScale };
+export type { ScreenSize };
 
 /** Logical size for a viewport: fixed width, height following the viewport's aspect ratio (clamped). */
-export const computeScreenSize = (viewWidth: number, viewHeight: number): ScreenSize => {
-    const valid = viewWidth > 0 && viewHeight > 0;
-    const raw = valid ? Math.round((SCREEN_WIDTH * viewHeight) / viewWidth) : SCREEN_HEIGHT_MIN;
-
-    return { width: SCREEN_WIDTH, height: Math.min(Math.max(raw, SCREEN_HEIGHT_MIN), SCREEN_HEIGHT_MAX) };
-};
-
-/** FIT scale of a logical size inside a viewport. */
-export const fitScale = (viewWidth: number, viewHeight: number, size: ScreenSize): number =>
-    Math.min(viewWidth / size.width, viewHeight / size.height);
+export const computeScreenSize = (viewWidth: number, viewHeight: number): ScreenSize =>
+    portraitSize(viewWidth, viewHeight, { width: SCREEN_WIDTH, minHeight: SCREEN_HEIGHT_MIN, maxHeight: SCREEN_HEIGHT_MAX });
 
 /** The share (0..1) of the viewport's area that the black bars take after FIT. */
 export const blackBarRatio = (viewWidth: number, viewHeight: number, size: ScreenSize): number => {
