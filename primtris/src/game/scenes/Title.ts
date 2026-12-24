@@ -1,6 +1,7 @@
 import { Scene, type GameObjects } from 'phaser';
 import { DemoDirector } from 'title-demo';
 
+import { BEST_FONT_PX, TITLE_BEST_Y_RATIO, bestBoard, bestText } from '../logic/best';
 import { boxCapacityFor, stackDigits, type BoxKey } from '../logic/primtris';
 import {
     DEMO_BOX_HEIGHT,
@@ -112,8 +113,18 @@ export class Title extends Scene
             fontStyle: 'bold'
         }).setOrigin(0.5);
 
+        // The saved best of the selected digit count, between the name and the selector.
+        const bestLabel = this.add.text(width / 2, height * TITLE_BEST_Y_RATIO, '', {
+            color: '#d7e3fc',
+            fontFamily: 'sans-serif',
+            fontSize: `${BEST_FONT_PX}px`,
+            fontStyle: 'bold'
+        }).setOrigin(0.5);
+
         const updateDigitText = () => {
-            digitText.setText(`${DIGIT_OPTIONS[this.selectedDigitIndex]}桁`);
+            const digitCount = DIGIT_OPTIONS[this.selectedDigitIndex];
+            digitText.setText(`${digitCount}桁`);
+            bestLabel.setText(bestText(bestBoard.load(digitCount)));
         };
 
         const moveSelection = (delta: number) => {

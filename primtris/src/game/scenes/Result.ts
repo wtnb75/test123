@@ -1,5 +1,6 @@
 import { Input, Scene } from 'phaser';
 
+import { BEST_FONT_PX, RESULT_BEST_Y_RATIO, bestBoard, resultBestText } from '../logic/best';
 import {
     RESULT_TITLE_PX,
     resultKeyExit,
@@ -54,6 +55,17 @@ export class Result extends Scene
             fontFamily: 'sans-serif',
             fontSize: '42px',
             fontStyle: 'bold'
+        }).setOrigin(0.5);
+
+        // Recorded here only: create() runs once per entry.
+        const record = bestBoard.record(this.digitCount, this.score);
+        this.add.text(width / 2, height * RESULT_BEST_Y_RATIO, resultBestText(record), {
+            align: 'center',
+            color: record.isNew ? '#ffd166' : '#d7e3fc',
+            fontFamily: 'sans-serif',
+            fontSize: `${BEST_FONT_PX}px`,
+            fontStyle: 'bold',
+            lineSpacing: 6
         }).setOrigin(0.5);
 
         this.add.text(width / 2, height * 0.38, `SCORE\n${this.score}`, {
