@@ -169,6 +169,40 @@ canvas {
     font-size: 14px;
 }
 
+.dutchcalc-copy {
+    margin-top: 12px;
+    font-size: 14px;
+}
+
+.dutchcalc-copy[hidden],
+.dutchcalc-copy-text[hidden] {
+    display: none;
+}
+
+.dutchcalc-copy .dutchcalc-btn {
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 14px;
+}
+
+.dutchcalc-copy-status:not(:empty) {
+    margin-top: 8px;
+}
+
+.dutchcalc-copy-text {
+    display: block;
+    width: 100%;
+    margin-top: 8px;
+    padding: 8px;
+    font-family: inherit;
+    font-size: 16px;
+    line-height: 1.5;
+    color: var(--ink);
+    resize: vertical;
+    user-select: text;
+    -webkit-user-select: text;
+}
+
 @media (max-width: 480px) {
     .dutchcalc-root {
         padding: 8px;

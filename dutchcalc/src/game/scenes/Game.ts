@@ -1,6 +1,8 @@
 import { Scene } from 'phaser';
 import { MAX_CANDIDATES, MAX_TOTAL_UNITS, MIN_CANDIDATES } from '../logic/allocate';
 import { buildResultHtml } from '../logic/resultHtml';
+import { buildResultText } from '../logic/resultText';
+import { copyText } from '../logic/clipboard';
 import { budgetFromUnits, parseBudget, unitsFromBudget } from '../logic/budget';
 import { decideCalc, type CalcMode } from '../logic/liveCalc';
 import { focusIndexAfterRemove } from '../logic/rows';
@@ -23,6 +25,10 @@ type UiRefs = {
     staleNote: HTMLDivElement;
     result: HTMLDivElement;
     subset: HTMLDivElement;
+    copy: HTMLDivElement;
+    copyBtn: HTMLButtonElement;
+    copyStatus: HTMLDivElement;
+    copyText: HTMLTextAreaElement;
 };
 
 export class Game extends Scene {
@@ -35,6 +41,8 @@ export class Game extends Scene {
     // odds of the result on screen (the proposal is computed from these)
     private shownOdds: number[] = [];
     private removed: RemovedRows | null = null;
+    // text of the result on screen (null without a result); the copy button writes this
+    private shownText: string | null = null;
 
     constructor() {
         super('Game');
@@ -60,7 +68,11 @@ export class Game extends Scene {
             error: root.querySelector('[data-role="error"]') as HTMLDivElement,
             staleNote: root.querySelector('[data-role="stale-note"]') as HTMLDivElement,
             result: root.querySelector('[data-role="result"]') as HTMLDivElement,
-            subset: root.querySelector('[data-role="subset"]') as HTMLDivElement
+            subset: root.querySelector('[data-role="subset"]') as HTMLDivElement,
+            copy: root.querySelector('[data-role="copy"]') as HTMLDivElement,
+            copyBtn: root.querySelector('[data-role="copy-result"]') as HTMLButtonElement,
+            copyStatus: root.querySelector('[data-role="copy-status"]') as HTMLDivElement,
+            copyText: root.querySelector('[data-role="copy-text"]') as HTMLTextAreaElement
         };
 
         this.bindUiEvents();
@@ -103,6 +115,11 @@ export class Game extends Scene {
             <div class="dutchcalc-stale" data-role="stale-note" hidden>入力が無効です。下は直前の有効な入力の結果です</div>
             <div class="dutchcalc-result" data-role="result"></div>
             <div class="dutchcalc-subset" data-role="subset"></div>
+            <div class="dutchcalc-copy" data-role="copy" hidden>
+              <button type="button" class="dutchcalc-btn" data-role="copy-result">結果をコピー</button>
+              <div class="dutchcalc-copy-status" data-role="copy-status" role="status"></div>
+              <textarea class="dutchcalc-copy-text" data-role="copy-text" aria-label="結果のテキスト" readonly hidden></textarea>
+            </div>
           </div>
         </div>`;
     }
@@ -129,6 +146,10 @@ export class Game extends Scene {
             } else if (target.closest('.dutchcalc-subset-undo')) {
                 this.undoSubset();
             }
+        });
+
+        this.ui.copyBtn.addEventListener('click', () => {
+            void this.copyResult();
         });
 
         this.ui.calculateBtn.addEventListener('click', () => {
@@ -231,6 +252,7 @@ export class Game extends Scene {
         this.ui.result.innerHTML = '';
         this.hasResult = false;
         this.shownOdds = [];
+        this.setShownText(null);
         this.clearSubsetOnEdit();
         clearInput();
     }
@@ -373,6 +395,7 @@ export class Game extends Scene {
             this.ui.result.innerHTML = buildResultHtml(outcome.result, outcome.unitPrice, outcome.remainder);
             this.hasResult = true;
             this.shownOdds = outcome.result.candidates.map((candidate) => candidate.odds);
+            this.setShownText(buildResultText(outcome.result, outcome.unitPrice, outcome.remainder));
             this.renderSubset();
             return;
         }
@@ -382,9 +405,50 @@ export class Game extends Scene {
             this.ui.result.innerHTML = '';
             this.hasResult = false;
             this.removed = null;
+            this.setShownText(null);
         }
         this.ui.staleNote.hidden = !this.hasResult;
         this.renderSubset();
+    }
+
+    // The result on screen changed: show the copy button only with a result, and drop the old feedback.
+    private setShownText(text: string | null): void {
+        this.shownText = text;
+        if (!this.ui) {
+            return;
+        }
+        this.ui.copy.hidden = text === null;
+        this.ui.copyStatus.textContent = '';
+        this.ui.copyText.hidden = true;
+        this.ui.copyText.value = '';
+    }
+
+    // Copies the shown result; when the clipboard cannot be written, shows the text already selected.
+    private async copyResult(): Promise<void> {
+        const text = this.shownText;
+        if (text === null) {
+            return;
+        }
+        const copied = await copyText(text);
+        // the result may have changed while the write was pending
+        if (!this.ui || this.shownText !== text) {
+            return;
+        }
+        this.ui.copyStatus.textContent = copied
+            ? 'コピーしました'
+            : 'コピーできませんでした。下のテキストを選んでコピーしてください';
+        this.ui.copyText.hidden = copied;
+        if (copied) {
+            return;
+        }
+        const area = this.ui.copyText;
+        area.value = text;
+        // fit the height to the wrapped lines, so no part of the text is left behind an inner scroll
+        area.style.height = 'auto';
+        area.style.height = `${area.scrollHeight + area.offsetHeight - area.clientHeight}px`;
+        area.focus();
+        area.select();
+        area.setSelectionRange(0, text.length); // select() alone is not enough on iOS
     }
 
     // A row edit drops the record of removed rows and empties the proposal line at once.
