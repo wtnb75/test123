@@ -97,23 +97,34 @@ describe('safe storage access', () => {
     expect(safeGetItem(store, KEY)).toBe('4');
   });
 
-  it('gives no store when window is missing', () => {
-    vi.stubGlobal('window', undefined);
+  it('gives no store when there is no localStorage', () => {
+    vi.stubGlobal('localStorage', undefined);
     expect(browserStore()).toBeNull();
   });
 
   it('gives no store when touching localStorage throws (blocked storage)', () => {
-    vi.stubGlobal('window', {
-      get localStorage (): Storage {
+    // stubGlobal cannot install a throwing getter, so define it directly and remove it afterwards
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get (): Storage {
         throw new Error('SecurityError');
       },
     });
-    expect(browserStore()).toBeNull();
+    try {
+      expect(browserStore()).toBeNull();
+    } finally {
+      if (original) {
+        Object.defineProperty(globalThis, 'localStorage', original);
+      } else {
+        Reflect.deleteProperty(globalThis, 'localStorage');
+      }
+    }
   });
 
-  it('returns the window storage when it is available', () => {
+  it('returns the browser storage when it is available', () => {
     const store = memoryStore();
-    vi.stubGlobal('window', { localStorage: store });
+    vi.stubGlobal('localStorage', store);
     expect(browserStore()).toBe(store);
   });
 });

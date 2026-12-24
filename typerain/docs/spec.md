@@ -204,7 +204,7 @@ TYPE RAIN（`typerain`）。Title には `TYPE RAIN` と出す。
 
 - 単語を打ち切ったとき: 得点 = `round(文字数 × SCORE_PER_CHAR × min(COMBO_MULT_CAP, 1 + コンボ × COMBO_STEP))`（コンボは、その単語を打ち切る前の値）。そのあと、コンボを 1 増やす。HUD の `COMBO x5` は現在のコンボ（2 以上のとき）
 - スコア = 得点の合計。勝利は無く、ライフが 0 になるのが唯一の終わり
-- 自己ベスト: ゲーム終了時のスコアが、保存されている自己ベストを超えたら更新し、Result に「NEW BEST!」を出す（同点は更新しない）。記録が無い（保存なし）ときは、スコアが 1 以上なら更新する。スコア 0 のときは更新しない。保存は共有パッケージ `shared/best-store` の約束に従う: `localStorage` のキー `typerain.best`、値は JSON `{"score": 数値, "label": "SCORE 1230"}`（`label` は `SCORE <score>`。トップページ・`labs.html` のカードのバッジにそのまま出る）。読んだ値がこの形（`score` が有限の数、`label` が文字列）でなければ「記録なし」として扱う。以前のキー `typerain:best` は読まず、移行もしない。スコア 0 は共有ストアでは記録できてしまうので、スコアが 1 以上のときだけ記録を呼ぶ。Title・Result に出す `BEST` の文字は、保存した `score` から作る（`BEST 1230`。記録が無ければ `BEST ---`。`label` は使わない）。読み書きに失敗したとき（使えない・例外）は、そのセッションの間だけメモリに持ち、Title・Result の `BEST` はそのメモリの値を出す（この退避と形の検査は `BestStore` の挙動をそのまま使い、typerain で二重に作らない）
+- 自己ベスト: ゲーム終了時のスコアが、保存されている自己ベストを超えたら更新し、Result に「NEW BEST!」を出す（同点は更新しない）。記録が無い（保存なし）ときは、スコアが 1 以上なら更新する。スコア 0 のときは更新しない。保存は共有パッケージ `shared/best-store` の約束に従う: `localStorage` のキー `typerain.best`、値は JSON `{"score": 数値, "label": "SCORE 1230"}`（`label` は `SCORE <score>`。トップページ・`labs.html` のカードのバッジにそのまま出る）。読んだ値がこの形（`score` が有限の数、`label` が文字列）でなければ「記録なし」として扱う。以前のキー `typerain:best` は読まず、移行もしない。スコア 0 は共有ストアの下限（`record()` の `minScore: 1`）で記録しない。Title・Result に出す `BEST` の文字は、保存した `score` から作る（`BEST 1230`。記録が無ければ `BEST ---`。`label` は使わない）。読み書きに失敗したとき（使えない・例外）は、そのセッションの間だけメモリに持ち、Title・Result の `BEST` はそのメモリの値を出す（この退避と形の検査は `BestStore` の挙動をそのまま使い、typerain で二重に作らない）
 
 ## パラメータ表
 
@@ -311,7 +311,7 @@ TYPE RAIN（`typerain`）。Title には `TYPE RAIN` と出す。
   - 画面の大きさ（H の決定、縮小率、案内を出す条件）、場の中の割合（H が変わったときの y の置き直し）、描画の倍率 k の決定（縮小率・devicePixelRatio・H から。「描画の解像度と文字の下端」の式）
   - 単語の横の位置の決定
   - 盤面の一掃（`Round` の中。ライフが残る床着で全単語を消し、一掃のあとの残り時間〔`WIPE_PAUSE_SEC` から `dt` を引いていく別のカウントダウン。「床に着く」の「一掃のあとの出現」〕を持つ）。`step` の結果（`StepResult`）に、一掃で消した単語の一覧（`wiped`。一掃が無ければ空）を載せ、Scene が演出を出せるようにする
-  - 自己ベストの保存・読み出し（`shared/best-store` の `BestStore('typerain')` を使う。本番は既定の保存先（`localStorage`）を使い、テストでは第 2 引数に `() => KeyValueStorage | null` の関数を渡す〔`() => fakeStorage`〕。typerain 側で作るのは、スコア 0 を記録しないガードと `BEST` の文字の組み立て、`label` の組み立て（`SCORE <score>`）だけで、メモリ退避・形の検査は `BestStore` のものをそのまま使う）。`package.json` に `"best-store": "workspace:*"` を宣言し、自前の保存クラスと `params.ts` の `BEST_KEY`（`typerain:best`）は削除する
+  - 自己ベストの保存・読み出し（`shared/best-store` の `BestStore('typerain')` を使う。本番は既定の保存先（`localStorage`）を使い、テストでは第 2 引数に `() => KeyValueStorage | null` の関数を渡す〔`() => fakeStorage`〕。typerain 側で作るのは、下限 `minScore: 1` の指定と `BEST` の文字の組み立て、`label` の組み立て（`SCORE <score>`）だけで、メモリ退避・形の検査は `BestStore` のものをそのまま使う）。`package.json` に `"best-store": "workspace:*"` を宣言し、自前の保存クラスと `params.ts` の `BEST_KEY`（`typerain:best`）は削除する
   - 入力欄の値の増分から打った文字の列を取り出す処理
   - 演出の値（Scene の外の純関数）: 得点のポップアップの文字（`+30`）と、その x を画面内に収める計算、ロックオンの帯の左端と幅、1 回のライフ減で失った ♥ の数（前後のライフの差）、Title の名前の y（`max(TITLE_NAME_MIN_Y, round((H − 70 − 114) / 2))`）。動きそのもの（拡大・上昇・薄れ・点滅）は tween が行い、Scene で確かめる
 - 乱数は `rng: () => number`（[0, 1)）を引数で渡す。時間は `dt` を引数で渡す。純ロジックの中で `Math.random` や `Date` を使わない

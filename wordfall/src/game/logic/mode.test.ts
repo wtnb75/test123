@@ -104,6 +104,17 @@ describe('createBestStores', () => {
         expect([...data.keys()]).toEqual(['wordfall.best', 'wordfall-spell.best']);
     });
 
+    it('records a score of 0 in neither mode', () => {
+        const data = new Map<string, string>();
+        const stores = createBestStores(() => ({
+            getItem: (k) => data.get(k) ?? null,
+            setItem: (k, v) => void data.set(k, v),
+        }));
+        expect(recordBest(stores.normal, 0)).toEqual({ best: null, isNew: false });
+        expect(recordBest(stores.spell, 0)).toEqual({ best: null, isNew: false });
+        expect(data.size).toBe(0);
+    });
+
     it('uses the browser storage by default', () => {
         const data = new Map<string, string>();
         vi.stubGlobal('localStorage', {

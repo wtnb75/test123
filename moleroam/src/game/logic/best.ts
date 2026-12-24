@@ -16,7 +16,7 @@ export interface BestRow {
 
 /** Records a finished play (call it once per play) and returns the row to show. A score of 0 is never saved. */
 export function recordScore(store: BestStore, score: number): BestRow {
-    const result = score > 0 ? store.record(score, scoreLabel(score)) : null;
+    const result = store.record(score, scoreLabel(score), { minScore: 1 });
     const best = result?.best ?? store.load();
     const text = `自己ベスト ${best?.label ?? '---'}`;
     return result?.isNew ? { text: `新記録！ ${text}`, isNew: true } : { text, isNew: false };

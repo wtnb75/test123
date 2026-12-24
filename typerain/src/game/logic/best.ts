@@ -12,11 +12,10 @@ export function loadBest(store: BestStore): number | null {
 
 /**
  * Records a finished play. The best changes only when `score` beats it (a tie doesn't), a score of 0
- * never does (the shared store would accept it), and with no record any score of 1 or more does.
+ * never does (`minScore`), and with no record any score of 1 or more does.
  */
 export function recordBest(store: BestStore, score: number): { best: number | null; isNew: boolean } {
-    if (score <= 0) return { best: loadBest(store), isNew: false };
-    const rec = store.record(score, bestLabel(score));
+    const rec = store.record(score, bestLabel(score), { minScore: 1 });
     return rec ? { best: rec.best.score, isNew: rec.isNew } : { best: loadBest(store), isNew: false };
 }
 
