@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
     BALL_R,
+    BUMPER_LOOP_HITS,
+    BUMPER_LOOP_LEAVE_TIME,
+    BUMPER_LOOP_TURN_DEG,
     BUMPER_MIN_OUT,
     BUMPER_R,
     FLIPPER_R,
@@ -338,6 +341,131 @@ describe('collideBumper', () => {
         const b = ball(100, 300 - 22, 0, -100);
         collideBumper(b, bu);
         expect(Math.hypot(b.vx, b.vy)).toBeCloseTo(BUMPER_MIN_OUT, 9);
+    });
+});
+
+describe('bumper loop', () => {
+    it('turns a ball that keeps bouncing on one bumper away from it within BUMPER_LOOP_LEAVE_TIME', () => {
+        const w = emptyWorld(ball(95, 180));
+        w.bumpers = [{ x: 95, y: 300 }];
+        let hits = 0;
+        let t = 0;
+        let overT = -1;
+        let distAtBound = -1;
+        for (let i = 0; i < 240 * 30; i++) {
+            stepWorld(w, false, false, PHYSICS_DT, {
+                block: () => undefined,
+                bumper: () => {
+                    hits += 1;
+                },
+            });
+            t += PHYSICS_DT;
+            if (overT < 0 && hits > BUMPER_LOOP_HITS) overT = t;
+            if (overT >= 0 && distAtBound < 0 && t - overT >= BUMPER_LOOP_LEAVE_TIME) {
+                distAtBound = Math.hypot(w.ball.x - 95, w.ball.y - 300);
+            }
+        }
+        expect(overT).toBeGreaterThanOrEqual(0);
+        expect(hits).toBe(BUMPER_LOOP_HITS + 1);
+        expect(distAtBound).toBeGreaterThan(2 * (BALL_R + BUMPER_R));
+    });
+
+    it('keeps every bounce up to BUMPER_LOOP_HITS unchanged and turns the next one by BUMPER_LOOP_TURN_DEG', () => {
+        const bu = { x: 100, y: 300 };
+        const b = ball(100, 278, 0, 600);
+        for (let i = 0; i < BUMPER_LOOP_HITS; i++) {
+            b.x = 100;
+            b.y = 278;
+            b.vx = 0;
+            b.vy = 600;
+            expect(collideBumper(b, bu)).toBe(true);
+            expect(b.vx).toBeCloseTo(0, 9);
+            expect(b.vy).toBeCloseTo(-600, 9);
+        }
+        b.x = 100;
+        b.y = 278;
+        b.vx = 0;
+        b.vy = 600;
+        collideBumper(b, bu);
+        const r = (BUMPER_LOOP_TURN_DEG * Math.PI) / 180;
+        expect(b.vx).toBeCloseTo(600 * Math.sin(r), 9);
+        expect(b.vy).toBeCloseTo(-600 * Math.cos(r), 9);
+        expect(Math.hypot(b.vx, b.vy)).toBeCloseTo(600, 9);
+    });
+
+    it('does not reset the count on a wall contact', () => {
+        const bu = { x: 100, y: 300 };
+        const b = ball(100, 278, 0, 600);
+        for (let i = 0; i < BUMPER_LOOP_HITS; i++) {
+            b.x = 100;
+            b.y = 278;
+            b.vx = 0;
+            b.vy = 600;
+            collideBumper(b, bu);
+        }
+        expect(b.vx).toBeCloseTo(0, 9);
+        b.x = 6;
+        b.y = 300;
+        b.vx = -100;
+        b.vy = 0;
+        collideSegment(b, 0, 0, 0, 640, 0, 0.6);
+        expect(b.vx).toBeCloseTo(60, 9);
+        b.x = 100;
+        b.y = 278;
+        b.vx = 0;
+        b.vy = 600;
+        collideBumper(b, bu);
+        const r = (BUMPER_LOOP_TURN_DEG * Math.PI) / 180;
+        expect(b.vx).toBeCloseTo(600 * Math.sin(r), 9);
+    });
+
+    it('resets the count when the ball touches a flipper or breaks a block', () => {
+        const bu = { x: 100, y: 300 };
+        const hitBumper = (b: Ball): void => {
+            for (let i = 0; i < BUMPER_LOOP_HITS; i++) {
+                b.x = 100;
+                b.y = 278;
+                b.vx = 0;
+                b.vy = 600;
+                collideBumper(b, bu);
+            }
+            expect(b.vx).toBeCloseTo(0, 9);
+        };
+        const expectFreshBumperHit = (b: Ball): void => {
+            b.x = 100;
+            b.y = 278;
+            b.vx = 0;
+            b.vy = 600;
+            collideBumper(b, bu);
+            expect(b.vx).toBeCloseTo(0, 9);
+            expect(b.vy).toBeCloseTo(-600, 9);
+        };
+
+        // Flipper touch: rest the ball on the left flipper's top surface and step the world.
+        const fw = emptyWorld(ball(0, 0));
+        hitBumper(fw.ball);
+        const f = fw.flippers[0];
+        const cx = f.px + Math.cos(f.a) * 29;
+        const cy = f.py + Math.sin(f.a) * 29;
+        const d = FLIPPER_R + BALL_R - 0.001;
+        fw.ball.x = cx + Math.sin(f.a) * d;
+        fw.ball.y = cy - Math.cos(f.a) * d;
+        fw.ball.vx = 0;
+        fw.ball.vy = 0;
+        stepWorld(fw, false, false, PHYSICS_DT);
+        expectFreshBumperHit(fw.ball);
+
+        // Block break: put the ball overlapping the top-left block and step the world.
+        const bw = emptyWorld(ball(0, 0));
+        bw.blocks = [{ col: 0, row: 0, alive: true }];
+        hitBumper(bw.ball);
+        bw.ball.x = 30;
+        bw.ball.y = 69;
+        bw.ball.vx = 0;
+        bw.ball.vy = 0;
+        stepWorld(bw, false, false, PHYSICS_DT);
+        expect(bw.blocks[0].alive).toBe(false);
+        expectFreshBumperHit(bw.ball);
     });
 });
 

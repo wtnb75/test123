@@ -7,6 +7,8 @@ import {
     BLOCK_X0,
     BLOCK_Y0,
     BUMPER_E,
+    BUMPER_LOOP_HITS,
+    BUMPER_LOOP_TURN_DEG,
     BUMPER_MIN_OUT,
     BUMPER_R,
     CHAIN_MAX,
@@ -50,6 +52,11 @@ export interface Ball {
     vy: number;
     /** Blocks this ball has broken since it last touched a flipper or was launched (absent counts as 0). */
     chain?: number;
+    /**
+     * Bumper hits in a row since the ball last touched a flipper or a block, or was launched (absent counts as 0).
+     * Used to turn a ball that keeps bouncing on the bumpers (docs/spec.md "玉が詰まったときの救済").
+     */
+    bumperHits?: number;
 }
 
 export interface Flipper {
@@ -268,6 +275,17 @@ export function collideSegment(
     return t;
 }
 
+/** Rotate the ball's velocity by `degrees` clockwise on screen (keeps its speed). */
+function turn(ball: Ball, degrees: number): void {
+    const r = degrees * DEG;
+    const c = Math.cos(r);
+    const s = Math.sin(r);
+    const vx = ball.vx * c - ball.vy * s;
+    const vy = ball.vx * s + ball.vy * c;
+    ball.vx = vx;
+    ball.vy = vy;
+}
+
 /** Bounce off a bumper; the ball leaves at BUMPER_MIN_OUT at least. Returns whether it hit. */
 export function collideBumper(ball: Ball, bu: Bumper): boolean {
     let dx = ball.x - bu.x;
@@ -293,6 +311,8 @@ export function collideBumper(ball: Ball, bu: Bumper): boolean {
         ball.vx *= BUMPER_MIN_OUT / sp;
         ball.vy *= BUMPER_MIN_OUT / sp;
     }
+    ball.bumperHits = (ball.bumperHits ?? 0) + 1;
+    if (ball.bumperHits > BUMPER_LOOP_HITS) turn(ball, BUMPER_LOOP_TURN_DEG);
     return true;
 }
 
@@ -483,8 +503,11 @@ function stepBall(w: World, ball: Ball, dt: number, ev: StepEvents, sink?: StepS
             FLIPPER_E,
             f,
         );
-        // A flipper touch ends the chain (before this step's blocks are counted).
-        if (t >= 0) ball.chain = 0;
+        // A flipper touch ends the chain and the bumper-hit streak (before this step's blocks are counted).
+        if (t >= 0) {
+            ball.chain = 0;
+            ball.bumperHits = 0;
+        }
     }
     for (let i = 0; i < w.bumpers.length; i++) {
         if (collideBumper(ball, w.bumpers[i])) {
@@ -497,6 +520,7 @@ function stepBall(w: World, ball: Ball, dt: number, ev: StepEvents, sink?: StepS
         if (b.alive && collideBlock(ball, b)) {
             b.alive = false;
             ball.chain = (ball.chain ?? 0) + 1;
+            ball.bumperHits = 0;
             const multiplier = chainMultiplier(ball.chain);
             const points = SCORE_BLOCK * multiplier;
             ev.blocks += 1;

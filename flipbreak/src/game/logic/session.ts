@@ -176,6 +176,7 @@ export class GameSession {
             this.world.ball.vx = 0;
             this.world.ball.vy = -launchSpeed(this.charge);
             this.world.ball.chain = 0;
+            this.world.ball.bumperHits = 0;
         }
         this.cancelCharge();
         return launch;
