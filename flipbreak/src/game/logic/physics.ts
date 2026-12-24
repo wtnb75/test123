@@ -275,15 +275,25 @@ export function collideSegment(
     return t;
 }
 
-/** Rotate the ball's velocity by `degrees` clockwise on screen (keeps its speed). */
-function turn(ball: Ball, degrees: number): void {
+/**
+ * Turn the ball's velocity by `degrees` clockwise on screen, keeping its speed. When that would make the ball
+ * head back toward the bumper (non-positive outward component along n), turn the same angle the other way.
+ */
+function turn(ball: Ball, degrees: number, nx: number, ny: number): void {
     const r = degrees * DEG;
     const c = Math.cos(r);
     const s = Math.sin(r);
-    const vx = ball.vx * c - ball.vy * s;
-    const vy = ball.vx * s + ball.vy * c;
-    ball.vx = vx;
-    ball.vy = vy;
+    const vx = ball.vx;
+    const vy = ball.vy;
+    const cwX = vx * c - vy * s;
+    const cwY = vx * s + vy * c;
+    if (cwX * nx + cwY * ny > 0) {
+        ball.vx = cwX;
+        ball.vy = cwY;
+    } else {
+        ball.vx = vx * c + vy * s;
+        ball.vy = -vx * s + vy * c;
+    }
 }
 
 /** Bounce off a bumper; the ball leaves at BUMPER_MIN_OUT at least. Returns whether it hit. */
@@ -312,7 +322,7 @@ export function collideBumper(ball: Ball, bu: Bumper): boolean {
         ball.vy *= BUMPER_MIN_OUT / sp;
     }
     ball.bumperHits = (ball.bumperHits ?? 0) + 1;
-    if (ball.bumperHits > BUMPER_LOOP_HITS) turn(ball, BUMPER_LOOP_TURN_DEG);
+    if (ball.bumperHits > BUMPER_LOOP_HITS) turn(ball, BUMPER_LOOP_TURN_DEG, dx, dy);
     return true;
 }
 

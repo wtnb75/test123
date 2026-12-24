@@ -393,6 +393,74 @@ describe('bumper loop', () => {
         expect(Math.hypot(b.vx, b.vy)).toBeCloseTo(600, 9);
     });
 
+    it('leaves a bumper after a grazing turned hit instead of orbiting it', () => {
+        const b = ball(100 + BALL_R + BUMPER_R, 300, -84, 472);
+        b.bumperHits = BUMPER_LOOP_HITS;
+        const w = emptyWorld(b);
+        w.bumpers = [{ x: 100, y: 300 }];
+        let hits = 0;
+        let t = 0;
+        let turnT = -1;
+        let distAtBound = -1;
+        for (let i = 0; i < 240 * 3; i++) {
+            stepWorld(w, false, false, PHYSICS_DT, {
+                block: () => undefined,
+                bumper: () => {
+                    hits += 1;
+                    if (turnT < 0) turnT = t;
+                },
+            });
+            t += PHYSICS_DT;
+            if (turnT >= 0 && distAtBound < 0 && t - turnT >= BUMPER_LOOP_LEAVE_TIME) {
+                distAtBound = Math.hypot(w.ball.x - 100, w.ball.y - 300);
+            }
+        }
+        expect(turnT).toBeGreaterThanOrEqual(0);
+        expect(hits).toBe(1);
+        expect(distAtBound).toBeGreaterThan(2 * (BALL_R + BUMPER_R));
+    });
+
+    it('turns a grazing bounce counter-clockwise when clockwise would point it back into the bumper', () => {
+        const bu = { x: 100, y: 300 };
+        const b = ball(100 + BALL_R + BUMPER_R - 0.1, 300, -84, 472);
+        b.bumperHits = BUMPER_LOOP_HITS;
+        expect(collideBumper(b, bu)).toBe(true);
+        expect(b.vx).toBeGreaterThan(0);
+        expect(Math.hypot(b.vx, b.vy)).toBeCloseTo(BUMPER_MIN_OUT, 9);
+    });
+
+    it('leaves the bumper within BUMPER_LOOP_LEAVE_TIME after a turned hit on the real stage 5 bumpers', () => {
+        const w: World = {
+            ball: ball(190, 200, 80, 0),
+            extras: [],
+            flippers: makeFlippers(),
+            bumpers: loadBumpers(5),
+            blocks: loadBlocks(5),
+        };
+        let t = 0;
+        let turnT = -1;
+        let turnIndex = -1;
+        let distAtBound = -1;
+        for (let i = 0; i < 240 * 15; i++) {
+            stepWorld(w, false, false, PHYSICS_DT, {
+                block: () => undefined,
+                bumper: (i2) => {
+                    if (turnT < 0 && (w.ball.bumperHits ?? 0) > BUMPER_LOOP_HITS) {
+                        turnT = t;
+                        turnIndex = i2;
+                    }
+                },
+            });
+            t += PHYSICS_DT;
+            if (turnT >= 0 && distAtBound < 0 && t - turnT >= BUMPER_LOOP_LEAVE_TIME) {
+                distAtBound = Math.hypot(w.ball.x - w.bumpers[turnIndex].x, w.ball.y - w.bumpers[turnIndex].y);
+                break;
+            }
+        }
+        expect(turnT).toBeGreaterThanOrEqual(0);
+        expect(distAtBound).toBeGreaterThan(2 * (BALL_R + BUMPER_R));
+    });
+
     it('does not reset the count on a wall contact', () => {
         const bu = { x: 100, y: 300 };
         const b = ball(100, 278, 0, 600);
