@@ -1,5 +1,7 @@
 // Logical screen size (docs/spec.md "画面の大きさ（論理サイズ）").
 
+import { fitScale as fitSize, portraitSize, type ScreenSize } from 'screen';
+
 export const SCREEN_WIDTH_PX = 540;
 export const SCREEN_HEIGHT_MIN_PX = 960;
 export const SCREEN_HEIGHT_MAX_PX = 1300;
@@ -12,25 +14,22 @@ export const SLOT_BOTTOM_MARGIN_PX = 72;
 const READY_Y_BASE_PX = 320;
 const READY_SLOT_TOP_BASE_PX = 728;
 
-export interface ScreenSize {
-    width: number;
-    height: number;
-}
+export type { ScreenSize };
 
 /**
  * The width stays SCREEN_WIDTH_PX; the height follows the viewport's aspect ratio, kept in
  * [SCREEN_HEIGHT_MIN_PX, SCREEN_HEIGHT_MAX_PX]. An unknown (<= 0) size gives the minimum layout.
  */
-export function computeScreenSize(viewWidth: number, viewHeight: number): ScreenSize {
-    if (viewWidth <= 0 || viewHeight <= 0) return { width: SCREEN_WIDTH_PX, height: SCREEN_HEIGHT_MIN_PX };
-    const height = Math.round((SCREEN_WIDTH_PX * viewHeight) / viewWidth);
-    return { width: SCREEN_WIDTH_PX, height: Math.min(Math.max(height, SCREEN_HEIGHT_MIN_PX), SCREEN_HEIGHT_MAX_PX) };
-}
+export const computeScreenSize = (viewWidth: number, viewHeight: number): ScreenSize =>
+    portraitSize(viewWidth, viewHeight, {
+        width: SCREEN_WIDTH_PX,
+        minHeight: SCREEN_HEIGHT_MIN_PX,
+        maxHeight: SCREEN_HEIGHT_MAX_PX
+    });
 
-/** The scale Phaser's Scale.FIT applies: the smaller of the two axis ratios. */
-export function fitScale(size: ScreenSize, viewWidth: number, viewHeight: number): number {
-    return Math.min(viewWidth / size.width, viewHeight / size.height);
-}
+/** The scale Phaser's Scale.FIT applies (the size comes first here). */
+export const fitScale = (size: ScreenSize, viewWidth: number, viewHeight: number): number =>
+    fitSize(viewWidth, viewHeight, size);
 
 /** The share of the viewport the canvas leaves empty (the black bars). 0 when the viewport is unknown. */
 export function letterboxRatio(size: ScreenSize, viewWidth: number, viewHeight: number): number {

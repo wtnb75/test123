@@ -138,6 +138,11 @@ path = "shared/pause"
 test = "pnpm install --frozen-lockfile && pnpm run test:coverage"
 lint = "pnpm install --frozen-lockfile && pnpm run lint"
 
+[modules.screen]
+path = "shared/screen"
+test = "pnpm install --frozen-lockfile && pnpm run test:coverage"
+lint = "pnpm install --frozen-lockfile && pnpm run lint"
+
 [modules.title-demo]
 path = "shared/title-demo"
 test = "pnpm install --frozen-lockfile && pnpm run test:coverage"

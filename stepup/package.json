@@ -33,6 +33,7 @@
   "dependencies": {
     "best-store": "workspace:*",
     "game-list-link": "workspace:*",
+    "screen": "workspace:*",
     "pause": "workspace:*",
     "phaser": "catalog:",
     "terser": "catalog:"

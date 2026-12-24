@@ -29,6 +29,7 @@
   },
   "dependencies": {
     "game-list-link": "workspace:*",
+    "screen": "workspace:*",
     "phaser": "catalog:",
     "terser": "catalog:"
   },

@@ -1,26 +1,22 @@
 // Screen scale and the "rotate to portrait" notice (docs/spec.md "画面の大きさ（論理サイズ）"). Pure; no Phaser.
+import { createRotatePrompt, fitScale as fitSize } from 'screen';
 import { H, PROMPT_MAX_FONT_SIZE, PROMPT_REAL_FONT_SIZE, ROTATE_PROMPT_SCALE, W } from '../params';
 
+const prompt = createRotatePrompt({
+    threshold: ROTATE_PROMPT_SCALE,
+    realFontPx: PROMPT_REAL_FONT_SIZE,
+    maxFontPx: PROMPT_MAX_FONT_SIZE
+});
+const SIZE = { width: W, height: H };
+
 /** FIT scale of the fixed W x H logical screen inside a viewport. */
-export function fitScale(viewWidth: number, viewHeight: number): number {
-    return Math.min(viewWidth / W, viewHeight / H);
-}
+export const fitScale = (viewWidth: number, viewHeight: number): number => fitSize(viewWidth, viewHeight, SIZE);
 
-/**
- * A landscape viewport whose FIT scale is below ROTATE_PROMPT_SCALE shows the "rotate" notice: returns that
- * scale, or null when the notice should not show.
- */
-export function rotatePromptScale(viewWidth: number, viewHeight: number): number | null {
-    if (viewWidth <= viewHeight) return null;
-    const scale = fitScale(viewWidth, viewHeight);
-    return scale < ROTATE_PROMPT_SCALE ? scale : null;
-}
+/** The FIT scale when the "rotate" notice should show, otherwise null. */
+export const rotatePromptScale = (viewWidth: number, viewHeight: number): number | null =>
+    prompt.rotatePromptScale(viewWidth, viewHeight, SIZE);
 
-/** Logical font size that shows the notice at about PROMPT_REAL_FONT_SIZE on-screen px, capped so it fits. */
-export function promptFontSize(scale: number): number {
-    if (scale <= 0) return PROMPT_MAX_FONT_SIZE;
-    return Math.min(Math.ceil(PROMPT_REAL_FONT_SIZE / scale), PROMPT_MAX_FONT_SIZE);
-}
+export const { promptFontSize } = prompt;
 
 export const ROTATE_PROMPT_TEXT = '画面を縦にしてください';
 /** Where the notice breaks when it does not fit one line (a natural break, not one orphaned character). */
