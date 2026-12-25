@@ -25,6 +25,11 @@ export const BLOCK_E = 1;
 export const BUMPER_E = 1;
 export const BUMPER_MIN_OUT = 480; // px/s
 export const BUMPER_R = 16;
+// A ball that keeps bouncing on bumpers without touching a flipper or a block turns its bounce once
+// its consecutive hits exceed this count.
+export const BUMPER_LOOP_HITS = 9;
+export const BUMPER_LOOP_TURN_DEG = 10; // clockwise turn of the bounce direction (the other way when clockwise heads back into the bumper)
+export const BUMPER_LOOP_LEAVE_TIME = 2; // s: after the turned bounce, the ball leaves that bumper within this time
 
 // Flippers
 export const FLIPPER_LEN = 58;

@@ -105,6 +105,15 @@ describe('plunger', () => {
         expect(s.world.ball.vy).toBe(-450);
     });
 
+    it('resets the bumper-hit streak when launched', () => {
+        const s = new GameSession();
+        s.world.ball.bumperHits = 9;
+        s.frame(hold, 0);
+        const ev = s.frame(idle, 0);
+        expect(ev.launched).toBe(true);
+        expect(s.world.ball.bumperHits).toBe(0);
+    });
+
     it('does not launch without a charge held first', () => {
         const s = new GameSession();
         expect(s.frame(idle, 0).launched).toBe(false);
