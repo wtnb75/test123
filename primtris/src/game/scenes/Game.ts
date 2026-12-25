@@ -27,6 +27,15 @@ import {
     logTop
 } from '../logic/logLayout';
 import { applyDrop, comboLabel, createScoreTally, totalScore, type ScoreTally } from '../logic/scoring';
+import {
+    HOLD_FONT_PX,
+    createHoldState,
+    holdButtonLabel,
+    holdButtonRect,
+    recordHoldPlacement,
+    useHold,
+    type HoldState
+} from '../logic/hold';
 import { remainingSeconds, stepWait, waitMs } from '../logic/timer';
 import { ENTRY_FALL_SPEED, READY_Y } from '../logic/screen';
 import { BoxesView, type BoxesViewStyle } from './boxesView';
@@ -60,6 +69,11 @@ const WAIT_BAR_TOP = 108;
 const COMBO_MARGIN_RIGHT = 24;
 const COMBO_TOP = 24;
 const COMBO_FONT_PX = 26;
+/** HOLD button fills and text colours (enabled = a charge is stored, docs/spec.md "保留（ホールド）"). */
+const HOLD_ENABLED_FILL = 0xffd166;
+const HOLD_ENABLED_TEXT = '#14213d';
+const HOLD_DISABLED_FILL = 0x3a4a6b;
+const HOLD_DISABLED_TEXT = '#d7e3fc';
 
 interface GameInitData {
     digitCount?: number;
@@ -105,6 +119,12 @@ export class Game extends Scene
     /** The length of the current wait in ms: the bar's full length. */
     private waitTotalMs = 0;
     private waitBar!: GameObjects.Graphics;
+    /** The hold skill's charges (docs/spec.md "保留（ホールド）"). */
+    private hold: HoldState = createHoldState();
+    private holdButton!: GameObjects.Rectangle;
+    private holdLabel!: GameObjects.Text;
+    /** The HOLD label last drawn ('' before the first draw). */
+    private holdLabelText = '';
 
     constructor ()
     {
@@ -135,6 +155,10 @@ export class Game extends Scene
                     number: this.queue.current,
                     x: this.currentX,
                     ready: !this.isEntering && !this.isResolving && !this.isGameOver,
+                    next: [...this.queue.next],
+                    hold: { ...this.hold },
+                    waitLeftMs: this.waitLeftMs,
+                    waitTotalMs: this.waitTotalMs,
                     tally: { ...this.tally }
                 })
             };
@@ -169,6 +193,8 @@ export class Game extends Scene
         this.lastWaitTenths = -1;
         this.lastWaitBarWidth = -1;
         this.distributionState = createDistributionState();
+        this.hold = createHoldState();
+        this.holdLabelText = '';
     }
 
     update (_time: number, delta: number)
@@ -270,6 +296,22 @@ export class Game extends Scene
             { ...GAME_BOX_STYLE, top: height - BOX_REGION_HEIGHT },
             this.difficulty.boxCapacity
         );
+
+        // HOLD button: top right, below the wait bar and above the READY number (docs/spec.md "表示と操作").
+        const holdRect = holdButtonRect(width);
+        this.holdButton = this.add.rectangle(holdRect.cx, holdRect.cy, holdRect.width, holdRect.height, HOLD_DISABLED_FILL)
+            .setStrokeStyle(2, 0xedf2f4)
+            .setInteractive({ useHandCursor: true });
+        this.holdLabel = this.add.text(holdRect.cx, holdRect.cy, holdButtonLabel(this.hold), {
+            align: 'center',
+            color: HOLD_DISABLED_TEXT,
+            fontFamily: 'sans-serif',
+            fontSize: `${HOLD_FONT_PX}px`,
+            fontStyle: 'bold'
+        }).setOrigin(0.5);
+        this.holdButton.on('pointerdown', () => {
+            this.tryHold();
+        });
     }
 
     private buildInputHandlers (width: number)
@@ -342,6 +384,34 @@ export class Game extends Scene
 
             this.confirmDrop();
         });
+
+        this.input.keyboard?.on('keydown-H', () => {
+            this.tryHold();
+        });
+    }
+
+    /** Holds the current number when a charge is stored and the number is at READY; otherwise does nothing. */
+    private tryHold ()
+    {
+        const outcome = useHold({
+            queue: this.queue,
+            hold: this.hold,
+            placed: this.placed,
+            ready: !this.isGameOver && !this.isEntering && !this.isResolving
+        });
+
+        if (!outcome) {
+            return;
+        }
+
+        // The held number goes behind the two NEXT numbers; the new CURRENT enters from the top and starts a fresh wait.
+        this.queue = outcome.queue;
+        this.hold = outcome.hold;
+        this.dragging = false;
+        this.currentX = this.getColumnCenter(this.getDefaultColumnIndex());
+        this.currentY = ENTRY_START_Y;
+        this.isEntering = true;
+        this.refreshUi();
     }
 
     /** A manual drop, or (`timedOut`) the drop the timer makes at the lane the number is in: always a miss. */
@@ -385,6 +455,7 @@ export class Game extends Scene
         this.boxes = result.boxes;
         this.tally = applyDrop(this.tally, result.isCorrect, result.clearedDigits.length);
         this.placed += 1;
+        this.hold = recordHoldPlacement(this.hold);
 
         const eventLabel = timedOut ? 'TIMEOUT' : (result.isCorrect ? 'HIT' : 'MISS');
         const collateral = result.clearedDigits.length > 0 ? ` collateral: [${result.clearedDigits.join(',')}]` : '';
@@ -542,8 +613,25 @@ export class Game extends Scene
         this.nextText.setText(`NEXT: [ ${this.queue.next[0]} ] [ ${this.queue.next[1]} ]`);
         this.syncCurrentValueDisplay();
         this.refreshWaitText();
+        this.refreshHoldButton();
 
         this.boxesView.update(this.boxes);
+    }
+
+    /** The HOLD button's label and colours: bright when a charge is stored, dim when none is. */
+    private refreshHoldButton ()
+    {
+        const label = holdButtonLabel(this.hold);
+
+        if (label === this.holdLabelText) {
+            return;
+        }
+
+        this.holdLabelText = label;
+        const enabled = this.hold.charges > 0;
+        this.holdButton.setFillStyle(enabled ? HOLD_ENABLED_FILL : HOLD_DISABLED_FILL);
+        this.holdLabel.setColor(enabled ? HOLD_ENABLED_TEXT : HOLD_DISABLED_TEXT);
+        this.holdLabel.setText(label);
     }
 
     /** The wait's remaining seconds and bar, shown while a number is at READY (also while held); empty otherwise. */
