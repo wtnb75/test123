@@ -10,7 +10,7 @@ import {
 } from './danger';
 import { boardFrom, rowsWith, stateFrom } from './fixtures';
 import { IDLE, type Interaction } from './interaction';
-import type { Move } from './moves';
+import { dropsOf, type Move } from './moves';
 import { type GameState, newGame } from './rules';
 
 const move = (fx: number, fy: number, tx: number, ty: number, promote = false): Move => ({
@@ -123,9 +123,12 @@ describe('destinationWarnings', () => {
     });
 
     it('warns about a stone that can be flipped and gives nothing for a safe drop', () => {
-        const s = stateWith({ '4,2': 'p', '4,5': 'p', '0,8': 'K', '8,0': 'k' });
-        expect(destinationWarnings(s, [drop(4, 4)])).toEqual([{ to: { x: 4, y: 4 }, king: false, piece: true }]);
-        expect(destinationWarnings(s, [drop(0, 0)])).toEqual([]);
+        // (2,2) flips the pawn at (1,1) using the pawn at (0,0) and is then taken by the pawn at (2,1);
+        // (6,6) flips the pawn at (7,6) using the rook at (8,6) and is safe afterwards.
+        const s = stateWith({ '0,0': 'P', '1,1': 'p', '2,1': 'p', '7,6': 'p', '8,6': 'R', '0,8': 'K', '8,0': 'k' });
+        expect(dropsOf(s.board, 0)).toEqual([drop(2, 2), drop(6, 6)]);
+        expect(destinationWarnings(s, [drop(2, 2)])).toEqual([{ to: { x: 2, y: 2 }, king: false, piece: true }]);
+        expect(destinationWarnings(s, [drop(6, 6)])).toEqual([]);
     });
 
     it('groups promote and non-promote moves to the same cell into one warning', () => {
@@ -181,11 +184,11 @@ describe('dangerOverlay', () => {
     });
 
     it('adds the destination warnings for stone mode and for a pending promote', () => {
-        const dropState = stateWith({ '4,2': 'p', '4,5': 'p', '0,8': 'K', '8,0': 'k' });
-        const stone: Interaction = { phase: 'stone', from: null, targets: [drop(4, 4)], pending: [] };
+        const dropState = stateWith({ '0,0': 'P', '1,1': 'p', '2,1': 'p', '0,8': 'K', '8,0': 'k' });
+        const stone: Interaction = { phase: 'stone', from: null, targets: dropsOf(dropState.board, 0), pending: [] };
         expect(dangerOverlay(dropState, stone, true)).toEqual({
             cells: [],
-            destinations: [{ to: { x: 4, y: 4 }, king: false, piece: true }],
+            destinations: [{ to: { x: 2, y: 2 }, king: false, piece: true }],
         });
         const promoteState = stateWith({ '4,3': 'P', '4,1': 'p', '0,8': 'K', '8,0': 'k' });
         const promote: Interaction = {
