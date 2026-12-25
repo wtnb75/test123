@@ -1,6 +1,7 @@
 import { type GameObjects, type Input as PhaserInput, Scale, Scene } from 'phaser';
 import type { Cell, Piece } from '../logic/board';
 import { chooseMove } from '../logic/cpu';
+import { dangerOverlay, DANGER_HINT_KEY, isDangerHintKey, parseDangerHint } from '../logic/danger';
 import { popTargets } from '../logic/effects';
 import { acceptsBoardInput, type Flow, flowAfter, moveCursor, showCursor } from '../logic/flow';
 import { IDLE, type Input, type Interaction, step, stoneEnabled } from '../logic/interaction';
@@ -63,7 +64,7 @@ interface GameData {
 }
 
 // The pop sits above the pieces and their kanji, below the last-move frames (docs/spec.md "描画の重なり").
-const DEPTH = { board: 0, kanji: 1, pop: 1.5, frames: 2, flash: 3, top: 4, hud: 5 } as const;
+const DEPTH = { board: 0, kanji: 1, pop: 1.5, frames: 2, flash: 3, top: 4, danger: 4.5, hud: 5 } as const;
 
 /** One reusable picture of a piece (or a stone) that scales for the pop. */
 interface PopSprite {
@@ -86,6 +87,8 @@ export class Game extends Scene {
     private promoteFocus = true;
     /** Whose move it is now, or that the game has ended (board input is only taken on `idle`). */
     private flow: Flow = 'idle';
+    /** The danger hint's ON/OFF, kept for the lifetime of the page (default off). */
+    private dangerOn = false;
 
     private layout!: GameLayout;
     private guard!: RotateGuard;
@@ -94,6 +97,7 @@ export class Game extends Scene {
     private frames!: GameObjects.Graphics;
     private flash!: GameObjects.Graphics;
     private top!: GameObjects.Graphics;
+    private danger!: GameObjects.Graphics;
     private actions!: GameObjects.Graphics;
     private kanji: GameObjects.Text[][] = [];
     private pops: PopSprite[] = [];
@@ -102,6 +106,7 @@ export class Game extends Scene {
     private promoteLabel!: GameObjects.Text;
     private keepLabel!: GameObjects.Text;
     private endLabel!: GameObjects.Text;
+    private dangerLabel!: GameObjects.Text;
 
     constructor() {
         super('Game');
@@ -120,6 +125,7 @@ export class Game extends Scene {
 
     create() {
         const { height } = applyScreenSize(this);
+        this.dangerOn = parseDangerHint(this.registry.get(DANGER_HINT_KEY));
         this.layout = gameLayout(height);
         this.createObjects();
         this.guard = new RotateGuard(this, () => this.render());
@@ -153,6 +159,9 @@ export class Game extends Scene {
                 },
                 stoneButton: { get: () => rectCenter(this.layout.stone) },
                 promoteButtons: { get: () => ({ yes: rectCenter(this.layout.promote), no: rectCenter(this.layout.keep) }) },
+                dangerHint: { get: () => this.dangerOn },
+                dangerButton: { get: () => rectCenter(this.layout.danger) },
+                dangerMarks: { get: () => dangerOverlay(this.state, this.ix, this.dangerOn) },
                 // How many pieces are popping now, and the largest scale among them (1 when none).
                 popping: { get: () => this.pops.filter((s) => s.box.visible).length },
                 popScale: { get: () => Math.max(1, ...this.pops.filter((s) => s.box.visible).map((s) => s.box.scale)) },
@@ -180,6 +189,7 @@ export class Game extends Scene {
         this.frames = this.add.graphics().setDepth(DEPTH.frames);
         this.flash = this.add.graphics().setDepth(DEPTH.flash);
         this.top = this.add.graphics().setDepth(DEPTH.top);
+        this.danger = this.add.graphics().setDepth(DEPTH.danger);
         this.actions = this.add.graphics().setDepth(DEPTH.hud);
         this.kanji = [];
         this.pops = [];
@@ -205,7 +215,9 @@ export class Game extends Scene {
         const no = rectCenter(l.keep);
         this.promoteLabel = addLabel(this, yes.x, yes.y, '成る', FONT_BUTTON).setDepth(DEPTH.hud);
         this.keepLabel = addLabel(this, no.x, no.y, '成らない', FONT_BUTTON).setDepth(DEPTH.hud);
-        this.endLabel = addLabel(this, stone.x, stone.y, '', FONT_BUTTON, COLOR.accent).setDepth(DEPTH.hud);
+        this.endLabel = addLabel(this, cx, stone.y, '', FONT_BUTTON, COLOR.accent).setDepth(DEPTH.hud);
+        const danger = rectCenter(l.danger);
+        this.dangerLabel = addLabel(this, danger.x, danger.y, '危険表示', FONT_BUTTON).setDepth(DEPTH.hud);
     }
 
     // --- input ---------------------------------------------------------------------------------------------
@@ -219,11 +231,22 @@ export class Game extends Scene {
     }
 
     private onPointer(p: PhaserInput.Pointer) {
-        if (!this.accepting()) return;
         if (!p.wasTouch && !p.leftButtonDown()) return; // only the left mouse button or a touch plays
+        const l = this.layout;
+        if (
+            !this.guard.active &&
+            this.flow !== 'ended' &&
+            this.ix.phase !== 'promote' &&
+            rectContains(l.danger, p.x, p.y)
+        ) {
+            this.cursor = null;
+            this.keyboardUsed = false;
+            this.toggleDanger();
+            return;
+        }
+        if (!this.accepting()) return;
         this.cursor = null;
         this.keyboardUsed = false;
-        const l = this.layout;
         if (this.ix.phase === 'promote') {
             if (rectContains(l.promote, p.x, p.y)) this.apply({ kind: 'choose', promote: true });
             else if (rectContains(l.keep, p.x, p.y)) this.apply({ kind: 'choose', promote: false });
@@ -239,6 +262,11 @@ export class Game extends Scene {
     }
 
     private onKey(key: string) {
+        if (!this.guard.active && this.flow !== 'ended' && this.ix.phase !== 'promote' && isDangerHintKey(key)) {
+            this.keyboardUsed = true;
+            this.toggleDanger();
+            return;
+        }
         if (!this.accepting()) return;
         this.keyboardUsed = true;
         const arrows: Record<string, readonly [number, number]> = {
@@ -270,6 +298,12 @@ export class Game extends Scene {
         } else if (key === 's' || key === 'S') {
             this.apply({ kind: 'stone' });
         }
+    }
+
+    private toggleDanger() {
+        this.dangerOn = !this.dangerOn;
+        this.registry.set(DANGER_HINT_KEY, this.dangerOn);
+        this.render();
     }
 
     private apply(input: Input) {
@@ -380,6 +414,7 @@ export class Game extends Scene {
     private render() {
         this.drawBoard();
         this.drawFrames();
+        this.drawDanger();
         this.drawHud();
         this.drawActions();
     }
@@ -441,6 +476,37 @@ export class Game extends Scene {
         if (this.cursor && this.accepting()) this.frameCell(this.top, this.cursor, COLOR.cursor, 3);
     }
 
+    private drawDanger() {
+        const g = this.danger;
+        g.clear();
+        const overlay = dangerOverlay(this.state, this.ix, this.dangerOn);
+        for (const d of overlay.cells) this.drawDangerMark(g, d.cell, d.king);
+        for (const w of overlay.destinations) this.drawDangerMark(g, w.to, w.king);
+    }
+
+    /** A badge in the top-right corner of `cell`: a red cross for the king, an amber triangle for a piece. */
+    private drawDangerMark(g: GameObjects.Graphics, cell: Cell, king: boolean) {
+        const o = cellOrigin(this.layout, cell);
+        const cx = o.x + CELL - 14;
+        const cy = o.y + 14;
+        if (king) {
+            const r = 8;
+            g.lineStyle(7, 0xffffff, 1);
+            g.lineBetween(cx - r, cy - r, cx + r, cy + r);
+            g.lineBetween(cx - r, cy + r, cx + r, cy - r);
+            g.lineStyle(4, COLOR.dangerKing, 1);
+            g.lineBetween(cx - r, cy - r, cx + r, cy + r);
+            g.lineBetween(cx - r, cy + r, cx + r, cy - r);
+            return;
+        }
+        g.fillStyle(0xffffff, 1);
+        g.fillTriangle(cx, cy - 10, cx - 10, cy + 8, cx + 10, cy + 8);
+        g.fillStyle(COLOR.dangerPiece, 1);
+        g.lineStyle(2, COLOR.dangerEdge, 1);
+        g.fillTriangle(cx, cy - 6, cx - 7, cy + 6, cx + 7, cy + 6);
+        g.strokeTriangle(cx, cy - 6, cx - 7, cy + 6, cx + 7, cy + 6);
+    }
+
     private drawHud() {
         const lines = hudLines(this.state);
         this.hud[0].setText(lines.pieces);
@@ -457,6 +523,7 @@ export class Game extends Scene {
         this.promoteLabel.setVisible(promoting);
         this.keepLabel.setVisible(promoting);
         this.stoneLabel.setVisible(!ended && !promoting);
+        this.dangerLabel.setVisible(!ended && !promoting);
         if (ended) {
             this.endLabel.setText(endMessage(this.state.outcome!));
         } else if (promoting) {
@@ -468,7 +535,19 @@ export class Game extends Scene {
             this.stoneLabel
                 .setText(this.ix.phase === 'stone' ? 'マスを選ぶ（再タップで取消）' : `石を打つ（持ち石 ${this.state.stock[0]}）`)
                 .setColor(enabled ? COLOR.text : COLOR.dim);
+            this.drawDangerButton(g);
         }
+    }
+
+    /** The danger hint toggle: dark with a white frame while off, blue with a yellow frame while on. */
+    private drawDangerButton(g: GameObjects.Graphics) {
+        const r = this.layout.danger;
+        const on = this.dangerOn;
+        g.fillStyle(on ? COLOR.button : COLOR.buttonDim, 1);
+        g.fillRect(r.x, r.y, r.w, r.h);
+        g.lineStyle(on ? 4 : 3, on ? COLOR.accentFrame : 0xffffff, 1);
+        g.strokeRect(r.x, r.y, r.w, r.h);
+        this.dangerLabel.setColor(on ? COLOR.text : COLOR.sub);
     }
 
     /** The focus ring on the promotion buttons only matters to a keyboard player. */
