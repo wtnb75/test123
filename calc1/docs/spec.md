@@ -238,7 +238,7 @@ status_polish: done
 - Vitest でロジックの単体テストを実装する（可能な限り純粋関数化）。
 - 問題の生成（初期値・目標値・全手の候補の抽選、勝ち筋の数の計算、採用条件、作り直しとフォールバック）は、Phaser に依存しない純粋関数にして `Game` から呼ぶ（乱数は注入する）。`Game` の見た目と流れは変えない
 - `Title` のデモは、共有パッケージ `title-demo`（`package.json` に `"title-demo": "workspace:*"`）の `DemoDirector` / `TitleDemoRunner` で進める。デモの問題・ボットの手・配置は `Phaser` に依存しない純関数にし、乱数は注入する。
-- dev ビルドだけ、`Title` が `window.__qa`（`{ scene: 'Title', demoVisible, demoPhase, demoRounds, demoRows, demoWrong }`）を、`Game` が `{ scene: 'Game', mode, level, restMs }`（残り時間）を公開してよい。`if (import.meta.env.DEV) { … }` の中に直接書き、本番の bundle に残らないことを確かめる。
+- dev ビルドだけ、`Title` が `window.__qa`（`{ scene: 'Title', demoVisible, demoPhase, demoRounds, demoRows, demoWrong }`）を、`Game` が `{ scene: 'Game', mode, level, restMs, paused }`（残り時間、一時停止中か）を公開してよい。`if (import.meta.env.DEV) { … }` の中に直接書き、本番の bundle に残らないことを確かめる。
 - `Title` は、`Scene` の終了時に、キーのリスナと `Space` のキャプチャを解除する（AGENTS.md 4.2）。
 - `Game` の `T` キーのリスナは `Scene` の作成時に 1 回だけ登録し、`Scene` の終了時に解除する（AGENTS.md 4.2）。`T` は結果画面のときだけ働く。
 
@@ -335,3 +335,4 @@ status_polish: done
 ## 拡張
 
 - [Title とデモ](spec/title-demo.md) — 起動時の `Title`（名前・一言・START）と、ボットが演算を選ぶ様子のデモ（presentation-only）
+- [一時停止](spec/pause.md) — 画面が隠れた・フォーカスが外れたときにプレイを自動で止め、タップ・クリック・再開キーで再開する
