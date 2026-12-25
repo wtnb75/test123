@@ -30,26 +30,51 @@ import {
     SLOW_RANGE,
     SLOW_TOWER_COST,
     SPLASH_FLASH,
-    SPLASH_RADIUS,
-    SPLASH_RANGE,
+    SPLASH_RADIUS_BY_LEVEL,
     SPLASH_TOWER_COST,
     TURRET_COST,
-    TURRET_RANGE,
     WALL_COST,
     WAVE_BONUS,
     WAVE_MAX
 } from '../logic/config';
-import { getCell, getTerrain, indexOf, isGoal, isStart } from '../logic/board';
+import { getCell, getTerrain, getTowerLevel, indexOf, isGoal, isStart } from '../logic/board';
 import { CellTimers, Countdown, PopupPool } from '../logic/effects';
 import { type EnemyKind, kindRadius } from '../logic/wave';
 import { showsFlightLine, visibleRoute } from '../logic/flight';
 import {
-    BOARD_RECT, BUTTONS, type ButtonId, buttonAt, cellCenterX, cellCenterY, fittedFontSize, hpBarTop, pointToCell, type Tool
+    BOARD_RECT,
+    BUTTONS,
+    type ButtonId,
+    buttonAt,
+    cellCenterX,
+    cellCenterY,
+    fittedFontSize,
+    hpBarTop,
+    pointToCell,
+    TOWER_BUTTONS,
+    TOWER_BUTTON_ORDER,
+    type Tool,
+    type TowerButtonId
 } from '../logic/layout';
 import { createMapGame, mapById, type MapId } from '../logic/maps';
 import { previewForPhase } from '../logic/preview';
 import {
-    ageShotLines, type Enemy, type GameState, messageText, type Phase, runFrame, selectTool, startWave, tapCell, toggleSpeed
+    ageShotLines,
+    closeTowerPanel,
+    type Enemy,
+    type GameState,
+    isTowerKind,
+    messageText,
+    type Phase,
+    runFrame,
+    selectTool,
+    startWave,
+    tapCell,
+    toggleSpeed,
+    towerRange,
+    type TowerKind,
+    upgradeCost,
+    upgradeSelected
 } from '../logic/world';
 import { BOARD_COLOR } from './palette';
 
@@ -88,7 +113,9 @@ const COLOR = {
     leak: 0xff1744,
     killRing: 0xffe082,
     buttonDisabled: 0x263238,
-    buttonFlash: 0x81d4fa
+    buttonFlash: 0x81d4fa,
+    selected: 0xffe082,
+    levelPip: 0xfff59d
 };
 // Fill per enemy kind: normal keeps the original orange; fast is a bright yellow, tank a dark purple, flyer a pink diamond.
 const FLYER_COLOR = 0xf48fb1;
@@ -105,13 +132,19 @@ const FLIGHT_GAP = 6;
 const FLIGHT_LINE_W = 2;
 const FLIGHT_LINE_ALPHA = 0.55;
 const SLOW_RIM_W = 3;
+// Level pips at the bottom of a tower cell: one circle per level, centred as a row.
+const LEVEL_PIP_RADIUS = 3.5;
+const LEVEL_PIP_GAP = 10;
+const LEVEL_PIP_BOTTOM = 10;
 // Applied to the render texture that holds the opaque union of all range circles, so overlaps don't darken.
 const RANGE_FILL_ALPHA = 0.12;
 const PREVIEW_COLOR = '#b0bec5';
 const LIFE_COLOR = '#ffffff';
 const LIFE_ALERT_COLOR = '#ff5252';
 
+type AnyButtonId = ButtonId | TowerButtonId;
 const BUTTON_IDS = Object.keys(BUTTONS) as ButtonId[];
+const ALL_BUTTON_IDS: readonly AnyButtonId[] = [...BUTTON_IDS, ...TOWER_BUTTON_ORDER];
 // Tool buttons: the name on the first line, the cost (or the refund rate for sell) on the second.
 const BUTTON_LABELS: Readonly<Record<ButtonId, string>> = {
     wall: `壁\n${WALL_COST}`,
@@ -124,11 +157,6 @@ const BUTTON_LABELS: Readonly<Record<ButtonId, string>> = {
 };
 
 type RangeTool = 'turret' | 'slow' | 'splash';
-const RANGE_RADIUS: Readonly<Record<RangeTool, number>> = {
-    turret: TURRET_RANGE,
-    slow: SLOW_RANGE,
-    splash: SPLASH_RANGE
-};
 const RANGE_COLOR: Readonly<Record<RangeTool, number>> = {
     turret: COLOR.range,
     slow: COLOR.slowRange,
@@ -157,6 +185,7 @@ export class Game extends Scene {
     private shownPreview = '';
     private bannerText!: GameObjects.Text;
     private buttonTexts!: Record<ButtonId, GameObjects.Text>;
+    private towerButtonTexts!: Record<TowerButtonId, GameObjects.Text>;
     private popupTexts!: GameObjects.Text[];
 
     private invalidCell = { col: 0, row: 0 };
@@ -164,7 +193,7 @@ export class Game extends Scene {
     private leakFlash!: Countdown;
     private lifeFlash!: Countdown;
     private banner!: Countdown;
-    private buttonFlash!: Record<ButtonId, Countdown>;
+    private buttonFlash!: Record<AnyButtonId, Countdown>;
     private rangePulse!: CellTimers;
     private popups!: PopupPool;
     private ending = false;
@@ -202,6 +231,14 @@ export class Game extends Scene {
             this.buttonTexts[id] = this.add
                 .text(r.x + r.w / 2, r.y + r.h / 2, BUTTON_LABELS[id], { fontFamily: FONT, fontSize: id === 'speed' ? 26 : 20, color: '#ffffff', align: 'center' })
                 .setOrigin(0.5);
+        }
+        this.towerButtonTexts = {} as Record<TowerButtonId, GameObjects.Text>;
+        for (const id of TOWER_BUTTON_ORDER) {
+            const r = TOWER_BUTTONS[id];
+            this.towerButtonTexts[id] = this.add
+                .text(r.x + r.w / 2, r.y + r.h / 2, '', { fontFamily: FONT, fontSize: 20, color: '#ffffff', align: 'center' })
+                .setOrigin(0.5)
+                .setVisible(false);
         }
         this.createEffectTexts();
 
@@ -259,8 +296,8 @@ export class Game extends Scene {
         this.leakFlash = new Countdown(LEAK_FLASH);
         this.lifeFlash = new Countdown(LIFE_FLASH);
         this.banner = new Countdown(BANNER_TIME);
-        this.buttonFlash = {} as Record<ButtonId, Countdown>;
-        for (const id of BUTTON_IDS) this.buttonFlash[id] = new Countdown(BUTTON_FLASH);
+        this.buttonFlash = {} as Record<AnyButtonId, Countdown>;
+        for (const id of ALL_BUTTON_IDS) this.buttonFlash[id] = new Countdown(BUTTON_FLASH);
         this.rangePulse = new CellTimers(RANGE_PULSE);
         this.popups = new PopupPool(POPUP_MAX, POPUP_TIME);
         this.ending = false;
@@ -358,7 +395,7 @@ export class Game extends Scene {
         this.leakFlash.tick(dt);
         this.lifeFlash.tick(dt);
         this.banner.tick(dt);
-        for (const id of BUTTON_IDS) this.buttonFlash[id].tick(dt);
+        for (const id of ALL_BUTTON_IDS) this.buttonFlash[id].tick(dt);
         this.rangePulse.tick(dt);
         this.popups.tick(dt);
     }
@@ -376,7 +413,7 @@ export class Game extends Scene {
         this.actorsWereAnimated = animated;
 
         let flashing = false;
-        for (const id of BUTTON_IDS) if (this.buttonFlash[id].active) flashing = true;
+        for (const id of ALL_BUTTON_IDS) if (this.buttonFlash[id].active) flashing = true;
         if (flashing || this.buttonsWereFlashing) this.drawButtons();
         this.buttonsWereFlashing = flashing;
 
@@ -390,7 +427,7 @@ export class Game extends Scene {
 
     private onPointerDown(pointer: Input.Pointer) {
         if (this.ending) return;
-        const button = buttonAt(pointer.x, pointer.y);
+        const button = buttonAt(pointer.x, pointer.y, this.state.selected !== null);
         if (button === 'start') {
             if (!startWave(this.state)) return;
             this.buttonFlash.start.start();
@@ -402,6 +439,18 @@ export class Game extends Scene {
             if (!toggleSpeed(this.state)) return;
             this.buttonFlash.speed.start();
             this.drawButtons();
+            return;
+        }
+        if (button === 'upgrade') {
+            const result = upgradeSelected(this.state);
+            if (result === 'upgraded') this.buttonFlash.upgrade.start();
+            if (result !== 'ignored') this.redrawStatic();
+            return;
+        }
+        if (button === 'close') {
+            closeTowerPanel(this.state);
+            this.buttonFlash.close.start();
+            this.redrawStatic();
             return;
         }
         if (button) {
@@ -523,6 +572,7 @@ export class Game extends Scene {
                     g.fillStyle(COLOR.splashBase).fillRect(x + 3, y + 3, CELL - 6, CELL - 6);
                     g.fillStyle(COLOR.splash).fillRect(x + CELL * 0.3, y + CELL * 0.3, CELL * 0.4, CELL * 0.4);
                 }
+                if (isTowerKind(kind)) this.drawLevelPips(g, x, y, getTowerLevel(board, col, row));
             }
         }
         g.lineStyle(1, COLOR.grid);
@@ -532,9 +582,28 @@ export class Game extends Scene {
         for (let row = 0; row <= board.rows; row++) {
             g.lineBetween(BOARD_RECT.x, BOARD_RECT.y + row * CELL, BOARD_RECT.x + BOARD_RECT.w, BOARD_RECT.y + row * CELL);
         }
+        const selected = this.state.selected;
+        if (selected) {
+            g.lineStyle(4, COLOR.selected).strokeRoundedRect(
+                BOARD_RECT.x + selected.col * CELL + 2,
+                BOARD_RECT.y + selected.row * CELL + 2,
+                CELL - 4,
+                CELL - 4,
+                6
+            );
+        }
         this.drawRanges();
         if (this.state.phase === 'build') this.drawPathPreview(g);
         if (showsFlightLine(this.state.phase, this.state.wave)) this.drawFlightLine(g);
+    }
+
+    /** One bright dot per level along the bottom of a tower cell, so levels 1-3 are told apart. */
+    private drawLevelPips(g: GameObjects.Graphics, x: number, y: number, level: number) {
+        const gap = LEVEL_PIP_GAP;
+        const startX = x + CELL / 2 - ((level - 1) * gap) / 2;
+        const py = y + CELL - LEVEL_PIP_BOTTOM;
+        g.fillStyle(COLOR.levelPip);
+        for (let i = 0; i < level; i++) g.fillCircle(startX + i * gap, py, LEVEL_PIP_RADIUS);
     }
 
     /** Dashed line over the board along the flyers' route, outside the S and G cells. */
@@ -604,18 +673,32 @@ export class Game extends Scene {
             this.rangeFillTex.render();
             return;
         }
-        const radius = RANGE_RADIUS[tool];
         const color = RANGE_COLOR[tool];
         fill.fillStyle(color, 1);
         line.lineStyle(1, color, 0.5);
         for (let row = 0; row < board.rows; row++) {
             for (let col = 0; col < board.cols; col++) {
                 if (getCell(board, col, row) !== tool) continue;
+                const radius = this.rangeRadiusOf(tool, col, row);
                 fill.fillCircle(cellCenterX(col), cellCenterY(row), radius);
                 line.strokeCircle(cellCenterX(col), cellCenterY(row), radius);
             }
         }
         this.rangeFillTex.draw(fill).render();
+    }
+
+    /** Range of the building in a cell: slow towers have a fixed range, turrets/splash towers depend on their level. */
+    private rangeRadiusOf(tool: RangeTool, col: number, row: number): number {
+        return tool === 'slow' ? SLOW_RANGE : towerRange(tool, getTowerLevel(this.state.board, col, row));
+    }
+
+    /** The selected tower's kind and level, or null when no upgradable tower is selected. */
+    private selectedTower(): { kind: TowerKind; level: number } | null {
+        const selected = this.state.selected;
+        if (!selected) return null;
+        const kind = getCell(this.state.board, selected.col, selected.row);
+        if (!isTowerKind(kind)) return null;
+        return { kind, level: getTowerLevel(this.state.board, selected.col, selected.row) };
     }
 
     private drawPathPreview(g: GameObjects.Graphics) {
@@ -637,8 +720,13 @@ export class Game extends Scene {
     private drawButtons() {
         const g = this.buttonGfx;
         const s = this.state;
+        const tower = this.selectedTower();
         g.clear();
         for (const id of BUTTON_IDS) {
+            if (tower && (id === 'start' || id === 'speed')) {
+                this.buttonTexts[id].setVisible(false);
+                continue;
+            }
             const r = BUTTONS[id];
             const disabled = (id === 'start' && s.phase !== 'build') || (id === 'speed' && s.phase !== 'wave');
             let color = COLOR.button;
@@ -647,8 +735,30 @@ export class Game extends Scene {
             else if (disabled) color = COLOR.buttonDisabled;
             else if (id === 'speed' ? s.speed > 1 : id === s.tool) color = COLOR.buttonSelected;
             g.fillStyle(color).fillRoundedRect(r.x, r.y, r.w, r.h, 10);
-            this.buttonTexts[id].setAlpha(disabled ? 0.4 : 1);
+            this.buttonTexts[id].setVisible(true).setAlpha(disabled ? 0.4 : 1);
             if (id === 'speed') this.buttonTexts[id].setText(`倍速 ×${s.speed}`);
+        }
+        if (!tower) {
+            for (const id of TOWER_BUTTON_ORDER) this.towerButtonTexts[id].setVisible(false);
+            return;
+        }
+        for (const id of TOWER_BUTTON_ORDER) {
+            const r = TOWER_BUTTONS[id];
+            let label = 'とじる';
+            let disabled = false;
+            if (id === 'upgrade') {
+                const cost = upgradeCost(tower.kind, tower.level);
+                disabled = cost === null;
+                label =
+                    cost === null
+                        ? `強化\nLv.${tower.level} MAX`
+                        : `強化 ${cost}\nLv.${tower.level} → Lv.${tower.level + 1}`;
+            }
+            let color = COLOR.button;
+            if (this.buttonFlash[id].active) color = COLOR.buttonFlash;
+            else if (disabled) color = COLOR.buttonDisabled;
+            g.fillStyle(color).fillRoundedRect(r.x, r.y, r.w, r.h, 10);
+            this.towerButtonTexts[id].setVisible(true).setText(label).setAlpha(disabled ? 0.4 : 1);
         }
     }
 
@@ -676,9 +786,10 @@ export class Game extends Scene {
             if (t.splash) {
                 // Line from the tower to the impact and the ring both fade out over SPLASH_FLASH.
                 const fade = t.flash / SPLASH_FLASH;
+                const ringRadius = SPLASH_RADIUS_BY_LEVEL[(t.level ?? 1) - 1];
                 g.lineStyle(3, COLOR.splashRing, fade).lineBetween(t.x, t.y, t.targetX, t.targetY);
-                g.fillStyle(COLOR.splashRing, 0.35 * fade).fillCircle(t.targetX, t.targetY, SPLASH_RADIUS);
-                g.lineStyle(3, COLOR.splashRing, fade).strokeCircle(t.targetX, t.targetY, SPLASH_RADIUS);
+                g.fillStyle(COLOR.splashRing, 0.35 * fade).fillCircle(t.targetX, t.targetY, ringRadius);
+                g.lineStyle(3, COLOR.splashRing, fade).strokeCircle(t.targetX, t.targetY, ringRadius);
             }
             else g.lineStyle(3, COLOR.shot).lineBetween(t.x, t.y, t.targetX, t.targetY);
         }
@@ -729,7 +840,11 @@ export class Game extends Scene {
                 if (!this.rangePulse.has(indexOf(board, col, row))) continue;
                 // Only the building of the selected tool gets its pulse drawn, like its range circle.
                 if (getCell(board, col, row) !== tool) continue;
-                g.lineStyle(4, RANGE_COLOR[tool], 0.95).strokeCircle(cellCenterX(col), cellCenterY(row), RANGE_RADIUS[tool]);
+                g.lineStyle(4, RANGE_COLOR[tool], 0.95).strokeCircle(
+                    cellCenterX(col),
+                    cellCenterY(row),
+                    this.rangeRadiusOf(tool, col, row)
+                );
             }
         }
     }

@@ -1,9 +1,10 @@
 // The Title -> Game -> Result flow, driven through the real Scenes with Phaser replaced by a stand-in.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { RESULT_INPUT_DELAY } from '../logic/config';
+import { CELL, RESULT_INPUT_DELAY } from '../logic/config';
+import { getCell, getTowerLevel, setCell } from '../logic/board';
 import { MAPS, createMapGame, DEFAULT_MAP_ID } from '../logic/maps';
 import { MAP_CARDS, RESULT_BUTTONS, TITLE_START } from '../logic/menu';
-import type { Rect } from '../logic/layout';
+import { BOARD_RECT, TOWER_BUTTONS, type Rect } from '../logic/layout';
 import type { GameState } from '../logic/world';
 import StartGame from '../main';
 import { Game, type ResultData } from './Game';
@@ -135,6 +136,22 @@ describe('Title to Game', () => {
         title.tap(TITLE_START);
         title.tap(TITLE_START);
         expect(title.start).toHaveBeenCalledTimes(1);
+    });
+
+    it('selects a tower on the board, upgrades it with the upgrade button, and closes the tower panel', () => {
+        const { tap, state } = startGame({});
+        setCell(state.board, 5, 5, 'turret');
+        state.coins = 100;
+        const cell = { x: BOARD_RECT.x + 5 * CELL, y: BOARD_RECT.y + 5 * CELL, w: CELL, h: CELL };
+        tap(cell);
+        expect(state.selected).toEqual({ col: 5, row: 5 });
+        tap(TOWER_BUTTONS.upgrade);
+        expect(state.coins).toBe(100 - 20);
+        expect(getTowerLevel(state.board, 5, 5)).toBe(2);
+        expect(state.selected).toEqual({ col: 5, row: 5 });
+        tap(TOWER_BUTTONS.close);
+        expect(state.selected).toBeNull();
+        expect(getCell(state.board, 5, 5)).toBe('turret');
     });
 
     it('carries the map of the Game into the Result data', () => {

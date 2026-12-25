@@ -10,6 +10,7 @@ export interface Rect {
 
 export type Tool = 'wall' | 'turret' | 'slow' | 'splash' | 'sell';
 export type ButtonId = Tool | 'start' | 'speed';
+export type TowerButtonId = 'upgrade' | 'close';
 
 export const BOARD_RECT: Rect = { x: BOARD_LEFT, y: BOARD_TOP, w: GRID_COLS * CELL, h: GRID_ROWS * CELL };
 
@@ -35,7 +36,15 @@ export const BUTTONS: Readonly<Record<ButtonId, Rect>> = {
     speed: { x: BOARD_LEFT + START_W + START_GAP, y: START_Y, w: SPEED_W, h: START_H }
 };
 
-const BUTTON_ORDER: readonly ButtonId[] = ['wall', 'turret', 'slow', 'splash', 'sell', 'start', 'speed'];
+/** The second-row buttons shown instead of Start and Speed while a tower is selected (same rects). */
+export const TOWER_BUTTONS: Readonly<Record<TowerButtonId, Rect>> = {
+    upgrade: { ...BUTTONS.start },
+    close: { ...BUTTONS.speed }
+};
+
+const TOOL_ORDER: readonly Tool[] = ['wall', 'turret', 'slow', 'splash', 'sell'];
+const NORMAL_ROW2: readonly ButtonId[] = ['start', 'speed'];
+export const TOWER_BUTTON_ORDER: readonly TowerButtonId[] = ['upgrade', 'close'];
 
 export function contains(rect: Rect, x: number, y: number): boolean {
     return x >= rect.x && x < rect.x + rect.w && y >= rect.y && y < rect.y + rect.h;
@@ -74,9 +83,18 @@ export function cellCenterY(row: number): number {
     return BOARD_RECT.y + row * CELL + CELL / 2;
 }
 
-export function buttonAt(x: number, y: number): ButtonId | null {
-    for (const id of BUTTON_ORDER) {
+export function buttonAt(x: number, y: number, towerPanel = false): ButtonId | TowerButtonId | null {
+    for (const id of TOOL_ORDER) {
         if (contains(BUTTONS[id], x, y)) return id;
+    }
+    if (towerPanel) {
+        for (const id of TOWER_BUTTON_ORDER) {
+            if (contains(TOWER_BUTTONS[id], x, y)) return id;
+        }
+    } else {
+        for (const id of NORMAL_ROW2) {
+            if (contains(BUTTONS[id], x, y)) return id;
+        }
     }
     return null;
 }

@@ -12,18 +12,21 @@ import {
     SLOW_RATE,
     SLOW_TOWER_COST,
     SPAWN_INTERVAL,
-    SPLASH_DAMAGE,
+    SPLASH_DAMAGE_BY_LEVEL,
     SPLASH_FLASH,
-    SPLASH_INTERVAL,
-    SPLASH_RADIUS,
-    SPLASH_RANGE,
+    SPLASH_INTERVAL_BY_LEVEL,
+    SPLASH_RADIUS_BY_LEVEL,
+    SPLASH_RANGE_BY_LEVEL,
     SPLASH_TOWER_COST,
+    SPLASH_UPGRADE_COSTS,
     SWAMP_SPEED_RATE,
     TIME_EPS,
     TURRET_COST,
-    TURRET_DAMAGE,
-    TURRET_INTERVAL,
-    TURRET_RANGE,
+    TURRET_DAMAGE_BY_LEVEL,
+    TURRET_INTERVAL_BY_LEVEL,
+    TURRET_RANGE_BY_LEVEL,
+    TURRET_UPGRADE_COSTS,
+    UPGRADE_MAX_LEVEL,
     WALL_COST,
     WAVE_BONUS,
     WAVE_MAX
@@ -37,10 +40,12 @@ import {
     findPath,
     getCell,
     getTerrain,
+    getTowerLevel,
     hasPath,
     isGoal,
     isStart,
     setCell,
+    setTowerLevel,
     type Terrain
 } from './board';
 import { cellCenterX, cellCenterY, type Tool } from './layout';
@@ -49,9 +54,27 @@ import { enemyHp, type EnemyKind, enemyKind, isBossWave, killReward, kindSpeedRa
 
 export type Phase = 'build' | 'wave' | 'cleared' | 'gameover';
 
+/** The two towers that can be upgraded. */
+export type TowerKind = 'turret' | 'splash';
+
 export const MSG_START_GOAL = 'S と G には置けません';
 export const MSG_NO_COINS = 'コインが足りません';
 export const MSG_BLOCKED = '道をふさぐことはできません';
+
+export function isTowerKind(kind: CellKind): kind is TowerKind {
+    return kind === 'turret' || kind === 'splash';
+}
+
+/** The cost to upgrade a tower to its next level, or null at the maximum level. */
+export function upgradeCost(kind: TowerKind, level: number): number | null {
+    if (level >= UPGRADE_MAX_LEVEL) return null;
+    return (kind === 'turret' ? TURRET_UPGRADE_COSTS : SPLASH_UPGRADE_COSTS)[level - 1];
+}
+
+/** The current range of a tower at `level` (px). */
+export function towerRange(kind: TowerKind, level: number): number {
+    return (kind === 'turret' ? TURRET_RANGE_BY_LEVEL : SPLASH_RANGE_BY_LEVEL)[level - 1];
+}
 
 export interface Enemy {
     id: number;
@@ -72,6 +95,8 @@ export interface Turret {
     x: number;
     y: number;
     splash: boolean;
+    /** Upgrade level (1..UPGRADE_MAX_LEVEL); absent means level 1 (test helpers build bare records). */
+    level?: number;
     /**
      * Seconds of charge; a shot spends the interval and keeps the overshoot.
      * Can dip below 0 by at most TIME_EPS right after a shot because of the firing tolerance.
@@ -112,6 +137,8 @@ export interface GameState {
     /** Failure message shown instead of the phase text; null means the normal text. */
     message: string | null;
     board: Board;
+    /** The tower whose upgrade panel is open in the build phase, or null. */
+    selected: CellPos | null;
     /** Current shortest path: a live preview during build, fixed during a wave. */
     path: CellPos[];
     pathX: number[];
@@ -129,7 +156,7 @@ export interface GameState {
     events: FrameEvents;
 }
 
-export type TapResult = 'placed' | 'sold' | 'failed' | 'ignored';
+export type TapResult = 'placed' | 'sold' | 'selected' | 'upgraded' | 'failed' | 'ignored';
 
 const COST: Readonly<Record<Exclude<CellKind, 'empty'>, number>> = {
     wall: WALL_COST,
@@ -154,6 +181,7 @@ export function createGame(terrain?: readonly Terrain[], ends?: Ends): GameState
         tool: 'wall',
         message: null,
         board,
+        selected: null,
         path: [],
         pathX: [],
         pathY: [],
@@ -195,12 +223,42 @@ export function messageText(state: GameState): string {
 
 export function selectTool(state: GameState, tool: Tool): void {
     state.tool = tool;
+    state.selected = null;
     state.message = null;
 }
 
 export function tapCell(state: GameState, col: number, row: number): TapResult {
     if (state.phase !== 'build') return 'ignored';
-    return state.tool === 'sell' ? sellAt(state, col, row) : placeAt(state, state.tool, col, row);
+    if (state.tool === 'sell') return sellAt(state, col, row);
+    if (isTowerKind(getCell(state.board, col, row))) {
+        state.selected = { col, row };
+        state.message = null;
+        return 'selected';
+    }
+    state.selected = null;
+    return placeAt(state, state.tool, col, row);
+}
+
+/** Closes the tower panel (the "とじる" button). */
+export function closeTowerPanel(state: GameState): void {
+    state.selected = null;
+    state.message = null;
+}
+
+/** Upgrades the selected turret or splash tower one level, paying its cost. */
+export function upgradeSelected(state: GameState): TapResult {
+    if (state.phase !== 'build' || state.selected === null) return 'ignored';
+    const { col, row } = state.selected;
+    const kind = getCell(state.board, col, row);
+    if (!isTowerKind(kind)) return 'ignored';
+    const level = getTowerLevel(state.board, col, row);
+    const cost = upgradeCost(kind, level);
+    if (cost === null) return 'ignored';
+    if (state.coins < cost) return fail(state, MSG_NO_COINS);
+    state.coins -= cost;
+    setTowerLevel(state.board, col, row, level + 1);
+    state.message = null;
+    return 'upgraded';
 }
 
 function fail(state: GameState, message: string): TapResult {
@@ -224,11 +282,21 @@ function placeAt(state: GameState, kind: Exclude<CellKind, 'empty'>, col: number
     return 'placed';
 }
 
+/** The upgrade costs already paid for a building at `level` (walls and slow towers never paid any). */
+function upgradeSpent(kind: Exclude<CellKind, 'empty'>, level: number): number {
+    if (!isTowerKind(kind)) return 0;
+    const costs = kind === 'turret' ? TURRET_UPGRADE_COSTS : SPLASH_UPGRADE_COSTS;
+    let total = 0;
+    for (let i = 0; i < level - 1; i++) total += costs[i];
+    return total;
+}
+
 function sellAt(state: GameState, col: number, row: number): TapResult {
     const kind = getCell(state.board, col, row);
     if (kind === 'empty') return 'ignored';
+    const level = getTowerLevel(state.board, col, row);
     setCell(state.board, col, row, 'empty');
-    state.coins += Math.floor(COST[kind] * SELL_RATE);
+    state.coins += Math.floor((COST[kind] + upgradeSpent(kind, level)) * SELL_RATE);
     state.message = null;
     refreshPath(state);
     return 'sold';
@@ -240,6 +308,7 @@ export function startWave(state: GameState): boolean {
     refreshPath(state);
     state.phase = 'wave';
     state.message = null;
+    state.selected = null;
     state.enemies.length = 0;
     state.speed = 1;
     state.spawnClock = 0;
@@ -255,11 +324,12 @@ function buildTurrets(board: Board): Turret[] {
     for (let row = 0; row < board.rows; row++) {
         for (let col = 0; col < board.cols; col++) {
             const kind = getCell(board, col, row);
-            if (kind !== 'turret' && kind !== 'splash') continue;
+            if (!isTowerKind(kind)) continue;
             const x = cellCenterX(col);
             const y = cellCenterY(row);
             const splash = kind === 'splash';
-            turrets.push({ x, y, splash, charge: intervalOf(splash), flash: 0, targetX: x, targetY: y });
+            const level = getTowerLevel(board, col, row);
+            turrets.push({ x, y, splash, level, charge: intervalOf(splash, level), flash: 0, targetX: x, targetY: y });
         }
     }
     return turrets;
@@ -275,12 +345,20 @@ function buildSlowTowers(board: Board): SlowTower[] {
     return towers;
 }
 
-function intervalOf(splash: boolean): number {
-    return splash ? SPLASH_INTERVAL : TURRET_INTERVAL;
+function intervalOf(splash: boolean, level: number): number {
+    return (splash ? SPLASH_INTERVAL_BY_LEVEL : TURRET_INTERVAL_BY_LEVEL)[level - 1];
 }
 
-function rangeOf(splash: boolean): number {
-    return splash ? SPLASH_RANGE : TURRET_RANGE;
+function rangeOf(splash: boolean, level: number): number {
+    return towerRange(splash ? 'splash' : 'turret', level);
+}
+
+function damageOf(splash: boolean, level: number): number {
+    return (splash ? SPLASH_DAMAGE_BY_LEVEL : TURRET_DAMAGE_BY_LEVEL)[level - 1];
+}
+
+function splashRadiusOf(level: number): number {
+    return SPLASH_RADIUS_BY_LEVEL[level - 1];
 }
 
 function pathLength(state: GameState): number {
@@ -395,31 +473,35 @@ function pickTarget(state: GameState, t: Turret, range2: number): Enemy | null {
     return target;
 }
 
-/** Damages every living enemy within SPLASH_RADIUS of the impact point, the target included. */
-function splashAt(state: GameState, x: number, y: number): void {
-    const radius2 = SPLASH_RADIUS * SPLASH_RADIUS;
+/** Damages every living enemy within the level's splash radius of the impact point, the target included. */
+function splashAt(state: GameState, x: number, y: number, level: number): void {
+    const radius = splashRadiusOf(level);
+    const radius2 = radius * radius;
+    const damage = damageOf(true, level);
     for (const e of state.enemies) {
         if (e.hp <= 0) continue;
         const dx = e.x - x;
         const dy = e.y - y;
-        if (dx * dx + dy * dy <= radius2) e.hp -= SPLASH_DAMAGE;
+        if (dx * dx + dy * dy <= radius2) e.hp -= damage;
     }
 }
 
 function fireTurrets(state: GameState, dt: number): void {
     ageShotLines(state, dt);
     for (const t of state.turrets) {
-        const interval = intervalOf(t.splash);
+        const level = t.level ?? 1;
+        const interval = intervalOf(t.splash, level);
         t.charge += dt;
         if (t.charge + TIME_EPS < interval) continue;
-        const target = pickTarget(state, t, rangeOf(t.splash) * rangeOf(t.splash));
+        const range = rangeOf(t.splash, level);
+        const target = pickTarget(state, t, range * range);
         if (target === null) {
             // Idle turrets hold at most one shot's worth of charge.
             t.charge = Math.min(t.charge, interval);
             continue;
         }
-        if (t.splash) splashAt(state, target.x, target.y);
-        else target.hp -= TURRET_DAMAGE;
+        if (t.splash) splashAt(state, target.x, target.y, level);
+        else target.hp -= damageOf(false, level);
         // Carry the overshoot so the average rate doesn't depend on frame timing.
         t.charge -= interval;
         t.flash = t.splash ? SPLASH_FLASH : SHOT_FLASH;
@@ -513,4 +595,5 @@ function endWave(state: GameState): void {
     // Turret and slow tower records are rebuilt from the board at the next wave start; drop them so sold ones can't linger.
     state.turrets.length = 0;
     state.slows.length = 0;
+    state.selected = null;
 }
