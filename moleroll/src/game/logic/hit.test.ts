@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { findHit, popScreen } from './hit';
-import { IDENTITY, rotY } from './math';
+import { IDENTITY, apply, project, rotY, spun } from './math';
+import { createPopLayout, layoutPop, popCovers } from './popShape';
 import type { Pop } from './pop';
 import { popIn } from './testing';
 
@@ -58,5 +59,61 @@ describe('findHit (identity pose: the +Z face is in front)', () => {
         const b: Pop = { ...base, hole: { ...base.hole, id: 3 } };
         expect(findHit([a, b], IDENTITY, 270, 480, O)).toBe(1);
         expect(findHit([b, a], IDENTITY, 270, 480, O)).toBe(0);
+    });
+});
+
+describe('findHit on the drawn body, beyond the hit radius', () => {
+    // hole 40 turned 1.2 rad about Y: seen at a slant, so the body stretches sideways from its hole
+    const slant = spun(IDENTITY, 1.2, 0);
+    const root = project(apply(slant, popIn(40).hole.center), O);
+
+    it('hits the root of the body, 38.8 px from the head', () => {
+        const head = popScreen(popIn(40), slant, O);
+        expect(Math.hypot(root.x - head.x, root.y - head.y)).toBeCloseTo(38.75, 1);
+        expect(findHit([popIn(40)], slant, root.x, root.y, O)).toBe(0);
+    });
+
+    it('does not hit the body of a Pop that is not out far enough', () => {
+        expect(findHit([popIn(40, 'mole', 0.02)], slant, root.x, root.y, O)).toBe(-1);
+    });
+
+    it('hits the tip of a cat ear, which a mole does not have', () => {
+        const layout = createPopLayout();
+        layoutPop(layout, popIn(40, 'cat'), IDENTITY, O);
+        const [tip, b1, b2] = layout.ears[0].points;
+        // just inside the tip
+        const x = tip.x * 0.94 + ((b1.x + b2.x) / 2) * 0.06;
+        const y = tip.y * 0.94 + ((b1.y + b2.y) / 2) * 0.06;
+        expect(Math.hypot(x - 270, y - 480)).toBeGreaterThan(32);
+        expect(findHit([popIn(40, 'cat')], IDENTITY, x, y, O)).toBe(0);
+        expect(findHit([popIn(40, 'mole')], IDENTITY, x, y, O)).toBe(-1);
+    });
+
+    it('takes the nearer Pop where one body and another radius overlap', () => {
+        const base = popIn(40);
+        const far: Pop = { ...base, hole: { ...base.hole, id: 41, center: [0, 0, 0.7] } };
+        expect(findHit([far], slant, root.x, root.y, O)).toBe(0);
+        // the far one is hit within the radius, the near one (larger z) only on its body
+        expect(findHit([far, base], slant, root.x, root.y, O)).toBe(1);
+        expect(findHit([base, far], slant, root.x, root.y, O)).toBe(0);
+    });
+});
+
+describe('popCovers', () => {
+    it('includes the inside and the edge whichever way round the corners go', () => {
+        const layout = createPopLayout();
+        layoutPop(layout, popIn(40), IDENTITY, O);
+        const square = [
+            { x: 0, y: 0 },
+            { x: 10, y: 0 },
+            { x: 10, y: 10 },
+            { x: 0, y: 10 },
+        ];
+        for (const hull of [square, [...square].reverse()]) {
+            const shaped = { ...layout, hull };
+            expect(popCovers(shaped, 'mole', 5, 5)).toBe(true);
+            expect(popCovers(shaped, 'mole', 10, 5)).toBe(true);
+            expect(popCovers(shaped, 'mole', 10.1, 5)).toBe(false);
+        }
     });
 });

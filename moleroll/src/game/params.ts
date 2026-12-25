@@ -45,6 +45,15 @@ export const POP_OUT_SEC = 0.18;
 export const HIT_MIN_POP_RATIO = 0.3;
 export const HIT_RADIUS_PX = 32;
 
+// Look of a Pop and its hole (docs/spec.md "Pop の立体表現")
+export const POP_GROW_RATIO = 0.5;
+export const POP_OUTLINE_PX = 2;
+export const EAR_LENGTH_RATIO = 1.7;
+export const FEATURE_MIN_NORMAL_Z = 0.15;
+export const MOUND_RADIUS = 0.26;
+export const SHADOW_RADIUS_RATIO = 1.2;
+export const SHADOW_OFFSET = 0.08;
+
 // View
 export const CUBE_SCALE_PX = 120;
 export const CAMERA_DISTANCE = 6;

@@ -1,11 +1,12 @@
 // Draws the solid, its holes, the Pops and the direction arrows with one Graphics object
 // (docs/spec.md "Game の盤面", "方向矢印", docs/spec/tetrahedron.md). Point arrays are reused so a frame allocates little.
 import { Math as PMath, type GameObjects, type Scene } from 'phaser';
-import { CAMERA_DISTANCE, CUBE_SCALE_PX, HOLE_RADIUS, MOLE_RADIUS } from '../params';
+import { CAMERA_DISTANCE, CUBE_SCALE_PX, HOLE_RADIUS, MOUND_RADIUS, POP_OUTLINE_PX } from '../params';
 import { arrowFor, arrowPulseScale, arrowTriangle, hasArrow, popArrowVisible } from '../logic/arrow';
-import { popHeight, type Pop } from '../logic/pop';
+import type { Pop, Kind } from '../logic/pop';
 import { popPoint } from '../logic/hit';
-import { add, apply, isFacing, project, type Mat3, type Point, type Vec3 } from '../logic/math';
+import { apply, isFacing, project, type Mat3, type Point, type Vec3 } from '../logic/math';
+import { createPopLayout, layoutPop, type Ear, type PopLayout } from '../logic/popShape';
 import type { Run } from '../logic/run';
 import type { Shape } from '../logic/shape';
 import { DEPTH } from './ui';
@@ -22,10 +23,22 @@ const LIGHT: Vec3 = (() => {
     return [l[0] / n, l[1] / n, l[2] / n];
 })();
 const ARROW_COLOR = 0xffa733;
-const MOLE_COLOR = 0x8b5a2b;
-const CAT_COLOR = 0x9aa0a6;
-const EAR_COLOR = 0xf4a6b6;
 const HOLE_COLOR = 0x1a1208;
+/** The soil mound is the face's shade plus this step, so it also shows on dark faces. */
+const MOUND_LIGHTEN = 36;
+const OUTLINE_COLOR = 0x1a0f05;
+const EYE_COLOR = 0x111111;
+const NOSE_COLOR = 0xf0a58f;
+const INNER_EAR_COLOR = 0xf4a6b6;
+const SHADOW_ALPHA = 0.35;
+/** Body tones: shaded side, lit side, highlight. */
+const TONES: Record<Kind, readonly [number, number, number]> = {
+    mole: [0x5c3716, 0x8b5a2b, 0xb8834f],
+    cat: [0x6c7278, 0x9aa0a6, 0xd2d6da],
+};
+
+/** Graphics only reads x and y of the points it fills, so the layout's plain points can be passed as they are. */
+const vectors = (points: readonly Point[]): PMath.Vector2[] => points as PMath.Vector2[];
 
 export class ShapeView {
     private readonly g: GameObjects.Graphics;
@@ -35,6 +48,9 @@ export class ShapeView {
     private readonly tri: PMath.Vector2[] = Array.from({ length: 3 }, () => new PMath.Vector2());
     /** Pops in drawing order, reused every frame. */
     private readonly order: { pop: Pop; z: number }[] = [];
+    /** One layout per Pop in drawing order; grows to the most Pops seen, then reused. */
+    private readonly layouts: PopLayout[] = [];
+    private readonly innerEar: PMath.Vector2[] = Array.from({ length: 3 }, () => new PMath.Vector2());
 
     constructor(scene: Scene, private readonly shape: Shape, private readonly origin: Point) {
         this.g = scene.add.graphics().setDepth(DEPTH.cube);
@@ -67,12 +83,6 @@ export class ShapeView {
         }
     }
 
-    private dot(m: Mat3, q: Vec3, radius: number, color: number): void {
-        const s = project(apply(m, q), this.origin);
-        this.g.fillStyle(color, 1);
-        this.g.fillCircle(s.x, s.y, radius);
-    }
-
     draw(run: Run): void {
         const g = this.g;
         const m = run.rot;
@@ -98,6 +108,13 @@ export class ShapeView {
             g.fillPoints(poly, true);
             g.lineStyle(3, 0x2a1d0c, 1);
             g.strokePoints(poly, true);
+            const soil = Math.min(255, shade + MOUND_LIGHTEN);
+            g.fillStyle((soil << 16) | (Math.floor(soil * 0.72) << 8) | Math.floor(soil * 0.42), 1);
+            for (const h of this.shape.holes) {
+                if (this.shape.faces[h.faceIndex] !== f) continue;
+                this.setCircle(m, h.center, h.u, h.v, MOUND_RADIUS);
+                g.fillPoints(this.circle, true);
+            }
         }
         g.fillStyle(HOLE_COLOR, 1);
         for (const h of this.shape.holes) {
@@ -114,20 +131,56 @@ export class ShapeView {
             if (isFacing(m, pop.hole)) this.order.push({ pop, z: popPoint(pop, m)[2] });
         }
         this.order.sort((a, b) => a.z - b.z);
-        for (const { pop } of this.order) this.drawPop(m, pop);
+        this.order.forEach(({ pop }, i) => {
+            this.layouts[i] ??= createPopLayout();
+            layoutPop(this.layouts[i], pop, m, this.origin);
+        });
+        // every shadow first, so none falls over a Pop behind it
+        this.g.fillStyle(0x000000, SHADOW_ALPHA);
+        this.order.forEach((_, i) => {
+            if (this.layouts[i].drawn) this.g.fillPoints(vectors(this.layouts[i].shadow), true);
+        });
+        this.order.forEach(({ pop }, i) => {
+            if (this.layouts[i].drawn) this.drawPop(this.layouts[i], pop.kind);
+        });
     }
 
-    private drawPop(m: Mat3, pop: Pop): void {
+    private drawEar(ear: Ear, kind: Kind): void {
         const g = this.g;
-        const { hole } = pop;
-        const lifted = add(hole.center, hole.normal, popHeight(pop.age));
-        this.setCircle(m, lifted, hole.u, hole.v, MOLE_RADIUS);
-        g.fillStyle(pop.kind === 'mole' ? MOLE_COLOR : CAT_COLOR, 1);
-        g.fillPoints(this.circle, true);
-        if (pop.kind === 'cat') {
-            for (const sgn of [-1, 1]) this.dot(m, add(add(lifted, hole.u, sgn * 0.12), hole.v, -0.15), 6, EAR_COLOR);
+        const [, mid] = TONES[kind];
+        const [a, b, c] = ear.points;
+        g.fillStyle(mid, 1);
+        g.fillTriangle(a.x, a.y, b.x, b.y, c.x, c.y);
+        g.lineStyle(POP_OUTLINE_PX, OUTLINE_COLOR, 1);
+        g.strokeTriangle(a.x, a.y, b.x, b.y, c.x, c.y);
+        // the pink inside: the same triangle pulled towards its middle
+        const cx = (a.x + b.x + c.x) / 3;
+        const cy = (a.y + b.y + c.y) / 3;
+        ear.points.forEach((p, i) => this.innerEar[i].set(cx + (p.x - cx) * 0.55, cy + (p.y - cy) * 0.55));
+        g.fillStyle(INNER_EAR_COLOR, 1);
+        g.fillPoints(this.innerEar, true);
+    }
+
+    private drawPop(layout: PopLayout, kind: Kind): void {
+        const g = this.g;
+        const [dark, mid, light] = TONES[kind];
+        const { head } = layout;
+        if (kind === 'cat') for (const ear of layout.ears) if (!ear.front) this.drawEar(ear, kind);
+        g.fillStyle(dark, 1);
+        g.fillPoints(vectors(layout.hull), true);
+        g.fillStyle(mid, 1);
+        g.fillPoints(vectors(layout.inner), true);
+        g.fillStyle(light, 1);
+        g.fillCircle(head.x - head.r * 0.3, head.y - head.r * 0.35, head.r * 0.32);
+        g.lineStyle(POP_OUTLINE_PX, OUTLINE_COLOR, 1);
+        g.strokePoints(vectors(layout.hull), true);
+        if (kind === 'cat') for (const ear of layout.ears) if (ear.front) this.drawEar(ear, kind);
+        g.fillStyle(EYE_COLOR, 1);
+        for (const eye of layout.eyes) if (eye.visible) g.fillCircle(eye.x, eye.y, head.r * 0.14);
+        if (kind === 'mole' && layout.nose.visible) {
+            g.fillStyle(NOSE_COLOR, 1);
+            g.fillCircle(layout.nose.x, layout.nose.y, head.r * 0.22);
         }
-        for (const sgn of [-1, 1]) this.dot(m, add(add(lifted, hole.u, sgn * 0.06), hole.normal, 0.02), 3, 0x111111);
     }
 
     private drawArrows(run: Run): void {
