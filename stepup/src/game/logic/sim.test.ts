@@ -82,6 +82,16 @@ describe('stepSim', () => {
         expect(s.field.bullets[0].y).toBeCloseTo(s.viewTop - 7, 10);
     });
 
+    it('turns a homing bullet toward the player (the player is passed to the bullet step)', () => {
+        const s = noBullets(createSim(528));
+        s.player.x = 300;
+        s.field.bullets.push({ x: 100, y: 0, vx: 0, vy: 200, homingLeft: 0.4 });
+        stepSim(s, 0, 0, 0.05, idle);
+        const b = s.field.bullets[0];
+        expect(b.vx).toBeGreaterThan(0); // the player is to the right
+        expect(b.homingLeft).toBeCloseTo(0.35, 10);
+    });
+
     it('records the highest point and the height never goes down', () => {
         const s = noBullets(createSim(528));
         stepSim(s, 0, 1, 1 / 60, idle);

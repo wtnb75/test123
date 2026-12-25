@@ -10,6 +10,7 @@ import {
     platformDrawWidth,
     platformEffectAlpha,
     playerLook,
+    pulsedWarnDiamond,
     pulsedWarnTriangle,
     puffOffsets,
     puffParams,
@@ -281,5 +282,35 @@ describe('pulsedWarnTriangle (scaled about the centre, shifted to stay inside th
         const pts = pulsedWarnTriangle(14, tilt, 1);
         expect(minX(pts)).toBeCloseTo(14 - 12.22, 1);
         expect(pts[2][0]).toBeCloseTo(19.3, 1); // 14 + 11 x sin(28.8 deg)
+    });
+});
+
+describe('pulsedWarnDiamond (scaled about the centre, shifted to stay inside the screen)', () => {
+    it('scales about (x, WARN_Y): at x = 14, scale 1.25 the half diagonal is 9 x 1.25 = 11.25', () => {
+        const pts = pulsedWarnDiamond(14, 1.25);
+        expect(pts[0]).toEqual([14, 44 - 11.25]);
+        expect(pts[1]).toEqual([14 + 11.25, 44]);
+        expect(pts[2]).toEqual([14, 44 + 11.25]);
+        expect(pts[3]).toEqual([14 - 11.25, 44]); // 2.75: inside, so not shifted
+    });
+
+    it('shifts right at the left edge: x = 5, scale 1.25 -> left edge at 0', () => {
+        const pts = pulsedWarnDiamond(5, 1.25);
+        expect(Math.min(...pts.map((p) => p[0]))).toBeCloseTo(0, 10);
+        expect(pts[0][0]).toBeCloseTo(11.25, 10);
+    });
+
+    it('shifts left at the right edge: x = 355, scale 1.25 -> right edge at 360', () => {
+        const pts = pulsedWarnDiamond(355, 1.25);
+        expect(Math.max(...pts.map((p) => p[0]))).toBeCloseTo(360, 10);
+    });
+
+    it('does not move at scale 1 inside the screen', () => {
+        expect(pulsedWarnDiamond(100, 1)).toEqual([
+            [100, 35],
+            [109, 44],
+            [100, 53],
+            [91, 44],
+        ]);
     });
 });

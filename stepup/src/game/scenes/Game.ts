@@ -21,6 +21,8 @@ import {
     HIT_SHAKE_INTENSITY,
     HIT_SHAKE_MS,
     HINT_OFFSET_2,
+    HOMING_CORE_R,
+    HOMING_TURN_SEC,
     HUD_X,
     HUD_Y,
     LIVES_X_MARGIN,
@@ -48,6 +50,7 @@ import {
     platformDrawWidth,
     platformEffectAlpha,
     playerLook,
+    pulsedWarnDiamond,
     pulsedWarnTriangle,
     puffOffsets,
     puffParams,
@@ -227,6 +230,22 @@ export class Game extends Scene {
                     s.field.bullets.length = 0;
                     s.field.warns.length = 0;
                 },
+                // Straight, diagonal and homing warnings and bullets side by side (for the look comparison).
+                showHoming: () => {
+                    const s = this.sim;
+                    s.field.warns.length = 0;
+                    s.field.bullets.length = 0;
+                    s.field.warns.push(
+                        { x: 70, vx: 0, vy: 200, t: 0.8 },
+                        { x: 180, vx: 110, vy: 200, t: 0.8 },
+                        { x: 290, vx: 0, vy: 200, t: 0.8, homing: true },
+                    );
+                    s.field.bullets.push(
+                        { x: 70, y: s.viewTop + 130, vx: 0, vy: 200 },
+                        { x: 180, y: s.viewTop + 130, vx: 110, vy: 200 },
+                        { x: 290, y: s.viewTop + 130, vx: 0, vy: 200, homingLeft: HOMING_TURN_SEC },
+                    );
+                },
             });
             (window as unknown as { __qa: unknown }).__qa = qa;
         }
@@ -392,7 +411,14 @@ export class Game extends Scene {
             for (const dx of PUFF_X) g.fillCircle(this.puffs[i].x + dx, this.puffs[i].y, look.radius);
         }
         g.fillStyle(COLOR.bullet, 1);
-        for (const b of s.field.bullets) g.fillCircle(b.x, b.y, BULLET_R);
+        for (const b of s.field.bullets) if (b.homingLeft === undefined) g.fillCircle(b.x, b.y, BULLET_R);
+        for (const b of s.field.bullets) {
+            if (b.homingLeft === undefined) continue;
+            g.fillStyle(COLOR.homing, 1);
+            g.fillCircle(b.x, b.y, BULLET_R);
+            g.fillStyle(COLOR.homingCore, 1);
+            g.fillCircle(b.x, b.y, HOMING_CORE_R);
+        }
         const look = playerLook(s.outcome, this.endingFor);
         g.fillStyle(look === 'red' ? COLOR.playerHit : COLOR.player, s.outcome ? 1 : invulnAlpha(s.invuln));
         g.fillRect(s.player.x - PLAYER_W / 2, s.player.y - PLAYER_H, PLAYER_W, PLAYER_H);
@@ -436,8 +462,16 @@ export class Game extends Scene {
         w.clear();
         w.fillStyle(COLOR.bullet, 0.75);
         for (const warn of s.field.warns) {
+            if (warn.homing) continue;
             const [a, b, c] = pulsedWarnTriangle(warn.x, warnTilt(warn), warnPulseScale(warn.t));
             w.fillTriangle(a[0], a[1], b[0], b[1], c[0], c[1]);
+        }
+        w.fillStyle(COLOR.homing, 0.85);
+        for (const warn of s.field.warns) {
+            if (!warn.homing) continue;
+            const [a, b, c, d] = pulsedWarnDiamond(warn.x, warnPulseScale(warn.t));
+            w.fillTriangle(a[0], a[1], b[0], b[1], c[0], c[1]);
+            w.fillTriangle(a[0], a[1], c[0], c[1], d[0], d[1]);
         }
     }
 }

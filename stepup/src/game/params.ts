@@ -57,6 +57,13 @@ export const WARN_Y = 44;
 export const WARN_HALF_W = 9;
 export const WARN_BACK = 9;
 export const WARN_TIP = 11;
+// Homing bullets (docs/spec/homing.md)
+export const HOMING_START_METERS = 141;
+export const HOMING_CHANCE = 0.1;
+export const HOMING_TURN_SEC = 0.4;
+export const HOMING_TURN_RATE = 2.5;
+export const WARN_HOMING_R = 9;
+export const HOMING_CORE_R = 3;
 
 // Stages (docs/spec/stages.md): only what differs between them; everything else is shared.
 export interface StageDef {

@@ -5,6 +5,8 @@ import {
     BULLET_VX,
     DIAGONAL_CHANCE_PER_METER,
     DIAGONAL_START_METERS,
+    HOMING_CHANCE,
+    HOMING_START_METERS,
     PX_PER_METER,
     SCROLL_BASE,
     SCROLL_MAX,
@@ -53,4 +55,9 @@ export function diagonalChance(m: number, stage: StageDef = FIRST_STAGE): number
 export function pickBulletVx(m: number, randKind: number, randSign: number, stage: StageDef = FIRST_STAGE): number {
     if (randKind >= diagonalChance(m, stage)) return 0;
     return randSign < 0.5 ? -BULLET_VX : BULLET_VX;
+}
+
+/** Share of warnings that become homing bullets: none at or below the start height, then a constant share. */
+export function homingChance(m: number): number {
+    return m > HOMING_START_METERS ? HOMING_CHANCE : 0;
 }

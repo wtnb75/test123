@@ -33,7 +33,7 @@ import {
     WARN_PULSE_SCALE,
     WARN_Y,
 } from '../params';
-import { warnTriangle } from './bullets';
+import { homingDiamond, warnTriangle } from './bullets';
 import { type Platform, platformAlpha } from './physics';
 import type { Outcome } from './sim';
 
@@ -157,18 +157,28 @@ export function warnPulseScale(remaining: number): number {
     return 1 + (WARN_PULSE_SCALE / 2) * (1 - Math.cos(2 * Math.PI * phase));
 }
 
+/** Scales the points about (x, WARN_Y), then shifts them sideways by the least amount that keeps them on screen. */
+function pulseShape(pts: [number, number][], x: number, scale: number): [number, number][] {
+    const scaled = pts.map(([px, py]): [number, number] => [
+        x + (px - x) * scale,
+        WARN_Y + (py - WARN_Y) * scale,
+    ]);
+    const xs = scaled.map((p) => p[0]);
+    const lo = Math.min(...xs);
+    const hi = Math.max(...xs);
+    const shift = lo < 0 ? -lo : hi > SCREEN_WIDTH ? SCREEN_WIDTH - hi : 0;
+    return scaled.map(([px, py]): [number, number] => [px + shift, py]);
+}
+
 /**
  * The corners of a warning triangle scaled about its centre, then shifted sideways by the least amount that
  * keeps it inside the screen (the bullet's own x is not changed).
  */
 export function pulsedWarnTriangle(x: number, tilt: number, scale: number): [number, number][] {
-    const pts = warnTriangle(x, tilt).map(([px, py]): [number, number] => [
-        x + (px - x) * scale,
-        WARN_Y + (py - WARN_Y) * scale,
-    ]);
-    const xs = pts.map((p) => p[0]);
-    const lo = Math.min(...xs);
-    const hi = Math.max(...xs);
-    const shift = lo < 0 ? -lo : hi > SCREEN_WIDTH ? SCREEN_WIDTH - hi : 0;
-    return pts.map(([px, py]): [number, number] => [px + shift, py]);
+    return pulseShape(warnTriangle(x, tilt), x, scale);
+}
+
+/** The corners of a homing warning diamond scaled about its centre, shifted to stay inside the screen. */
+export function pulsedWarnDiamond(x: number, scale: number): [number, number][] {
+    return pulseShape(homingDiamond(x), x, scale);
 }
