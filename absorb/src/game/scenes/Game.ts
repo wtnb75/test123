@@ -550,7 +550,10 @@ export class Game extends Scene {
         const press = this.touchPressQueued ? buttonPressKind(this.world.phase, this.world.stock) : null;
         this.touchPressQueued = false;
         this.buttonFx.update(dt, press);
-        const halfPress = this.touchHalfPressQueued ? buttonPressKind(this.world.phase, this.world.stock) : null;
+        // A full release queued in the same frame takes the whole stock, so the half release fires nothing.
+        const halfPress = this.touchHalfPressQueued
+            ? buttonPressKind(this.world.phase, this.world.stock, this.releaseQueued)
+            : null;
         this.touchHalfPressQueued = false;
         this.halfButtonFx.update(dt, halfPress);
     }

@@ -22,6 +22,12 @@ describe('which feedback a release finger gets', () => {
     ] as const)('in %s with stock %i is %s', (phase, stock, expected) => {
         expect(buttonPressKind(phase, stock)).toBe(expected);
     });
+
+    it('is empty with stock when a full release takes the whole stock in the same frame', () => {
+        expect(buttonPressKind('playing', 1, true)).toBe('empty');
+        expect(buttonPressKind('playing', 50, true)).toBe('empty');
+        expect(buttonPressKind('playing', 5, false)).toBe('press');
+    });
 });
 
 describe('resting look', () => {

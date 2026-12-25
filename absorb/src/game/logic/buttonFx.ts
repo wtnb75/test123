@@ -14,11 +14,12 @@ export type ButtonPress = 'press' | 'empty';
 
 /**
  * Which feedback a release finger gets, judged from the phase and stock just before the frame's update:
- * a real release is a press, a release that does nothing (ready, stock 0) is empty, none while ending.
+ * a real release is a press, a release that does nothing (ready, stock 0, or a same-frame full release
+ * that takes the whole stock first) is empty, none while ending.
  */
-export function buttonPressKind(phase: Phase, stock: number): ButtonPress | null {
+export function buttonPressKind(phase: Phase, stock: number, noRelease = false): ButtonPress | null {
     if (phase === 'ending' || phase === 'over') return null;
-    return phase === 'playing' && stock >= 1 ? 'press' : 'empty';
+    return phase === 'playing' && stock >= 1 && !noRelease ? 'press' : 'empty';
 }
 
 /**
