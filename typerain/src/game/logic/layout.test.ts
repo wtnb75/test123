@@ -49,13 +49,26 @@ describe('titleLayout', () => {
 describe('resultLayout', () => {
     it('uses the fixed rows from the spec and anchors the buttons to the bottom', () => {
         const l = resultLayout(240);
-        expect([l.titleY, l.scoreY, l.wordsY, l.bestY, l.newBestY]).toEqual([34, 72, 104, 128, 152]);
+        expect([l.titleY, l.scoreY, l.wordsY, l.comboY, l.bestY, l.accuracyY, l.newBestY]).toEqual([
+            34, 72, 104, 104, 128, 128, 152,
+        ]);
+        expect([l.statLeftX, l.statRightX]).toEqual([90, 270]);
         expect(l.buttonY).toBe(196);
     });
 
     it('keeps NEW BEST (bottom 160) above the buttons (top 170) at height 240', () => {
         const l = resultLayout(240);
         expect(l.newBestY + 8).toBeLessThan(l.buttonY - 26);
+    });
+
+    it('stacks the 16 px stat rows at 104 and 128 without touching, with the buttons in the lower third', () => {
+        const l = resultLayout(240);
+        expect(l.wordsY + 8).toBeLessThanOrEqual(l.bestY - 8);
+        expect(l.bestY + 8).toBeLessThanOrEqual(l.newBestY - 8);
+        expect(l.buttonY).toBeGreaterThanOrEqual((240 * 2) / 3);
+        expect(l.statLeftX).toBeLessThan(l.statRightX);
+        expect(l.statLeftX - 90).toBeGreaterThanOrEqual(0);
+        expect(l.statRightX + 90).toBeLessThanOrEqual(360);
     });
 
     it('puts the two buttons side by side with a 16 gap, both inside the 360 width', () => {

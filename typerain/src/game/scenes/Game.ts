@@ -169,7 +169,13 @@ export class Game extends Scene {
     }
 
     private finish() {
-        const data: ResultData = { score: this.round.score, cleared: this.round.cleared };
+        const data: ResultData = {
+            score: this.round.score,
+            cleared: this.round.cleared,
+            maxCombo: this.round.maxCombo,
+            hits: this.round.hits,
+            keystrokes: this.round.keystrokes,
+        };
         this.exit.to('Result', data);
     }
 

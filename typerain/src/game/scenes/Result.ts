@@ -10,6 +10,7 @@ import {
 import { formatBest, recordBest } from '../logic/best';
 import { GuardTimer } from '../logic/buttons';
 import { resultLayout } from '../logic/layout';
+import { formatAccuracy, formatMaxCombo } from '../logic/result';
 import {
     addButton,
     addLabel,
@@ -26,6 +27,9 @@ import { logicalSize, RenderScaleSync } from './render';
 export interface ResultData {
     score: number;
     cleared: number;
+    maxCombo: number;
+    hits: number;
+    keystrokes: number;
 }
 
 export class Result extends Scene {
@@ -37,11 +41,16 @@ export class Result extends Scene {
         title: GameObjects.Text;
         score: GameObjects.Text;
         words: GameObjects.Text;
+        combo: GameObjects.Text;
         best: GameObjects.Text;
+        accuracy: GameObjects.Text;
         newBest?: GameObjects.Text;
     } | null = null;
     private score = 0;
     private cleared = 0;
+    private maxCombo = 0;
+    private hits = 0;
+    private keystrokes = 0;
     /** Milliseconds since this Scene started, summed from the frame deltas (the Scene clock is stale in `create`). */
     private readonly sinceStart = new GuardTimer();
     private wasOver = false;
@@ -53,6 +62,9 @@ export class Result extends Scene {
     init(data: Partial<ResultData>) {
         this.score = data.score ?? 0;
         this.cleared = data.cleared ?? 0;
+        this.maxCombo = data.maxCombo ?? 0;
+        this.hits = data.hits ?? 0;
+        this.keystrokes = data.keystrokes ?? 0;
     }
 
     create() {
@@ -69,8 +81,10 @@ export class Result extends Scene {
         this.labels = {
             title: addLabel(this, cx, 0, 'GAME OVER', FONT_RESULT_TITLE),
             score: addLabel(this, cx, 0, `SCORE ${this.score}`, FONT_RESULT_SCORE),
-            words: addLabel(this, cx, 0, `WORDS ${this.cleared}`, FONT_RESULT, COLOR.sub),
-            best: addLabel(this, cx, 0, formatBest(best), FONT_RESULT, COLOR.accent),
+            words: addLabel(this, 0, 0, `WORDS ${this.cleared}`, FONT_RESULT, COLOR.sub),
+            combo: addLabel(this, 0, 0, formatMaxCombo(this.maxCombo), FONT_RESULT),
+            best: addLabel(this, 0, 0, formatBest(best), FONT_RESULT, COLOR.accent),
+            accuracy: addLabel(this, 0, 0, formatAccuracy(this.hits, this.keystrokes), FONT_RESULT),
             newBest: isNew ? addLabel(this, cx, 0, 'NEW BEST!', FONT_RESULT, COLOR.accent) : undefined,
         };
         const accepting = () => !this.guard.active && this.sinceStart.isOver(RESULT_INPUT_GUARD_MS);
@@ -97,6 +111,8 @@ export class Result extends Scene {
                 guard: { get: () => this.guard.active },
                 score: { get: () => this.score },
                 cleared: { get: () => this.cleared },
+                maxCombo: { get: () => this.maxCombo },
+                accuracy: { get: () => formatAccuracy(this.hits, this.keystrokes) },
             });
             (window as unknown as { __qa: unknown }).__qa = qa;
         }
@@ -121,11 +137,14 @@ export class Result extends Scene {
     private layout() {
         if (!this.labels) return;
         const l = resultLayout(logicalSize(this).height);
-        this.labels.title.setY(l.titleY);
-        this.labels.score.setY(l.scoreY);
-        this.labels.words.setY(l.wordsY);
-        this.labels.best.setY(l.bestY);
-        this.labels.newBest?.setY(l.newBestY);
+        const cx = SCREEN_WIDTH / 2;
+        this.labels.title.setPosition(cx, l.titleY);
+        this.labels.score.setPosition(cx, l.scoreY);
+        this.labels.words.setPosition(l.statLeftX, l.wordsY);
+        this.labels.combo.setPosition(l.statRightX, l.comboY);
+        this.labels.best.setPosition(l.statLeftX, l.bestY);
+        this.labels.accuracy.setPosition(l.statRightX, l.accuracyY);
+        this.labels.newBest?.setPosition(cx, l.newBestY);
         this.retry?.moveTo(l.retryX, l.buttonY);
         this.toTitle?.moveTo(l.titleButtonX, l.buttonY);
     }

@@ -58,6 +58,12 @@ export class Round {
     lives = LIVES;
     score = 0;
     combo = 0;
+    /** The highest combo reached during the run (shown on the Result screen). */
+    maxCombo = 0;
+    /** Letters typed while playing (hit, miss and the one that clears a word). */
+    keystrokes = 0;
+    /** Those typed letters that matched the locked word's next letter. */
+    hits = 0;
     /** Words typed to the end. */
     cleared = 0;
     /** Playing time in seconds. */
@@ -82,6 +88,7 @@ export class Round {
     /** Applies one typed letter (a-z). */
     typeChar(ch: string): TypeOutcome {
         if (this.phase !== 'playing') return { kind: 'ignored' };
+        this.keystrokes += 1;
         let target = this.words.find((w) => w.id === this.targetId);
         if (!target) {
             // Lock on to the lowest word that starts with this letter (the older one on a tie).
@@ -92,11 +99,13 @@ export class Round {
             this.targetId = target.id;
         }
         if (target.text[target.typed] !== ch) return this.miss();
+        this.hits += 1;
         target.typed += 1;
         if (target.typed < target.text.length) return { kind: 'hit' };
         const points = scoreFor(target.text.length, this.combo);
         this.score += points;
         this.combo += 1;
+        if (this.combo > this.maxCombo) this.maxCombo = this.combo;
         this.cleared += 1;
         if (this.combo % GOLD_COMBO_INTERVAL === 0) this.goldPending = true;
         if (target.gold) this.lives = Math.min(LIVES, this.lives + GOLD_HEAL);
