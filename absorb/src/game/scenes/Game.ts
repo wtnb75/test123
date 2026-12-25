@@ -8,7 +8,7 @@ import {
     ButtonEffects, buttonColor, buttonFillAlpha, buttonPressKind, buttonRadius, buttonStrokeAlpha
 } from '../logic/buttonFx';
 import {
-    ABSORB_RING_WIDTH, ABSORB_TRAIL_COUNT, ARMORED_SHIELD_GAP, ARMORED_SHIELD_HALF_ANGLE, ARMORED_SHIELD_WIDTH, BOSS_BAR_HEIGHT, BUTTON_INSET, BOSS_BAR_WIDTH_RATIO, BOSS_HIT_FLASH_WIDTH, BOSS_LABEL_SIZE,
+    ABSORB_RING_WIDTH, ABSORB_TRAIL_COUNT, ARMORED_SHIELD_GAP, ARMORED_SHIELD_HALF_ANGLE, ARMORED_SHIELD_WIDTH, BOSS_BAR_HEIGHT, BOSS_BAR_WIDTH_RATIO, BOSS_HIT_FLASH_WIDTH, BOSS_LABEL_SIZE,
     CHAIN_BAR_W, CHAIN_FONT, CHAIN_TEXT_TOP, CHAIN_X, DEBRIS_COUNT, ENDING_DURATION,
     ENEMY_BULLET_RADIUS, FIELD_EDGE_ALPHA, FIELD_EDGE_WIDTH, GRUNT_WARN, HUD_HEIGHT, PLAYER_RADIUS, RELEASE_RADIUS,
     HIT_RING_WIDTH, MULTIKILL_FONT_BASE, PAUSE_DIM_ALPHA, RELEASE_SHAKE_AMPLITUDE, RELEASE_SHAKE_DURATION, SPLIT_RING_WIDTH,
@@ -43,6 +43,7 @@ import {
 } from '../logic/effects';
 import { heavyPhase, type Enemy } from '../logic/enemy';
 import { TouchRoles, pointersToAdd } from '../logic/touchRoles';
+import { releaseButtons } from '../logic/buttons';
 import { computeScreenSize } from '../logic/screen';
 import { World, type Input as WorldInput } from '../logic/world';
 import { KIND_COLORS, cssColor } from './colors';
@@ -153,7 +154,7 @@ function hasCounter(counters: readonly KillCounter[], id: number): boolean {
     return false;
 }
 
-type Keys = Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd' | 'x' | 'enter' | 'space', Input.Keyboard.Key>;
+type Keys = Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd' | 'x' | 'enter' | 'space' | 'z', Input.Keyboard.Key>;
 
 export class Game extends Scene {
     protected world: World;
@@ -165,6 +166,7 @@ export class Game extends Scene {
     private stockText: GameObjects.Text;
     private centerText: GameObjects.Text;
     private buttonText: GameObjects.Text | null;
+    private halfButtonText: GameObjects.Text | null;
     private bossGfx: GameObjects.Graphics;
     private chainGfx: GameObjects.Graphics;
     private chainText: GameObjects.Text;
@@ -195,13 +197,15 @@ export class Game extends Scene {
     private readonly multiKillFx = new MultiKillEffects();
     private readonly hitFx = new HitEffects();
     private readonly buttonFx = new ButtonEffects();
+    private readonly halfButtonFx = new ButtonEffects();
     private readonly startFx = new StartEffects();
     /** Countdown digits and "GO!": behind everything in the play area, so the player and its field stay in front. */
     private startText: GameObjects.Text;
     /** HUD opacity as last applied, so the fade-in only touches the objects while it changes. */
     private shownHudAlpha = -1;
-    /** Whether the last frame drew the button mid-feedback, so the frame it ends is redrawn once more. */
+    /** Whether the last frame drew each button mid-feedback, so the frame it ends is redrawn once more. */
     private buttonFxShown = false;
+    private halfButtonFxShown = false;
     /** Red hit tint and edge band: over the whole play area, under the HUD. */
     private hitTintGfx: GameObjects.Graphics;
     private hitEdgeGfx: GameObjects.Graphics;
@@ -230,13 +234,17 @@ export class Game extends Scene {
     private touchUi = false;
     private buttonX = 0;
     private buttonY = 0;
+    private halfButtonX = 0;
+    private halfButtonY = 0;
     private readonly touchRoles = new TouchRoles();
     private dragLastX = 0;
     private dragLastY = 0;
     private releaseQueued = false;
-    /** A release finger touched since the last update, so the button shows its feedback. */
+    private halfQueued = false;
+    /** A release / half-release finger touched since the last update, so its button shows feedback. */
     private touchPressQueued = false;
-    protected readonly input_: WorldInput = { moveX: 0, moveY: 0, dragX: 0, dragY: 0, release: false };
+    private touchHalfPressQueued = false;
+    protected readonly input_: WorldInput = { moveX: 0, moveY: 0, dragX: 0, dragY: 0, release: false, half: false };
     private pause = createPause();
     /** Seconds of unpaused play in this run, driving the boss spin. */
     private spinClock = 0;
@@ -263,7 +271,9 @@ export class Game extends Scene {
         this.shownChainBoss = false;
         this.touchRoles.clear();
         this.releaseQueued = false;
+        this.halfQueued = false;
         this.touchPressQueued = false;
+        this.touchHalfPressQueued = false;
         this.lastBoss = null;
         this.lastBossHp = 0;
         this.hitFlashAge = this.defeatAge = Infinity;
@@ -281,6 +291,8 @@ export class Game extends Scene {
         this.hitFx.clear();
         this.buttonFx.clear();
         this.buttonFxShown = false;
+        this.halfButtonFx.clear();
+        this.halfButtonFxShown = false;
         this.startFx.clear();
         // The previous run's texts were destroyed with the scene.
         this.counterViews.clear();
@@ -289,8 +301,11 @@ export class Game extends Scene {
         this.textLooks.clear();
         this.shakeIntensity.set(RELEASE_SHAKE_AMPLITUDE / size.width, RELEASE_SHAKE_AMPLITUDE / size.height);
         this.touchUi = this.sys.game.device.input.touch;
-        this.buttonX = size.width - BUTTON_INSET;
-        this.buttonY = size.height - BUTTON_INSET;
+        const buttons = releaseButtons(size);
+        this.buttonX = buttons.full.x;
+        this.buttonY = buttons.full.y;
+        this.halfButtonX = buttons.half.x;
+        this.halfButtonY = buttons.half.y;
 
         this.pause = createPause();
         this.spinClock = 0;
@@ -340,6 +355,10 @@ export class Game extends Scene {
             ? this.add.text(this.buttonX, this.buttonY, '', { fontFamily: 'monospace', fontSize: 28, color: TEXT_CSS_COLOR })
                 .setOrigin(0.5).setDepth(11)
             : null;
+        this.halfButtonText = this.touchUi
+            ? this.add.text(this.halfButtonX, this.halfButtonY, '½', { fontFamily: 'monospace', fontSize: 28, color: TEXT_CSS_COLOR })
+                .setOrigin(0.5).setDepth(11)
+            : null;
         this.startText = this.add.text(width / 2, height / 2, '', {
             fontFamily: 'monospace', fontSize: 96, color: TEXT_CSS_COLOR
         // Twice the resolution, so the digits stay sharp while they pop in at 1.6x.
@@ -374,7 +393,7 @@ export class Game extends Scene {
         const K = Input.Keyboard.KeyCodes;
         this.keys = this.input.keyboard!.addKeys({
             up: K.UP, down: K.DOWN, left: K.LEFT, right: K.RIGHT,
-            w: K.W, a: K.A, s: K.S, d: K.D, x: K.X, enter: K.ENTER, space: K.SPACE
+            w: K.W, a: K.A, s: K.S, d: K.D, x: K.X, enter: K.ENTER, space: K.SPACE, z: K.Z
         }) as Keys;
         // Queue the release on the key's down event rather than polling JustDown in update():
         // a tap shorter than one frame is released before update() runs, and Phaser clears the
@@ -387,6 +406,10 @@ export class Game extends Scene {
         this.keys.x.on('down', queueRelease);
         this.keys.enter.on('down', queueRelease);
         this.keys.space.on('down', queueRelease);
+        // Half release: Z is not a resume key, so while paused the pause takes it (and starts nothing).
+        this.keys.z.on('down', (_key: Input.Keyboard.Key, event: KeyboardEvent) => {
+            if (this.pause.keyDown(event.keyCode, event.repeat)) this.halfQueued = true;
+        });
         // Destroying the keys also removes their listeners.
         this.events.once('shutdown', () => this.input.keyboard?.removeAllKeys(true));
     }
@@ -414,11 +437,16 @@ export class Game extends Scene {
             paused: this.pause.pointerDown(), // a resume tap neither releases nor drags
             touchUi: this.touchUi,
             buttonX: this.buttonX,
-            buttonY: this.buttonY
+            buttonY: this.buttonY,
+            halfButtonX: this.halfButtonX,
+            halfButtonY: this.halfButtonY
         });
         if (role === 'release') {
             this.releaseQueued = true;
             this.touchPressQueued = true;
+        } else if (role === 'half') {
+            this.halfQueued = true;
+            this.touchHalfPressQueued = true;
         } else if (role === 'drag') {
             this.dragLastX = p.x;
             this.dragLastY = p.y;
@@ -508,18 +536,23 @@ export class Game extends Scene {
         this.touchRoles.suspendDrag();
         this.world.dropDragTarget();
         this.releaseQueued = false;
+        this.halfQueued = false;
         this.touchPressQueued = false;
+        this.touchHalfPressQueued = false;
         this.input_.dragX = this.input_.dragY = 0;
         this.input.keyboard?.resetKeys();
         // Cut a running release shake so the veil doesn't sit on a shifted view.
         this.cameras.main.shakeEffect.reset();
     }
 
-    /** Starts the button feedback for a release finger, judged from the phase and stock before this frame's step. */
+    /** Starts each button's feedback for its finger, judged from the phase and stock before this frame's step. */
     private trackButton(dt: number) {
         const press = this.touchPressQueued ? buttonPressKind(this.world.phase, this.world.stock) : null;
         this.touchPressQueued = false;
         this.buttonFx.update(dt, press);
+        const halfPress = this.touchHalfPressQueued ? buttonPressKind(this.world.phase, this.world.stock) : null;
+        this.touchHalfPressQueued = false;
+        this.halfButtonFx.update(dt, halfPress);
     }
 
     /** Writes this frame's input into input_ (the demo's bot does it instead of the keys). */
@@ -534,6 +567,8 @@ export class Game extends Scene {
         i.moveY = (k.down.isDown || k.s.isDown ? 1 : 0) - (k.up.isDown || k.w.isDown ? 1 : 0);
         i.release = this.releaseQueued;
         this.releaseQueued = false;
+        i.half = this.halfQueued;
+        this.halfQueued = false;
     }
 
     /** Starts the boss's hit flash or defeat effect for whatever happened to it this frame. */
@@ -1122,10 +1157,11 @@ export class Game extends Scene {
             this.shownStockRed = red;
             this.stockText.setText(`${w.stock}/${STOCK_MAX}`).setColor(red ? cssColor(COLORS.gaugeDrained) : TEXT_CSS_COLOR);
             this.redrawGaugeAndButton();
-        } else if (this.buttonFx.playing || this.buttonFxShown) {
+        } else if (this.buttonFx.playing || this.buttonFxShown || this.halfButtonFx.playing || this.halfButtonFxShown) {
             this.redrawGaugeAndButton();
         }
         this.buttonFxShown = this.buttonFx.playing;
+        this.halfButtonFxShown = this.halfButtonFx.playing;
         this.drawBossBar();
         this.drawChain();
         this.applyHudAlpha(w.phase === 'ready' ? hudAlpha(w.phaseTime) : 1);
@@ -1143,6 +1179,7 @@ export class Game extends Scene {
         this.livesText.setAlpha(alpha);
         this.stockText.setAlpha(alpha);
         this.buttonText?.setAlpha(alpha);
+        this.halfButtonText?.setAlpha(alpha);
     }
 
     private redrawGaugeAndButton() {
@@ -1155,14 +1192,20 @@ export class Game extends Scene {
         g.fillStyle(this.shownStockRed ? COLORS.gaugeDrained : COLORS.gaugeFill, 1);
         g.fillRect(x, GAUGE_Y, GAUGE_WIDTH * (stock / STOCK_MAX), GAUGE_HEIGHT);
         if (!this.buttonText) return;
-        // The release button brightens once there is something to release, and reacts to a press.
-        const { age, kind } = this.buttonFx;
+        // Each release button brightens once there is something to release, and reacts to its own press.
+        this.drawReleaseButton(this.buttonX, this.buttonY, this.buttonFx, stock);
+        this.drawReleaseButton(this.halfButtonX, this.halfButtonY, this.halfButtonFx, stock);
+        this.buttonText.setText(String(stock));
+    }
+
+    private drawReleaseButton(x: number, y: number, fx: ButtonEffects, stock: number): void {
+        const g = this.hudGfx;
+        const { age, kind } = fx;
         const color = buttonColor(age, kind);
         const radius = buttonRadius(age, kind);
         g.fillStyle(color, buttonFillAlpha(age, kind, stock));
-        g.fillCircle(this.buttonX, this.buttonY, radius);
+        g.fillCircle(x, y, radius);
         g.lineStyle(3, color, buttonStrokeAlpha(age, kind, stock));
-        g.strokeCircle(this.buttonX, this.buttonY, radius);
-        this.buttonText.setText(String(stock));
+        g.strokeCircle(x, y, radius);
     }
 }

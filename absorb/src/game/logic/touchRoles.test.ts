@@ -4,9 +4,11 @@ import { TouchRoles, pointersToAdd, type TouchContext } from './touchRoles';
 // Expected roles are worked out by hand from docs/spec.md ("タッチ": 指の振り分け / 指の役割の寿命):
 // paused -> ignore; a drag finger already down -> release anywhere; else inside BUTTON_HIT_RADIUS
 // (88 px) of the button centre -> release; else drag. The button is drawn with radius 56 px.
-const BX = 600;
+const BX = 700;
 const BY = 700;
-const touch: TouchContext = { paused: false, touchUi: true, buttonX: BX, buttonY: BY };
+const HX = BX - 180;
+const HY = BY;
+const touch: TouchContext = { paused: false, touchUi: true, buttonX: BX, buttonY: BY, halfButtonX: HX, halfButtonY: HY };
 
 function withDrag(): TouchRoles {
     const roles = new TouchRoles();
@@ -45,6 +47,51 @@ describe('a first finger with nothing dragging', () => {
         // (62, 62) is 87.7 px away (inside); (63, 63) is 89.1 px away (outside).
         expect(new TouchRoles().down(1, BX + 62, BY + 62, touch)).toBe('release');
         expect(new TouchRoles().down(1, BX + 63, BY + 63, touch)).toBe('drag');
+    });
+});
+
+describe('the half-release button', () => {
+    it('half-releases at its centre, at the drawn edge (56 px) and out to exactly 88 px', () => {
+        expect(new TouchRoles().down(1, HX, HY, touch)).toBe('half');
+        expect(new TouchRoles().down(1, HX + 56, HY, touch)).toBe('half');
+        expect(new TouchRoles().down(1, HX + 88, HY, touch)).toBe('half');
+        expect(new TouchRoles().down(1, HX, HY - 88, touch)).toBe('half');
+    });
+
+    it('drags just beyond 88 px from the half button', () => {
+        expect(new TouchRoles().down(1, HX - 88.01, HY, touch)).toBe('drag');
+    });
+
+    it('records the half-release finger as half, not a drag', () => {
+        const roles = new TouchRoles();
+        expect(roles.down(1, HX, HY, touch)).toBe('half');
+        expect(roles.roleOf(1)).toBe('half');
+        expect(roles.dragging).toBe(false);
+    });
+
+    it('lets the next finger drag while a half-release finger is still down', () => {
+        const roles = new TouchRoles();
+        roles.down(1, HX, HY, touch);
+        expect(roles.down(2, 100, 300, touch)).toBe('drag');
+        expect(roles.roleOf(1)).toBe('half');
+    });
+
+    it('half-releases on the half button while another finger drags, and releases anywhere else', () => {
+        const roles = withDrag();
+        expect(roles.down(2, HX, HY, touch)).toBe('half');
+        expect(roles.down(3, BX, BY, touch)).toBe('release');
+        expect(roles.down(4, 10, 10, touch)).toBe('release');
+        expect(roles.dragging).toBe(true);
+    });
+
+    it('drags between the two hit circles, where neither button reacts', () => {
+        const middle = { ...touch, buttonX: 600, halfButtonX: 420 };
+        expect(new TouchRoles().down(1, 510, 700, middle)).toBe('drag');
+    });
+
+    it('ignores the half button while paused and on a mouse-only device', () => {
+        expect(new TouchRoles().down(1, HX, HY, { ...touch, paused: true })).toBe('ignore');
+        expect(new TouchRoles().down(1, HX, HY, { ...touch, touchUi: false })).toBe('drag');
     });
 });
 
