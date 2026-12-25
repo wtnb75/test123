@@ -9,3 +9,6 @@
 - `src/game/scenes/Result.ts`: `this.exit` をハンドラ登録の後で代入していて、呼び出しの順序に依存する — 理由: ハンドラが動くのは入力イベントの時点（`create()` の後）で、同期で呼ばれることはない
 - `src/game/scenes/Game.ts`: HUD の表示値（`shown*`）の重複と、`displaySeconds` を毎フレーム呼ぶこと — 理由: 動作上の問題はなく、`displaySeconds` は生成を伴わない数値演算
 - `src/game/scenes/{Game,Title,Result}.ts`: dev 専用の `window.__qa` の getter が旧 Scene を保持する — 理由: dev ビルド専用（本番バンドルには入らない）で、次の Scene が上書きする
+- `src/game/scenes/ShapeView.ts`: 斜めの面で目・鼻先が頭の輪郭から少しはみ出す — 理由: 鼻先が突き出るのは自然で、位置は仕様の q + r × d どおり
+- `src/game/logic/popShape.ts`: 長い胴の左上の端に暗い帯が残る — 理由: 画面では丸みに見える
+- `src/game/logic/popShape.ts`: 正面向きの耳の根元が全幅より約 8% 細い／幅のテストが上限だけ — 理由: 耳の根元の幅は実装裁量の見た目で、ブラウザ QA で確かめる
