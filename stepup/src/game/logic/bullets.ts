@@ -3,17 +3,20 @@ import {
     BULLET_R,
     BULLET_X_MARGIN,
     FIRST_SPAWN_DELAY,
+    HOMING_TURN_RATE,
+    HOMING_TURN_SEC,
     PLAYER_H,
     PLAYER_W,
     SCREEN_WIDTH,
     type StageDef,
     WARN_BACK,
     WARN_HALF_W,
-    WARN_TIP,
+    WARN_HOMING_R,
     WARN_TIME,
+    WARN_TIP,
     WARN_Y,
 } from '../params';
-import { bulletSpeed, bulletsPerSpawn, pickBulletVx, spawnInterval } from './difficulty';
+import { bulletSpeed, bulletsPerSpawn, homingChance, pickBulletVx, spawnInterval } from './difficulty';
 import type { Player } from './physics';
 import { FIRST_STAGE } from './stages';
 
@@ -22,6 +25,8 @@ export interface Bullet {
     y: number;
     vx: number;
     vy: number;
+    /** Remaining seconds of homing (0 once spent); absent on straight (vertical / diagonal) bullets. */
+    homingLeft?: number;
 }
 
 /** A warning mark: becomes a bullet with the same vx / vy when `t` runs out. */
@@ -30,6 +35,8 @@ export interface Warn {
     vx: number;
     vy: number;
     t: number;
+    /** Becomes a homing bullet (only drawn above HOMING_START_METERS). */
+    homing?: boolean;
 }
 
 export interface BulletField {
@@ -48,13 +55,30 @@ export function createWarn(m: number, rng: () => number, stage: StageDef = FIRST
     const x = BULLET_X_MARGIN + rng() * (SCREEN_WIDTH - 2 * BULLET_X_MARGIN);
     const kind = rng();
     const sign = rng();
-    return { x, vx: pickBulletVx(m, kind, sign, stage), vy: bulletSpeed(m), t: WARN_TIME };
+    const warn: Warn = { x, vx: pickBulletVx(m, kind, sign, stage), vy: bulletSpeed(m), t: WARN_TIME };
+    // Only above the start height: lower heights keep the same three draws (and never see a homing bullet).
+    const chance = homingChance(m);
+    if (chance > 0 && rng() < chance) warn.homing = true;
+    return warn;
+}
+
+/** Turns a homing bullet toward the player's centre by at most HOMING_TURN_RATE x `turn` (rad), keeping speed. */
+function steerHoming(b: Bullet, player: Pick<Player, 'x' | 'y'>, turn: number): void {
+    const speed = Math.hypot(b.vx, b.vy);
+    const heading = Math.atan2(b.vx, b.vy);
+    const wanted = Math.atan2(player.x - b.x, player.y - PLAYER_H / 2 - b.y);
+    const diff = Math.atan2(Math.sin(wanted - heading), Math.cos(wanted - heading));
+    const maxTurn = HOMING_TURN_RATE * turn;
+    const next = heading + Math.max(-maxTurn, Math.min(maxTurn, diff));
+    b.vx = speed * Math.sin(next);
+    b.vy = speed * Math.cos(next);
 }
 
 /**
- * One frame of bullets, in the spec's order: (a) move the bullets that exist, (b) tick the warnings that exist
- * and turn the expired ones into bullets (not moved this frame), (c) tick the spawn timer and add warnings
- * (not ticked this frame). Then drop bullets that left the view. `m` is the current height.
+ * One frame of bullets, in the spec's order: (a) move the bullets that exist (homing ones turn toward the
+ * player first), (b) tick the warnings that exist and turn the expired ones into bullets (not moved this
+ * frame), (c) tick the spawn timer and add warnings (not ticked this frame). Then drop bullets that left the
+ * view. `m` is the current height; `player` is needed to steer homing bullets (none turn without it).
  */
 export function stepBullets(
     field: BulletField,
@@ -64,8 +88,14 @@ export function stepBullets(
     m: number,
     rng: () => number,
     stage: StageDef = FIRST_STAGE,
+    player?: Pick<Player, 'x' | 'y'>,
 ): void {
     for (const b of field.bullets) {
+        if (b.homingLeft !== undefined) {
+            const turn = Math.min(dt, Math.max(0, b.homingLeft));
+            if (turn > 0 && player) steerHoming(b, player, turn);
+            b.homingLeft = Math.max(0, b.homingLeft - dt);
+        }
         b.x += b.vx * dt;
         b.y += b.vy * dt;
     }
@@ -73,7 +103,9 @@ export function stepBullets(
         const w = field.warns[i];
         w.t -= dt;
         if (w.t <= 0) {
-            field.bullets.push({ x: w.x, y: viewTop - BULLET_R, vx: w.vx, vy: w.vy });
+            const bullet: Bullet = { x: w.x, y: viewTop - BULLET_R, vx: w.vx, vy: w.vy };
+            if (w.homing) bullet.homingLeft = HOMING_TURN_SEC;
+            field.bullets.push(bullet);
             field.warns.splice(i, 1);
         }
     }
@@ -117,4 +149,14 @@ export function warnTriangle(x: number, tilt: number): [number, number][] {
         WARN_Y - side * sin + forward * cos,
     ];
     return [pt(-WARN_HALF_W, -WARN_BACK), pt(WARN_HALF_W, -WARN_BACK), pt(0, WARN_TIP)];
+}
+
+/** The four corners (screen coordinates, from the top clockwise) of a homing bullet's warning diamond. */
+export function homingDiamond(x: number): [number, number][] {
+    return [
+        [x, WARN_Y - WARN_HOMING_R],
+        [x + WARN_HOMING_R, WARN_Y],
+        [x, WARN_Y + WARN_HOMING_R],
+        [x - WARN_HOMING_R, WARN_Y],
+    ];
 }

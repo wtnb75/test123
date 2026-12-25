@@ -31,6 +31,8 @@ export const COLOR = {
     built: 0x66d9ef,
     goal: 0x66ff99,
     bullet: 0xff5566,
+    homing: 0xc77dff,
+    homingCore: 0xffffff,
     livesKept: '#ff5566',
     livesLost: '#4a5670',
     playerHit: 0xff4d5e,

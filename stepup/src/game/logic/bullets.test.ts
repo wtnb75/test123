@@ -1,8 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
+    HOMING_TURN_RATE,
+    HOMING_TURN_SEC,
+    PLAYER_H,
+    STAGES,
+    WARN_HOMING_R,
+    WARN_Y,
+} from '../params';
+import {
     bulletHitsPlayer,
     createBulletField,
     createWarn,
+    homingDiamond,
     stepBullets,
     warnTilt,
     warnTriangle,
@@ -40,6 +49,31 @@ describe('createWarn', () => {
 
     it('fixes the speed by the height now', () => {
         expect(createWarn(100, seq(0, 0.99, 0)).vy).toBeCloseTo(280, 10);
+    });
+
+    it('never makes a homing warning at 141 m or below, even when every rng value is 0', () => {
+        expect(createWarn(0, seq(0, 0, 0, 0)).homing).toBeUndefined();
+        expect(createWarn(141, seq(0, 0, 0, 0)).homing).toBeUndefined();
+        let calls = 0;
+        const counting = () => {
+            calls++;
+            return 0;
+        };
+        createWarn(141, counting);
+        expect(calls).toBe(3); // x, kind, sign only: no homing roll at or below 141 m
+    });
+
+    it('rolls for homing above 141 m with HOMING_CHANCE 0.1 (0.099 homing, 0.1 straight)', () => {
+        expect(createWarn(141.01, seq(0, 0, 0, 0.099)).homing).toBe(true);
+        expect(createWarn(141.01, seq(0, 0, 0, 0.1)).homing).toBeUndefined();
+        expect(createWarn(200, seq(0, 0, 0, 0)).homing).toBe(true);
+    });
+
+    it('uses each stage height for the 141 m threshold (stages 2 and 3 too)', () => {
+        expect(createWarn(141, seq(0, 0, 0, 0), STAGES[1]).homing).toBeUndefined();
+        expect(createWarn(141, seq(0, 0, 0, 0), STAGES[2]).homing).toBeUndefined();
+        expect(createWarn(141.01, seq(0, 0, 0, 0), STAGES[1]).homing).toBe(true);
+        expect(createWarn(141.01, seq(0, 0, 0, 0), STAGES[2]).homing).toBe(true);
     });
 });
 
@@ -108,6 +142,76 @@ describe('stepBullets: warnings become bullets', () => {
         f.bullets.push(bullet({ x: 100, y: 0, vx: 110, vy: 200 }));
         stepBullets(f, 0.5, 0, 528, 0, idle);
         expect(f.bullets[0]).toMatchObject({ x: 155, y: 100 });
+    });
+
+    it('starts a homing bullet with HOMING_TURN_SEC, still unmoved on the frame it appears', () => {
+        const f = field();
+        f.warns.push({ x: 120, vx: 0, vy: 200, t: 0.1, homing: true });
+        stepBullets(f, 0.1, -50, 528, 0, idle);
+        expect(f.bullets).toEqual([{ x: 120, y: -57, vx: 0, vy: 200, homingLeft: HOMING_TURN_SEC }]);
+    });
+});
+
+describe('stepBullets: homing bullets turn toward the player for HOMING_TURN_SEC then go straight', () => {
+    const at = (x: number, y: number) => ({ x, y });
+    const homing = (over: Partial<Bullet> = {}) =>
+        bullet({ x: 100, y: 0, vx: 0, vy: 200, homingLeft: HOMING_TURN_SEC, ...over });
+
+    it('turns by at most HOMING_TURN_RATE x dt toward the player and keeps its speed', () => {
+        const f = field({ bullets: [homing()] });
+        stepBullets(f, 0.05, 0, 528, 0, idle, undefined, at(200, 400));
+        const b = f.bullets[0];
+        const turn = HOMING_TURN_RATE * 0.05;
+        const wanted = Math.atan2(200 - 100, 400 - PLAYER_H / 2 - 0);
+        expect(wanted).toBeGreaterThan(turn);
+        expect(Math.atan2(b.vx, b.vy)).toBeCloseTo(turn, 10);
+        expect(Math.hypot(b.vx, b.vy)).toBeCloseTo(200, 10);
+        expect(b.x).toBeCloseTo(100 + 200 * Math.sin(turn) * 0.05, 8);
+        expect(b.y).toBeCloseTo(200 * Math.cos(turn) * 0.05, 8);
+        expect(b.homingLeft).toBeCloseTo(HOMING_TURN_SEC - 0.05, 10);
+    });
+
+    it('turns exactly toward the player when within reach, to the right and to the left', () => {
+        for (const dx of [10, -10]) {
+            const f = field({ bullets: [homing()] });
+            stepBullets(f, 0.1, 0, 528, 0, idle, undefined, at(100 + dx, 400));
+            const b = f.bullets[0];
+            expect(Math.atan2(b.vx, b.vy)).toBeCloseTo(Math.atan2(dx, 400 - PLAYER_H / 2), 10);
+            expect(Math.hypot(b.vx, b.vy)).toBeCloseTo(200, 10);
+        }
+    });
+
+    it('keeps the speed of a diagonal start while turning', () => {
+        const f = field({ bullets: [homing({ vx: 110, vy: 200 })] });
+        stepBullets(f, 0.5, 0, 528, 0, idle, undefined, at(0, 400));
+        const b = f.bullets[0];
+        expect(Math.hypot(b.vx, b.vy)).toBeCloseTo(Math.hypot(110, 200), 10);
+        expect(Math.atan2(b.vx, b.vy)).toBeCloseTo(Math.atan2(-100, 400 - PLAYER_H / 2), 10);
+        expect(b.vx).toBeLessThan(0); // turned left toward the player at x = 0
+    });
+
+    it('uses only the remaining turn time (clamped) and then goes straight, ignoring a moved player', () => {
+        const f = field({ bullets: [homing({ homingLeft: 0.1 })] });
+        stepBullets(f, 0.5, 0, 528, 0, idle, undefined, at(300, 400));
+        const b = f.bullets[0];
+        expect(Math.atan2(b.vx, b.vy)).toBeCloseTo(HOMING_TURN_RATE * 0.1, 10);
+        expect(b.homingLeft).toBe(0);
+        const vx = b.vx;
+        const vy = b.vy;
+        const x = b.x;
+        const y = b.y;
+        stepBullets(f, 0.1, 0, 528, 0, idle, undefined, at(0, 400));
+        expect(b.vx).toBe(vx);
+        expect(b.vy).toBe(vy);
+        expect(b.x).toBeCloseTo(x + vx * 0.1, 10);
+        expect(b.y).toBeCloseTo(y + vy * 0.1, 10);
+    });
+
+    it('moves straight and counts the turn time down when no player is given', () => {
+        const f = field({ bullets: [homing({ homingLeft: 0.2 })] });
+        stepBullets(f, 0.1, 0, 528, 0, idle);
+        expect(f.bullets[0]).toMatchObject({ x: 100, y: 20, vx: 0, vy: 200 });
+        expect(f.bullets[0].homingLeft).toBeCloseTo(0.1, 10);
     });
 });
 
@@ -194,5 +298,18 @@ describe('warn marks', () => {
         expect(spread).toBeLessThan(12.3);
         const left = warnTriangle(100, -tilt);
         expect(left[2][0]).toBeLessThan(100);
+    });
+});
+
+describe('homingDiamond', () => {
+    it('has four corners WARN_HOMING_R away from (x, WARN_Y): top, right, bottom, left', () => {
+        expect(WARN_Y).toBe(44);
+        expect(WARN_HOMING_R).toBe(9);
+        expect(homingDiamond(100)).toEqual([
+            [100, 35],
+            [109, 44],
+            [100, 53],
+            [91, 44],
+        ]);
     });
 });

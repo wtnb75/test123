@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { HOMING_CHANCE } from '../params';
 import {
     bulletSpeed,
     bulletsPerSpawn,
     diagonalChance,
     displayMeters,
+    homingChance,
     meters,
     pickBulletVx,
     scrollSpeed,
@@ -67,6 +69,15 @@ describe('difficulty curves (values hand-worked from the spec table)', () => {
         expect(diagonalChance(141.33)).toBeLessThan(0.65);
         expect(diagonalChance(141.34)).toBe(0.65);
         expect(diagonalChance(200)).toBe(0.65);
+    });
+
+    it('homingChance: 0 at or below 141 m, HOMING_CHANCE (0.1) above it', () => {
+        expect(homingChance(0)).toBe(0);
+        expect(homingChance(141)).toBe(0);
+        expect(homingChance(141.01)).toBe(HOMING_CHANCE);
+        expect(HOMING_CHANCE).toBe(0.1);
+        expect(homingChance(200)).toBe(0.1);
+        expect(homingChance(1000)).toBe(0.1);
     });
 });
 

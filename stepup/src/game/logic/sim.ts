@@ -113,6 +113,6 @@ export function stepSim(s: Sim, dir: number, actions: number, dt: number, rng: (
     s.viewTop = Math.max(s.goalY - GOAL_VIEW_MARGIN, s.viewTop - scrollSpeed(simMeters(s)) * dt);
     stepPlayer(s.player, dir, dt, s.platforms, s.viewTop);
     s.highestFeetY = Math.min(s.highestFeetY, s.player.y);
-    stepBullets(s.field, dt, s.viewTop, s.height, simMeters(s), rng, s.stage);
+    stepBullets(s.field, dt, s.viewTop, s.height, simMeters(s), rng, s.stage, s.player);
     s.outcome = judge(s, resolveHits(s));
 }
