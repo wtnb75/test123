@@ -1,5 +1,6 @@
-import { Scene } from 'phaser';
+import { Input, Scene, Scenes } from 'phaser';
 import { browserStorage } from 'best-store';
+import { bindPauseTriggers, createPauseOverlay } from 'pause';
 import {
     type Operation,
     type TurnSlot,
@@ -24,6 +25,10 @@ import {
     hintMessage,
 } from '../logic';
 import { C, FONT } from '../palette';
+import {
+    GameClock, PAUSE_DIM_ALPHA, PAUSE_HINT, PAUSE_HINT_COLOR, PAUSE_HINT_OFFSET_Y, PAUSE_HINT_SIZE,
+    PAUSE_LAYER_DEPTH, PAUSE_TITLE, PAUSE_TITLE_COLOR, PAUSE_TITLE_OFFSET_Y, PAUSE_TITLE_SIZE, createPause,
+} from '../pause';
 import {
     BUTTON_HEIGHT, HEADER_TEXT_X, HEADER_TEXT_Y, LEVEL_TEXT_X, RESULT_BUTTON_HEIGHT,
     RESULT_BUTTON_WIDTH, RESULT_BUTTON_X, RESULT_BUTTON_Y, ROW_HEIGHT, rowCenterY, scoreY, statusY, TABLE_TOP,
@@ -54,6 +59,9 @@ export class Game extends Scene {
     private roundDeadline = 0;
     private timerEvent?: Phaser.Time.TimerEvent;
     private swallowNextResultClick = false;
+    private pause = createPause();
+    private readonly clock = new GameClock();
+    private pauseLayer!: Phaser.GameObjects.Container;
     /** The hint taken in this round; null while none has been taken. */
     private hintMove: HintMove | null = null;
     /** Set while the hint button can still be pressed; dimmed once it cannot. */
@@ -74,6 +82,8 @@ export class Game extends Scene {
 
     create(): void {
         this.cameras.main.setBackgroundColor(C.BG);
+        this.pause = createPause();
+        this.clock.reset(this.game.loop.time);
         this.level = START_LEVEL;
         this.reachedLevel = this.level;
 
@@ -105,8 +115,57 @@ export class Game extends Scene {
         this.hintUsedText = this.add.text(HINT_USED_TEXT_X, TOP_TEXT_Y, '', { fontFamily: FONT, fontSize: topFont, color: C.TEXT })
             .setOrigin(0.5, 0);
 
+        this.createPauseLayer();
         this.setupInputHandlers();
         this.startRound();
+        this.events.on(Scenes.Events.PRE_UPDATE, this.onPreUpdate);
+    }
+
+    /**
+     * Runs before the Scene's Clock ticks, so a pause applies on its first frame (no timer tick happens
+     * while paused) and a running tick sees this frame's time.
+     */
+    private readonly onPreUpdate = (time: number, delta: number): void => {
+        const wasPaused = this.pause.isPaused;
+        this.pause.frame(delta);
+        const paused = this.pause.isPaused;
+        this.pauseLayer.setVisible(paused);
+        this.clock.tick(time, !paused);
+        if (this.timerEvent) this.timerEvent.paused = paused;
+        if (this.pause.pausedThisFrame) this.onPauseStart();
+        if (wasPaused && !paused) this.onPauseEnd();
+        if (wasPaused !== paused) this.refreshHeader();
+    };
+
+    /** The veil: a dark layer with the title and the hint, fixed to the logical screen. */
+    private createPauseLayer(): void {
+        const width = this.scale.width;
+        const height = this.scale.height;
+        const text = (offsetY: number, content: string, fontSize: number, color: string) => ({
+            x: width / 2,
+            y: height / 2 + offsetY,
+            text: content,
+            style: { fontFamily: FONT, fontSize: `${fontSize}px`, color, align: 'center' as const },
+        });
+        this.pauseLayer = createPauseOverlay(this, {
+            width,
+            height,
+            dimAlpha: PAUSE_DIM_ALPHA,
+            depth: PAUSE_LAYER_DEPTH,
+            title: text(PAUSE_TITLE_OFFSET_Y, PAUSE_TITLE, PAUSE_TITLE_SIZE, PAUSE_TITLE_COLOR),
+            hint: text(PAUSE_HINT_OFFSET_Y, PAUSE_HINT, PAUSE_HINT_SIZE, PAUSE_HINT_COLOR),
+        });
+    }
+
+    /** Stops the time-based effects: the status pop is paused and the result flash/shake is cut. */
+    private onPauseStart(): void {
+        this.tweens.pauseAll();
+        this.cameras.main.flashEffect.reset();
+        this.cameras.main.shakeEffect.reset();
+    }
+
+    private onPauseEnd(): void {
+        this.tweens.resumeAll();
     }
 
     private startRound(): void {
@@ -128,7 +187,7 @@ export class Game extends Scene {
         this.shortestPath = problem.shortestPath;
 
         this.progress = evaluateProgress(this.initialValue, this.targetValue, this.slots);
-        this.roundDeadline = this.game.loop.time + ROUND_TIME_MS;
+        this.roundDeadline = this.clock.nowMs + ROUND_TIME_MS;
         this.timerEvent = this.time.addEvent({
             delay: 50,
             callback: () => this.tickTimer(),
@@ -167,8 +226,8 @@ export class Game extends Scene {
     }
 
     private onHint(): void {
-        if (this.mode !== 'playing') return;
-        const nowMs = this.game.loop.time;
+        if (this.mode !== 'playing' || this.pause.isPaused) return;
+        const nowMs = this.clock.nowMs;
         const hint = takeHint({
             nowMs,
             deadlineMs: this.roundDeadline,
@@ -191,11 +250,11 @@ export class Game extends Scene {
         this.levelText.setText(`Lv. ${shownLevel}`);
         this.headerText.setText(`目標: ${this.targetValue}  初期値: ${this.initialValue}  現在値: ${this.progress.currentValue}`);
 
-        const restMs = Math.max(0, this.roundDeadline - this.game.loop.time);
+        const restMs = Math.max(0, this.roundDeadline - this.clock.nowMs);
 
         if (import.meta.env.DEV) {
             // QA only: the time left in the round (never part of the production bundle).
-            (window as unknown as { __qa?: unknown }).__qa = { scene: 'Game', mode: this.mode, level: this.level, restMs };
+            (window as unknown as { __qa?: unknown }).__qa = { scene: 'Game', mode: this.mode, level: this.level, restMs, paused: this.pause.isPaused };
         }
         const restSec = (restMs / 1000).toFixed(1);
         this.refreshHintButton(restMs);
@@ -204,17 +263,17 @@ export class Game extends Scene {
     }
 
     private tickTimer(): void {
-        if (this.mode !== 'playing') return;
+        if (this.mode !== 'playing' || this.pause.isPaused) return;
         this.refreshHeader();
 
-        if (!isRoundOpen(this.game.loop.time, this.roundDeadline)) {
+        if (!isRoundOpen(this.clock.nowMs, this.roundDeadline)) {
             this.finalizeRound(false);
         }
     }
 
     private onSelect(turnIndex: number, selected: Operation | null): void {
-        if (this.mode !== 'playing') return;
-        if (!isRoundOpen(this.game.loop.time, this.roundDeadline)) return;
+        if (this.mode !== 'playing' || this.pause.isPaused) return;
+        if (!isRoundOpen(this.clock.nowMs, this.roundDeadline)) return;
 
         this.slots[turnIndex].selected = selected;
         this.progress = evaluateProgress(this.initialValue, this.targetValue, this.slots);
@@ -271,7 +330,7 @@ export class Game extends Scene {
         const usedMoves = countUsedMoves(this.slots, this.progress.wonAtTurn ?? this.slots.length);
         const storage = browserStorage();
         const { score, shownBest } = clearResult({
-            remainingMs: this.roundDeadline - this.game.loop.time,
+            remainingMs: this.roundDeadline - this.clock.nowMs,
             maxMoves: this.slots.length,
             usedMoves,
             clearedLevel: this.roundLevel,
@@ -314,6 +373,7 @@ export class Game extends Scene {
             .setInteractive({ useHandCursor: true })
             .on('pointerdown', (_p: Phaser.Input.Pointer, _lx: number, _ly: number, e: Phaser.Types.Input.EventData) => {
                 e.stopPropagation();
+                if (this.pause.pointerDown()) return;
                 onClick();
             });
         const txt = this.add.text(x, y, label, {
@@ -378,7 +438,10 @@ export class Game extends Scene {
                 this.tableObjects.push(txt);
 
                 if (interactive) {
-                    bg.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.onSelect(i, op));
+                    bg.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
+                        if (this.pause.pointerDown()) return;
+                        this.onSelect(i, op);
+                    });
                 }
             });
 
@@ -437,19 +500,28 @@ export class Game extends Scene {
     private setupInputHandlers(): void {
         const keyboard = this.input.keyboard;
         this.input.on('pointerdown', this.onResultPointerDown);
-        keyboard?.on('keydown-T', this.onResultKeyT);
+        keyboard?.on('keydown', this.onGameKeyDown);
         this.events.once('shutdown', () => {
+            this.events.off(Scenes.Events.PRE_UPDATE, this.onPreUpdate);
             this.input.off('pointerdown', this.onResultPointerDown);
-            keyboard?.off('keydown-T', this.onResultKeyT);
+            keyboard?.off('keydown', this.onGameKeyDown);
             // The shapes were destroyed with the Scene; forget them so the next start does not touch them.
             this.tableObjects = [];
             this.actionButtons = [];
             this.hintButton = undefined;
             this.timerEvent = undefined;
         });
+        bindPauseTriggers(this, this.pause);
     }
 
+    /** A key starts or resumes only through the pause check; `T` returns to Title from a result screen. */
+    private readonly onGameKeyDown = (event: KeyboardEvent): void => {
+        if (!this.pause.keyDown(event.keyCode, event.repeat)) return;
+        if (event.keyCode === Input.Keyboard.KeyCodes.T) this.goToTitleFromResult();
+    };
+
     private readonly onResultPointerDown = (): void => {
+        if (this.pause.pointerDown()) return;
         if (this.mode !== 'result') return;
         if (this.swallowNextResultClick) {
             this.swallowNextResultClick = false;
@@ -464,7 +536,4 @@ export class Game extends Scene {
         this.level = handleLossLevelChoice(this.reachedLevel, 'continue');
         this.startRound();
     };
-
-    /** `T` returns to `Title` from a result screen only; during play it does nothing. */
-    private readonly onResultKeyT = (): void => this.goToTitleFromResult();
 }
