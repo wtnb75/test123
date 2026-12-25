@@ -10,11 +10,11 @@ import {
     type StageParams,
 } from '../params';
 import { findHit, popScreen } from './hit';
-import { initialRotation, spun, type Mat3, type Point } from './math';
+import { spun, type Mat3, type Point } from './math';
 import type { Kind, Pop } from './pop';
 import type { Shape } from './shape';
 import { pickCombo, pickSpawn, tickSpawnTimer } from './spawn';
-import { normalizeStage, stageParams } from './stage';
+import { normalizeStage, stageInitialRotation, stageParams } from './stage';
 
 export type Phase = 'playing' | 'ending';
 export type Outcome = 'clear' | 'fail';
@@ -37,11 +37,12 @@ export interface Run {
 }
 
 export function createRun(stage = 1): Run {
-    const params = stageParams(stage);
+    const s = normalizeStage(stage);
+    const params = stageParams(s);
     return {
-        stage: normalizeStage(stage),
+        stage: s,
         params,
-        rot: initialRotation(),
+        rot: stageInitialRotation(s),
         pops: [],
         progress: 0,
         timeLeft: params.timeLimitSec,

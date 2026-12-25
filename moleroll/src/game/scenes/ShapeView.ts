@@ -1,5 +1,5 @@
-// Draws the cube, its holes, the Pops and the direction arrows with one Graphics object
-// (docs/spec.md "Game の盤面", "方向矢印"). Point arrays are reused so a frame allocates little.
+// Draws the solid, its holes, the Pops and the direction arrows with one Graphics object
+// (docs/spec.md "Game の盤面", "方向矢印", docs/spec/tetrahedron.md). Point arrays are reused so a frame allocates little.
 import { Math as PMath, type GameObjects, type Scene } from 'phaser';
 import { CAMERA_DISTANCE, CUBE_SCALE_PX, HOLE_RADIUS, MOLE_RADIUS } from '../params';
 import { arrowFor, arrowPulseScale, arrowTriangle, hasArrow, popArrowVisible } from '../logic/arrow';
@@ -27,16 +27,26 @@ const CAT_COLOR = 0x9aa0a6;
 const EAR_COLOR = 0xf4a6b6;
 const HOLE_COLOR = 0x1a1208;
 
-export class CubeView {
+export class ShapeView {
     private readonly g: GameObjects.Graphics;
     private readonly circle: PMath.Vector2[] = Array.from({ length: CIRCLE_SEGMENTS }, () => new PMath.Vector2());
-    private readonly quad: PMath.Vector2[] = Array.from({ length: 4 }, () => new PMath.Vector2());
+    /** Reused point arrays by corner count (4 for the cube's faces, 3 for the tetrahedron's). */
+    private readonly polygons = new Map<number, PMath.Vector2[]>();
     private readonly tri: PMath.Vector2[] = Array.from({ length: 3 }, () => new PMath.Vector2());
     /** Pops in drawing order, reused every frame. */
     private readonly order: { pop: Pop; z: number }[] = [];
 
     constructor(scene: Scene, private readonly shape: Shape, private readonly origin: Point) {
         this.g = scene.add.graphics().setDepth(DEPTH.cube);
+    }
+
+    private polygon(size: number): PMath.Vector2[] {
+        let pts = this.polygons.get(size);
+        if (!pts) {
+            pts = Array.from({ length: size }, () => new PMath.Vector2());
+            this.polygons.set(size, pts);
+        }
+        return pts;
     }
 
     /** Fills the reused points with a circle on the surface (tangents u, v) round `center`. */
@@ -79,14 +89,15 @@ export class CubeView {
             const n = apply(m, f.normal);
             const lit = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
             const shade = Math.floor(70 + 150 * lit);
+            const poly = this.polygon(f.corners.length);
             f.corners.forEach((c, i) => {
                 const s = project(apply(m, c), this.origin);
-                this.quad[i].set(s.x, s.y);
+                poly[i].set(s.x, s.y);
             });
             g.fillStyle((shade << 16) | (Math.floor(shade * 0.78) << 8) | Math.floor(shade * 0.5), 1);
-            g.fillPoints(this.quad, true);
+            g.fillPoints(poly, true);
             g.lineStyle(3, 0x2a1d0c, 1);
-            g.strokePoints(this.quad, true);
+            g.strokePoints(poly, true);
         }
         g.fillStyle(HOLE_COLOR, 1);
         for (const h of this.shape.holes) {

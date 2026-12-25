@@ -21,12 +21,12 @@ import {
     type Outcome,
     type Run,
 } from '../logic/run';
-import { buildCube } from '../logic/shape';
-import { normalizeStage } from '../logic/stage';
+import { stageShape, normalizeStage } from '../logic/stage';
 import { arrowFor, hasArrow } from '../logic/arrow';
 import { popScreen } from '../logic/hit';
 import { dragRotation, isFacing, type Point } from '../logic/math';
-import { CubeView } from './CubeView';
+import type { Shape } from '../logic/shape';
+import { ShapeView } from './ShapeView';
 import { floatText, hitRing, shakeForCat } from './effects';
 import { addLabel, applyScreenSize, DEPTH, fadeInScene, onKeyPress, SceneExit, UI_FONT } from './ui';
 
@@ -38,7 +38,6 @@ export interface ResultData {
     timeLeft: number;
 }
 
-const SHAPE = buildCube();
 const HUD_COLOR = '#ffffff';
 const LOW_TIME_COLOR = '#ff6b6b';
 /** The stage label sits under the progress text (docs/spec/stages.md "Game の HUD"). */
@@ -46,7 +45,8 @@ const STAGE_DY = 40;
 
 export class Game extends Scene {
     private run!: Run;
-    private view!: CubeView;
+    private shape!: Shape;
+    private view!: ShapeView;
     private tracker = new PointerTracker();
     private origin!: Point;
     private exit!: SceneExit;
@@ -75,12 +75,13 @@ export class Game extends Scene {
         fadeInScene(this);
         this.origin = { x: width / 2, y: height / 2 };
         this.run = createRun(this.stage);
+        this.shape = stageShape(this.stage);
         this.tracker.reset();
         this.exit = new SceneExit(this);
         this.shownProgress = -1;
         this.shownSeconds = -1;
 
-        this.view = new CubeView(this, SHAPE, this.origin);
+        this.view = new ShapeView(this, this.shape, this.origin);
         const hud = { fontFamily: UI_FONT, fontSize: `${HUD_FONT_PX}px`, color: HUD_COLOR };
         this.hudProgress = this.add.text(HUD_MARGIN_PX, HUD_MARGIN_PX, '', hud).setDepth(DEPTH.hud);
         this.add
@@ -202,7 +203,7 @@ export class Game extends Scene {
         const keys = this.keys;
         keys.x = (this.cursors.right.isDown ? 1 : 0) - (this.cursors.left.isDown ? 1 : 0);
         keys.y = (this.cursors.down.isDown ? 1 : 0) - (this.cursors.up.isDown ? 1 : 0);
-        const event = step(this.run, deltaMs / 1000, keys, SHAPE, Math.random);
+        const event = step(this.run, deltaMs / 1000, keys, this.shape, Math.random);
         if (event === 'ended') this.beginEnding();
         else if (event === 'finished') {
             this.exit.to('Result', {
