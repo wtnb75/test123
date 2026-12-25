@@ -138,6 +138,19 @@ export const SPLASH_RADIUS = 40;
 export const SPLASH_INTERVAL = 1.0;
 export const SPLASH_DAMAGE = 1;
 
+// Turret and splash tower upgrades (spec: 砲台のアップグレード). Level 1 is the base value above; two upgrades reach
+// UPGRADE_MAX_LEVEL (3). Costs are indexed by the current level - 1 (the cost to reach the next level).
+export const UPGRADE_MAX_LEVEL = 3;
+export const TURRET_UPGRADE_COSTS: readonly number[] = [20, 35];
+export const SPLASH_UPGRADE_COSTS: readonly number[] = [30, 50];
+export const TURRET_RANGE_BY_LEVEL: readonly number[] = [TURRET_RANGE, 126, 140];
+export const TURRET_INTERVAL_BY_LEVEL: readonly number[] = [TURRET_INTERVAL, 0.42, 0.35];
+export const TURRET_DAMAGE_BY_LEVEL: readonly number[] = [TURRET_DAMAGE, 2, 3];
+export const SPLASH_RANGE_BY_LEVEL: readonly number[] = [SPLASH_RANGE, 100, 110];
+export const SPLASH_RADIUS_BY_LEVEL: readonly number[] = [SPLASH_RADIUS, 46, 52];
+export const SPLASH_INTERVAL_BY_LEVEL: readonly number[] = [SPLASH_INTERVAL, 0.85, 0.7];
+export const SPLASH_DAMAGE_BY_LEVEL: readonly number[] = [SPLASH_DAMAGE, 2, 3];
+
 // Tool bar: five tools in one row, then the Start button.
 export const TOOL_W = 104;
 export const TOOL_GAP = 4;

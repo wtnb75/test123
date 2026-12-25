@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { BOARD_RECT, BUTTONS, buttonAt, cellCenterX, cellCenterY, contains, fittedFontSize, pointToCell, type Rect } from './layout';
+import {
+    BOARD_RECT,
+    BUTTONS,
+    TOWER_BUTTONS,
+    buttonAt,
+    cellCenterX,
+    cellCenterY,
+    contains,
+    fittedFontSize,
+    pointToCell,
+    type Rect
+} from './layout';
 import {
     HUD_H,
     HUD_MESSAGE_FONT,
@@ -156,5 +167,36 @@ describe('buttons', () => {
         expect(contains(r, 0, 0)).toBe(true);
         expect(contains(r, 10, 5)).toBe(false);
         expect(contains(r, 5, 10)).toBe(false);
+    });
+});
+
+describe('tower upgrade panel (spec: 操作パネル, 砲台のアップグレード)', () => {
+    it('puts the upgrade and close buttons where Start and Speed are, keeping the same sizes', () => {
+        expect(TOWER_BUTTONS.upgrade).toEqual(BUTTONS.start);
+        expect(TOWER_BUTTONS.close).toEqual(BUTTONS.speed);
+        expect(TOWER_BUTTONS.upgrade).toEqual({ x: 18, y: 864, w: 336, h: 80 });
+        expect(TOWER_BUTTONS.close).toEqual({ x: 362, y: 864, w: 160, h: 80 });
+    });
+
+    it('keeps both tower buttons at least 44 px in both directions at the 375 x 550 scale (0.573)', () => {
+        const scale = Math.min(375 / 540, 550 / 960);
+        for (const r of Object.values(TOWER_BUTTONS)) {
+            expect(r.h * scale).toBeGreaterThanOrEqual(44);
+            expect(r.w * scale).toBeGreaterThanOrEqual(44);
+        }
+    });
+
+    it('hits upgrade and close when the tower panel is showing, while the tools still respond', () => {
+        expect(buttonAt(18 + 168, 864 + 40, true)).toBe('upgrade');
+        expect(buttonAt(362 + 80, 864 + 40, true)).toBe('close');
+        expect(buttonAt(2 + 52, 784 + 36, true)).toBe('wall');
+        expect(buttonAt(434 + 52, 784 + 36, true)).toBe('sell');
+        expect(buttonAt(270, 40, true)).toBeNull();
+    });
+
+    it('keeps Start and Speed on the normal panel and not upgrade or close there', () => {
+        expect(buttonAt(18 + 168, 864 + 40)).toBe('start');
+        expect(buttonAt(362 + 80, 864 + 40)).toBe('speed');
+        expect(buttonAt(18 + 168, 864 + 40, false)).toBe('start');
     });
 });

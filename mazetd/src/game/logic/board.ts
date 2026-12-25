@@ -25,6 +25,8 @@ export interface Board {
     cols: number;
     rows: number;
     cells: CellKind[];
+    /** Tower level per cell: 1 for a new turret or splash tower, 0 for everything else. */
+    levels: number[];
     terrain: Terrain[];
     start: CellPos;
     goal: CellPos;
@@ -68,6 +70,7 @@ export function createBoard(cols = GRID_COLS, rows = GRID_ROWS, terrain?: readon
         cols,
         rows,
         cells: new Array<CellKind>(cols * rows).fill('empty'),
+        levels: new Array<number>(cols * rows).fill(0),
         terrain: terrain ? [...terrain] : new Array<Terrain>(cols * rows).fill('plain'),
         start: { ...(ends?.start ?? { col: START_COL, row: 0 }) },
         goal: { ...(ends?.goal ?? { col: GOAL_COL, row: rows - 1 }) }
@@ -91,7 +94,19 @@ export function getTerrain(board: Board, col: number, row: number): Terrain {
 }
 
 export function setCell(board: Board, col: number, row: number, kind: CellKind): void {
-    board.cells[indexOf(board, col, row)] = kind;
+    const idx = indexOf(board, col, row);
+    board.cells[idx] = kind;
+    board.levels[idx] = kind === 'turret' || kind === 'splash' ? 1 : 0;
+}
+
+/** Level of a tower in the cell; a cell whose level was never set (a test writing `cells` directly) counts as level 1. */
+export function getTowerLevel(board: Board, col: number, row: number): number {
+    const level = board.levels[indexOf(board, col, row)];
+    return level >= 1 ? level : 1;
+}
+
+export function setTowerLevel(board: Board, col: number, row: number, level: number): void {
+    board.levels[indexOf(board, col, row)] = level;
 }
 
 export function isStart(board: Board, col: number, row: number): boolean {
