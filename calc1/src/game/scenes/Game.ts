@@ -58,6 +58,7 @@ export class Game extends Scene {
     private roundWon = false;
     private roundDeadline = 0;
     private timerEvent?: Phaser.Time.TimerEvent;
+    private statusPop?: Phaser.Tweens.Tween;
     private swallowNextResultClick = false;
     private pause = createPause();
     private readonly clock = new GameClock();
@@ -84,6 +85,7 @@ export class Game extends Scene {
         this.cameras.main.setBackgroundColor(C.BG);
         this.pause = createPause();
         this.clock.reset(this.game.loop.time);
+        this.statusPop = undefined;
         this.level = START_LEVEL;
         this.reachedLevel = this.level;
 
@@ -157,15 +159,19 @@ export class Game extends Scene {
         });
     }
 
-    /** Stops the time-based effects: the status pop is paused and the result flash/shake is cut. */
+    /**
+     * Stops the time-based effects: the status pop is paused on its own (pausing the whole TweenManager
+     * freezes its wall clock, so the pop would jump ahead by the paused time on resume) and the result
+     * flash/shake is cut.
+     */
     private onPauseStart(): void {
-        this.tweens.pauseAll();
+        this.statusPop?.pause();
         this.cameras.main.flashEffect.reset();
         this.cameras.main.shakeEffect.reset();
     }
 
     private onPauseEnd(): void {
-        this.tweens.resumeAll();
+        this.statusPop?.resume();
     }
 
     private startRound(): void {
@@ -350,13 +356,16 @@ export class Game extends Scene {
         this.cameras.main.flash(220, rgb.r, rgb.g, rgb.b, false);
         this.cameras.main.shake(won ? 140 : 220, won ? 0.0025 : 0.0055, false);
 
-        this.tweens.add({
+        this.statusPop = this.tweens.add({
             targets: this.statusText,
             scaleX: { from: 1, to: 1.08 },
             scaleY: { from: 1, to: 1.08 },
             duration: 140,
             yoyo: true,
             repeat: 2,
+            onComplete: () => {
+                this.statusPop = undefined;
+            },
         });
     }
 
@@ -510,6 +519,7 @@ export class Game extends Scene {
             this.actionButtons = [];
             this.hintButton = undefined;
             this.timerEvent = undefined;
+            this.statusPop = undefined;
         });
         bindPauseTriggers(this, this.pause);
     }
