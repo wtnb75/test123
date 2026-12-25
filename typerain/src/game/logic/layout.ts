@@ -35,9 +35,14 @@ export interface ResultLayout {
     titleY: number;
     scoreY: number;
     wordsY: number;
+    comboY: number;
     bestY: number;
+    accuracyY: number;
     newBestY: number;
     buttonY: number;
+    /** Centres of the two stat columns: WORDS / BEST on the left, max combo / accuracy on the right. */
+    statLeftX: number;
+    statRightX: number;
     /** Centres of the two buttons: retry (left), back to title (right). */
     retryX: number;
     titleButtonX: number;
@@ -49,9 +54,13 @@ export function resultLayout(height: number): ResultLayout {
         titleY: 34,
         scoreY: 72,
         wordsY: 104,
+        comboY: 104,
         bestY: 128,
+        accuracyY: 128,
         newBestY: 152,
         buttonY: height - BUTTON_FROM_BOTTOM,
+        statLeftX: SCREEN_WIDTH / 4,
+        statRightX: (SCREEN_WIDTH * 3) / 4,
         retryX: SCREEN_WIDTH / 2 - half,
         titleButtonX: SCREEN_WIDTH / 2 + half,
     };

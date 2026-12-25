@@ -522,6 +522,46 @@ describe('typing', () => {
     });
 });
 
+describe('result stats', () => {
+    it('starts with max combo 0 and no typed letters', () => {
+        const r = new Round(() => 0);
+        expect([r.maxCombo, r.hits, r.keystrokes]).toEqual([0, 0, 0]);
+    });
+
+    it('counts every typed letter, every match and the highest combo from the typing sequence', () => {
+        const r = roundWith(word(1, 'cat', 0.5), word(2, 'dog', 0.4), word(3, 'sun', 0.3));
+        for (const c of 'cat') r.typeChar(c); // 3 hits, combo 1
+        for (const c of 'dog') r.typeChar(c); // 3 hits, combo 2 (the highest)
+        r.typeChar('x'); // miss: combo back to 0, max combo stays 2
+        for (const c of 'sun') r.typeChar(c); // 3 hits, combo 1
+        expect([r.keystrokes, r.hits, r.maxCombo]).toEqual([10, 9, 2]);
+        expect([r.score, r.cleared, r.combo]).toEqual([30 + 33 + 30, 3, 1]);
+    });
+
+    it('counts a wrong letter as typed but not matched, and keeps the lock (part of one word)', () => {
+        const r = roundWith(word(1, 'cup'));
+        r.typeChar('c'); // hit
+        r.typeChar('x'); // miss
+        r.typeChar('u'); // hit
+        expect([r.keystrokes, r.hits, r.combo, r.maxCombo]).toEqual([3, 2, 0, 0]);
+    });
+
+    it('counts a letter that starts no word as typed but not matched', () => {
+        const r = roundWith();
+        expect(r.typeChar('a')).toEqual({ kind: 'miss' });
+        expect([r.keystrokes, r.hits]).toEqual([1, 0]);
+    });
+
+    it('does not count letters typed after the run ended', () => {
+        const r = roundWith(word(1, 'cat', 1), word(2, 'dog', 0.5));
+        r.lives = 1;
+        r.step(0.0625, D); // the cat reaches the floor: ending
+        expect(r.ended).toBe(true);
+        expect(r.typeChar('d')).toEqual({ kind: 'ignored' });
+        expect([r.keystrokes, r.hits, r.maxCombo]).toEqual([0, 0, 0]);
+    });
+});
+
 describe('a whole seeded run', () => {
     // Invariants over a long random run, with a bot that types the lowest word perfectly or never types.
     function play(seed: number, typist: boolean) {
