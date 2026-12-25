@@ -7,6 +7,7 @@ import {
     toggleCategory,
 } from './categories';
 import { createQuestionSequence, generateSlots, getPool, isCorrect } from './kogodrop';
+import { recordWordAnswer, weightFromRecords } from './weakWords';
 import { kogoList } from '../data/kogoList';
 
 const NON_EMPTY_SUBSETS: PosCategory[][] = [];
@@ -138,6 +139,50 @@ describe('category selection on the shipped data', () => {
                         }
                     }
                 }
+            }
+        }
+    });
+
+    it('keeps one correct slot at 4, 5 and 6 slots with adaptive pools for every selection', () => {
+        const adaptivePairs = [
+            ['easy', 'easy'], ['easy', 'normal'], ['easy', 'hard'],
+            ['normal', 'normal'], ['normal', 'hard'], ['hard', 'hard'],
+        ] as const;
+        for (const categories of NON_EMPTY_SUBSETS) {
+            for (const [questionDifficulty, poolDifficulty] of adaptivePairs) {
+                const questions = getPool(kogoList, questionDifficulty, false, categories);
+                const pool = getPool(kogoList, poolDifficulty, false, categories);
+                for (const { slot, tile } of modes) {
+                    for (const slotCount of [4, 5, 6]) {
+                        const rng = seededRng(11);
+                        for (const correct of questions) {
+                            const slots = generateSlots(correct, pool, slot, rng, slotCount, tile);
+                            const label = `${correct.id} ${categories.join('+')} ${questionDifficulty}->${poolDifficulty} ${slot} ${slotCount}`;
+                            expect(slots, label).toHaveLength(slotCount);
+                            expect(slots.filter((s) => isCorrect(correct, s, slot)), label).toHaveLength(1);
+                            for (const choice of slots) {
+                                expect(categories, label).toContain(getPosCategory(choice.pos));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    });
+
+    it('records answers by word id and weights the filtered pool with those records', () => {
+        for (const categories of NON_EMPTY_SUBSETS) {
+            const pool = getPool(kogoList, 'normal', false, categories);
+            const heavy = pool[pool.length - 1];
+            const records = recordWordAnswer({}, heavy.id, false);
+            expect(Object.keys(records)).toEqual([heavy.id]);
+            const weightOf = weightFromRecords(() => records);
+            expect(weightOf(heavy)).toBeGreaterThan(1);
+            const evenRng = () => 0.5;
+            const sequence = createQuestionSequence(pool, Math.min(pool.length, 10), evenRng, new Set(), weightOf);
+            expect(sequence[0].id).toBe(heavy.id);
+            for (const entry of sequence) {
+                expect(categories).toContain(getPosCategory(entry.pos));
             }
         }
     });
