@@ -10,14 +10,30 @@ export interface Offset {
 }
 
 /**
- * Where a swinging shape is, relative to its home position, `tMs` after the stage began on `side`:
- * `amplitude * sin(2π * speed * t / period + phase)` along its direction. Only a difference shape in the second picture is faster.
+ * Where a motion shape is, relative to its home position, `tMs` after the stage began on `side`. Every shape swings
+ * along the line `(dx, dy)` as `amplitude * sin(2π * t / period + phase)`; a difference shape in the second picture
+ * follows its kind instead: `speed` swings at `fastRatio` times that rate, `direction` swings along the line turned
+ * 90 degrees `(-dy, dx)`, and `circle` goes round a circle of radius `amplitude` at `(cos, sin)` of the angle.
  */
 export const shapeOffset = (m: ShapeMotion, side: Side, tMs: number, out: Offset): Offset => {
-    const speed = side === 1 && m.fast ? PARAMS.motion.fastRatio : 1;
-    const d = PARAMS.motion.amplitude * Math.sin((2 * Math.PI * speed * tMs) / PARAMS.motion.periodMs + m.phase);
-    out.x = m.dx * d;
-    out.y = m.dy * d;
+    const A = PARAMS.motion.amplitude;
+    const turn = (2 * Math.PI * tMs) / PARAMS.motion.periodMs;
+    if (side === 1 && m.kind === 'circle') {
+        out.x = A * Math.cos(turn + m.phase);
+        out.y = A * Math.sin(turn + m.phase);
+        return out;
+    }
+    let dx = m.dx;
+    let dy = m.dy;
+    let angle = turn + m.phase;
+    if (side === 1 && m.kind === 'speed') angle = PARAMS.motion.fastRatio * turn + m.phase;
+    else if (side === 1 && m.kind === 'direction') {
+        dx = -m.dy;
+        dy = m.dx;
+    }
+    const d = A * Math.sin(angle);
+    out.x = dx * d;
+    out.y = dy * d;
     return out;
 };
 
