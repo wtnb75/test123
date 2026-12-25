@@ -1,4 +1,5 @@
-import { Scene, type GameObjects, type Input, type Time, type Tweens } from 'phaser';
+import { Scenes, Scene, type GameObjects, type Input, type Time, type Tweens } from 'phaser';
+import { bindPauseTriggers, createPauseOverlay } from 'pause';
 import {
     COLUMNS,
     COMPLETE_FLASH_MS,
@@ -55,6 +56,21 @@ import {
 import { fallDistance, hasLanded, stepSpawn } from '../logic/falling';
 import { cueFor, modeOf, panelRatioFor, targetFaces, type Mode } from '../logic/mode';
 import { planSpawn } from '../logic/panel';
+import {
+    createPause,
+    PAUSE_DIM_ALPHA,
+    PAUSE_HINT,
+    PAUSE_HINT_COLOR,
+    PAUSE_HINT_OFFSET_Y,
+    PAUSE_HINT_SIZE,
+    PAUSE_LAYER_DEPTH,
+    PAUSE_TITLE,
+    PAUSE_TITLE_COLOR,
+    PAUSE_TITLE_OFFSET_Y,
+    PAUSE_TITLE_SIZE,
+    pauseKeyDown,
+    pausePointerDown,
+} from '../logic/pause';
 import { columnX, fieldGeometry, panelBandW, panelX, traySlotAt, traySlotRect, type FieldGeometry } from '../logic/layout';
 import { buildResultList } from '../logic/results';
 import { Round } from '../logic/round';
@@ -137,6 +153,14 @@ export class Game extends Scene {
     private rowRims: GameObjects.Rectangle[] = [];
     private panelRatio = PANEL_RATIO;
     private mode: Mode = 'normal';
+    /** Shared auto-pause state, recreated on every play start (docs/spec/pause.md). */
+    private pause = createPause();
+    /** Veil and texts shown over everything while auto-paused. */
+    private pauseLayer!: GameObjects.Container;
+    /** Whether the pause's freeze was applied to timers and tweens (compared on every frame). */
+    private pauseApplied = false;
+    /** Seconds to advance the game by this frame, set in `onPreUpdate` (0 while paused). */
+    private frameDt = 0;
 
     constructor() {
         super('Game');
@@ -169,6 +193,10 @@ export class Game extends Scene {
         this.cue = NO_CUE;
         this.reachClock = -1;
         this.rowRims = []; // the Scene instance is reused: the last play's frames are gone
+        this.pause = createPause();
+        this.pauseApplied = false;
+        this.frameDt = 0;
+        this.time.paused = false;
         this.cameras.main.setBackgroundColor(BG_COLOR);
 
         this.scoreText = this.add
@@ -188,12 +216,18 @@ export class Game extends Scene {
         this.refreshTray();
         this.refreshCue();
         this.updateHud();
+        this.createPauseLayer();
+        bindPauseTriggers(this, this.pause);
 
         this.guard = new RotateGuard(this);
         this.exit = new SceneExit(this);
         this.input.on('pointerdown', this.onPointer, this);
         onKeyDown(this, (key) => this.onKey(key));
-        this.events.once('shutdown', () => this.input.off('pointerdown', this.onPointer, this));
+        this.events.on(Scenes.Events.PRE_UPDATE, this.onPreUpdate);
+        this.events.once('shutdown', () => {
+            this.input.off('pointerdown', this.onPointer, this);
+            this.events.off(Scenes.Events.PRE_UPDATE, this.onPreUpdate);
+        });
 
         this.spawn(); // the first letter appears when play starts
 
@@ -219,6 +253,7 @@ export class Game extends Scene {
                     }),
                 },
                 guard: { get: () => this.guard.active },
+                paused: { get: () => this.pause.isPaused },
                 // Fixes the three words and the tray (e.g. `set(['CAT', 'CUP', 'DOG'], ['UP', 'A', 'T'])`) so a
                 // scenario can check one hand-worked pick without waiting for the right letters to fall.
                 set: {
@@ -233,14 +268,25 @@ export class Game extends Scene {
         }
     }
 
-    update(_time: number, delta: number) {
+    /**
+     * Runs before the Scene's Clock and Tween updates, so a pause applies on its first frame (no timer or
+     * tween ticks while paused) and a resumed frame advances everything normally.
+     */
+    private onPreUpdate = (_time: number, delta: number) => {
+        this.frameDt = this.pause.frame(delta);
+        this.syncPause();
+    };
+
+    update(_time: number, _delta: number) {
         if (this.guard.active) return; // the rotate notice holds the whole Scene
+        if (this.pause.isPaused) return; // time stands still; the last frame stays on screen
+        const dt = this.frameDt;
+        const dtMs = dt * 1000;
         if (this.round.isOver) {
-            this.endElapsed += delta / 1000;
+            this.endElapsed += dt;
             if (this.endElapsed >= RESULT_DELAY) this.toResult();
             return;
         }
-        const dt = delta / 1000;
         this.round.tick(dt);
         // The TIME pulse for a drop in the warning range; not for the drop that ends the play. (Checked only when
         // the displayed seconds changed, so no object is built on most frames.)
@@ -258,18 +304,57 @@ export class Game extends Scene {
             return;
         }
         if (this.reachClock >= 0) {
-            this.reachClock += delta;
+            this.reachClock += dtMs;
             this.pulseReach();
         }
-        const due = stepSpawn(this.spawnAcc, delta, SPAWN_INTERVAL_MS);
+        const due = stepSpawn(this.spawnAcc, dtMs, SPAWN_INTERVAL_MS);
         this.spawnAcc = due.accMs;
         for (let i = 0; i < due.count; i++) this.spawn();
         this.fall(dt);
     }
 
+    /** The veil: a dark layer with the title and the hint, fixed to the logical screen. */
+    private createPauseLayer() {
+        const text = (offsetY: number, content: string, fontSize: number, color: string) => ({
+            x: SCREEN_WIDTH / 2,
+            y: this.height / 2 + offsetY,
+            text: content,
+            style: { fontFamily: UI_FONT, fontSize: `${fontSize}px`, color, align: 'center' as const },
+        });
+        this.pauseLayer = createPauseOverlay(this, {
+            width: SCREEN_WIDTH,
+            height: this.height,
+            dimAlpha: PAUSE_DIM_ALPHA,
+            depth: PAUSE_LAYER_DEPTH,
+            title: text(PAUSE_TITLE_OFFSET_Y, PAUSE_TITLE, PAUSE_TITLE_SIZE, PAUSE_TITLE_COLOR),
+            hint: text(PAUSE_HINT_OFFSET_Y, PAUSE_HINT, PAUSE_HINT_SIZE, PAUSE_HINT_COLOR),
+        });
+    }
+
+    /**
+     * Shows the veil while paused and freezes timers and tweens with the game. On pause start a running
+     * camera shake or flash is cut, so the still frame under the veil stays still.
+     */
+    private syncPause() {
+        const paused = this.pause.isPaused;
+        this.pauseLayer.setVisible(paused);
+        if (paused === this.pauseApplied) return;
+        this.pauseApplied = paused;
+        this.time.paused = paused;
+        for (const tween of this.tweens.getTweens()) {
+            if (paused) tween.pause();
+            else tween.resume();
+        }
+        if (paused) {
+            this.cameras.main.shakeEffect.reset();
+            this.cameras.main.flashEffect.reset();
+        }
+    }
+
     // ---- input -------------------------------------------------------------------------------------
 
     private onPointer(p: Input.Pointer) {
+        if (pausePointerDown(this.pause, this.guard.active)) return; // a resume tap neither picks nor discards
         if (this.guard.active || this.round.phase !== 'playing') return;
         const slot = traySlotAt(p.x, p.y, this.height);
         if (slot >= 0) {
@@ -281,6 +366,8 @@ export class Game extends Scene {
     }
 
     private onKey(key: string) {
+        // The pause (or the rotate notice) may take the press: a resume key is not letter input.
+        if (!pauseKeyDown(this.pause, key, this.guard.active)) return;
         if (this.guard.active || this.round.phase !== 'playing') return;
         if (key === 'Backspace') {
             if (this.round.discardLast()) this.refreshAfterTrayChange();
