@@ -27,7 +27,7 @@ export type SwipeResult = 'pending' | { to: Pos | null };
  * A press that moved: 'pending' until the longer axis moved CELL × SWIPE_RATIO; then the neighbour in that
  * direction (the x axis wins a tie), or `to: null` when it lies outside the board. With a diagonal rule
  * both axes must have moved that far, and the neighbour is the one in the two directions. With a knight
- * rule a swipe never swaps: it stays 'pending', so releasing it counts as a tap.
+ * rule a move never swaps: it stays 'pending', and `releasePress` decides by where the finger is lifted.
  */
 export function swipe(from: Pos, dx: number, dy: number, partners: Partners = swapPartners): SwipeResult {
     if (isKnightRule(partners)) return 'pending';
@@ -83,6 +83,47 @@ export const swipeFrom = (state: InputState, from: Pos): InputState => ({
     cursorVisible: false,
     lastTouched: from,
 });
+
+/**
+ * Whether a press on `from` has become a drag (knight stages only): the pointer moved CELL × SWIPE_RATIO on
+ * the longer axis and is over another cell or off the board (`over` null).
+ */
+export function isKnightDrag(from: Pos, over: Pos | null, dx: number, dy: number, partners: Partners): boolean {
+    if (!isKnightRule(partners)) return false;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < CELL * SWIPE_RATIO) return false;
+    return over === null || !samePos(from, over);
+}
+
+/**
+ * The end of a press that no swipe took. A knight drag swaps with the cell under the pointer when it is a
+ * partner and otherwise only clears the selection; anything else is a tap on the pressed stone.
+ */
+export function releasePress(
+    state: InputState,
+    from: Pos,
+    over: Pos | null,
+    dx: number,
+    dy: number,
+    partners: Partners = swapPartners,
+): InputOutcome {
+    if (!isKnightDrag(from, over, dx, dy, partners)) return tapStone(state, from, partners);
+    const next = swipeFrom(state, from);
+    if (!over || !canSwap(from, over, ROWS, COLS, partners)) return { state: next };
+    return { state: next, swap: [from, over] };
+}
+
+/** The frames shown while a press moves on a knight stage, or null to show the input state as it is. */
+export function dragMarkers(
+    from: Pos,
+    over: Pos | null,
+    dx: number,
+    dy: number,
+    partners: Partners,
+): { from: Pos; target: Pos | null } | null {
+    if (!isKnightRule(partners) || Math.max(Math.abs(dx), Math.abs(dy)) < CELL * SWIPE_RATIO) return null;
+    const target = over && canSwap(from, over, ROWS, COLS, partners) ? over : null;
+    return { from, target };
+}
 
 const ARROWS: Record<string, { dr: number; dc: number }> = {
     ArrowUp: { dr: -1, dc: 0 },

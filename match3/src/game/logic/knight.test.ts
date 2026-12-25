@@ -15,7 +15,7 @@ import {
     type Board,
 } from './board';
 import { findHint } from './hint';
-import { initialInput, pressKey, swipe, tapStone, type InputState } from './input';
+import { dragMarkers, initialInput, pressKey, releasePress, swipe, tapStone, type InputState } from './input';
 import { Round } from './round';
 import { STAGES } from './stages';
 import { controlled, pos, seeded, setBoard, stamp, uniqueBoard } from './testing';
@@ -154,7 +154,7 @@ describe('input on the knight stages', () => {
         expect(beside.state.selected).toEqual(pos(3, 4));
     });
 
-    it('never swaps on a swipe: it stays pending so releasing it acts as a tap', () => {
+    it('never swaps while the pointer is still down', () => {
         expect(swipe(pos(3, 3), 30, 60, knightPartners)).toBe('pending');
         expect(swipe(pos(3, 3), -100, 100, knightPartners)).toBe('pending');
         expect(swipe(pos(3, 3), 0, 0, knightPartners)).toBe('pending');
@@ -182,5 +182,100 @@ describe('input on the knight stages', () => {
         const out = pressKey(at(pos(3, 3), pos(3, 4)), ' ', knightPartners);
         expect(out.swap).toBeUndefined();
         expect(out.state.selected).toEqual(pos(3, 4));
+    });
+});
+
+describe('dragging on the knight stages', () => {
+    const from = pos(3, 3);
+    const selected = (p = pos(0, 0)): InputState => ({ ...initialInput(), selected: p });
+    const release = (over: ReturnType<typeof pos> | null, dx: number, dy: number, state = initialInput()) =>
+        releasePress(state, from, over, dx, dy, knightPartners);
+
+    it('swaps with any of the eight knight positions the pointer is lifted on', () => {
+        for (const to of knightPartners(from, 8, 8)) {
+            const out = release(to, (to.c - from.c) * 44, (to.r - from.r) * 44, selected());
+            expect(out.swap).toEqual([from, to]);
+            expect(out.state.selected).toBeNull();
+            expect(out.state.lastTouched).toEqual(from);
+        }
+    });
+
+    it('only clears the selection on a cell that is no partner, or off the board', () => {
+        for (const over of [pos(3, 4), null]) {
+            // (4,5) is a knight partner of the selected (3,3): a missed drag must not fall back to a tap.
+            const out = releasePress(selected(), pos(4, 5), over, -44, -44, knightPartners);
+            expect(out.swap).toBeUndefined();
+            expect(out.state.selected).toBeNull();
+        }
+    });
+
+    it('is a tap below CELL x SWIPE_RATIO (17.6) or when lifted on the pressed cell', () => {
+        expect(release(pos(3, 4), 17.5, 0).state.selected).toEqual(from);
+        expect(release(from, 30, 0).state.selected).toEqual(from);
+        expect(release(pos(3, 4), 17.6, 0).state.selected).toBeNull();
+        expect(release(pos(4, 3), 0, -17.6).state.selected).toBeNull();
+    });
+
+    it('a press that is no drag swaps with the selected partner, as a second tap does', () => {
+        const cases = [
+            { rule: knightPartners, partner: pos(5, 4) },
+            { rule: diagonalPartners, partner: pos(4, 4) },
+            { rule: swapPartners, partner: pos(3, 4) },
+        ];
+        for (const { rule, partner } of cases) {
+            const still = releasePress(selected(from), partner, partner, 0, 0, rule);
+            expect(still.swap).toEqual([from, partner]);
+            const jitter = releasePress(selected(from), partner, pos(0, 0), 17.5, 0, rule);
+            expect(jitter.swap).toEqual([from, partner]);
+        }
+    });
+
+    it('measures the longer axis only, not the distance', () => {
+        expect(release(pos(4, 4), 15, 15).state.selected).toEqual(from);
+    });
+
+    it('a missed drag remembers its start stone and hides the keyboard cursor', () => {
+        const state = { ...selected(), cursorVisible: true };
+        const out = releasePress(state, pos(4, 5), pos(3, 4), -44, -44, knightPartners);
+        expect(out.state.lastTouched).toEqual(pos(4, 5));
+        expect(out.state.cursorVisible).toBe(false);
+    });
+
+    it('stays a tap on the other stages', () => {
+        for (const rule of [swapPartners, diagonalPartners]) {
+            const out = releasePress(initialInput(), from, pos(5, 4), 44, 88, rule);
+            expect(out.swap).toBeUndefined();
+            expect(out.state.selected).toEqual(from);
+            expect(dragMarkers(from, pos(5, 4), 44, 88, rule)).toBeNull();
+        }
+    });
+
+    it('frames the pressed stone once moved, and the target only over a partner', () => {
+        expect(dragMarkers(from, pos(3, 3), 17.5, 0, knightPartners)).toBeNull();
+        expect(dragMarkers(from, pos(3, 4), 17.6, 0, knightPartners)).toEqual({ from, target: null });
+        expect(dragMarkers(from, from, 20, 0, knightPartners)).toEqual({ from, target: null });
+        expect(dragMarkers(from, pos(5, 4), 44, 88, knightPartners)).toEqual({ from, target: pos(5, 4) });
+        expect(dragMarkers(from, null, 400, 0, knightPartners)).toEqual({ from, target: null });
+    });
+});
+
+describe('releasePress against the knight definition', () => {
+    it('swaps exactly when the cells are a knight move apart, for every pair on the board', () => {
+        const board = Array.from({ length: 64 }, (_, i) => pos(Math.floor(i / 8), i % 8));
+        let swapped = 0;
+        let cleared = 0;
+        for (const from of board) {
+            for (const over of board) {
+                const [dr, dc] = [over.r - from.r, over.c - from.c];
+                if (dr === 0 && dc === 0) continue;
+                const out = releasePress(initialInput(), from, over, dc * 44, dr * 44, knightPartners);
+                const knight = Math.abs(dr * dc) === 2;
+                if (Boolean(out.swap) !== knight) expect.fail(`${from.r},${from.c} -> ${over.r},${over.c}`);
+                if (knight) swapped++;
+                else cleared++;
+            }
+        }
+        // 336 ordered knight moves on 8x8; the other pairs of distinct cells swap nothing.
+        expect([swapped, cleared]).toEqual([336, 64 * 63 - 336]);
     });
 });
