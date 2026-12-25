@@ -212,12 +212,105 @@ canvas {
         padding: 12px;
     }
 
-    .dutchcalc-table {
+    .dutchcalc-row input {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .dutchcalc-candidate-row input {
+        min-width: 0;
+    }
+
+    .dutchcalc-btn {
+        min-height: 44px;
         font-size: 14px;
+    }
+
+    .dutchcalc-candidate-row button {
+        min-height: 44px;
+        min-width: 44px;
+        padding: 6px 14px;
+        font-size: 14px;
+    }
+
+    .dutchcalc-root input,
+    .dutchcalc-root textarea {
+        min-height: 44px;
+        font-size: 16px;
+    }
+
+    .dutchcalc-table {
+        display: block;
+        font-size: 14px;
+    }
+
+    .dutchcalc-table thead {
+        display: none;
+    }
+
+    .dutchcalc-table tbody {
+        display: block;
+    }
+
+    .dutchcalc-table-wrap {
+        overflow-x: visible;
+    }
+
+    .dutchcalc-table tr {
+        display: block;
+        margin-bottom: 8px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
     }
 
     .dutchcalc-table th,
     .dutchcalc-table td {
         padding: 4px;
+    }
+
+    .dutchcalc-table td {
+        display: block;
+        border: 0;
+        border-bottom: 1px solid var(--line);
+        text-align: right;
+        overflow-wrap: anywhere;
+    }
+
+    .dutchcalc-table td:last-child {
+        border-bottom: 0;
+    }
+
+    .dutchcalc-table td::before {
+        float: left;
+        margin-right: 8px;
+        font-weight: bold;
+    }
+
+    .dutchcalc-table td:nth-child(1)::before {
+        content: "倍率";
+    }
+
+    .dutchcalc-table td:nth-child(2)::before {
+        content: "口数";
+    }
+
+    .dutchcalc-table td:nth-child(3)::before {
+        content: "払戻";
+    }
+
+    .dutchcalc-table td:nth-child(4)::before {
+        content: "回収率";
+    }
+
+    .dutchcalc-table td:nth-child(5)::before {
+        content: "損益(円)";
+    }
+
+    .dutchcalc-table tr.dutchcalc-loss {
+        border-color: var(--error);
+    }
+
+    .dutchcalc-loss-badge {
+        clear: both;
     }
 }
