@@ -1,58 +1,57 @@
-import type { GameObjects, Scene } from 'phaser';
+import { Math as PMath, type GameObjects, type Scene } from 'phaser';
 import { PARAMS } from '../params';
 import { holeCenter, type Pt } from '../logic/board';
 import type { Layout } from '../logic/layout';
 import type { Pop } from '../logic/pop';
+import {
+    animalShape,
+    clockShape,
+    shadowShape,
+    type AnimalKind,
+    type ShapePt,
+} from '../logic/popShape';
 import { DEPTH } from './ui';
 
-const MOLE_COLOR = 0x8d6e63;
-const CAT_COLOR = 0xffb74d;
-const GOLDEN_BODY_COLOR = 0xffc107;
-const GOLDEN_RIM_COLOR = 0xfff59d;
+/** Body tones: dark rim, middle tone, light highlight. */
+type Tones = readonly [number, number, number];
+
+interface Palette {
+    readonly tones: Tones;
+    readonly outline: number;
+    readonly nose: number;
+    readonly eye: number;
+    readonly innerEar: number;
+}
+
+const PALETTES: Record<AnimalKind, Palette> = {
+    mole: { tones: [0x5c3716, 0x8b5a2b, 0xb8834f], outline: 0x1a0f05, nose: 0xf0a58f, eye: 0x111111, innerEar: 0xf4a6b6 },
+    cat: { tones: [0x8a4a08, 0xffb74d, 0xffe0b2], outline: 0x4a2a08, nose: 0, eye: 0x111111, innerEar: 0xf4a6b6 },
+    golden: { tones: [0xb07c00, 0xffc107, 0xfff59d], outline: 0x5a3d00, nose: 0xf7b89f, eye: 0x111111, innerEar: 0xf4a6b6 },
+};
+const RED_PALETTE: Palette = {
+    tones: [0x7a0d12, 0xff1744, 0xff8a9a],
+    outline: 0x3a0507,
+    nose: 0xff8a9a,
+    eye: 0x4a0508,
+    innerEar: 0xff7a8a,
+};
 const CLOCK_FACE_COLOR = 0xffffff;
 const CLOCK_RIM_COLOR = 0x333333;
-const CAT_HIT_COLOR = 0xff1744;
+const CLOCK_HAND_PX = 6;
 
-/**
- * A clock's body (docs/spec/items.md): a white face with a dark rim and two hands, drawn once at the origin
- * so the same tweens that move a round body move it.
- */
-const drawClock = (scene: Scene, x: number, y: number): GameObjects.Container => {
-    const r = PARAMS.bodyRadius;
-    const g = scene.add.graphics();
-    g.fillStyle(CLOCK_FACE_COLOR, 1);
-    g.fillCircle(0, 0, r);
-    // the rim is drawn inside the radius so the clock's diameter matches a mole body's
-    g.lineStyle(6, CLOCK_RIM_COLOR, 1);
-    g.strokeCircle(0, 0, r - 3);
-    g.lineBetween(0, 0, 0, -r * 0.6);
-    g.lineBetween(0, 0, r * 0.45, 0);
-    return scene.add.container(x, y, [g]);
-};
+/** Graphics only reads x and y of the points it fills, so the layout's plain points can be passed as they are. */
+const vectors = (points: readonly ShapePt[]): PMath.Vector2[] => points as unknown as PMath.Vector2[];
 
-/**
- * A golden mole's body (docs/spec/golden-mole.md): a gold disc with a light rim and a small sparkle (a four-point
- * star), drawn once at the origin like a clock so the same tweens that move a round body move it. The sparkle is
- * returned so the caller can make it twinkle.
- */
-const drawGolden = (scene: Scene, x: number, y: number): { body: GameObjects.Container; sparkle: GameObjects.Star } => {
-    const r = PARAMS.bodyRadius;
-    const disc = scene.add.graphics();
-    disc.fillStyle(GOLDEN_BODY_COLOR, 1);
-    disc.fillCircle(0, 0, r);
-    disc.lineStyle(5, GOLDEN_RIM_COLOR, 1);
-    disc.strokeCircle(0, 0, r - 2.5);
-    // a four-point star: inner radius 4, outer radius 14
-    const sparkle = scene.add.star(-r * 0.35, -r * 0.35, 4, 4, 14, 0xffffff);
-    return { body: scene.add.container(x, y, [disc, sparkle]), sparkle };
-};
-
-/** The objects that show one pop: a shaking dust cloud while it telegraphs, then its body. */
+/** The objects that show one pop: a shaking dust cloud while it telegraphs, then its body and shadow. */
 export class PopView {
     readonly center: Pt;
-    body: GameObjects.Arc | GameObjects.Container | null = null;
-    /** The round body of a mole or cat (a clock's body is a container and never turns red). */
-    private roundBody: GameObjects.Arc | null = null;
+    body: GameObjects.Container | null = null;
+    /** The shadow on the hole, kept in its own layer (below dust and the body) and moved with the body. */
+    private shadow: GameObjects.Graphics | null = null;
+    /** The graphics of the body, redrawn red when a cat is hit. */
+    private graphics: GameObjects.Graphics | null = null;
+    /** The animal kind whose body is drawn (null for a clock). */
+    private animal: AnimalKind | null = null;
     private dust: GameObjects.Ellipse | null;
     /** A golden mole's twinkling sparkle (null for every other kind). */
     private sparkle: GameObjects.Star | null = null;
@@ -73,39 +72,79 @@ export class PopView {
         return this.body !== null;
     }
 
+    /** The objects that move and fade together with the body (the body and its shadow), for the hit effects. */
+    tweenTargets(): (GameObjects.Container | GameObjects.Graphics)[] {
+        const targets: (GameObjects.Container | GameObjects.Graphics)[] = [];
+        if (this.body) targets.push(this.body);
+        if (this.shadow) targets.push(this.shadow);
+        return targets;
+    }
+
     /** End of the telegraph: the dust goes and the body rises out of the hole. */
     rise(): void {
         this.removeDust();
-        const x = this.center.x;
-        const y = this.center.y - 10;
+        const shadow = this.scene.add
+            .graphics()
+            .setDepth(DEPTH.shadow)
+            .setPosition(this.center.x, this.center.y)
+            .setScale(1, 0.1);
+        const s = shadowShape();
+        shadow.fillStyle(0x000000, PARAMS.popShadowAlpha);
+        shadow.fillEllipse(s.cx, s.cy, s.rx * 2, s.ry * 2);
+        this.shadow = shadow;
+        const container = this.scene.add
+            .container(this.center.x, this.center.y)
+            .setDepth(DEPTH.body)
+            .setScale(1, 0.1);
+        const g = this.scene.add.graphics();
+        this.graphics = g;
+        container.add(g);
         if (this.pop.kind === 'clock') {
-            this.body = drawClock(this.scene, x, y).setDepth(DEPTH.body).setScale(1, 0.1);
-        } else if (this.pop.kind === 'golden') {
-            const golden = drawGolden(this.scene, x, y);
-            this.body = golden.body.setDepth(DEPTH.body).setScale(1, 0.1);
-            this.sparkle = golden.sparkle;
-            this.scene.tweens.add({ targets: this.sparkle, alpha: 0.25, scale: 0.7, duration: 250, yoyo: true, repeat: -1 });
+            this.drawClock(g);
         } else {
-            const color = this.pop.kind === 'mole' ? MOLE_COLOR : CAT_COLOR;
-            this.roundBody = this.scene.add.circle(x, y, PARAMS.bodyRadius, color).setDepth(DEPTH.body).setScale(1, 0.1);
-            this.body = this.roundBody;
+            const animal = this.pop.kind;
+            this.animal = animal;
+            this.drawAnimal(g, animal, PALETTES[animal]);
+            if (animal === 'golden') {
+                const shape = animalShape('golden');
+                const star = this.scene.add.star(
+                    shape.head.x - shape.head.r * 0.35,
+                    shape.head.y - shape.head.r * 0.35,
+                    4,
+                    4,
+                    14,
+                    0xffffff,
+                );
+                container.add(star);
+                this.sparkle = star;
+                this.scene.tweens.add({ targets: star, alpha: 0.25, scale: 0.7, duration: 250, yoyo: true, repeat: -1 });
+            }
         }
-        this.scene.tweens.add({ targets: this.body, scaleY: 1, duration: PARAMS.riseMs, ease: 'Back.Out' });
+        this.body = container;
+        this.scene.tweens.add({
+            targets: [container, shadow],
+            scaleY: 1,
+            duration: PARAMS.riseMs,
+            ease: 'Back.Out',
+        });
     }
 
-    /** A cat hit turns the body red (only a round body does; a cat is never a clock). */
+    /** A cat hit turns the whole body red (the cat is never a clock or a golden mole). */
     reddenBody(): void {
-        this.roundBody?.setFillStyle(CAT_HIT_COLOR);
+        if (this.animal !== 'cat' || !this.graphics) return;
+        this.graphics.clear();
+        this.drawAnimal(this.graphics, 'cat', RED_PALETTE);
     }
 
     /** Pop timed out: the body sinks back into the hole. */
     retract(): void {
         this.removeDust();
         if (!this.body) return;
-        this.scene.tweens.killTweensOf(this.body);
+        const targets = this.tweenTargets();
+        for (const t of targets) this.scene.tweens.killTweensOf(t);
         this.stopSparkle();
         this.scene.tweens.add({
-            targets: this.body,
+            targets,
             scaleY: 0.1,
             duration: PARAMS.retractMs,
             onComplete: () => this.destroy(),
@@ -115,10 +154,55 @@ export class PopView {
     destroy(): void {
         this.removeDust();
         this.stopSparkle();
-        if (this.body) this.scene.tweens.killTweensOf(this.body);
+        for (const t of this.tweenTargets()) this.scene.tweens.killTweensOf(t);
         this.body?.destroy();
+        this.shadow?.destroy();
         this.body = null;
-        this.roundBody = null;
+        this.shadow = null;
+        this.graphics = null;
+        this.animal = null;
+    }
+
+    private drawAnimal(g: GameObjects.Graphics, kind: AnimalKind, palette: Palette): void {
+        const shape = animalShape(kind);
+        const [dark, mid, light] = palette.tones;
+        if (shape.ears) {
+            for (const ear of shape.ears) {
+                const [a, b, c] = ear.points;
+                g.fillStyle(mid, 1);
+                g.fillTriangle(a.x, a.y, b.x, b.y, c.x, c.y);
+                g.lineStyle(PARAMS.popOutlinePx, palette.outline, 1);
+                g.strokeTriangle(a.x, a.y, b.x, b.y, c.x, c.y);
+                const [ia, ib, ic] = ear.inner;
+                g.fillStyle(palette.innerEar, 1);
+                g.fillTriangle(ia.x, ia.y, ib.x, ib.y, ic.x, ic.y);
+            }
+        }
+        g.fillStyle(dark, 1);
+        g.fillPoints(vectors(shape.hull), true);
+        g.fillStyle(mid, 1);
+        g.fillPoints(vectors(shape.inner), true);
+        g.fillStyle(light, 1);
+        g.fillCircle(shape.highlight.x, shape.highlight.y, shape.highlight.r);
+        g.lineStyle(PARAMS.popOutlinePx, palette.outline, 1);
+        g.strokePoints(vectors(shape.hull), true);
+        g.fillStyle(palette.eye, 1);
+        for (const eye of shape.eyes) g.fillCircle(eye.x, eye.y, eye.r);
+        if (shape.nose) {
+            g.fillStyle(palette.nose, 1);
+            g.fillCircle(shape.nose.x, shape.nose.y, shape.nose.r);
+        }
+    }
+
+    private drawClock(g: GameObjects.Graphics): void {
+        const c = clockShape();
+        g.fillStyle(CLOCK_RIM_COLOR, 1);
+        g.fillCircle(c.cx, c.cy, c.r);
+        g.fillStyle(CLOCK_FACE_COLOR, 1);
+        g.fillCircle(c.cx, c.cy, c.r - c.rimPx);
+        g.lineStyle(CLOCK_HAND_PX, CLOCK_RIM_COLOR, 1);
+        g.lineBetween(c.cx, c.cy, c.cx, c.cy - c.r * 0.6);
+        g.lineBetween(c.cx, c.cy, c.cx + c.r * 0.45, c.cy);
     }
 
     private stopSparkle(): void {

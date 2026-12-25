@@ -5,6 +5,7 @@ import { holeCenter, startScroll, type Pt } from '../logic/board';
 import { blockedHoles, initHoles, nextShiftAt, stepHoles, type HoleShift, type HoleState } from '../logic/holes';
 import { LANDSCAPE, type Layout } from '../logic/layout';
 import { YELLOW_ARROW_COLOR, arrowStyle, changeLabel, judgeStrike, popState, showsArrow } from '../logic/pop';
+import { holeLook } from '../logic/popShape';
 import { displaySeconds, isLowTime, remainingMs, timePulseScale } from '../logic/run';
 import { PointerTracker } from '../logic/pointers';
 import { afterClear, isTargetReached, runFrom, stageRules, startPlay, timeUpResult } from '../logic/stage';
@@ -23,7 +24,80 @@ const CLOCK_TEXT_COLOR = '#40c4ff';
 /** The "+50" of a golden mole (docs/spec/golden-mole.md): gold, to tell it from a mole's yellow "+N". */
 const GOLDEN_TEXT_COLOR = '#ffc400';
 const ARROW_OUTLINE_COLOR = 0xffffff;
-const HOLE_COLOR = 0x3e2723;
+// Board and hole look (docs/spec.md "Game の盤面")
+const GRASS_COLOR = 0x3a8f3f;
+const GRASS_LIGHT = 0x54a854;
+const GRASS_DARK = 0x2e7a34;
+const GRASS_TUFT = 0x2b6f2e;
+const MOUND_COLOR = 0x7b5634;
+const HOLE_COLOR = 0x2f1b0f;
+const HOLE_INNER_COLOR = 0x1b0f08;
+const HOLE_SHADOW_COLOR = 0x100804;
+
+/** A deterministic number in [0, 1) from `n`, so the grass pattern is the same every run. */
+const hash = (n: number): number => {
+    const s = Math.sin(n * 12.9898) * 43758.5453;
+    return s - Math.floor(s);
+};
+const GRASS_TILE_PX = 640;
+const GRASS_TEX_KEY = 'moleroam-grass';
+const HOLE_TEX_KEY = 'moleroam-hole';
+
+/** Bakes the subtle, static grass pattern into one seamless tile (generated once, reused by later Scenes). */
+const ensureGrassTexture = (scene: Scene): void => {
+    if (scene.textures.exists(GRASS_TEX_KEY)) return;
+    const T = GRASS_TILE_PX;
+    const g = scene.make.graphics({}, false);
+    g.fillStyle(GRASS_COLOR, 1);
+    g.fillRect(0, 0, T, T);
+    const patches = (color: number, alpha: number, count: number, seed: number) => {
+        g.fillStyle(color, alpha);
+        for (let i = 0; i < count; i++) {
+            const x = hash(seed + i * 1.618) * T;
+            const y = hash(seed * 2.3 + i * 2.414) * T;
+            const w = 80 + hash(seed + i * 3.7) * 150;
+            const h = 50 + hash(seed + i * 5.3) * 95;
+            // draw wrapped copies so the tile repeats without a seam
+            for (const dx of [-T, 0, T]) {
+                for (const dy of [-T, 0, T]) g.fillEllipse(x + dx, y + dy, w, h);
+            }
+        }
+    };
+    patches(GRASS_LIGHT, 0.12, 6, 1.7);
+    patches(GRASS_DARK, 0.12, 6, 9.2);
+    g.lineStyle(4, GRASS_TUFT, 0.28);
+    for (let i = 0; i < 8; i++) {
+        const x = 18 + hash(3.1 + i * 1.31) * (T - 36);
+        const y = 28 + hash(7.7 + i * 2.17) * (T - 40);
+        const h = 10 + hash(5.5 + i * 1.7) * 10;
+        g.lineBetween(x, y, x - 4, y - h);
+        g.lineBetween(x, y, x + 1, y - h - 2);
+        g.lineBetween(x, y, x + 5, y - h + 2);
+    }
+    g.generateTexture(GRASS_TEX_KEY, T, T);
+    g.destroy();
+};
+
+/** Bakes the mound, hole and inner shading into one texture (generated once, reused by later Scenes). */
+const ensureHoleTexture = (scene: Scene): void => {
+    if (scene.textures.exists(HOLE_TEX_KEY)) return;
+    const look = holeLook();
+    const w = look.mound.rx * 2;
+    const h = look.mound.ry * 2;
+    const cx = w / 2;
+    const cy = h / 2;
+    const g = scene.make.graphics({}, false);
+    g.fillStyle(MOUND_COLOR, 1);
+    g.fillEllipse(cx, cy, w, h);
+    g.fillStyle(HOLE_COLOR, 1);
+    g.fillEllipse(cx, cy, look.hole.rx * 2, look.hole.ry * 2);
+    g.fillStyle(HOLE_INNER_COLOR, 1);
+    g.fillEllipse(cx, cy + 2, look.hole.rx * 1.72, look.hole.ry * 1.25);
+    g.fillStyle(HOLE_SHADOW_COLOR, 0.8);
+    g.fillEllipse(cx, cy - look.hole.ry * 0.42, look.hole.rx * 1.62, look.hole.ry * 0.75);
+    g.generateTexture(HOLE_TEX_KEY, w, h);
+    g.destroy();
+};
 /** Where the score line sits, under the stage name. */
 const HUD_SCORE_Y = 56;
 const NO_HOLES: readonly number[] = [];
@@ -49,7 +123,7 @@ export class Game extends Scene {
     protected holes: HoleState = { open: [], lockedUntil: new Map(), shifts: 0 };
     /** The random source of the hole shifts, apart from the one the spawns use, so the spawns never change. */
     protected holeRand: () => number = Math.random;
-    private holeShapes: GameObjects.Ellipse[] = [];
+    private holeShapes: GameObjects.Image[] = [];
     private arrows: GameObjects.Triangle[] = [];
     private scoreText!: GameObjects.Text;
     private timeText!: GameObjects.Text;
@@ -186,15 +260,22 @@ export class Game extends Scene {
     // --- creation -----------------------------------------------------------------------------
 
     private drawBoard() {
-        const g = this.add.graphics();
-        g.fillStyle(0x3a8f3f, 1);
-        g.fillRect(0, 0, this.layout.boardW, this.layout.boardH);
-        // One ellipse per position, so a hole can shrink or grow on its own; a closed position shows grass only.
+        ensureGrassTexture(this);
+        ensureHoleTexture(this);
+        const { boardW, boardH } = this.layout;
+        this.add.tileSprite(0, 0, boardW, boardH, GRASS_TEX_KEY).setOrigin(0, 0);
+        const look = holeLook();
+        // One image per position (mound, hole and its inner shading in one texture), so a hole shrinks or grows
+        // as one; a closed position shows grass only.
         this.holeShapes = [];
         for (let i = 0; i < this.layout.cols * this.layout.rows; i++) {
             const c = holeCenter(i, this.layout);
             const open = this.holes.open[i];
-            this.holeShapes.push(this.add.ellipse(c.x, c.y + 20, 150, 60, HOLE_COLOR).setScale(open ? 1 : 0).setVisible(open));
+            const shape = this.add
+                .image(c.x, c.y + look.hole.cy, HOLE_TEX_KEY)
+                .setScale(open ? 1 : 0)
+                .setVisible(open);
+            this.holeShapes.push(shape);
         }
     }
 

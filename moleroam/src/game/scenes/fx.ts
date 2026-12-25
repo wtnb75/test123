@@ -67,9 +67,10 @@ const squash = (scene: Scene, view: PopView): void => {
         view.destroy();
         return;
     }
-    scene.tweens.killTweensOf(view.body);
+    const targets = view.tweenTargets();
+    for (const target of targets) scene.tweens.killTweensOf(target);
     scene.tweens.add({
-        targets: view.body,
+        targets,
         scaleY: 0.2,
         scaleX: 1.4,
         alpha: 0,
@@ -97,9 +98,10 @@ export const playCatHit = (
         return;
     }
     view.reddenBody();
-    scene.tweens.killTweensOf(view.body);
+    const targets = view.tweenTargets();
+    for (const target of targets) scene.tweens.killTweensOf(target);
     scene.tweens.add({
-        targets: view.body,
+        targets,
         y: view.body.y - PARAMS.catFlyHeight,
         alpha: 0,
         angle: 180,
