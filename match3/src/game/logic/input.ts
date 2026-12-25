@@ -1,7 +1,17 @@
 // Pointer and keyboard input rules for the board (docs/spec.md "操作仕様"). Pure: the Scene feeds events in and
 // carries out the swap a call returns (if any). Whether input is accepted at all is the Scene's decision.
 import { CELL, COLS, CURSOR_START, ROWS, SWIPE_RATIO } from '../params';
-import { type Partners, type Pos, canSwap, inBoard, isDiagonalRule, samePos, swapPartners } from './board';
+import {
+    type Partners,
+    type Pos,
+    canSwap,
+    inBoard,
+    isDiagonalRule,
+    isJumpRule,
+    isKnightRule,
+    samePos,
+    swapPartners,
+} from './board';
 import type { Rect } from './layout';
 
 /** The cell under a screen point, or null outside the board. */
@@ -16,9 +26,11 @@ export type SwipeResult = 'pending' | { to: Pos | null };
 /**
  * A press that moved: 'pending' until the longer axis moved CELL × SWIPE_RATIO; then the neighbour in that
  * direction (the x axis wins a tie), or `to: null` when it lies outside the board. With a diagonal rule
- * both axes must have moved that far, and the neighbour is the one in the two directions.
+ * both axes must have moved that far, and the neighbour is the one in the two directions. With a knight
+ * rule a move never swaps: it stays 'pending', and `releasePress` decides by where the finger is lifted.
  */
 export function swipe(from: Pos, dx: number, dy: number, partners: Partners = swapPartners): SwipeResult {
+    if (isKnightRule(partners)) return 'pending';
     const diagonal = isDiagonalRule(partners);
     const moved = diagonal ? Math.min(Math.abs(dx), Math.abs(dy)) : Math.max(Math.abs(dx), Math.abs(dy));
     if (moved < CELL * SWIPE_RATIO) return 'pending';
@@ -72,6 +84,47 @@ export const swipeFrom = (state: InputState, from: Pos): InputState => ({
     lastTouched: from,
 });
 
+/**
+ * Whether a press on `from` has become a drag (knight stages only): the pointer moved CELL × SWIPE_RATIO on
+ * the longer axis and is over another cell or off the board (`over` null).
+ */
+export function isKnightDrag(from: Pos, over: Pos | null, dx: number, dy: number, partners: Partners): boolean {
+    if (!isKnightRule(partners)) return false;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < CELL * SWIPE_RATIO) return false;
+    return over === null || !samePos(from, over);
+}
+
+/**
+ * The end of a press that no swipe took. A knight drag swaps with the cell under the pointer when it is a
+ * partner and otherwise only clears the selection; anything else is a tap on the pressed stone.
+ */
+export function releasePress(
+    state: InputState,
+    from: Pos,
+    over: Pos | null,
+    dx: number,
+    dy: number,
+    partners: Partners = swapPartners,
+): InputOutcome {
+    if (!isKnightDrag(from, over, dx, dy, partners)) return tapStone(state, from, partners);
+    const next = swipeFrom(state, from);
+    if (!over || !canSwap(from, over, ROWS, COLS, partners)) return { state: next };
+    return { state: next, swap: [from, over] };
+}
+
+/** The frames shown while a press moves on a knight stage, or null to show the input state as it is. */
+export function dragMarkers(
+    from: Pos,
+    over: Pos | null,
+    dx: number,
+    dy: number,
+    partners: Partners,
+): { from: Pos; target: Pos | null } | null {
+    if (!isKnightRule(partners) || Math.max(Math.abs(dx), Math.abs(dy)) < CELL * SWIPE_RATIO) return null;
+    const target = over && canSwap(from, over, ROWS, COLS, partners) ? over : null;
+    return { from, target };
+}
+
 const ARROWS: Record<string, { dr: number; dc: number }> = {
     ArrowUp: { dr: -1, dc: 0 },
     ArrowDown: { dr: 1, dc: 0 },
@@ -90,8 +143,8 @@ const clampPos = (p: Pos): Pos => ({
  * A key on the board. While the cursor is hidden the key only shows it (on the selected stone, else the last
  * touched one, else CURSOR_START). Then: arrows move the cursor, or swap the selected stone with that neighbour;
  * Space / Enter select (or unselect) the cursor's stone; Escape unselects.
- * With a diagonal rule the arrows always move the cursor (four arrows cannot name a diagonal), and Space /
- * Enter on a partner of the selected stone swaps them.
+ * With a jump rule (diagonal or knight) the arrows always move the cursor (four arrows cannot name such a
+ * partner), and Space / Enter on a partner of the selected stone swaps them.
  */
 export function pressKey(state: InputState, key: string, partners: Partners = swapPartners): InputOutcome {
     if (!isBoardKey(key)) return { state };
@@ -100,17 +153,17 @@ export function pressKey(state: InputState, key: string, partners: Partners = sw
         return { state: { ...state, cursor: at, cursorVisible: true } };
     }
     if (key === 'Escape') return { state: { ...state, selected: null } };
-    const diagonal = isDiagonalRule(partners);
+    const jump = isJumpRule(partners);
     if (key === ' ' || key === 'Enter') {
         const picked = state.selected;
-        if (diagonal && picked && canSwap(picked, state.cursor, ROWS, COLS, partners)) {
+        if (jump && picked && canSwap(picked, state.cursor, ROWS, COLS, partners)) {
             return { state: { ...state, selected: null, cursor: picked }, swap: [picked, state.cursor] };
         }
         const same = state.selected !== null && samePos(state.selected, state.cursor);
         return { state: { ...state, selected: same ? null : { ...state.cursor } } };
     }
     const { dr, dc } = ARROWS[key];
-    if (!state.selected || diagonal) {
+    if (!state.selected || jump) {
         return { state: { ...state, cursor: clampPos({ r: state.cursor.r + dr, c: state.cursor.c + dc }) } };
     }
     const from = state.selected;

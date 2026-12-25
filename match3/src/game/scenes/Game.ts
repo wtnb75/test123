@@ -23,9 +23,19 @@ import {
     STAGE_START_MS,
     SWAP_MS,
 } from '../params';
-import { isDiagonalRule, type Kind, type Pos } from '../logic/board';
+import { isDiagonalRule, isKnightRule, type Kind, type Pos } from '../logic/board';
 import { findHint } from '../logic/hint';
-import { cellAt, initialInput, isBoardKey, pressKey, swipe, swipeFrom, tapStone, touchOutside } from '../logic/input';
+import {
+    cellAt,
+    dragMarkers,
+    initialInput,
+    isBoardKey,
+    pressKey,
+    releasePress,
+    swipe,
+    swipeFrom,
+    touchOutside,
+} from '../logic/input';
 import { boardRect, cellCenter, hudLayout, type HudLayout, type Rect } from '../logic/layout';
 import { Round, type NextState, type Step } from '../logic/round';
 import { STAGES } from '../logic/stages';
@@ -65,7 +75,7 @@ export class Game extends Scene {
     private gems: (Gem | null)[][] = [];
     private inp = initialInput();
     /** The press in progress (one pointer at a time), or null when none counts. */
-    private down: { id: number; pos: Pos; x: number; y: number } | null = null;
+    private down: { id: number; pos: Pos; x: number; y: number; framed?: boolean } | null = null;
     private hintTimer: Time.TimerEvent | null = null;
     private hintGems: Gem[] = [];
     private scoreBump: Tweens.Tween | null = null;
@@ -151,7 +161,7 @@ export class Game extends Scene {
         // The notice first: it freezes the clock (tweens and timers) while it shows.
         this.guard = new RotateGuard(this, (active) => {
             setClockPaused(this, active);
-            if (active) this.down = null;
+            if (active) this.dropPress();
         });
         this.exit = new SceneExit(this);
 
@@ -159,11 +169,13 @@ export class Game extends Scene {
         this.input.on('pointermove', this.onMove, this);
         this.input.on('pointerup', this.onUp, this);
         this.input.on('pointerupoutside', this.cancelDown, this);
+        this.input.on('gameout', this.onGameOut, this);
         this.events.once('shutdown', () => {
             this.input.off('pointerdown', this.onDown, this);
             this.input.off('pointermove', this.onMove, this);
             this.input.off('pointerup', this.onUp, this);
             this.input.off('pointerupoutside', this.cancelDown, this);
+            this.input.off('gameout', this.onGameOut, this);
         });
         onKeyDown(this, (key) => this.onKey(key));
 
@@ -266,10 +278,12 @@ export class Game extends Scene {
     }
 
     private refreshHud() {
-        // The stage line also says when the swap rule is diagonal, for the whole stage.
+        // The stage line also says when the swap rule is diagonal or knight, for the whole stage.
         const diagonal = isDiagonalRule(this.round.partners);
-        this.stageText.setText(`STAGE ${this.round.stageNumber} / ${STAGES.length}${diagonal ? ' ナナメ' : ''}`);
-        this.stageText.setColor(diagonal ? COLOR.accent : COLOR.muted);
+        const knight = isKnightRule(this.round.partners);
+        const tag = diagonal ? ' ナナメ' : knight ? ' 桂馬' : '';
+        this.stageText.setText(`STAGE ${this.round.stageNumber} / ${STAGES.length}${tag}`);
+        this.stageText.setColor(diagonal || knight ? COLOR.accent : COLOR.muted);
         this.goalText.setText(`GOAL ${this.round.goal}`);
         this.scoreText.setText(String(this.shownScore));
         this.movesText.setText(String(this.shownMoves));
@@ -298,12 +312,45 @@ export class Game extends Scene {
         }
     }
 
+    /** Forgets the press in progress and puts the frames back to the input state. */
+    private dropPress() {
+        if (!this.down) return;
+        this.down = null;
+        this.syncMarkers();
+    }
+
+    /** On a knight stage, frames the dragged stone and the partner under the pointer. */
+    private showDrag(d: { pos: Pos; x: number; y: number; framed?: boolean }, p: Input.Pointer) {
+        if (!isKnightRule(this.round.partners)) return;
+        const over = cellAt(p.x, p.y, this.rect);
+        const marks = dragMarkers(d.pos, over, p.x - d.x, p.y - d.y, this.round.partners);
+        d.framed = marks !== null;
+        if (!marks) {
+            this.syncMarkers();
+            return;
+        }
+        const from = cellCenter(this.rect, marks.from);
+        this.selection.setPosition(from.x, from.y).setVisible(true);
+        this.cursor.setVisible(marks.target !== null);
+        if (marks.target) {
+            const to = cellCenter(this.rect, marks.target);
+            this.cursor.setPosition(to.x, to.y);
+        }
+    }
+
+    /** Moves outside the canvas are not reported: a drag that left it has no target any more. */
+    private onGameOut() {
+        if (this.down?.framed) this.cursor.setVisible(false);
+    }
+
     private onDown(p: Input.Pointer) {
         // A press that starts while input is refused never acts, not even when released after input returns.
         if (this.blocked()) {
-            this.down = null;
+            this.dropPress();
             return;
         }
+        // The same pointer pressing again with the left button only: its release was lost, so start over.
+        if (this.down?.id === p.id && p.buttons === 1 && isKnightRule(this.round.partners)) this.dropPress();
         if (this.down) return; // one finger at a time
         this.clearHint();
         const pos = cellAt(p.x, p.y, this.rect);
@@ -318,9 +365,19 @@ export class Game extends Scene {
 
     private onMove(p: Input.Pointer) {
         const d = this.down;
-        if (!d || p.id !== d.id || !p.isDown || this.blocked()) return;
+        if (!d || p.id !== d.id) return;
+        if (p.noButtonDown() && isKnightRule(this.round.partners)) {
+            // The release never arrived (e.g. a context menu took it): the press is over.
+            this.dropPress();
+            this.scheduleHint();
+            return;
+        }
+        if (!p.isDown || this.blocked()) return;
         const s = swipe(d.pos, p.x - d.x, p.y - d.y, this.round.partners);
-        if (s === 'pending') return;
+        if (s === 'pending') {
+            this.showDrag(d, p);
+            return;
+        }
         this.down = null;
         this.inp = swipeFrom(this.inp, d.pos);
         this.syncMarkers();
@@ -331,12 +388,15 @@ export class Game extends Scene {
     private onUp(p: Input.Pointer) {
         const d = this.down;
         if (!d || p.id !== d.id) return;
-        this.down = null;
+        // Phaser reports any button's release: on a knight stage wait until no button is held.
+        if (p.isDown && isKnightRule(this.round.partners)) return;
+        this.dropPress();
         if (p.wasCanceled || this.blocked()) {
             this.scheduleHint();
             return;
         }
-        const out = tapStone(this.inp, d.pos, this.round.partners);
+        const over = cellAt(p.x, p.y, this.rect);
+        const out = releasePress(this.inp, d.pos, over, p.x - d.x, p.y - d.y, this.round.partners);
         this.inp = out.state;
         this.syncMarkers();
         if (out.swap) void this.attempt(out.swap[0], out.swap[1]);
@@ -345,14 +405,17 @@ export class Game extends Scene {
 
     /** The pointer was released outside the canvas: the press is dropped. */
     private cancelDown(p: Input.Pointer) {
+        // Same as onUp: another button is still held, so the press goes on.
+        if (p.isDown && isKnightRule(this.round.partners)) return;
         if (this.down && p.id === this.down.id) {
-            this.down = null;
+            this.dropPress();
             this.scheduleHint();
         }
     }
 
     private onKey(key: string) {
         if (this.blocked() || !isBoardKey(key)) return;
+        if (isKnightRule(this.round.partners)) this.dropPress(); // a key drops the press without acting on it
         this.clearHint();
         const out = pressKey(this.inp, key, this.round.partners);
         this.inp = out.state;
@@ -539,10 +602,16 @@ export class Game extends Scene {
         this.round = new Round(Math.random, { index: this.round.stageNumber, score: this.round.score });
         this.shownMoves = this.round.moves;
         this.inp = initialInput();
+        // A press held over from the previous stage must not drag on a knight stage's new board.
+        if (isKnightRule(this.round.partners)) this.down = null;
         this.syncMarkers();
         this.buildGems();
         this.refreshHud();
-        const rule = isDiagonalRule(this.round.partners) ? '\nナナメの隣と交換' : '';
+        const rule = isDiagonalRule(this.round.partners)
+            ? '\nナナメの隣と交換'
+            : isKnightRule(this.round.partners)
+              ? '\n桂馬の位置と交換'
+              : '';
         this.showNotice(`STAGE ${this.round.stageNumber}\nGOAL ${this.round.goal}${rule}`);
         await this.wait(STAGE_START_MS);
         this.notice.setVisible(false);
