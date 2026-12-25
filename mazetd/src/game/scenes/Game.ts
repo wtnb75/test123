@@ -461,6 +461,7 @@ export class Game extends Scene {
         }
         const cell = pointToCell(pointer.x, pointer.y);
         if (!cell) return;
+        const hadSelection = this.state.selected !== null;
         const result = tapCell(this.state, cell.col, cell.row);
         const index = indexOf(this.state.board, cell.col, cell.row);
         if (result === 'failed') {
@@ -471,7 +472,8 @@ export class Game extends Scene {
         } else if (result === 'sold') {
             this.rangePulse.remove(index);
         }
-        if (result !== 'ignored') this.redrawStatic();
+        // An ignored tap can still clear the selection, so the panel and outline must be redrawn then too.
+        if (result !== 'ignored' || hadSelection !== (this.state.selected !== null)) this.redrawStatic();
     }
 
     private beginEnding(cleared: boolean) {

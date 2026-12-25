@@ -74,7 +74,7 @@ function startGame(data: { mapId?: string }) {
     const game = new Game();
     const harness = mount(game);
     game.create(data as never);
-    return { ...harness, state: (game as unknown as { state: GameState }).state };
+    return { ...harness, game, state: (game as unknown as { state: GameState }).state };
 }
 
 function openTitle(data: { mapId?: string } = {}) {
@@ -152,6 +152,20 @@ describe('Title to Game', () => {
         tap(TOWER_BUTTONS.close);
         expect(state.selected).toBeNull();
         expect(getCell(state.board, 5, 5)).toBe('turret');
+    });
+
+    it('redraws and clears the tower panel when an ignored cell tap deselects the tower', () => {
+        const { tap, game, state } = startGame({});
+        setCell(state.board, 5, 5, 'turret');
+        setCell(state.board, 6, 5, 'wall');
+        const cellAt = (col: number) => ({ x: BOARD_RECT.x + col * CELL, y: BOARD_RECT.y + 5 * CELL, w: CELL, h: CELL });
+        tap(cellAt(5));
+        expect(state.selected).toEqual({ col: 5, row: 5 });
+        const redraw = vi.spyOn(game as unknown as { redrawStatic: () => void }, 'redrawStatic');
+        tap(cellAt(6));
+        expect(state.selected).toBeNull();
+        expect(redraw).toHaveBeenCalledTimes(1);
+        redraw.mockRestore();
     });
 
     it('carries the map of the Game into the Result data', () => {
