@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { BOARD_MARGIN, BOARD_SIZE, BUTTON_H, CELL, SCREEN_HEIGHT_MAX, SCREEN_HEIGHT_MIN, SCREEN_WIDTH } from '../params';
-import { BOARD_PX, cellAt, cellOrigin, gameLayout, rectCenter, rectContains, resultLayout, titleLayout } from './layout';
+import {
+    BOARD_PX,
+    cellAt,
+    cellOrigin,
+    DANGER_BUTTON_W,
+    gameLayout,
+    rectCenter,
+    rectContains,
+    resultLayout,
+    titleLayout,
+} from './layout';
 
 const HEIGHTS = [SCREEN_HEIGHT_MIN, 792, 900, 1000, SCREEN_HEIGHT_MAX];
 
@@ -41,6 +51,29 @@ describe('gameLayout', () => {
         expect(l.keep.x + l.keep.w).toBeLessThanOrEqual(l.action.x + l.action.w);
         expect(l.promote.y).toBe(l.keep.y);
         expect(l.promote.h).toBe(BUTTON_H);
+        // Hidden while promoting, so the two buttons keep the whole row.
+        expect(l.keep.x + l.keep.w).toBe(l.action.x + l.action.w);
+    });
+
+    it('puts the danger button to the right of the stone button, 8px apart, in the same row', () => {
+        for (const h of HEIGHTS) {
+            const l = gameLayout(h);
+            expect(l.danger.h).toBe(BUTTON_H);
+            expect(l.danger.w).toBe(DANGER_BUTTON_W);
+            expect(l.danger.y).toBe(l.stone.y);
+            expect(l.stone.x + l.stone.w + 8).toBe(l.danger.x);
+            expect(l.danger.x + l.danger.w).toBe(l.stone.x + l.stone.w + 8 + DANGER_BUTTON_W);
+            expect(l.danger.x + l.danger.w).toBe(l.action.x + l.action.w);
+            expect(l.danger.y + l.danger.h).toBeLessThanOrEqual(h);
+            expect(l.danger.y).toBeGreaterThanOrEqual((h * 2) / 3);
+        }
+    });
+
+    it('makes the danger button at least 44px in both directions on screen at 375px', () => {
+        const scale = 375 / SCREEN_WIDTH;
+        const l = gameLayout(792);
+        expect(l.danger.w * scale).toBeGreaterThanOrEqual(44);
+        expect(l.danger.h * scale).toBeGreaterThanOrEqual(44);
     });
 
     it('makes the buttons at least 44px tall on screen at the 375px-wide scale (about 0.694)', () => {

@@ -22,6 +22,10 @@ export const COLOR = {
     button: 0x2f6fd6,
     buttonDim: 0x444444,
     buttonPressed: 0x2557ab,
+    accentFrame: 0xffe066,
+    dangerKing: 0xd32f2f,
+    dangerPiece: 0xffb300,
+    dangerEdge: 0x4a2b00,
 } as const;
 
 /** The area Scale.FIT fits the canvas into (the parent element), so checks match the real scale. */
@@ -133,7 +137,7 @@ export function addChoice(
     });
     return (chosen) => {
         box.setFillStyle(chosen ? COLOR.button : COLOR.buttonDim);
-        box.setStrokeStyle(chosen ? 4 : 0, 0xffe066);
+        box.setStrokeStyle(chosen ? 4 : 0, COLOR.accentFrame);
         text.setColor(chosen ? COLOR.text : COLOR.sub);
     };
 }

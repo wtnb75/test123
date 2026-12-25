@@ -11,6 +11,10 @@ import {
 import type { Cell } from './board';
 
 export const BOARD_PX = CELL * BOARD_SIZE;
+/** Width of the danger hint button in the action row. */
+export const DANGER_BUTTON_W = 120;
+/** Gap between buttons in the action row. */
+export const BUTTON_GAP = 8;
 
 export interface Rect {
     x: number;
@@ -27,6 +31,8 @@ export interface GameLayout {
     /** The button row at the bottom (the stone button, or the two promotion buttons, or the end message). */
     action: Rect;
     stone: Rect;
+    /** The danger hint toggle, to the right of the stone button (hidden while promoting). */
+    danger: Rect;
     promote: Rect;
     keep: Rect;
 }
@@ -36,15 +42,16 @@ export function gameLayout(height: number): GameLayout {
     const actionTop = height - ACTION_AREA_HEIGHT;
     const boardY = HUD_HEIGHT + Math.max(0, Math.floor((actionTop - HUD_HEIGHT - BOARD_PX) / 2));
     const y = height - ACTION_BOTTOM_MARGIN - BUTTON_H;
-    const half = (BUTTON_W - 8) / 2;
+    const half = (BUTTON_W - BUTTON_GAP) / 2;
     return {
         boardX: BOARD_MARGIN,
         boardY,
         hudY: [20, 54, 88],
         action: { x: BOARD_MARGIN, y, w: BUTTON_W, h: BUTTON_H },
-        stone: { x: BOARD_MARGIN, y, w: BUTTON_W, h: BUTTON_H },
+        stone: { x: BOARD_MARGIN, y, w: BUTTON_W - DANGER_BUTTON_W - BUTTON_GAP, h: BUTTON_H },
+        danger: { x: BOARD_MARGIN + BUTTON_W - DANGER_BUTTON_W, y, w: DANGER_BUTTON_W, h: BUTTON_H },
         promote: { x: BOARD_MARGIN, y, w: half, h: BUTTON_H },
-        keep: { x: BOARD_MARGIN + half + 8, y, w: half, h: BUTTON_H },
+        keep: { x: BOARD_MARGIN + half + BUTTON_GAP, y, w: half, h: BUTTON_H },
     };
 }
 
