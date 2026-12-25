@@ -20,6 +20,10 @@ export const POS_VALUES = [
 ] as const;
 
 export type PosValue = (typeof POS_VALUES)[number];
+
+/** The four title-screen word groups (docs/spec.md "Title Scene の品詞選択") */
+export const POS_CATEGORY_VALUES = ['adjective', 'verb', 'adverb', 'other'] as const;
+export type PosCategory = (typeof POS_CATEGORY_VALUES)[number];
 export type Level = 'basic' | 'standard' | 'advanced';
 export type Lang = 'kogo' | 'jp' | 'en';
 export type LangMode = { tile: Lang; slot: Lang };
@@ -60,6 +64,8 @@ export interface GameConfig {
     langMode: LangMode;
     difficulty: Difficulty;
     questionCount: QuestionCount;
+    /** The Title's pos selection; omitted or empty means all categories (docs/spec.md) */
+    categories?: PosCategory[];
     /** The Title's "weak words more often" toggle; absent means off (docs/spec/weak-words.md) */
     weakWords?: boolean;
 }

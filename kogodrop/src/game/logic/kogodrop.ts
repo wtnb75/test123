@@ -1,4 +1,6 @@
-import type { KogoEntry, ExampleSentence, Lang, Difficulty, Level } from './types';
+import type { KogoEntry, ExampleSentence, Lang, Difficulty, Level, PosCategory } from './types';
+import { POS_CATEGORY_VALUES } from './types';
+import { categoriesOrDefault, getPosCategory } from './categories';
 import { weightedShuffle } from './weakWords';
 
 export const DIFFICULTY_LEVELS: Record<Difficulty, Level[]> = {
@@ -10,10 +12,19 @@ export const DIFFICULTY_LEVELS: Record<Difficulty, Level[]> = {
 export const getPool = (
     entries: KogoEntry[],
     difficulty: Difficulty,
-    ignoreVerified = false
+    ignoreVerified = false,
+    categories?: readonly PosCategory[]
 ): KogoEntry[] => {
     const levels = DIFFICULTY_LEVELS[difficulty];
-    return entries.filter((e) => levels.includes(e.level) && (ignoreVerified || e.verified));
+    const selected = categoriesOrDefault(categories);
+    const filterCategories = selected.length < POS_CATEGORY_VALUES.length;
+    const selectedSet = filterCategories ? new Set(selected) : undefined;
+    return entries.filter(
+        (e) =>
+            levels.includes(e.level) &&
+            (ignoreVerified || e.verified) &&
+            (selectedSet === undefined || selectedSet.has(getPosCategory(e.pos)))
+    );
 };
 
 export const shuffleArray = <T>(arr: T[], rng: () => number = Math.random): T[] => {

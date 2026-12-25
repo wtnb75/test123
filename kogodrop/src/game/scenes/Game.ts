@@ -132,7 +132,7 @@ export class Game extends Scene {
         const retry = retryEntries?.length ? retryEntries : undefined;
         this.isRetry = retry !== undefined;
         const ignoreVerified = import.meta.env.VITE_DEV_IGNORE_VERIFIED === 'true';
-        this.pool = getPool(kogoList, this.config.difficulty, ignoreVerified);
+        this.pool = getPool(kogoList, this.config.difficulty, ignoreVerified, this.config.categories);
         if (retry) this.pool = buildRetryPool(this.pool, retry);
         this.adaptiveTier = 0;
         this.adaptiveSlotCount = SLOT_COUNT;
@@ -730,7 +730,7 @@ export class Game extends Scene {
                 : this.config.difficulty;
 
         const ignoreVerified = import.meta.env.VITE_DEV_IGNORE_VERIFIED === 'true';
-        this.adaptivePool = getPool(kogoList, poolDiff, ignoreVerified);
+        this.adaptivePool = getPool(kogoList, poolDiff, ignoreVerified, this.config.categories);
 
         this.rebuildUpcomingQuestions();
 
