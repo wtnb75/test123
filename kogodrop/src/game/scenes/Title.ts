@@ -1,5 +1,7 @@
 import { Scene, type GameObjects } from 'phaser';
-import type { Difficulty, GameConfig, Lang, QuestionCount } from '../logic/types';
+import type { Difficulty, GameConfig, Lang, PosCategory, QuestionCount } from '../logic/types';
+import { POS_CATEGORY_VALUES } from '../logic/types';
+import { POS_CATEGORY_LABELS, toggleCategory } from '../logic/categories';
 import {
     CLEAR_CONFIRM_MS,
     clearRecords,
@@ -37,10 +39,17 @@ const FONT = 'sans-serif';
 /** Column labels and notes: 20 logical px is 11.5 px on the smallest screen (375 x 550, scale 0.573). */
 const LABEL_FONT_PX = 20;
 
-// docs/spec/weak-words.md "Title Scene の配置" (logical px on the 540 x 960 canvas)
-const WEAK_TOGGLE_Y = 697;
+// docs/spec.md "Title Scene の品詞選択の配置" and docs/spec/weak-words.md "Title Scene の配置"
+const CATEGORY_LABEL_Y = 684;
+const CATEGORY_BUTTON_Y = 742;
+const CATEGORY_BUTTON_H = 80;
+const CATEGORY_GAP = 8;
+const CATEGORY_MARGIN = 16;
+const CATEGORY_FONT_PX = 26;
+const WEAK_TOGGLE_Y = 808;
 const WEAK_TOGGLE_H = 44;
-const CLEAR_RECORDS_Y = 830;
+const START_BUTTON_Y = 866;
+const CLEAR_RECORDS_Y = 928;
 const CLEAR_RECORDS_HIT_W = 240;
 const CLEAR_RECORDS_HIT_H = 40;
 const CLEAR_LABEL_IDLE = '苦手な語の記録を消す';
@@ -51,6 +60,7 @@ export class Title extends Scene {
     private selectedSlotLang: Lang = 'jp';
     private selectedDifficulty: Difficulty = 'normal';
     private selectedCount: QuestionCount = 20;
+    private selectedCategories: PosCategory[] = [...POS_CATEGORY_VALUES];
     private startButton!: GameObjects.Rectangle;
     private startLabel!: GameObjects.Text;
     private updateTileHighlight!: (key: string) => void;
@@ -101,10 +111,11 @@ export class Title extends Scene {
 
         this.buildDifficultyRow(width, height * 0.49);
         this.buildCountStepper(width, height * 0.62);
+        this.buildCategories(width);
         this.buildWeakToggle(width);
         this.buildClearRecords(width);
 
-        const startY = height * 0.79;
+        const startY = START_BUTTON_Y;
         this.startButton = this.add.rectangle(width / 2, startY, width * 0.68, 68, COLOR_START)
             .setInteractive({ useHandCursor: true });
         this.startLabel = this.add.text(width / 2, startY, 'はじめる', {
@@ -116,6 +127,7 @@ export class Title extends Scene {
                 langMode: { tile: this.selectedTileLang, slot: this.selectedSlotLang },
                 difficulty: this.selectedDifficulty,
                 questionCount: this.selectedCount,
+                categories: [...this.selectedCategories],
                 weakWords: this.weakOn,
             };
             this.scene.start('Game', config);
@@ -124,6 +136,45 @@ export class Title extends Scene {
         this.startButton.on('pointerdown', startGame);
         this.startLabel.on('pointerdown', startGame);
         this.input.keyboard?.on('keydown-ENTER', startGame);
+    }
+
+    /** "出題する品詞（複数選択可）": four multi-select buttons; the last selected one cannot be turned off */
+    private buildCategories(width: number) {
+        this.add.text(width / 2, CATEGORY_LABEL_Y, '出題する品詞（複数選択可）', {
+            color: '#a8dadc', fontFamily: FONT, fontSize: `${LABEL_FONT_PX}px`,
+        }).setOrigin(0.5);
+
+        const btnW = (width - CATEGORY_MARGIN * 2 - CATEGORY_GAP * (POS_CATEGORY_VALUES.length - 1)) / POS_CATEGORY_VALUES.length;
+        const backgrounds = {} as Record<PosCategory, GameObjects.Rectangle>;
+        const labels = {} as Record<PosCategory, GameObjects.Text>;
+
+        const refresh = () => {
+            for (const key of POS_CATEGORY_VALUES) {
+                const selected = this.selectedCategories.includes(key);
+                backgrounds[key].setFillStyle(selected ? COLOR_SELECTED : COLOR_DEFAULT);
+                labels[key].setText(selected ? `✓ ${POS_CATEGORY_LABELS[key]}` : POS_CATEGORY_LABELS[key]);
+            }
+        };
+        const toggle = (key: PosCategory) => {
+            this.selectedCategories = toggleCategory(this.selectedCategories, key);
+            refresh();
+        };
+
+        POS_CATEGORY_VALUES.forEach((key, i) => {
+            const x = CATEGORY_MARGIN + btnW / 2 + i * (btnW + CATEGORY_GAP);
+            const bg = this.add.rectangle(x, CATEGORY_BUTTON_Y, btnW, CATEGORY_BUTTON_H, COLOR_DEFAULT)
+                .setStrokeStyle(1, 0x778da9)
+                .setInteractive({ useHandCursor: true });
+            const label = this.add.text(x, CATEGORY_BUTTON_Y, POS_CATEGORY_LABELS[key], {
+                color: '#f1faee', fontFamily: FONT, fontSize: `${CATEGORY_FONT_PX}px`,
+            }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+            backgrounds[key] = bg;
+            labels[key] = label;
+            bg.on('pointerdown', () => toggle(key));
+            label.on('pointerdown', () => toggle(key));
+        });
+
+        refresh();
     }
 
     /** "苦手な語を多めに出す: オン／オフ": read from storage here, saved on every tap */

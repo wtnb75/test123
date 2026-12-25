@@ -13,7 +13,7 @@ import {
     shuffleArray,
 } from './kogodrop';
 import type { ExampleSentence, KogoEntry } from './types';
-import { POS_VALUES } from './types';
+import { POS_VALUES, type PosCategory } from './types';
 import { kogoList } from '../data/kogoList';
 import { exampleSentences } from '../data/exampleSentences';
 
@@ -102,6 +102,33 @@ describe('getPool', () => {
     it('includes unverified when ignoreVerified is true', () => {
         const pool = getPool(all, 'easy', true);
         expect(pool.find((e) => e.id === 'unv')).toBeDefined();
+    });
+
+    it('filters to the selected pos categories only', () => {
+        const entries = [
+            makeEntry('adj', 'basic', { pos: '形容詞・ク活用' }),
+            makeEntry('verb', 'basic', { pos: '動詞・四段活用' }),
+            makeEntry('adv', 'basic', { pos: '副詞' }),
+            makeEntry('noun', 'basic', { pos: '名詞' }),
+            makeEntry('aux', 'basic', { pos: '助動詞' }),
+        ];
+        expect(getPool(entries, 'easy', false, ['adverb']).map((e) => e.id)).toEqual(['adv']);
+        expect(getPool(entries, 'easy', false, ['adjective', 'verb']).map((e) => e.id)).toEqual(['adj', 'verb']);
+        expect(getPool(entries, 'easy', false, ['other']).map((e) => e.id)).toEqual(['noun', 'aux']);
+    });
+
+    it('treats omitted, empty or all categories as no category filter', () => {
+        const entries = [
+            makeEntry('adj', 'basic', { pos: '形容詞・ク活用' }),
+            makeEntry('verb', 'basic', { pos: '動詞・四段活用' }),
+            makeEntry('adv', 'basic', { pos: '副詞' }),
+            makeEntry('noun', 'basic', { pos: '名詞' }),
+        ];
+        const allIds = ['adj', 'verb', 'adv', 'noun'];
+        expect(getPool(entries, 'easy').map((e) => e.id)).toEqual(allIds);
+        expect(getPool(entries, 'easy', false, []).map((e) => e.id)).toEqual(allIds);
+        const allCategories: PosCategory[] = ['other', 'adverb', 'verb', 'adjective'];
+        expect(getPool(entries, 'easy', false, allCategories).map((e) => e.id)).toEqual(allIds);
     });
 });
 
