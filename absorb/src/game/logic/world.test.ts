@@ -605,6 +605,69 @@ describe('releases for the release effect', () => {
     });
 });
 
+describe('half release', () => {
+    const HALF: Input = { ...NONE, half: true };
+
+    it.each([
+        [0, 0, 0],
+        [1, 1, 0],
+        [5, 3, 2],
+        [49, 25, 24],
+        [50, 25, 25]
+    ])('with stock %i fires %i and keeps %i', (stock, fired, kept) => {
+        const w = playingWorld();
+        w.stock = stock;
+        w.step(DT, HALF);
+        expect(w.stock).toBe(kept);
+        expect(w.releaseBullets).toHaveLength(fired);
+        expect(w.releases).toEqual(fired === 0 ? [] : [{ x: w.player.x, y: w.player.y, count: fired }]);
+    });
+
+    it('does nothing in ready or ending', () => {
+        const ready = new World(S, () => 0.5);
+        ready.stock = 5;
+        ready.step(DT, HALF);
+        expect(ready.stock).toBe(5);
+        expect(ready.releases).toHaveLength(0);
+        expect(ready.releaseBullets).toHaveLength(0);
+
+        const ending = playingWorld();
+        ending.player.lives = 1;
+        still(ending, 'grunt', ending.player.x, ending.player.y);
+        ending.step(DT, NONE);
+        expect(ending.phase).toBe('ending');
+        ending.stock = 5;
+        ending.step(DT, HALF);
+        expect(ending.stock).toBe(5);
+        expect(ending.releases).toHaveLength(0);
+    });
+
+    it('fires everything and skips the half release when both are pressed in one frame', () => {
+        const w = playingWorld();
+        w.stock = 6;
+        w.step(DT, input({ release: true, half: true }));
+        expect(w.stock).toBe(0);
+        expect(w.releases.map((r) => r.count)).toEqual([6]);
+    });
+
+    it('is one release group: its fired bullets share a group, use the fired count for targeting, and score together', () => {
+        const w = playingWorld();
+        const p = w.player;
+        const a = still(w, 'grunt', p.x - 150, 300, 1);
+        const b = still(w, 'grunt', p.x + 150, 300, 1);
+        w.stock = 4;
+        w.step(DT, HALF);
+        expect(w.stock).toBe(2);
+        expect(w.releaseBullets).toHaveLength(2);
+        expect(new Set(w.releaseBullets.map((x) => x.group.id)).size).toBe(1);
+        expect(a.incoming + b.incoming).toBe(2);
+        untilBulletsGone(w);
+        expect(w.enemies).toHaveLength(0);
+        expect(w.score).toBe(300);
+        expect(w.breakdown.grunt).toEqual({ count: 2, points: 200 });
+    });
+});
+
 describe('kill counts and settlements for the multi-kill effect', () => {
     // With the rng fixed at 0.5 every release bullet leaves straight up along the same path.
     function releaseAt(w: World, n: number): void {

@@ -97,10 +97,12 @@ export const GAMEOVER_TITLE_H = 48;
 export const MAX_DT = 0.05;
 /** Opacity of the black veil over the game while it is auto-paused. */
 export const PAUSE_DIM_ALPHA = 0.6;
-/** Touch release button: drawn radius, distance of its centre from the right and bottom edges, and the wider radius that counts as a touch. */
+/** Touch release buttons: drawn radius, distance of the release button's centre from the right and bottom edges, and the wider radius that counts as a touch. */
 export const BUTTON_RADIUS = 56;
 export const BUTTON_INSET = 90;
 export const BUTTON_HIT_RADIUS = 88;
+/** Horizontal distance between the release button and the half-release button to its left (wider than the two hit circles). */
+export const HALF_BUTTON_GAP = 180;
 /** Press feedback on the release button: length, starting size (fraction of BUTTON_RADIUS) and starting fill opacities. */
 export const BUTTON_PRESS_DURATION = 0.12;
 export const BUTTON_PRESS_SCALE = 0.85;

@@ -13,16 +13,18 @@ export function pointersToAdd(total: number): number {
 }
 
 /** What a finger does from the moment it touches until it leaves. */
-export type FingerRole = 'release' | 'drag' | 'ignore';
+export type FingerRole = 'release' | 'half' | 'drag' | 'ignore';
 
 /** What decides a new finger's role. */
 export interface TouchContext {
     /** The pause takes this touch (a resume tap, or any touch made while paused). */
     paused: boolean;
-    /** The device has touch, so the release button is shown and the button rules apply. */
+    /** The device has touch, so the release buttons are shown and the button rules apply. */
     touchUi: boolean;
     buttonX: number;
     buttonY: number;
+    halfButtonX: number;
+    halfButtonY: number;
 }
 
 /**
@@ -73,8 +75,18 @@ export class TouchRoles {
     private decide(x: number, y: number, ctx: TouchContext): FingerRole {
         if (ctx.paused) return 'ignore';
         if (!ctx.touchUi) return this.dragging ? 'ignore' : 'drag';
-        if (this.dragging) return 'release';
-        if (distanceSq(x, y, ctx.buttonX, ctx.buttonY) <= BUTTON_HIT_RADIUS * BUTTON_HIT_RADIUS) return 'release';
+        const onHalf = this.onHalfButton(x, y, ctx);
+        if (this.dragging) return onHalf ? 'half' : 'release';
+        if (this.onReleaseButton(x, y, ctx)) return 'release';
+        if (onHalf) return 'half';
         return 'drag';
+    }
+
+    private onReleaseButton(x: number, y: number, ctx: TouchContext): boolean {
+        return distanceSq(x, y, ctx.buttonX, ctx.buttonY) <= BUTTON_HIT_RADIUS * BUTTON_HIT_RADIUS;
+    }
+
+    private onHalfButton(x: number, y: number, ctx: TouchContext): boolean {
+        return distanceSq(x, y, ctx.halfButtonX, ctx.halfButtonY) <= BUTTON_HIT_RADIUS * BUTTON_HIT_RADIUS;
     }
 }

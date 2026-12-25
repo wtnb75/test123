@@ -36,6 +36,8 @@ export interface Input {
     dragY: number;
     /** True only on the frame the release key or button went down. */
     release: boolean;
+    /** True only on the frame the half-release key or button went down. */
+    half?: boolean;
 }
 
 export interface Player {
@@ -354,6 +356,7 @@ export class World {
         this.movePlayer(dt, input);
         if (this.player.invulnerable > 0) this.player.invulnerable = Math.max(0, this.player.invulnerable - dt);
         if (input.release) this.release();
+        else if (input.half) this.releaseHalf();
         this.spawn(dt);
         this.updateEnemies(dt, true);
         this.updateEnemyBullets(dt, true);
@@ -439,9 +442,17 @@ export class World {
 
     /** Fires every stocked bullet as one release group. Does nothing with an empty stock. */
     release(): void {
-        const n = this.stock;
+        this.fireRelease(this.stock);
+    }
+
+    /** Fires ceil(stock / 2) bullets as one release group, keeping the rest. Does nothing with an empty stock. */
+    releaseHalf(): void {
+        this.fireRelease(Math.ceil(this.stock / 2));
+    }
+
+    private fireRelease(n: number): void {
         if (n <= 0) return;
-        this.stock = 0;
+        this.stock -= n;
         this.releasesThisStep.push({ x: this.player.x, y: this.player.y, count: n });
         const group: ReleaseGroup = { id: this.nextGroupId++, pending: n, kills: [], level: 0, lastX: 0, lastY: 0, lastIsBoss: false };
         this.openGroups.push(group);
