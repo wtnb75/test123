@@ -51,6 +51,12 @@ export function valuePairScale(historyWidth: number, correctWidth: number): numb
     return Math.min(1, (columnWidth - VALUE_PAIR_GAP) / total);
 }
 
+/** Scale (<= 1) that fits one value into a column; 1 when it already fits (or the width is unusable). */
+export function valueFitScale(valueWidth: number, columnWidth: number): number {
+    if (!(valueWidth > 0)) return 1;
+    return Math.min(1, columnWidth / valueWidth);
+}
+
 /** Top line: level (left), target/start/current (centre), remaining time (right). */
 export const TOP_TEXT_SIZE = 26;
 export const TOP_TEXT_Y = 14;

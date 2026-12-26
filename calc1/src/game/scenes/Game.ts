@@ -33,7 +33,7 @@ import {
     BUTTON_HEIGHT, HEADER_TEXT_X, HEADER_TEXT_Y, LEVEL_TEXT_X, RESULT_BUTTON_HEIGHT,
     RESULT_BUTTON_WIDTH, RESULT_BUTTON_X, RESULT_BUTTON_Y, ROW_HEIGHT, rowCenterY, scoreY, statusY, TABLE_TOP,
     TIMER_TEXT_RIGHT_X, TOP_TEXT_SIZE, TOP_TEXT_Y, tableMetrics, VALUE_PAIR_GAP, valuePairScale,
-    HINT_BUTTON_WIDTH, HINT_BUTTON_X, HINT_USED_TEXT_X,
+    HINT_BUTTON_WIDTH, HINT_BUTTON_X, HINT_USED_TEXT_X, valueFitScale,
 } from '../layout';
 
 /** 'leaving' is set once the player has chosen to go back to `Title`, so no later input reaches this Scene. */
@@ -471,6 +471,9 @@ export class Game extends Scene {
                 historyText.setScale(scale);
                 shortestText.setScale(scale).setX(historyX + historyText.width * scale + VALUE_PAIR_GAP);
                 this.tableObjects.push(shortestText);
+            } else {
+                // A single large value (e.g. a six-digit square) must stay inside the row (docs/spec.md: 盤面の幾何).
+                historyText.setScale(valueFitScale(historyText.width, metrics.valueRight - historyX));
             }
         });
     }

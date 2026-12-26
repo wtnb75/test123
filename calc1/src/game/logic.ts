@@ -20,6 +20,39 @@ export const OPERATION_POOL: Operation[] = [
     { label: '/3',  apply: (v) => Math.floor(v / 3) },
 ];
 
+/** `x²` leaves the value unchanged when its square would be larger than this (Lv.5 以降). */
+export const SQUARE_RESULT_LIMIT = 999_999;
+
+/** `x²` (Lv.5 以降): square the value, or keep it when the square exceeds SQUARE_RESULT_LIMIT. */
+export const SQUARE_OPERATION: Operation = {
+    label: 'x²',
+    apply: (v) => {
+        const squared = v * v;
+        return squared > SQUARE_RESULT_LIMIT ? v : squared;
+    },
+};
+
+/** `⇄` (Lv.5 以降): reverse the decimal digits, dropping leading zeros of the result and keeping the sign. */
+export const REVERSE_OPERATION: Operation = {
+    label: '⇄',
+    apply: (v) => {
+        const sign = v < 0 ? -1 : 1;
+        return sign * Number(String(Math.abs(v)).split('').reverse().join(''));
+    },
+};
+
+/** Operations from Lv.5 on: the Lv.1-4 pool plus `x²` and `⇄`. */
+export const HIGH_LEVEL_OPERATION_POOL: Operation[] = [
+    ...OPERATION_POOL,
+    SQUARE_OPERATION,
+    REVERSE_OPERATION,
+];
+
+/** Lv.1-4 keep the original 12 operations; Lv.5 and later add `x²` and `⇄`. */
+export function operationPoolForLevel(level: number): Operation[] {
+    return level >= 5 ? HIGH_LEVEL_OPERATION_POOL : OPERATION_POOL;
+}
+
 export type DifficultyLevel = {
     initialValueMin: number;
     initialValueMax: number;
@@ -535,6 +568,7 @@ const randomBetween = (rng: () => number, min: number, max: number): number =>
 export function generateProblem(level: number, rng: () => number = Math.random): Problem {
     const diff = getDifficulty(level);
     const range = getWinCountRange(level);
+    const pool = operationPoolForLevel(level);
     let closest: { initialValue: number; targetValue: number; slots: TurnSlot[] } | null = null;
     let closestDistance = Infinity;
     const withPath = (p: { initialValue: number; targetValue: number; slots: TurnSlot[] }): Problem => ({
@@ -545,7 +579,7 @@ export function generateProblem(level: number, rng: () => number = Math.random):
     for (let attempt = 0; attempt < MAX_GENERATION_ATTEMPTS; attempt += 1) {
         const initialValue = randomBetween(rng, diff.initialValueMin, diff.initialValueMax);
         const targetValue = randomBetween(rng, diff.targetMin, diff.targetMax);
-        const slots = createTurnSlots(diff.maxTurns, OPERATION_POOL, rng);
+        const slots = createTurnSlots(diff.maxTurns, pool, rng);
         const count = countWinningSequences(initialValue, targetValue, slots.map((slot) => slot.options));
         if (count === 0) continue; // unsolvable
         const distance = winCountDistance(count, range);
@@ -559,7 +593,7 @@ export function generateProblem(level: number, rng: () => number = Math.random):
 
     // Safety fallback: always start with a solvable board.
     const initialValue = randomBetween(rng, diff.initialValueMin, diff.initialValueMax);
-    const slots = createTurnSlots(diff.maxTurns, OPERATION_POOL, rng);
+    const slots = createTurnSlots(diff.maxTurns, pool, rng);
     const guaranteedOp = slots[0].options[0];
     const targetValue = applyOperation(initialValue, guaranteedOp);
     return {

@@ -3,7 +3,7 @@ import {
     BUTTON_CENTERS_X, BUTTON_HEIGHT, BUTTON_WIDTH, canvasHeight, HEADER_TEXT_X, HEADER_TEXT_Y, LEVEL_TEXT_X,
     rowCenterY, RESULT_BUTTON_HEIGHT, RESULT_BUTTON_WIDTH, RESULT_BUTTON_X, RESULT_BUTTON_Y, scoreY, statusY,
     TABLE_TOP, TIMER_TEXT_RIGHT_X, TOP_TEXT_SIZE, TOP_TEXT_Y, ROW_HEIGHT, CANVAS_WIDTH, tableMetrics, valuePairScale,
-    HINT_BUTTON_WIDTH, HINT_BUTTON_X, HINT_USED_TEXT_X,
+    HINT_BUTTON_WIDTH, HINT_BUTTON_X, HINT_USED_TEXT_X, valueFitScale,
 } from './layout';
 import { OPERATION_POOL } from './logic';
 
@@ -184,6 +184,31 @@ describe('valuePairScale (result-fit)', () => {
 
     it('has no lower bound: a very wide pair shrinks well below 0.7', () => {
         expect(valuePairScale(400, 200)).toBeCloseTo(122 / 600, 6);
+    });
+});
+
+describe('valueFitScale (play history column)', () => {
+    it('does not shrink a value that already fits the 72 px column', () => {
+        expect(valueFitScale(47, 72)).toBe(1);
+        expect(valueFitScale(72, 72)).toBe(1);
+    });
+
+    it('shrinks a 5-digit or 6-digit history value to the column width', () => {
+        expect(valueFitScale(78, 72)).toBeCloseTo(72 / 78, 6);
+        expect(valueFitScale(93.6, 72)).toBeCloseTo(72 / 93.6, 6);
+    });
+
+    it('returns 1 for zero or a non-positive / NaN width', () => {
+        expect(valueFitScale(0, 72)).toBe(1);
+        expect(valueFitScale(-5, 72)).toBe(1);
+        expect(valueFitScale(Number.NaN, 72)).toBe(1);
+    });
+
+    it('fits the play value column between x = 404 and the row right edge 476', () => {
+        const m = tableMetrics('play');
+        expect(m.valueX).toBe(404);
+        expect(m.valueRight).toBe(476);
+        expect(valueFitScale(100, m.valueRight - m.valueX)).toBeCloseTo(0.72, 6);
     });
 });
 

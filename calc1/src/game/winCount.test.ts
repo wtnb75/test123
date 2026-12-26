@@ -10,6 +10,7 @@ import {
     generateProblem,
     getDifficulty,
     getWinCountRange,
+    operationPoolForLevel,
     winCountDistance,
     type Operation,
 } from './logic';
@@ -209,7 +210,7 @@ describe('generateProblem', () => {
                 for (let i = 0; i < MAX_GENERATION_ATTEMPTS; i++) {
                     const initial = between(diff.initialValueMin, diff.initialValueMax);
                     const target = between(diff.targetMin, diff.targetMax);
-                    const turns = createTurnSlots(diff.maxTurns, OPERATION_POOL, rng).map((sl) => sl.options);
+                    const turns = createTurnSlots(diff.maxTurns, operationPoolForLevel(5), rng).map((sl) => sl.options);
                     if (findShortestSolutionFromOptions(initial, target, turns) === null) continue;
                     found.push({ count: countWinningSequences(initial, target, turns), initial, target });
                 }
