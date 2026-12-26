@@ -2,6 +2,7 @@ import { Scene, type GameObjects, type Input, type Time, type Tweens } from 'pha
 import {
     CELL,
     CLEAR_MS,
+    COLS,
     FALL_MS_PER_CELL,
     FONT_HUD_GOAL,
     FONT_HUD_LABEL,
@@ -16,6 +17,7 @@ import {
     POP_MS,
     POP_RISE,
     RESULT_DELAY_MS,
+    ROWS,
     SCORE_BUMP_MS,
     SCORE_BUMP_SCALE,
     SHUFFLE_NOTICE_MS,
@@ -23,17 +25,28 @@ import {
     STAGE_START_MS,
     SWAP_MS,
 } from '../params';
-import { isDiagonalRule, isKnightRule, type Kind, type Pos } from '../logic/board';
-import { findHint } from '../logic/hint';
+import {
+    isDiagonalRule,
+    isKnightRule,
+    oppositeSlide,
+    slideDest,
+    type Kind,
+    type Pos,
+    type SlideDir,
+} from '../logic/board';
+import { findHint, findSlideHint } from '../logic/hint';
 import {
     cellAt,
     dragMarkers,
     initialInput,
     isBoardKey,
     pressKey,
+    pressSlideKey,
     releasePress,
     swipe,
     swipeFrom,
+    swipeSlide,
+    tapSlideStone,
     touchOutside,
 } from '../logic/input';
 import { boardRect, cellCenter, hudLayout, type HudLayout, type Rect } from '../logic/layout';
@@ -207,7 +220,12 @@ export class Game extends Scene {
                 size: { get: () => ({ w: this.scale.gameSize.width, h: this.scale.gameSize.height }) },
                 guard: { get: () => this.guard.active },
                 hinting: { get: () => this.hintGems.length > 0 },
-                move: { get: () => findHint(this.round.board, this.round.kinds, this.round.partners) },
+                move: {
+                    get: () =>
+                        this.round.isSlide
+                            ? findSlideHint(this.round.board, this.round.kinds)
+                            : findHint(this.round.board, this.round.kinds, this.round.partners),
+                },
             });
             (window as unknown as { __qa: unknown }).__qa = qa;
             if (new URLSearchParams(window.location.search).has('qapopups')) {
@@ -278,12 +296,13 @@ export class Game extends Scene {
     }
 
     private refreshHud() {
-        // The stage line also says when the swap rule is diagonal or knight, for the whole stage.
-        const diagonal = isDiagonalRule(this.round.partners);
-        const knight = isKnightRule(this.round.partners);
-        const tag = diagonal ? ' ナナメ' : knight ? ' 桂馬' : '';
+        // The stage line also says when the move rule is diagonal, knight or slide, for the whole stage.
+        const slide = this.round.isSlide;
+        const diagonal = !slide && isDiagonalRule(this.round.partners);
+        const knight = !slide && isKnightRule(this.round.partners);
+        const tag = slide ? ' スライド' : diagonal ? ' ナナメ' : knight ? ' 桂馬' : '';
         this.stageText.setText(`STAGE ${this.round.stageNumber} / ${STAGES.length}${tag}`);
-        this.stageText.setColor(diagonal || knight ? COLOR.accent : COLOR.muted);
+        this.stageText.setColor(slide || diagonal || knight ? COLOR.accent : COLOR.muted);
         this.goalText.setText(`GOAL ${this.round.goal}`);
         this.scoreText.setText(String(this.shownScore));
         this.movesText.setText(String(this.shownMoves));
@@ -373,6 +392,15 @@ export class Game extends Scene {
             return;
         }
         if (!p.isDown || this.blocked()) return;
+        if (this.round.isSlide) {
+            const s = swipeSlide(d.pos, p.x - d.x, p.y - d.y);
+            if (s === 'pending') return;
+            this.down = null;
+            this.inp = swipeFrom(this.inp, d.pos);
+            this.syncMarkers();
+            void this.attemptSlide(s.from, s.dir);
+            return;
+        }
         const s = swipe(d.pos, p.x - d.x, p.y - d.y, this.round.partners);
         if (s === 'pending') {
             this.showDrag(d, p);
@@ -395,6 +423,14 @@ export class Game extends Scene {
             this.scheduleHint();
             return;
         }
+        if (this.round.isSlide) {
+            const out = tapSlideStone(this.inp, d.pos);
+            this.inp = out.state;
+            this.syncMarkers();
+            if (out.slide) void this.attemptSlide(out.slide.from, out.slide.dir);
+            else this.scheduleHint();
+            return;
+        }
         const over = cellAt(p.x, p.y, this.rect);
         const out = releasePress(this.inp, d.pos, over, p.x - d.x, p.y - d.y, this.round.partners);
         this.inp = out.state;
@@ -415,8 +451,16 @@ export class Game extends Scene {
 
     private onKey(key: string) {
         if (this.blocked() || !isBoardKey(key)) return;
-        if (isKnightRule(this.round.partners)) this.dropPress(); // a key drops the press without acting on it
+        if (!this.round.isSlide && isKnightRule(this.round.partners)) this.dropPress(); // a key drops the press without acting on it
         this.clearHint();
+        if (this.round.isSlide) {
+            const out = pressSlideKey(this.inp, key);
+            this.inp = out.state;
+            this.syncMarkers();
+            if (out.slide) void this.attemptSlide(out.slide.from, out.slide.dir);
+            else this.scheduleHint();
+            return;
+        }
         const out = pressKey(this.inp, key, this.round.partners);
         this.inp = out.state;
         this.syncMarkers();
@@ -445,9 +489,15 @@ export class Game extends Scene {
     /** Pulses the two stones of the hint's move (the lowest, biggest clear) until the player acts. */
     private showHint() {
         this.hintTimer = null;
-        const move = this.phase === 'idle' ? findHint(this.round.board, this.round.kinds, this.round.partners) : null;
-        if (!move) return;
-        this.hintGems = move.map((p) => this.gems[p.r][p.c] as Gem);
+        if (this.phase !== 'idle') return;
+        const cells = this.round.isSlide
+            ? (() => {
+                  const move = findSlideHint(this.round.board, this.round.kinds);
+                  return move ? [move.from, slideDest(move.from, move.dir, ROWS, COLS)] : null;
+              })()
+            : findHint(this.round.board, this.round.kinds, this.round.partners);
+        if (!cells) return;
+        this.hintGems = cells.map((p) => this.gems[p.r][p.c] as Gem);
         this.tweens.add({ targets: this.hintGems, scale: HINT_SCALE, duration: HINT_HALF_MS, yoyo: true, repeat: -1 });
     }
 
@@ -492,6 +542,76 @@ export class Game extends Scene {
         const toB = cellCenter(this.rect, b);
         const toA = cellCenter(this.rect, a);
         await Promise.all([this.tween(ga, toB, SWAP_MS), this.tween(gb, toA, SWAP_MS)]);
+    }
+
+    /** Slides a row or column on a slide stage; calling it again with the opposite direction undoes it. */
+    private async attemptSlide(from: Pos, dir: SlideDir) {
+        if (this.phase !== 'idle') return;
+        this.phase = 'swapping';
+        this.clearHint();
+        const outcome = this.round.slide(from, dir);
+        await this.animateSlide(from, dir);
+        if (!outcome.accepted) {
+            await this.animateSlide(from, oppositeSlide(dir)); // no match: it goes back and costs nothing
+            this.goIdle();
+            return;
+        }
+        this.shownMoves = this.round.moves;
+        this.refreshHud();
+        this.phase = 'resolving';
+        for (const step of outcome.steps) await this.playStep(step);
+        await this.finishTurn(outcome.next);
+    }
+
+    /** Slides the line on screen, the wrapping stone leaving one edge and coming back in at the other. */
+    private async animateSlide(from: Pos, dir: SlideDir) {
+        const horizontal = dir === 'left' || dir === 'right';
+        const line: Pos[] = horizontal
+            ? Array.from({ length: COLS }, (_, c) => ({ r: from.r, c }))
+            : Array.from({ length: ROWS }, (_, r) => ({ r, c: from.c }));
+        const items = line.map((p) => ({
+            p,
+            gem: this.gems[p.r][p.c] as Gem,
+            dest: slideDest(p, dir, ROWS, COLS),
+        }));
+        for (const it of items) this.gems[it.dest.r][it.dest.c] = it.gem;
+        const delta =
+            dir === 'right'
+                ? { dr: 0, dc: 1 }
+                : dir === 'left'
+                  ? { dr: 0, dc: -1 }
+                  : dir === 'down'
+                    ? { dr: 1, dc: 0 }
+                    : { dr: -1, dc: 0 };
+        // Stones slipping below the board during a vertical slide are hidden until they come back in at the top.
+        const bottom = this.rect.y + this.rect.h;
+        const bottomCover = horizontal
+            ? null
+            : this.add
+                  .rectangle(0, bottom, this.scale.gameSize.width, this.scale.gameSize.height - bottom, BG_COLOR)
+                  .setOrigin(0, 0)
+                  .setDepth(DEPTH.cover);
+        const jobs: Promise<void>[] = [];
+        for (const it of items) {
+            const wraps = it.dest.r !== it.p.r + delta.dr || it.dest.c !== it.p.c + delta.dc;
+            if (!wraps) {
+                const to = cellCenter(this.rect, it.dest);
+                jobs.push(this.tween(it.gem, { x: to.x, y: to.y }, SWAP_MS));
+                continue;
+            }
+            const exit = cellCenter(this.rect, { r: it.p.r + delta.dr, c: it.p.c + delta.dc });
+            const enter = cellCenter(this.rect, { r: it.dest.r - delta.dr, c: it.dest.c - delta.dc });
+            const to = cellCenter(this.rect, it.dest);
+            jobs.push(
+                (async () => {
+                    await this.tween(it.gem, { x: exit.x, y: exit.y }, SWAP_MS / 2);
+                    it.gem.setPosition(enter.x, enter.y);
+                    await this.tween(it.gem, { x: to.x, y: to.y }, SWAP_MS / 2);
+                })(),
+            );
+        }
+        await Promise.all(jobs);
+        bottomCover?.destroy();
     }
 
     /** The SCORE number swells and settles (a new gain restarts it from the normal size). */
@@ -602,16 +722,18 @@ export class Game extends Scene {
         this.round = new Round(Math.random, { index: this.round.stageNumber, score: this.round.score });
         this.shownMoves = this.round.moves;
         this.inp = initialInput();
-        // A press held over from the previous stage must not drag on a knight stage's new board.
-        if (isKnightRule(this.round.partners)) this.down = null;
+        // A press held over from the previous stage must not drag or slide on a knight / slide stage's new board.
+        if (this.round.isSlide || isKnightRule(this.round.partners)) this.down = null;
         this.syncMarkers();
         this.buildGems();
         this.refreshHud();
-        const rule = isDiagonalRule(this.round.partners)
-            ? '\nナナメの隣と交換'
-            : isKnightRule(this.round.partners)
-              ? '\n桂馬の位置と交換'
-              : '';
+        const rule = this.round.isSlide
+            ? '\nスライドで交換'
+            : isDiagonalRule(this.round.partners)
+              ? '\nナナメの隣と交換'
+              : isKnightRule(this.round.partners)
+                ? '\n桂馬の位置と交換'
+                : '';
         this.showNotice(`STAGE ${this.round.stageNumber}\nGOAL ${this.round.goal}${rule}`);
         await this.wait(STAGE_START_MS);
         this.notice.setVisible(false);

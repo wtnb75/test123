@@ -8,6 +8,8 @@ export interface StageDef {
     moves: number;
     /** The swap rule of this stage; the neighbours (`swapPartners` in board.ts) when left out. */
     swapPartners?: Partners;
+    /** A slide stage: a move slides a whole row or column one cell (docs/spec/column-slide.md). */
+    slide?: true;
 }
 
 export const STAGES: readonly StageDef[] = [
@@ -20,6 +22,9 @@ export const STAGES: readonly StageDef[] = [
     { goal: 15800, moves: 20, swapPartners: knightPartners },
     { goal: 18900, moves: 20, swapPartners: knightPartners },
     { goal: 22200, moves: 20, swapPartners: knightPartners },
+    { goal: 24900, moves: 20, slide: true },
+    { goal: 27900, moves: 20, slide: true },
+    { goal: 30600, moves: 20, slide: true },
 ];
 
 /** What follows a finished turn: stage cleared, whole game cleared, moves out below the goal, or carry on. */
