@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { BOARD_MARGIN, BOARD_SIZE, BUTTON_H, CELL, SCREEN_HEIGHT_MAX, SCREEN_HEIGHT_MIN, SCREEN_WIDTH } from '../params';
+import { BOARD_MARGIN, BOARD_SIZE, BUTTON_H, CELL, FONT_BUTTON, SCREEN_HEIGHT_MAX, SCREEN_HEIGHT_MIN, SCREEN_WIDTH } from '../params';
+import { STONE_MODE_LABEL, stoneButtonLabel } from './messages';
 import {
     BOARD_PX,
     cellAt,
     cellOrigin,
     DANGER_BUTTON_W,
     gameLayout,
+    HINT_BUTTON_W,
     rectCenter,
     rectContains,
     resultLayout,
@@ -55,18 +57,46 @@ describe('gameLayout', () => {
         expect(l.keep.x + l.keep.w).toBe(l.action.x + l.action.w);
     });
 
-    it('puts the danger button to the right of the stone button, 8px apart, in the same row', () => {
+    it('puts the hint button between the stone button and the danger button, 8px apart, in the same row', () => {
+        for (const h of HEIGHTS) {
+            const l = gameLayout(h);
+            expect(l.hint.h).toBe(BUTTON_H);
+            expect(l.hint.w).toBe(HINT_BUTTON_W);
+            expect(l.hint.y).toBe(l.stone.y);
+            expect(l.stone.x + l.stone.w + 8).toBe(l.hint.x);
+            expect(l.hint.x + l.hint.w + 8).toBe(l.danger.x);
+            expect(l.danger.x + l.danger.w).toBe(l.action.x + l.action.w);
+            expect(l.hint.y + l.hint.h).toBeLessThanOrEqual(h);
+            expect(l.hint.y).toBeGreaterThanOrEqual((h * 2) / 3);
+            expect(l.hint.x + l.hint.w).toBeLessThanOrEqual(l.danger.x); // no overlap
+        }
+    });
+
+    it('puts the danger button to the right of the hint button, 8px apart, in the same row', () => {
         for (const h of HEIGHTS) {
             const l = gameLayout(h);
             expect(l.danger.h).toBe(BUTTON_H);
             expect(l.danger.w).toBe(DANGER_BUTTON_W);
             expect(l.danger.y).toBe(l.stone.y);
-            expect(l.stone.x + l.stone.w + 8).toBe(l.danger.x);
-            expect(l.danger.x + l.danger.w).toBe(l.stone.x + l.stone.w + 8 + DANGER_BUTTON_W);
+            expect(l.hint.x + l.hint.w + 8).toBe(l.danger.x);
             expect(l.danger.x + l.danger.w).toBe(l.action.x + l.action.w);
             expect(l.danger.y + l.danger.h).toBeLessThanOrEqual(h);
             expect(l.danger.y).toBeGreaterThanOrEqual((h * 2) / 3);
         }
+    });
+
+    it('keeps the stone button labels on one line inside the narrowed stone button (268 px)', () => {
+        // Independent estimate of the Phaser text width: full-width glyphs 1 em, digits and the space 0.55 em.
+        const widthOf = (text: string) =>
+            [...text].reduce((sum, ch) => sum + (/[0-9 ]/.test(ch) ? 0.55 : 1) * FONT_BUTTON, 0);
+        const l = gameLayout(792);
+        expect(l.stone.w).toBe(268);
+        for (const text of [stoneButtonLabel(10, false), stoneButtonLabel(0, false), STONE_MODE_LABEL]) {
+            // At least 4 px clear on both sides, inside the 3 px frame of the button.
+            expect(widthOf(text)).toBeLessThanOrEqual(l.stone.w - 8);
+        }
+        // The previous 14-glyph stone-mode label was wider than the button and overlapped the hint button.
+        expect(widthOf('マスを選ぶ（再タップで取消）')).toBeGreaterThan(l.stone.w);
     });
 
     it('makes the danger button at least 44px in both directions on screen at 375px', () => {
@@ -74,6 +104,8 @@ describe('gameLayout', () => {
         const l = gameLayout(792);
         expect(l.danger.w * scale).toBeGreaterThanOrEqual(44);
         expect(l.danger.h * scale).toBeGreaterThanOrEqual(44);
+        expect(l.hint.w * scale).toBeGreaterThanOrEqual(44);
+        expect(l.hint.h * scale).toBeGreaterThanOrEqual(44);
     });
 
     it('makes the buttons at least 44px tall on screen at the 375px-wide scale (about 0.694)', () => {
