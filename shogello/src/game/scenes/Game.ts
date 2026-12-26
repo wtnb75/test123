@@ -8,6 +8,16 @@ import { IDLE, type Input, type Interaction, step, stoneEnabled } from '../logic
 import { type GameLayout, cellAt, cellOrigin, gameLayout, rectCenter, rectContains, type Rect } from '../logic/layout';
 import { CPU_LEVEL_KEY, parseLevel } from '../logic/level';
 import { endMessage, hudLines } from '../logic/messages';
+import {
+    hasPromoteChoice,
+    hintAfterMove,
+    hintEnabled,
+    type HintState,
+    isMoveHintKey,
+    NO_HINT,
+    toggleHint,
+    visibleHint,
+} from '../logic/moveHint';
 import { type Move, movesOf } from '../logic/moves';
 import { applyMove, type GameState, newGame } from '../logic/rules';
 import {
@@ -18,6 +28,7 @@ import {
     FONT_BUTTON,
     FONT_MAIN,
     FONT_PIECE,
+    FONT_SUB,
     PIECE_SIZE,
     POP_MS,
     RESULT_DELAY_MS,
@@ -56,6 +67,7 @@ interface Snapshot {
     keyboardUsed: boolean;
     promoteFocus: boolean;
     record: Move[];
+    hint: HintState;
 }
 
 interface GameData {
@@ -64,7 +76,8 @@ interface GameData {
 }
 
 // The pop sits above the pieces and their kanji, below the last-move frames (docs/spec.md "描画の重なり").
-const DEPTH = { board: 0, kanji: 1, pop: 1.5, frames: 2, flash: 3, top: 4, danger: 4.5, hud: 5 } as const;
+// The hint frames sit above the cursor, below the danger marks ([ヒント](spec/move-hint.md)).
+const DEPTH = { board: 0, kanji: 1, pop: 1.5, frames: 2, flash: 3, top: 4, hint: 4.25, hintBadge: 4.3, danger: 4.5, hud: 5 } as const;
 
 /** One reusable picture of a piece (or a stone) that scales for the pop. */
 interface PopSprite {
@@ -89,6 +102,8 @@ export class Game extends Scene {
     private flow: Flow = 'idle';
     /** The danger hint's ON/OFF, kept for the lifetime of the page (default off). */
     private dangerOn = false;
+    /** The move hint (recommended move) shown on the board, or null. */
+    private hint: HintState = NO_HINT;
 
     private layout!: GameLayout;
     private guard!: RotateGuard;
@@ -97,6 +112,7 @@ export class Game extends Scene {
     private frames!: GameObjects.Graphics;
     private flash!: GameObjects.Graphics;
     private top!: GameObjects.Graphics;
+    private hintLayer!: GameObjects.Graphics;
     private danger!: GameObjects.Graphics;
     private actions!: GameObjects.Graphics;
     private kanji: GameObjects.Text[][] = [];
@@ -107,6 +123,8 @@ export class Game extends Scene {
     private keepLabel!: GameObjects.Text;
     private endLabel!: GameObjects.Text;
     private dangerLabel!: GameObjects.Text;
+    private hintLabel!: GameObjects.Text;
+    private hintBadge!: GameObjects.Text;
 
     constructor() {
         super('Game');
@@ -120,6 +138,7 @@ export class Game extends Scene {
         this.cursor = data.resume?.cursor ?? null;
         this.keyboardUsed = data.resume?.keyboardUsed ?? false;
         this.promoteFocus = data.resume?.promoteFocus ?? true;
+        this.hint = data.resume?.hint ?? NO_HINT;
         this.flow = 'idle';
     }
 
@@ -162,6 +181,8 @@ export class Game extends Scene {
                 dangerHint: { get: () => this.dangerOn },
                 dangerButton: { get: () => rectCenter(this.layout.danger) },
                 dangerMarks: { get: () => dangerOverlay(this.state, this.ix, this.dangerOn) },
+                hint: { get: () => visibleHint(this.hint, this.state, this.ix) },
+                hintButton: { get: () => rectCenter(this.layout.hint) },
                 // How many pieces are popping now, and the largest scale among them (1 when none).
                 popping: { get: () => this.pops.filter((s) => s.box.visible).length },
                 popScale: { get: () => Math.max(1, ...this.pops.filter((s) => s.box.visible).map((s) => s.box.scale)) },
@@ -189,6 +210,7 @@ export class Game extends Scene {
         this.frames = this.add.graphics().setDepth(DEPTH.frames);
         this.flash = this.add.graphics().setDepth(DEPTH.flash);
         this.top = this.add.graphics().setDepth(DEPTH.top);
+        this.hintLayer = this.add.graphics().setDepth(DEPTH.hint);
         this.danger = this.add.graphics().setDepth(DEPTH.danger);
         this.actions = this.add.graphics().setDepth(DEPTH.hud);
         this.kanji = [];
@@ -218,6 +240,9 @@ export class Game extends Scene {
         this.endLabel = addLabel(this, cx, stone.y, '', FONT_BUTTON, COLOR.accent).setDepth(DEPTH.hud);
         const danger = rectCenter(l.danger);
         this.dangerLabel = addLabel(this, danger.x, danger.y, '危険表示', FONT_BUTTON).setDepth(DEPTH.hud);
+        const hint = rectCenter(l.hint);
+        this.hintLabel = addLabel(this, hint.x, hint.y, 'ヒント', FONT_BUTTON).setDepth(DEPTH.hud);
+        this.hintBadge = addLabel(this, 0, 0, '', FONT_SUB).setDepth(DEPTH.hintBadge).setVisible(false);
     }
 
     // --- input ---------------------------------------------------------------------------------------------
@@ -244,6 +269,12 @@ export class Game extends Scene {
             this.toggleDanger();
             return;
         }
+        if (this.accepting() && this.ix.phase !== 'promote' && rectContains(l.hint, p.x, p.y)) {
+            this.cursor = null;
+            this.keyboardUsed = false;
+            this.pressHint();
+            return;
+        }
         if (!this.accepting()) return;
         this.cursor = null;
         this.keyboardUsed = false;
@@ -265,6 +296,11 @@ export class Game extends Scene {
         if (!this.guard.active && this.flow !== 'ended' && this.ix.phase !== 'promote' && isDangerHintKey(key)) {
             this.keyboardUsed = true;
             this.toggleDanger();
+            return;
+        }
+        if (!this.guard.active && this.flow === 'idle' && this.ix.phase !== 'promote' && isMoveHintKey(key)) {
+            this.keyboardUsed = true;
+            this.pressHint();
             return;
         }
         if (!this.accepting()) return;
@@ -306,6 +342,11 @@ export class Game extends Scene {
         this.render();
     }
 
+    private pressHint() {
+        this.hint = toggleHint(this.hint, this.state, this.ix);
+        this.render();
+    }
+
     private apply(input: Input) {
         const { next, commit } = step(this.ix, input, this.view());
         this.ix = next;
@@ -317,8 +358,8 @@ export class Game extends Scene {
     private onResize() {
         // Rebuild at the new logical size, keeping the game in progress.
         if (screenSizeChanged(this)) {
-            const { state, last, ix, cursor, keyboardUsed, promoteFocus, record } = this;
-            this.exit.to('Game', { resume: { state, last, ix, cursor, keyboardUsed, promoteFocus, record } });
+            const { state, last, ix, cursor, keyboardUsed, promoteFocus, record, hint } = this;
+            this.exit.to('Game', { resume: { state, last, ix, cursor, keyboardUsed, promoteFocus, record, hint } });
         }
     }
 
@@ -330,6 +371,7 @@ export class Game extends Scene {
         this.record.push(move);
         this.last = { from: move.from, to: move.to, flips: result.flips };
         this.ix = IDLE;
+        this.hint = hintAfterMove(this.hint);
         this.render();
         this.startFlash(result.flips);
         this.startPop(move.to, result.flips);
@@ -414,9 +456,39 @@ export class Game extends Scene {
     private render() {
         this.drawBoard();
         this.drawFrames();
+        this.drawHint();
         this.drawDanger();
         this.drawHud();
         this.drawActions();
+    }
+
+    /** The recommended move: purple frames on the origin and destination (or the drop cell) and a promote badge. */
+    private drawHint() {
+        const g = this.hintLayer;
+        g.clear();
+        this.hintBadge.setVisible(false);
+        const move = visibleHint(this.hint, this.state, this.ix);
+        if (!move) return;
+        if (move.from) this.hintFrame(move.from);
+        this.hintFrame(move.to);
+        if (!hasPromoteChoice(this.state, move)) return;
+        const o = cellOrigin(this.layout, move.to);
+        const w = move.promote ? 24 : 42;
+        const h = 24;
+        g.fillStyle(COLOR.hintButton, 1);
+        g.fillRoundedRect(o.x + 4, o.y + 4, w, h, 5);
+        g.lineStyle(2, COLOR.hintFrame, 1);
+        g.strokeRoundedRect(o.x + 4, o.y + 4, w, h, 5);
+        this.hintBadge
+            .setText(move.promote ? '成' : '不成')
+            .setPosition(o.x + 4 + w / 2, o.y + 4 + h / 2)
+            .setVisible(true);
+    }
+
+    private hintFrame(c: Cell) {
+        const o = cellOrigin(this.layout, c);
+        this.hintLayer.lineStyle(4, COLOR.hintMark, 1);
+        this.hintLayer.strokeRect(o.x + 2, o.y + 2, CELL - 5, CELL - 5);
     }
 
     private drawBoard() {
@@ -524,6 +596,7 @@ export class Game extends Scene {
         this.keepLabel.setVisible(promoting);
         this.stoneLabel.setVisible(!ended && !promoting);
         this.dangerLabel.setVisible(!ended && !promoting);
+        this.hintLabel.setVisible(!ended && !promoting);
         if (ended) {
             this.endLabel.setText(endMessage(this.state.outcome!));
         } else if (promoting) {
@@ -536,7 +609,20 @@ export class Game extends Scene {
                 .setText(this.ix.phase === 'stone' ? 'マスを選ぶ（再タップで取消）' : `石を打つ（持ち石 ${this.state.stock[0]}）`)
                 .setColor(enabled ? COLOR.text : COLOR.dim);
             this.drawDangerButton(g);
+            this.drawHintButton(g);
         }
+    }
+
+    /** The recommended-move toggle: purple with a bright frame while shown, dim when it cannot be pressed. */
+    private drawHintButton(g: GameObjects.Graphics) {
+        const r = this.layout.hint;
+        const enabled = hintEnabled(this.state, this.ix) && !this.guard.active;
+        const on = enabled && this.hint !== NO_HINT;
+        g.fillStyle(on ? COLOR.hintButton : COLOR.buttonDim, 1);
+        g.fillRect(r.x, r.y, r.w, r.h);
+        g.lineStyle(on ? 4 : 3, on ? COLOR.hintFrame : enabled ? 0xffffff : COLOR.disabled, 1);
+        g.strokeRect(r.x, r.y, r.w, r.h);
+        this.hintLabel.setColor(on ? COLOR.text : enabled ? COLOR.sub : COLOR.dim);
     }
 
     /** The danger hint toggle: dark with a white frame while off, blue with a yellow frame while on. */

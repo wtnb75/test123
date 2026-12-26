@@ -26,6 +26,10 @@ export const COLOR = {
     dangerKing: 0xd32f2f,
     dangerPiece: 0xffb300,
     dangerEdge: 0x4a2b00,
+    hintButton: 0x6a3dbb,
+    hintFrame: 0xf0b0ff,
+    hintMark: 0xc77dff,
+    disabled: 0x555555,
 } as const;
 
 /** The area Scale.FIT fits the canvas into (the parent element), so checks match the real scale. */

@@ -6,6 +6,7 @@ import {
     cellOrigin,
     DANGER_BUTTON_W,
     gameLayout,
+    HINT_BUTTON_W,
     rectCenter,
     rectContains,
     resultLayout,
@@ -55,14 +56,28 @@ describe('gameLayout', () => {
         expect(l.keep.x + l.keep.w).toBe(l.action.x + l.action.w);
     });
 
-    it('puts the danger button to the right of the stone button, 8px apart, in the same row', () => {
+    it('puts the hint button between the stone button and the danger button, 8px apart, in the same row', () => {
+        for (const h of HEIGHTS) {
+            const l = gameLayout(h);
+            expect(l.hint.h).toBe(BUTTON_H);
+            expect(l.hint.w).toBe(HINT_BUTTON_W);
+            expect(l.hint.y).toBe(l.stone.y);
+            expect(l.stone.x + l.stone.w + 8).toBe(l.hint.x);
+            expect(l.hint.x + l.hint.w + 8).toBe(l.danger.x);
+            expect(l.danger.x + l.danger.w).toBe(l.action.x + l.action.w);
+            expect(l.hint.y + l.hint.h).toBeLessThanOrEqual(h);
+            expect(l.hint.y).toBeGreaterThanOrEqual((h * 2) / 3);
+            expect(l.hint.x + l.hint.w).toBeLessThanOrEqual(l.danger.x); // no overlap
+        }
+    });
+
+    it('puts the danger button to the right of the hint button, 8px apart, in the same row', () => {
         for (const h of HEIGHTS) {
             const l = gameLayout(h);
             expect(l.danger.h).toBe(BUTTON_H);
             expect(l.danger.w).toBe(DANGER_BUTTON_W);
             expect(l.danger.y).toBe(l.stone.y);
-            expect(l.stone.x + l.stone.w + 8).toBe(l.danger.x);
-            expect(l.danger.x + l.danger.w).toBe(l.stone.x + l.stone.w + 8 + DANGER_BUTTON_W);
+            expect(l.hint.x + l.hint.w + 8).toBe(l.danger.x);
             expect(l.danger.x + l.danger.w).toBe(l.action.x + l.action.w);
             expect(l.danger.y + l.danger.h).toBeLessThanOrEqual(h);
             expect(l.danger.y).toBeGreaterThanOrEqual((h * 2) / 3);
@@ -74,6 +89,8 @@ describe('gameLayout', () => {
         const l = gameLayout(792);
         expect(l.danger.w * scale).toBeGreaterThanOrEqual(44);
         expect(l.danger.h * scale).toBeGreaterThanOrEqual(44);
+        expect(l.hint.w * scale).toBeGreaterThanOrEqual(44);
+        expect(l.hint.h * scale).toBeGreaterThanOrEqual(44);
     });
 
     it('makes the buttons at least 44px tall on screen at the 375px-wide scale (about 0.694)', () => {

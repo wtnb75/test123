@@ -78,6 +78,12 @@ const PENALTY: Record<CpuDepth, (state: GameState, move: Move) => number> = {
 };
 
 /**
+ * The depth-2 ("strong") value of `move` before any random jitter: the own score minus the opponent's best
+ * reply (docs/spec.md "CPU" and [ヒント](spec/move-hint.md)).
+ */
+export const strongValue = (state: GameState, move: Move): number => scoreMove(state, move) - PENALTY[2](state, move);
+
+/**
  * Every legal move is scored, multiplied by `1 + (random in [-1, 1]) * CPU_JITTER`, nudged by a random [0, 1) to
  * break ties, and then lowered by `penalty`. The random draws (two per legal move) do not depend on `penalty`.
  */
