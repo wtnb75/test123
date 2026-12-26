@@ -20,9 +20,9 @@ export interface Arrow {
     dir: Point;
 }
 
-/** Only moles and decoy cats on a hidden-side face get an arrow (a plain cat never does). */
+/** Only moles and decoy cats on a hidden-side face get an arrow (a plain cat and a clock never do). */
 export function hasArrow(pop: Pop, m: Mat3): boolean {
-    return (pop.kind === 'mole' || pop.decoy) && isHiddenSide(m, pop.hole);
+    return pop.kind !== 'clock' && (pop.kind === 'mole' || pop.decoy) && isHiddenSide(m, pop.hole);
 }
 
 /**

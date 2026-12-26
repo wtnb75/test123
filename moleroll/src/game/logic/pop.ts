@@ -1,14 +1,14 @@
-// Pop = one mole or cat out of a hole (docs/spec.md "Pop の状態").
+// Pop = one mole, cat or clock out of a hole (docs/spec.md "Pop の状態").
 import { HIT_MIN_POP_RATIO, LIFE_SEC, POP_HEIGHT, POP_IN_SEC, POP_OUT_SEC } from '../params';
 import { isFacing, type Mat3 } from './math';
 import type { Hole } from './shape';
 
-export type Kind = 'mole' | 'cat';
+export type Kind = 'mole' | 'cat' | 'clock';
 
 export interface Pop {
     hole: Hole;
     kind: Kind;
-    /** A cat that shows a mole's arrow (never true for a mole). */
+    /** A cat that shows a mole's arrow (never true for a mole or a clock). */
     decoy: boolean;
     /** Seconds since it came out. */
     age: number;

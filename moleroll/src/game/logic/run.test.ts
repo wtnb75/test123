@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { IDENTITY, spun } from './math';
 import { popScreen } from './hit';
-import { applyHit, createRun, displaySeconds, evaluate, isLowTime, spin, step, tap, type KeyDir } from './run';
+import {
+    applyHit,
+    createRun,
+    displaySeconds,
+    evaluate,
+    isLowTime,
+    shouldPulseLowTime,
+    spin,
+    step,
+    tap,
+    type KeyDir,
+} from './run';
 import { popIn, SHAPE, seeded, sequence } from './testing';
 
 const O = { x: 270, y: 480 };
@@ -25,6 +36,8 @@ describe('applyHit', () => {
         [5, 'cat', 3],
         [2, 'cat', 0],
         [0, 'cat', 0],
+        [5, 'clock', 5],
+        [0, 'clock', 0],
     ] as const)('progress %i after hitting a %s → %i', (progress, kind, expected) => {
         expect(applyHit(progress, kind)).toBe(expected);
     });
@@ -68,6 +81,24 @@ describe('isLowTime', () => {
     it('follows the displayed (rounded up) seconds: 10.001 s left shows 11, 10.0 s left shows 10', () => {
         expect(isLowTime(displaySeconds(10.001))).toBe(false);
         expect(isLowTime(displaySeconds(10.0))).toBe(true);
+    });
+});
+
+describe('shouldPulseLowTime', () => {
+    it('pulses on each drop while low time remains', () => {
+        expect(shouldPulseLowTime(12, 10)).toBe(true);
+        expect(shouldPulseLowTime(11, 10)).toBe(true);
+        expect(shouldPulseLowTime(10, 9)).toBe(true);
+        expect(shouldPulseLowTime(8, 5)).toBe(true);
+        expect(shouldPulseLowTime(1, 0)).toBe(true);
+    });
+
+    it('does not pulse on an increase (a clock bonus), the first value or an unchanged value', () => {
+        expect(shouldPulseLowTime(5, 8)).toBe(false); // a clock bonus while low
+        expect(shouldPulseLowTime(5, 11)).toBe(false);
+        expect(shouldPulseLowTime(-1, 10)).toBe(false);
+        expect(shouldPulseLowTime(10, 10)).toBe(false);
+        expect(shouldPulseLowTime(5, 20)).toBe(false);
     });
 });
 
@@ -144,23 +175,23 @@ describe('step', () => {
         expect(early.pops).toHaveLength(0);
 
         const run = createRun();
-        const { rng, calls } = sequence([0.5, 0, 0.5, 0.9]); // the last one: no combo
+        const { rng, calls } = sequence([0.9, 0.5, 0, 0.5, 0.9]); // no clock, no combo
         step(run, 0.3, NO_KEYS, SHAPE, rng);
         expect(run.pops).toHaveLength(1);
         expect(run.pops[0].age).toBe(0);
         expect(run.spawnTimer).toBe(0.9);
-        expect(calls()).toBe(4);
+        expect(calls()).toBe(5);
     });
 
-    it('carries the decoy flag from the spawn pick onto the new Pop (cat: four draws; mole: not a decoy)', () => {
+    it('carries the decoy flag from the spawn pick onto the new Pop (cat: five draws; mole: not a decoy)', () => {
         const cat = createRun();
-        const catRng = sequence([0.5, 0, 0.1, 0.1]);
+        const catRng = sequence([0.9, 0.5, 0, 0.1, 0.1]);
         step(cat, 0.3, NO_KEYS, SHAPE, catRng.rng);
         expect(cat.pops[0]).toMatchObject({ kind: 'cat', decoy: true });
-        expect(catRng.calls()).toBe(4);
+        expect(catRng.calls()).toBe(5);
 
         const mole = createRun();
-        step(mole, 0.3, NO_KEYS, SHAPE, sequence([0.5, 0, 0.5, 0.9]).rng);
+        step(mole, 0.3, NO_KEYS, SHAPE, sequence([0.9, 0.5, 0, 0.5, 0.9]).rng);
         expect(mole.pops[0]).toMatchObject({ kind: 'mole', decoy: false });
     });
 
@@ -288,16 +319,16 @@ describe('a simulated run (invariants)', () => {
         const run = createRun();
         let hits = 0;
         let cats = 0;
-        for (let frame = 0; frame < 60 * 60 && run.phase === 'playing'; frame++) {
+        for (let frame = 0; frame < 60 * 120 && run.phase === 'playing'; frame++) {
             spin(run, (rng() - 0.5) * 0.1, (rng() - 0.5) * 0.1);
             for (const pop of [...run.pops]) {
-                // Taps every mole it sees, and a cat now and then (a clumsy player).
+                // Taps every mole and clock it sees, and a cat now and then (a clumsy player).
                 if (pop.kind === 'cat' && rng() > 0.02) continue;
                 const s = popScreen(pop, run.rot, O);
                 const hit = tap(run, s.x, s.y, O);
                 if (!hit) continue;
                 if (hit.kind === 'mole') hits++;
-                else cats++;
+                else if (hit.kind === 'cat') cats++;
             }
             step(run, 1 / 60, NO_KEYS, SHAPE, rng);
             const ids = run.pops.map((p) => p.hole.id);
@@ -308,14 +339,14 @@ describe('a simulated run (invariants)', () => {
         return { run, hits, cats };
     }
 
-    it('keeps Pops ≤ 4, one per hole and progress ≥ 0, and always ends within 60 s', () => {
+    it('keeps Pops ≤ 4, one per hole and progress ≥ 0, and always ends within 120 s', () => {
         let clears = 0;
         let fails = 0;
         let catsHit = 0;
         let molesHit = 0;
         for (let seed = 1; seed <= 30; seed++) {
             const { run, hits, cats } = simulate(seed);
-            if (run.phase !== 'ending') expect.fail(`seed ${seed}: still playing after 60 s`);
+            if (run.phase !== 'ending') expect.fail(`seed ${seed}: still playing after 120 s`);
             if (run.outcome === 'clear') clears++;
             else fails++;
             molesHit += hits;
