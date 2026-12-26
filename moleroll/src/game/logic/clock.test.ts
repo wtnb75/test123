@@ -20,16 +20,16 @@ const never = () => {
 };
 
 describe('clock lottery in pickSpawn', () => {
-    it('a draw below clockRate (0.0499) makes a clock in the hidden-side first hole after three draws', () => {
-        const { rng, calls } = sequence([0.0499, 0.59, 0]);
+    it('a draw below clockRate (0.0999) makes a clock in the hidden-side first hole after three draws', () => {
+        const { rng, calls } = sequence([0.0999, 0.59, 0]);
         const pick = pickSpawn(SHAPE.holes, new Set(), IDENTITY, rng, STAGE1, false);
         expect(pick).toMatchObject({ kind: 'clock', decoy: false });
         expect(pick?.hole.id).toBe(hiddenIds[0]);
         expect(calls()).toBe(3);
     });
 
-    it('exactly clockRate (0.05) is not a clock: the usual picks follow (shown-side first hole, mole, four draws)', () => {
-        const { rng, calls } = sequence([0.05, 0.6, 0, 0.2]);
+    it('exactly clockRate (0.1) is not a clock: the usual picks follow (shown-side first hole, mole, four draws)', () => {
+        const { rng, calls } = sequence([0.1, 0.6, 0, 0.2]);
         const pick = pickSpawn(SHAPE.holes, new Set(), IDENTITY, rng, STAGE1, false);
         expect(pick).toMatchObject({ kind: 'mole', decoy: false });
         expect(pick?.hole.id).toBe(VISIBLE_IDS[0]);
@@ -69,8 +69,8 @@ describe('clock lottery in pickSpawn', () => {
         expect(calls()).toBe(0);
     });
 
-    it('uses the 0.05 clock rate and 3 s bonus from the parameter table', () => {
-        expect(CLOCK_RATE).toBe(0.05);
+    it('uses the 0.1 clock rate and 3 s bonus from the parameter table', () => {
+        expect(CLOCK_RATE).toBe(0.1);
         expect(CLOCK_BONUS_SEC).toBe(3);
     });
 });

@@ -319,7 +319,7 @@ describe('a simulated run (invariants)', () => {
         const run = createRun();
         let hits = 0;
         let cats = 0;
-        for (let frame = 0; frame < 60 * 60 && run.phase === 'playing'; frame++) {
+        for (let frame = 0; frame < 60 * 120 && run.phase === 'playing'; frame++) {
             spin(run, (rng() - 0.5) * 0.1, (rng() - 0.5) * 0.1);
             for (const pop of [...run.pops]) {
                 // Taps every mole and clock it sees, and a cat now and then (a clumsy player).
@@ -339,14 +339,14 @@ describe('a simulated run (invariants)', () => {
         return { run, hits, cats };
     }
 
-    it('keeps Pops ≤ 4, one per hole and progress ≥ 0, and always ends within 60 s', () => {
+    it('keeps Pops ≤ 4, one per hole and progress ≥ 0, and always ends within 120 s', () => {
         let clears = 0;
         let fails = 0;
         let catsHit = 0;
         let molesHit = 0;
         for (let seed = 1; seed <= 30; seed++) {
             const { run, hits, cats } = simulate(seed);
-            if (run.phase !== 'ending') expect.fail(`seed ${seed}: still playing after 60 s`);
+            if (run.phase !== 'ending') expect.fail(`seed ${seed}: still playing after 120 s`);
             if (run.outcome === 'clear') clears++;
             else fails++;
             molesHit += hits;

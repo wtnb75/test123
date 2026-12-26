@@ -10,7 +10,7 @@ export const SPAWN_INTERVAL_SEC = 0.9;
 export const LIFE_SEC = 2.2;
 export const BACK_SPAWN_RATIO = 0.6;
 /** Share of spawns that are the clock Pop (at most one clock out at a time). */
-export const CLOCK_RATE = 0.05;
+export const CLOCK_RATE = 0.1;
 /** Seconds added to the time left when a clock is hit. */
 export const CLOCK_BONUS_SEC = 3;
 /** Moles that come out together in a combo (pickCombo builds triples). */
