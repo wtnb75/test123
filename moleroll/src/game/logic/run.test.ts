@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { IDENTITY, spun } from './math';
 import { popScreen } from './hit';
-import { applyHit, createRun, displaySeconds, evaluate, isLowTime, spin, step, tap, type KeyDir } from './run';
+import {
+    applyHit,
+    createRun,
+    displaySeconds,
+    evaluate,
+    isLowTime,
+    shouldPulseLowTime,
+    spin,
+    step,
+    tap,
+    type KeyDir,
+} from './run';
 import { popIn, SHAPE, seeded, sequence } from './testing';
 
 const O = { x: 270, y: 480 };
@@ -70,6 +81,24 @@ describe('isLowTime', () => {
     it('follows the displayed (rounded up) seconds: 10.001 s left shows 11, 10.0 s left shows 10', () => {
         expect(isLowTime(displaySeconds(10.001))).toBe(false);
         expect(isLowTime(displaySeconds(10.0))).toBe(true);
+    });
+});
+
+describe('shouldPulseLowTime', () => {
+    it('pulses on each drop while low time remains', () => {
+        expect(shouldPulseLowTime(12, 10)).toBe(true);
+        expect(shouldPulseLowTime(11, 10)).toBe(true);
+        expect(shouldPulseLowTime(10, 9)).toBe(true);
+        expect(shouldPulseLowTime(8, 5)).toBe(true);
+        expect(shouldPulseLowTime(1, 0)).toBe(true);
+    });
+
+    it('does not pulse on an increase (a clock bonus), the first value or an unchanged value', () => {
+        expect(shouldPulseLowTime(5, 8)).toBe(false); // a clock bonus while low
+        expect(shouldPulseLowTime(5, 11)).toBe(false);
+        expect(shouldPulseLowTime(-1, 10)).toBe(false);
+        expect(shouldPulseLowTime(10, 10)).toBe(false);
+        expect(shouldPulseLowTime(5, 20)).toBe(false);
     });
 });
 

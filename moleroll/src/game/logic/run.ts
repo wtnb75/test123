@@ -74,9 +74,14 @@ export function displaySeconds(timeLeft: number): number {
     return Math.max(0, Math.ceil(timeLeft));
 }
 
-/** The time display turns red (and pulses on each change) once the displayed seconds are at or below the limit. */
+/** The time display is emphasised once the displayed seconds are at or below the limit. */
 export function isLowTime(displayedSeconds: number): boolean {
     return displayedSeconds <= LOW_TIME_SECONDS;
+}
+
+/** Whether the low-time pulse plays on this change: each drop while the emphasis applies (a clock bonus raises the seconds). */
+export function shouldPulseLowTime(previousSeconds: number, seconds: number): boolean {
+    return previousSeconds >= 0 && seconds < previousSeconds && isLowTime(seconds);
 }
 
 /** Rotates by a drag or key increment; ignored outside `playing`. */

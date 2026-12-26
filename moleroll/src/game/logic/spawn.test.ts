@@ -25,7 +25,7 @@ describe('pickSpawn', () => {
         expect(calls()).toBe(5);
     });
 
-    it('draws exactly the decoy ratio (0.5) → a plain cat (still four draws)', () => {
+    it('draws exactly the decoy ratio (0.5) → a plain cat (still five draws)', () => {
         const { rng, calls } = sequence([0.9, 0.59, 0, 0.1999, 0.5]);
         const pick = pickSpawn(SHAPE.holes, new Set(), IDENTITY, rng, STAGE1, false);
         expect(pick?.kind).toBe('cat');

@@ -15,6 +15,7 @@ import {
     createRun,
     displaySeconds,
     isLowTime,
+    shouldPulseLowTime,
     spin,
     step,
     tap,
@@ -240,13 +241,13 @@ export class Game extends Scene {
             this.hudProgress.setText(`モグラ ${this.run.progress}/${this.run.params.norma}`);
         }
         if (this.shownSeconds !== seconds) {
-            const first = this.shownSeconds === -1;
+            const previous = this.shownSeconds;
             this.shownSeconds = seconds;
             this.hudTime.setText(`${seconds}秒`);
             if (isLowTime(seconds)) {
                 this.hudTime.setColor(LOW_TIME_COLOR);
-                // Each change from the limit down pops the text up and back (the right edge stays: origin (1, 0)).
-                if (!first) this.pulseTime();
+                // Each drop from the limit down pops the text up and back (the right edge stays: origin (1, 0)).
+                if (shouldPulseLowTime(previous, seconds)) this.pulseTime();
             } else {
                 this.hudTime.setColor(HUD_COLOR);
             }
