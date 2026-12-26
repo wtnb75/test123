@@ -788,6 +788,9 @@ importers:
       best-store:
         specifier: workspace:*
         version: link:../shared/best-store
+      pause:
+        specifier: workspace:*
+        version: link:../shared/pause
       phaser:
         specifier: 'catalog:'
         version: 4.2.1

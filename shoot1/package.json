@@ -32,6 +32,7 @@
   },
   "dependencies": {
     "best-store": "workspace:*",
+    "pause": "workspace:*",
     "phaser": "catalog:",
     "terser": "catalog:"
   },

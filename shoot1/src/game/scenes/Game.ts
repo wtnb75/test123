@@ -10,14 +10,18 @@ import {
     KILL_POPUP_FONT_PX, KILL_POPUP_MS, KILL_POPUP_RISE,
     MINE_RIPPLE_START_RADIUS, MINE_RIPPLE_ALPHA,
     ITEM_RADIUS, BARRIER_RING_MARGIN,
-    BG_STAR_COUNT, BG_STAR_SPEED_MIN, BG_STAR_SPEED_MAX, BG_SCANLINE_GAP, BG_SCANLINE_ALPHA
+    BG_STAR_COUNT, BG_STAR_SPEED_MIN, BG_STAR_SPEED_MAX, BG_SCANLINE_GAP, BG_SCANLINE_ALPHA,
+    PAUSE_DIM_ALPHA
 } from '../core/constants';
+import { bindPauseTriggers, createPauseOverlay } from 'pause';
+import { createPause, pauseKeyDown } from '../core/pause';
+import { JoystickInput, MoveKeys, type Direction } from '../core/input';
 import { advanceStar, backdropColorOf, ENEMY_SHAPE, PLAYER_SHAPE } from '../core/look';
 import { bulletRotation, countdownRingRadius, isInBlastWarning, rippleState } from '../core/visuals';
 import { bulletTextureKey } from './bulletTextures';
 import {
     circlesOverlap,
-    clampPosition, inputToVelocity, joystickToVelocity
+    clampPosition
 } from '../core/physics';
 import { addExplosionScore, createScoreState, placeKillPopup, totalScore, type Point } from '../core/score';
 import {
@@ -48,19 +52,12 @@ type Item = {
     gfx: Phaser.GameObjects.Graphics;
 };
 
-// ジョイスティック状態
-type JoystickState = {
-    active: boolean;
-    pointerId: number;
-    startX: number;
-    startY: number;
-    currentX: number;
-    currentY: number;
-};
-
+// ジョイスティックの表示（押下状態は core/input の JoystickInput が持つ）
 const JOYSTICK_BASE_RADIUS = 56;
 const JOYSTICK_THUMB_RADIUS = 22;
 const JOYSTICK_DEADZONE = 8;
+const JOYSTICK_HOME_X = 80;
+const JOYSTICK_HOME_Y = GAME_HEIGHT - 90;
 const BOMB_BTN_RADIUS = 36;
 const MINE_RING_DEPTH = 4.5;
 const ITEM_DEPTH = 3.5;
@@ -68,6 +65,16 @@ const BARRIER_RING_DEPTH = 0.5;
 const KILL_POPUP_DEPTH = 23; // above the virtual controller
 const CAUSE_TEXT_DEPTH = 24; // a popup must not hide the cause of death
 const BARRIER_COLOR = 0x00e5ff;
+
+// Auto-pause veil (docs/spec/pause.md): above the HUD (10), the virtual controller (20, 21),
+// the kill popups (23) and the death cause text (24).
+const PAUSE_LAYER_DEPTH = 30;
+const PAUSE_TITLE = 'PAUSED';
+const PAUSE_HINT = 'Tap or press SPACE / ENTER to resume';
+const PAUSE_TITLE_FONT_PX = 48;
+const PAUSE_HINT_FONT_PX = 20;
+const PAUSE_TITLE_OFFSET_Y = -20;
+const PAUSE_HINT_OFFSET_Y = 35;
 
 // Fills a convex polygon given as offsets from the origin (a fan of triangles from the first vertex).
 function drawPolygon(g: Phaser.GameObjects.Graphics, shape: ReadonlyArray<readonly [number, number]>, color: number): void {
@@ -97,8 +104,18 @@ export class Game extends Scene {
     private barrier: BarrierState = createBarrierState();
     private scoreState = createScoreState();
     private framePopups: Point[] = []; // popups placed this update, so later ones keep off them
-    private startTime = 0;
+    private elapsedMs = 0;
     private gameOver = false;
+    private mineQueued = false;
+    private readonly moveKeys = new MoveKeys();
+
+    // 自動一時停止（docs/spec/pause.md）
+    private pause = createPause();
+    private pauseLayer!: Phaser.GameObjects.Container;
+    /** Whether the pause's freeze was applied to timers and tweens (compared on every frame). */
+    private pauseApplied = false;
+    /** Seconds to advance the game by this frame, set in `onPreUpdate` (0 while paused). */
+    private frameDt = 0;
 
     // キー入力
     private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
@@ -106,8 +123,8 @@ export class Game extends Scene {
     private keyA!: Phaser.Input.Keyboard.Key;
     private keyS!: Phaser.Input.Keyboard.Key;
     private keyD!: Phaser.Input.Keyboard.Key;
-    private keySpace!: Phaser.Input.Keyboard.Key;
     private keyZ!: Phaser.Input.Keyboard.Key;
+    private keyEnter!: Phaser.Input.Keyboard.Key;
 
     // HUD
     private hudText!: Phaser.GameObjects.Text;
@@ -119,7 +136,7 @@ export class Game extends Scene {
     private isTouchDevice = false;
     private joystickBase!: Phaser.GameObjects.Arc;
     private joystickThumb!: Phaser.GameObjects.Arc;
-    private joystickState: JoystickState = { active: false, pointerId: -1, startX: 0, startY: 0, currentX: 0, currentY: 0 };
+    private joystick = new JoystickInput();
     private bombBtnGfx!: Phaser.GameObjects.Arc;
     private bombBtnLabel!: Phaser.GameObjects.Text;
     private bombBtnPointerId = -1;
@@ -134,6 +151,9 @@ export class Game extends Scene {
 
     create() {
         this.gameOver = false;
+        this.mineQueued = false;
+        this.moveKeys.clear();
+        this.joystick.clear();
         this.field = createFieldState();
         this.enemyGfx = new Map();
         this.bulletGfx = new Map();
@@ -143,8 +163,11 @@ export class Game extends Scene {
         this.barrier = createBarrierState();
         this.scoreState = createScoreState();
         this.mineState = createMineState(MINE_INITIAL_COUNT);
-        // time.now is stale until the first update after a scene restart, so the clock starts there
-        this.startTime = -1;
+        this.elapsedMs = 0;
+        this.pause = createPause();
+        this.pauseApplied = false;
+        this.frameDt = 0;
+        this.time.paused = false;
         this.px = GAME_WIDTH / 2;
         this.py = GAME_HEIGHT - 80;
 
@@ -174,8 +197,9 @@ export class Game extends Scene {
         this.keyA = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.A);
         this.keyS = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.S);
         this.keyD = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.D);
-        this.keySpace = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
         this.keyZ = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.Z);
+        this.keyEnter = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER);
+        this.bindKeys();
 
         // HUD
         this.hudText = this.add.text(10, 10, '', {
@@ -193,6 +217,19 @@ export class Game extends Scene {
         // タッチデバイス判定
         this.isTouchDevice = this.sys.game.device.input.touch;
         this.setupVirtualController();
+        this.createPauseLayer();
+        bindPauseTriggers(this, this.pause);
+
+        // Runs before the Scene's Clock and Tween updates, so a pause applies on its first frame (no timer or
+        // tween ticks while paused) and a resumed frame advances everything normally.
+        this.events.on('preupdate', this.onPreUpdate);
+        this.events.once('shutdown', () => {
+            this.events.off('preupdate', this.onPreUpdate);
+            this.input.keyboard?.removeAllKeys(true);
+            this.moveKeys.clear();
+            this.joystick.clear();
+            this.mineQueued = false;
+        });
 
         if (import.meta.env.DEV) {
             // QA only, written inline so none of it reaches the production bundle: a read-only snapshot of the run
@@ -202,6 +239,8 @@ export class Game extends Scene {
                 get: () => ({
                     scene: this,
                     gameOver: this.gameOver,
+                    paused: this.pause.isPaused,
+                    elapsedMs: this.elapsedMs,
                     px: this.px,
                     py: this.py,
                     mineStock: this.mineState.count,
@@ -228,8 +267,8 @@ export class Game extends Scene {
     }
 
     private setupVirtualController() {
-        const jx = 80;
-        const jy = GAME_HEIGHT - 90;
+        const jx = JOYSTICK_HOME_X;
+        const jy = JOYSTICK_HOME_Y;
         this.joystickBase = this.add.circle(jx, jy, JOYSTICK_BASE_RADIUS, 0x444466, 0.5).setDepth(20);
         this.joystickThumb = this.add.circle(jx, jy, JOYSTICK_THUMB_RADIUS, 0x8888cc, 0.8).setDepth(21);
 
@@ -247,7 +286,87 @@ export class Game extends Scene {
         this.bombBtnLabel.setVisible(visible);
     }
 
+    private bindKeys() {
+        const move = (key: Phaser.Input.Keyboard.Key, dir: Direction) => {
+            key.on('down', (_k: Phaser.Input.Keyboard.Key, event: KeyboardEvent) => {
+                // The pause takes a press while paused (or just triggered) and every auto-repeat.
+                if (this.pause.keyDown(event.keyCode, event.repeat)) this.moveKeys.keyDown(dir, event.repeat);
+            });
+            key.on('up', () => this.moveKeys.keyUp(dir));
+        };
+        move(this.cursors.left, 'left');
+        move(this.cursors.right, 'right');
+        move(this.cursors.up, 'up');
+        move(this.cursors.down, 'down');
+        move(this.keyW, 'up');
+        move(this.keyA, 'left');
+        move(this.keyS, 'down');
+        move(this.keyD, 'right');
+
+        // Space (mine and resume), Z (mine) and Enter (resume): only a press the pause does not take is a mine.
+        const mineOrResume = (_k: Phaser.Input.Keyboard.Key, event: KeyboardEvent) => {
+            if (pauseKeyDown(this.pause, event.keyCode, event.repeat)) this.mineQueued = true;
+        };
+        this.cursors.space.on('down', mineOrResume);
+        this.keyZ.on('down', mineOrResume);
+        this.keyEnter.on('down', mineOrResume);
+    }
+
+    /** The veil: a dark layer with the title and the hint, fixed to the logical screen. */
+    private createPauseLayer() {
+        const text = (offsetY: number, content: string, fontSize: number, color: string) => ({
+            x: GAME_WIDTH / 2,
+            y: GAME_HEIGHT / 2 + offsetY,
+            text: content,
+            style: { fontFamily: 'monospace', fontSize, color }
+        });
+        this.pauseLayer = createPauseOverlay(this, {
+            width: GAME_WIDTH,
+            height: GAME_HEIGHT,
+            dimAlpha: PAUSE_DIM_ALPHA,
+            depth: PAUSE_LAYER_DEPTH,
+            title: text(PAUSE_TITLE_OFFSET_Y, PAUSE_TITLE, PAUSE_TITLE_FONT_PX, '#ffffff'),
+            hint: text(PAUSE_HINT_OFFSET_Y, PAUSE_HINT, PAUSE_HINT_FONT_PX, '#aaaaaa')
+        });
+    }
+
+    private onPreUpdate = (_time: number, delta: number) => {
+        this.frameDt = this.pause.frame(delta);
+        this.syncPause();
+    };
+
+    /**
+     * Shows the veil while paused and freezes timers and tweens with the game. On pause start, drops the
+     * input in flight and cuts a running shake, so the still frame under the veil stays still.
+     */
+    private syncPause() {
+        const paused = this.pause.isPaused;
+        this.pauseLayer.setVisible(paused);
+        if (paused !== this.pauseApplied) {
+            this.pauseApplied = paused;
+            this.time.paused = paused;
+            for (const tween of this.tweens.getTweens()) {
+                if (paused) tween.pause();
+                else tween.resume();
+            }
+        }
+        if (!this.pause.pausedThisFrame) return;
+        this.moveKeys.clear();
+        this.joystick.clear();
+        this.resetJoystickView();
+        this.bombBtnPointerId = -1;
+        this.mineQueued = false;
+        this.input.keyboard?.resetKeys();
+        this.cameras.main.shakeEffect.reset();
+    }
+
+    private resetJoystickView() {
+        this.joystickBase.setPosition(JOYSTICK_HOME_X, JOYSTICK_HOME_Y);
+        this.joystickThumb.setPosition(JOYSTICK_HOME_X, JOYSTICK_HOME_Y);
+    }
+
     private onPointerDown(pointer: Phaser.Input.Pointer) {
+        if (this.pause.pointerDown()) return; // a resume tap neither places a mine nor drags
         if (!this.isTouchDevice) return;
 
         const bx = GAME_WIDTH - 80;
@@ -262,15 +381,7 @@ export class Game extends Scene {
         }
 
         // ジョイスティック: すでに別の指で動いている場合は新規タッチで上書きしない
-        if (!this.joystickState.active) {
-            this.joystickState = {
-                active: true,
-                pointerId: pointer.id,
-                startX: pointer.x,
-                startY: pointer.y,
-                currentX: pointer.x,
-                currentY: pointer.y
-            };
+        if (this.joystick.down(pointer.id, pointer.x, pointer.y)) {
             this.joystickBase.setPosition(pointer.x, pointer.y);
             this.joystickThumb.setPosition(pointer.x, pointer.y);
         }
@@ -278,30 +389,20 @@ export class Game extends Scene {
 
     private onPointerMove(pointer: Phaser.Input.Pointer) {
         if (!this.isTouchDevice) return;
-        if (this.joystickState.active && pointer.id === this.joystickState.pointerId) {
-            this.joystickState.currentX = pointer.x;
-            this.joystickState.currentY = pointer.y;
+        if (!this.joystick.move(pointer.id, pointer.x, pointer.y)) return;
 
-            const dx = pointer.x - this.joystickState.startX;
-            const dy = pointer.y - this.joystickState.startY;
-            const dist = Math.sqrt(dx * dx + dy * dy);
-            const clamped = Math.min(dist, JOYSTICK_BASE_RADIUS);
-            const thumbX = this.joystickState.startX + (dist > 0 ? (dx / dist) * clamped : 0);
-            const thumbY = this.joystickState.startY + (dist > 0 ? (dy / dist) * clamped : 0);
-            this.joystickThumb.setPosition(thumbX, thumbY);
-        }
+        const dx = this.joystick.currentX - this.joystick.startX;
+        const dy = this.joystick.currentY - this.joystick.startY;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        const clamped = Math.min(dist, JOYSTICK_BASE_RADIUS);
+        const thumbX = this.joystick.startX + (dist > 0 ? (dx / dist) * clamped : 0);
+        const thumbY = this.joystick.startY + (dist > 0 ? (dy / dist) * clamped : 0);
+        this.joystickThumb.setPosition(thumbX, thumbY);
     }
 
     private onPointerUp(pointer: Phaser.Input.Pointer) {
         if (!this.isTouchDevice) return;
-        if (pointer.id === this.joystickState.pointerId) {
-            this.joystickState.active = false;
-            this.joystickState.pointerId = -1;
-            const jx = 80;
-            const jy = GAME_HEIGHT - 90;
-            this.joystickBase.setPosition(jx, jy);
-            this.joystickThumb.setPosition(jx, jy);
-        }
+        if (this.joystick.up(pointer.id)) this.resetJoystickView();
         if (pointer.id === this.bombBtnPointerId) {
             this.bombBtnPointerId = -1;
         }
@@ -312,13 +413,8 @@ export class Game extends Scene {
 
         // フォーカス喪失時にポインタIDが残ると、再利用されたIDで入力不能になることがある
         this.bombBtnPointerId = -1;
-        this.joystickState.active = false;
-        this.joystickState.pointerId = -1;
-
-        const jx = 80;
-        const jy = GAME_HEIGHT - 90;
-        this.joystickBase.setPosition(jx, jy);
-        this.joystickThumb.setPosition(jx, jy);
+        this.joystick.clear();
+        this.resetJoystickView();
     }
 
     private tryPlaceMine() {
@@ -534,8 +630,7 @@ export class Game extends Scene {
 
     private triggerGameOver(cause = '') {
         this.gameOver = true;
-        const elapsedMs = this.time.now - this.startTime;
-        const score = totalScore(this.scoreState, elapsedMs);
+        const score = totalScore(this.scoreState, this.elapsedMs);
         // the frame that ends the game skips the HUD update, so show the final score here
         this.hudText.setText(`SCORE: ${score}`);
 
@@ -590,13 +685,14 @@ export class Game extends Scene {
         });
     }
 
-    update(_time: number, delta: number) {
+    update(_time: number, _delta: number) {
+        if (this.pause.isPaused) return; // time stands still; the last frame stays on screen
         if (this.gameOver) return;
         this.framePopups = [];
 
-        if (this.startTime < 0) this.startTime = this.time.now;
-        const dt = delta / 1000;
-        const elapsedSec = (this.time.now - this.startTime) / 1000;
+        const dt = this.frameDt;
+        this.elapsedMs += dt * 1000;
+        const elapsedSec = this.elapsedMs / 1000;
         this.barrier = advanceBarrier(this.barrier, dt);
 
         // --- 背景（段階が変わったときだけ下地色を変える。星は流す）---
@@ -613,18 +709,12 @@ export class Game extends Scene {
         let vx: number;
         let vy: number;
 
-        if (this.isTouchDevice && this.joystickState.active) {
-            const dx = this.joystickState.currentX - this.joystickState.startX;
-            const dy = this.joystickState.currentY - this.joystickState.startY;
-            const vel = joystickToVelocity(dx, dy, JOYSTICK_DEADZONE, JOYSTICK_BASE_RADIUS, PLAYER_SPEED);
+        if (this.isTouchDevice && this.joystick.active) {
+            const vel = this.joystick.velocity(JOYSTICK_DEADZONE, JOYSTICK_BASE_RADIUS, PLAYER_SPEED);
             vx = vel.x;
             vy = vel.y;
         } else {
-            const left  = this.cursors.left.isDown  || this.keyA.isDown;
-            const right = this.cursors.right.isDown || this.keyD.isDown;
-            const up    = this.cursors.up.isDown    || this.keyW.isDown;
-            const down  = this.cursors.down.isDown  || this.keyS.isDown;
-            const vel = inputToVelocity(left, right, up, down, PLAYER_SPEED);
+            const vel = this.moveKeys.velocity(PLAYER_SPEED);
             vx = vel.x;
             vy = vel.y;
         }
@@ -637,7 +727,8 @@ export class Game extends Scene {
         this.playerGfx.setPosition(this.px, this.py);
 
         // --- 地雷設置（キーボード）---
-        if (Phaser.Input.Keyboard.JustDown(this.keySpace) || Phaser.Input.Keyboard.JustDown(this.keyZ)) {
+        if (this.mineQueued) {
+            this.mineQueued = false;
             this.tryPlaceMine();
         }
 
@@ -674,7 +765,7 @@ export class Game extends Scene {
         }
 
         // --- HUD 更新 ---
-        const score = totalScore(this.scoreState, this.time.now - this.startTime);
+        const score = totalScore(this.scoreState, this.elapsedMs);
         this.hudText.setText(`SCORE: ${score}`);
         this.mineText.setText(`MINE: ${mineDots(this.mineState.count)}`);
         this.barrierText.setVisible(this.barrier.owned);
