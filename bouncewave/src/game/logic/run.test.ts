@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BALL_RADIUS, FIELD_LEFT, FIELD_RIGHT, FIELD_TOP } from '../params';
-import { reachedDanger } from './formation';
+import { BALL_RADIUS, ENEMY_BALL_MAX, FIELD_LEFT, FIELD_RIGHT, FIELD_TOP, SCREEN_HEIGHT_MAX } from '../params';
+import { fireInterval, reachedDanger } from './formation';
 import { clampPaddle } from './paddle';
 import { createRun, frameDt, scoreForKill, startWave, stepRun, type Run } from './run';
 import type { Ball } from './physics';
@@ -527,6 +527,64 @@ describe('stepRun: firing', () => {
         expect(run.fireTimer).toBeCloseTo(0.03, 10);
     });
 
+    it('caps enemy balls at 3 in every wave', () => {
+        expect(ENEMY_BALL_MAX).toBe(3);
+        for (const wave of [1, 2, 3, 5, 7, 8, 10, 20]) {
+            const run = createRun(H, never);
+            while (run.wave < wave) startWave(run, never);
+            for (let i = 0; i < ENEMY_BALL_MAX; i++) addBall(run, { x: 100 + i * 100, y: 400 });
+            run.fireTimer = 0;
+            stepRun(run, 0.001, AWAY, never);
+            expect(run.balls.filter((b) => b.owner === 'enemy')).toHaveLength(ENEMY_BALL_MAX);
+            expect(run.fireTimer).toBeCloseTo(fireInterval(wave), 10);
+        }
+    });
+
+    it('does not fire at the cap and resets the timer to fireInterval(wave)', () => {
+        const run = createRun(H, never);
+        run.fireTimer = 0.02;
+        for (let i = 0; i < ENEMY_BALL_MAX; i++) addBall(run, { x: 100 + i * 100, y: 400 });
+        let calls = 0;
+        const rng = () => {
+            calls++;
+            return 0.5;
+        };
+        stepRun(run, 0.02, AWAY, rng);
+        expect(run.balls.filter((b) => b.owner === 'enemy')).toHaveLength(ENEMY_BALL_MAX);
+        expect(run.fireTimer).toBeCloseTo(fireInterval(1), 10);
+        expect(calls).toBe(0); // no shooter or direction drawn when it holds fire
+    });
+
+    it('does not count own balls against the cap', () => {
+        const run = createRun(H, never);
+        run.fireTimer = 0.02;
+        addBall(run, { x: 100, y: 400, vy: -100, owner: 'mine' });
+        addBall(run, { x: 200, y: 400, vy: -100, owner: 'mine' });
+        addBall(run, { x: 300, y: 400 });
+        addBall(run, { x: 400, y: 400 });
+        stepRun(run, 0.02, AWAY, never);
+        expect(run.balls.filter((b) => b.owner === 'enemy')).toHaveLength(ENEMY_BALL_MAX);
+        expect(run.balls.filter((b) => b.owner === 'mine')).toHaveLength(2);
+        expect(run.fireTimer).toBeCloseTo(fireInterval(1), 10);
+    });
+
+    it('fires at the next time once an enemy ball has left the screen', () => {
+        const run = createRun(H, never);
+        for (let i = 0; i < ENEMY_BALL_MAX; i++) addBall(run, { x: 100 + i * 150, y: 400 });
+        const doomed = run.balls[0];
+        doomed.y = H + 10;
+        doomed.vy = 240;
+        run.fireTimer = 0.001;
+        stepRun(run, 0.001, AWAY, never); // the cap is still full when the timer runs out
+        expect(run.balls.filter((b) => b.owner === 'enemy')).toHaveLength(ENEMY_BALL_MAX - 1);
+        expect(run.lives).toBe(2);
+        expect(run.fireTimer).toBeCloseTo(fireInterval(1), 10);
+        run.fireTimer = 0.005;
+        stepRun(run, 0.01, AWAY, never);
+        expect(run.balls.filter((b) => b.owner === 'enemy')).toHaveLength(ENEMY_BALL_MAX);
+        expect(run.fireTimer).toBeCloseTo(fireInterval(1), 10);
+    });
+
     it('clamps a long frame to 0.05 s', () => {
         const run = quietRun();
         const b = addBall(run, { x: 270, y: 300, vy: 100, owner: 'mine' });
@@ -564,6 +622,38 @@ describe('stepRun: a whole run left alone', () => {
         // at most 57.82 + 25 / 60 = 58.24 s.
         expect(frames / 60).toBeGreaterThan(57.5);
         expect(frames / 60).toBeLessThan(58.3);
+    });
+});
+
+describe('stepRun: enemy ball cap on the tallest screen (wave 7, fixed seed)', () => {
+    it('never has more than 3 enemy balls in play and fires fewer shots than the uncapped schedule', () => {
+        const rng = mulberry32(7);
+        const run = createRun(SCREEN_HEIGHT_MAX, rng);
+        while (run.wave < 7) startWave(run, rng);
+        expect(run.wave).toBe(7);
+        expect(run.fireTimer).toBeCloseTo(fireInterval(7), 10);
+        let maxEnemy = 0;
+        let shots = 0;
+        let attempts = 0;
+        const seen = new Set<number>();
+        for (let frame = 0; frame < 60 * 30 && run.phase === 'playing'; frame++) {
+            const beforeTimer = run.fireTimer;
+            stepRun(run, 1 / 60, AWAY, rng);
+            // The timer resets on every firing attempt whether or not it fires, so attempts is what an
+            // uncapped run would have fired.
+            if (run.fireTimer > beforeTimer) attempts++;
+            for (const b of run.balls) {
+                if (b.owner === 'enemy' && !seen.has(b.id)) {
+                    seen.add(b.id);
+                    shots++;
+                }
+            }
+            maxEnemy = Math.max(maxEnemy, run.balls.filter((b) => b.owner === 'enemy').length);
+        }
+        expect(run.phase).toBe('ending'); // three enemy balls escaped and took every life
+        expect(maxEnemy).toBe(3);
+        expect(shots).toBeGreaterThan(0);
+        expect(shots).toBeLessThan(attempts);
     });
 });
 

@@ -2,6 +2,7 @@
 import {
     BALL_RADIUS,
     DANGER_MARGIN,
+    ENEMY_BALL_MAX,
     ENEMY_KINDS,
     LIVES,
     MAX_FRAME_DT,
@@ -167,6 +168,9 @@ function fire(run: Run, dt: number, paddleX: number, rng: Rng): void {
     run.fireTimer -= dt;
     if (run.fireTimer > 0) return;
     run.fireTimer = fireInterval(run.wave);
+    let enemyBalls = 0;
+    for (const b of run.balls) if (b.owner === 'enemy') enemyBalls++;
+    if (enemyBalls >= ENEMY_BALL_MAX) return;
     const s = pickShooter(run.formation.enemies, rng());
     if (!s || s.kind === 'boss') return;
     const y = s.rect.y + s.rect.h / 2 + BALL_RADIUS;

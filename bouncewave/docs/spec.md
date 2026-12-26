@@ -136,7 +136,7 @@ status_publish: done
 - 上の壁（y = `FIELD_TOP`、HUD の下の枠）: 自分の玉だけが跳ね返る（玉の中心の y が `FIELD_TOP` + 半径より上に出たら、y = `FIELD_TOP` + 半径に戻し、下向きにする）。敵の玉は下向きにしか進まないので上の壁に届かない
 - 下端: 玉の中心の y が「論理の高さ + `BALL_RADIUS`」を超えたら消える（ちょうどの値では消えない）。敵の玉ならライフ −1。自分の玉は消えるだけ
 - 玉どうしは当たらない。敵の玉は敵をすり抜ける
-- 玉の数に上限は無い
+- 自分の玉の数に上限は無い。敵の玉は画面に同時に `ENEMY_BALL_MAX` 個まで（「敵の攻撃」を参照）
 
 ### パドル
 
@@ -155,7 +155,8 @@ status_publish: done
 
 ### 敵の攻撃
 
-- 撃つまでの残り時間を毎フレームの経過秒だけ減らし、0 以下になったら 1 発撃って、残り時間を `fireInterval(wave)` に戻す。`fireInterval(wave) = max(FIRE_INTERVAL_BASE × FIRE_INTERVAL_DECAY^(wave − 1), FIRE_INTERVAL_MIN)`（ウェーブ 1 は 1.2 秒、2 は 1.02 秒、5 は約 0.626 秒、7 は約 0.453 秒、8 以降は 0.45 秒）
+- 撃つまでの残り時間を毎フレームの経過秒だけ減らし、0 以下になったら残り時間を `fireInterval(wave)` に戻し、画面にある敵の玉が `ENEMY_BALL_MAX` 未満なら 1 発撃つ。上限のときは撃たず、残り時間は `fireInterval(wave)` に戻る（玉が減った直後にまとめて撃たない）。`fireInterval(wave) = max(FIRE_INTERVAL_BASE × FIRE_INTERVAL_DECAY^(wave − 1), FIRE_INTERVAL_MIN)`（ウェーブ 1 は 1.2 秒、2 は 1.02 秒、5 は約 0.626 秒、7 は約 0.453 秒、8 以降は 0.45 秒）
+- 画面にある敵の玉の数は、全ウェーブ共通で `ENEMY_BALL_MAX`（3 個）まで。数えるのは敵の玉だけで、狙い撃ちの玉も含み、打ち返して自分の玉になったものは数えない。上限に達していても、敵の玉が減れば次に残り時間が 0 以下になったときに撃つ
 - 撃つ敵: 生きている敵がいる列それぞれの、一番下の雑魚（[ボス](spec/boss-target.md) を除く）と、すべての[狙い撃ちの敵](spec/enemy-kinds.md)の中から、等しい確率で 1 体を選ぶ（乱数 r ∈ [0, 1) で、左の列から並べた候補の `floor(r × 候補の数)` 番目）。撃つ敵を選ぶ乱数と、下の向きの乱数は、それぞれ独立に引く
 - [ボス](spec/boss-target.md) は撃つ敵の候補に入れない
 - 敵の玉は、撃つ敵の矩形の下端の中央から、半径の分だけ下に出る。[狙い撃ちの敵](spec/enemy-kinds.md)の玉はパドルを狙う。それ以外の向きは真下から `(2r − 1) × ENEMY_BALL_SPREAD` だけ傾け（r は [0, 1) の一様乱数。正は右）、速さは `ENEMY_BALL_SPEED`（vx = 速さ × sin、vy = 速さ × cos）
@@ -184,6 +185,7 @@ status_publish: done
 | `BALL_RADIUS` | 9 | 玉の半径（px） |
 | `ENEMY_BALL_SPEED` | 240 | 敵の玉の速さ（px/s）。プレイテストで、見てから動いて受けられた速さ |
 | `ENEMY_BALL_SPREAD` | 20° | 敵の玉の向きのばらつき（真下から ±） |
+| `ENEMY_BALL_MAX` | 3 | 画面に同時にある敵の玉の上限（個）。全ウェーブ共通。自分の玉は数えない |
 | `MY_BALL_SPEED` | 460 | パドルで受けた玉の速さ（px/s） |
 | `ENEMY_COLS` | 6 | 編隊の列数 |
 | `ENEMY_ROWS_BASE` | 3 | ウェーブ 1 の段数 |
