@@ -25,4 +25,4 @@ git worktree add --detach "$WT" "origin/$BRANCH" >&2
 # Set after `worktree add`: if it fails because the directory is in use by another run, leave that one alone.
 trap cleanup EXIT INT TERM
 (cd "$WT" && pnpm install --frozen-lockfile >&2)
-(cd "$WT/$GAME" && pnpm run dev --port "$PORT")
+(cd "$WT/$GAME" && pnpm run dev --port "$PORT" --host 0.0.0.0)
