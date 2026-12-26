@@ -11,6 +11,7 @@ import {
     STAGE_COUNT,
 } from '../params';
 import {
+    WALLS,
     ballSpeed,
     collideSling,
     makeFlippers,
@@ -51,6 +52,22 @@ const SIDES: Array<[string, number, 1 | -1]> = [
     ['left', 0, 1],
     ['right', 1, -1],
 ];
+
+/** The table's slant wall (`WALLS`) on the side of x. */
+const slantWall = (x: number) => WALLS[x <= FIELD_W / 2 ? 6 : 7];
+
+/** y of that slant wall directly above or below x (from the wall's own endpoints, not copied numbers). */
+const slantYAt = (x: number): number => {
+    const [ax, ay, bx, by] = slantWall(x);
+    return ay + ((by - ay) * (x - ax)) / (bx - ax);
+};
+
+/** Perpendicular distance from (x, y) up to the slant wall above it (negative below the wall). */
+const clearanceAboveSlant = (x: number, y: number): number => {
+    const [ax, ay, bx, by] = slantWall(x);
+    const dx = bx - ax;
+    return ((slantYAt(x) - y) * Math.abs(dx)) / Math.hypot(dx, by - ay);
+};
 
 /** Step an empty-handed table until the ball drains; returns the sling hits, or null when it never drained. */
 const runUntilDrain = (w: World, seconds: number, left = false, right = false): number | null => {
@@ -98,8 +115,6 @@ describe('sling geometry', () => {
     });
 
     it('leaves more than a ball of room between every sling and the slant and the side walls', () => {
-        const slope = 0.5317;
-        const cos = 1 / Math.hypot(1, slope);
         for (const sl of ALL_SLINGS) {
             for (const [x, y] of [
                 [sl.ax, sl.ay],
@@ -107,8 +122,7 @@ describe('sling geometry', () => {
                 [sl.cx, sl.cy],
             ]) {
                 expect(Math.min(x, FIELD_W - x)).toBeGreaterThan(2 * BALL_R + 6);
-                const slantY = 501.56 + slope * Math.min(x, FIELD_W - x);
-                expect((slantY - y) * cos).toBeGreaterThan(2 * BALL_R + 6);
+                expect(clearanceAboveSlant(x, y)).toBeGreaterThan(2 * BALL_R + 6);
             }
         }
     });
@@ -280,8 +294,7 @@ describe('balls around the slings (no stall, no endless rally)', () => {
                 for (let x = Math.ceil(minX / 8) * 8; x <= maxX; x += 8) {
                     for (let y = Math.ceil(minY / 8) * 8; y <= maxY; y += 8) {
                         // Skip starts below the slants: they are outside the table.
-                        const slantY = 501.56 + 0.5317 * Math.min(x, FIELD_W - x);
-                        if (y > slantY - BALL_R) continue;
+                        if (y > slantYAt(x) - BALL_R) continue;
                         if (pointInTriangle(x, y, sl)) continue;
                         for (const vx of [-60, 0, 60]) {
                             total += 1;
