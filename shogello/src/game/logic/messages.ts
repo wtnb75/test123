@@ -37,6 +37,13 @@ export function winnerText(outcome: Outcome): string {
 /** The end message shown under the board while the Game waits to move to Result. */
 export const endMessage = winnerText;
 
+/** The stone button's label while choosing a cell to drop a stone on (fits the 268 px button at FONT_BUTTON). */
+export const STONE_MODE_LABEL = 'マスを選ぶ（取消可）';
+
+/** The stone button's label: the stones in hand, or what a tap on the board does in stone mode. */
+export const stoneButtonLabel = (stones: number, stoneMode: boolean): string =>
+    stoneMode ? STONE_MODE_LABEL : `石を打つ（持ち石 ${stones}）`;
+
 export function reasonText(outcome: Outcome, mine: number, theirs: number): string {
     if (outcome.reason === 'limit') return `手数制限（${mine} 対 ${theirs}）`;
     const won = outcome.winner === 0;

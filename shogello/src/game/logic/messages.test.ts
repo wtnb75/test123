@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { boardFrom, rowsWith, stateFrom } from './fixtures';
-import { endMessage, hudLines, reasonText, resultTexts, winnerText } from './messages';
+import { endMessage, hudLines, reasonText, resultTexts, stoneButtonLabel, winnerText } from './messages';
 import { newGame, type Outcome } from './rules';
 
 const outcome = (winner: Outcome['winner'], reason: Outcome['reason']): Outcome => ({ winner, reason, kingCell: null });
@@ -41,6 +41,18 @@ describe('hudLines', () => {
     it('shows no turn label once the game has ended', () => {
         const s = { ...newGame(), plies: 100, outcome: outcome(0, 'limit') };
         expect(hudLines(s).turn).toBe('100/100 手');
+    });
+});
+
+describe('stoneButtonLabel', () => {
+    it('shows the stones in hand outside stone mode', () => {
+        expect(stoneButtonLabel(10, false)).toBe('石を打つ（持ち石 10）');
+        expect(stoneButtonLabel(0, false)).toBe('石を打つ（持ち石 0）');
+    });
+
+    it('asks to pick a cell in stone mode, whatever is in hand', () => {
+        expect(stoneButtonLabel(10, true)).toBe('マスを選ぶ（取消可）');
+        expect(stoneButtonLabel(0, true)).toBe('マスを選ぶ（取消可）');
     });
 });
 

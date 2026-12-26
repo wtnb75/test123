@@ -7,7 +7,7 @@ import { acceptsBoardInput, type Flow, flowAfter, moveCursor, showCursor } from 
 import { IDLE, type Input, type Interaction, step, stoneEnabled } from '../logic/interaction';
 import { type GameLayout, cellAt, cellOrigin, gameLayout, rectCenter, rectContains, type Rect } from '../logic/layout';
 import { CPU_LEVEL_KEY, parseLevel } from '../logic/level';
-import { endMessage, hudLines } from '../logic/messages';
+import { endMessage, hudLines, stoneButtonLabel } from '../logic/messages';
 import {
     hasPromoteChoice,
     hintAfterMove,
@@ -177,6 +177,16 @@ export class Game extends Scene {
                     },
                 },
                 stoneButton: { get: () => rectCenter(this.layout.stone) },
+                stoneLabel: {
+                    get: () => ({
+                        text: this.stoneLabel.text,
+                        width: this.stoneLabel.width,
+                        left: this.stoneLabel.x - this.stoneLabel.width / 2,
+                        right: this.stoneLabel.x + this.stoneLabel.width / 2,
+                        buttonLeft: this.layout.stone.x,
+                        buttonRight: this.layout.stone.x + this.layout.stone.w,
+                    }),
+                },
                 promoteButtons: { get: () => ({ yes: rectCenter(this.layout.promote), no: rectCenter(this.layout.keep) }) },
                 dangerHint: { get: () => this.dangerOn },
                 dangerButton: { get: () => rectCenter(this.layout.danger) },
@@ -606,7 +616,7 @@ export class Game extends Scene {
             const enabled = this.accepting() && stoneEnabled(this.view());
             this.drawButton(g, this.layout.stone, enabled ? COLOR.button : COLOR.buttonDim, false);
             this.stoneLabel
-                .setText(this.ix.phase === 'stone' ? 'マスを選ぶ（再タップで取消）' : `石を打つ（持ち石 ${this.state.stock[0]}）`)
+                .setText(stoneButtonLabel(this.state.stock[0], this.ix.phase === 'stone'))
                 .setColor(enabled ? COLOR.text : COLOR.dim);
             this.drawDangerButton(g);
             this.drawHintButton(g);
