@@ -72,7 +72,7 @@ export class FloorMapView
         return this.rooms;
     }
 
-    /** True until the map has faded out (or before it was first shown). */
+    /** True while the map is up (from `show` until it has faded out and `hide` clears it); false before it is first shown. */
     get shown (): boolean
     {
         return this.elapsed !== null;
