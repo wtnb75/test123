@@ -1,4 +1,5 @@
-import { type GameObjects, Scale, Scene, type Time, type Types } from 'phaser';
+import { type GameObjects, Scenes, Scale, Scene, type Time, type Types } from 'phaser';
+import { bindPauseTriggers, createPauseOverlay } from 'pause';
 import {
     CLEAR_POP_MS,
     CLEAR_POP_SCALE,
@@ -29,9 +30,26 @@ import {
     WORD_H,
 } from '../params';
 import { clampPopX, heartsLost, lockBandRect, popText } from '../logic/effects';
+import {
+    acceptChar,
+    createPause,
+    isResumePress,
+    PAUSE_DIM_ALPHA,
+    PAUSE_HINT,
+    PAUSE_HINT_COLOR,
+    PAUSE_HINT_OFFSET_Y,
+    PAUSE_HINT_SIZE,
+    PAUSE_LAYER_DEPTH,
+    PAUSE_TITLE,
+    PAUSE_TITLE_COLOR,
+    PAUSE_TITLE_OFFSET_Y,
+    PAUSE_TITLE_SIZE,
+    pauseKeyDown,
+    pausePointerDown,
+} from '../logic/pause';
 import { Round, type Word } from '../logic/round';
 import { fallDistanceFor, floorYFor, wordYFor } from '../logic/screen';
-import { COLOR, DEPTH, MONO_FONT, RotateGuard, SceneExit } from './ui';
+import { COLOR, DEPTH, MONO_FONT, RotateGuard, SceneExit, UI_FONT } from './ui';
 import { typingInput } from './typingInput';
 import { addText, glyphHeight, logicalHeight, logicalSize, RenderScaleSync, setGlyphOrigin, shake } from './render';
 import type { ResultData } from './Result';
@@ -67,6 +85,14 @@ export class Game extends Scene {
     private heart = { w: 0, h: 0 };
     /** Left edge of the lock-on band relative to its word (set when the lock-on starts). */
     private bandDx = 0;
+    /** Shared auto-pause state, recreated on every play start (docs/spec/pause.md). */
+    private pause = createPause();
+    /** Veil and texts shown over everything while auto-paused. */
+    private pauseLayer!: GameObjects.Container;
+    /** Whether the pause's freeze was applied to timers and tweens (compared on every frame). */
+    private pauseApplied = false;
+    /** Seconds to advance the game by this frame, set in `onPreUpdate` (0 while paused). */
+    private frameDt = 0;
 
     constructor() {
         super('Game');
@@ -78,6 +104,11 @@ export class Game extends Scene {
         this.endTimer = 0;
         this.effects = 0;
         this.glowTimer = null;
+        this.pause = createPause();
+        this.pauseApplied = false;
+        this.frameDt = 0;
+        this.time.paused = false;
+        this.createPauseLayer();
         new RenderScaleSync(this);
         const { width } = logicalSize(this);
         this.floorLine = this.add.rectangle(width / 2, 0, width, 3, COLOR.floor).setDepth(DEPTH.base);
@@ -99,18 +130,25 @@ export class Game extends Scene {
         probe.destroy();
         this.guard = new RotateGuard(this);
         this.exit = new SceneExit(this);
+        bindPauseTriggers(this, this.pause);
 
         const typing = typingInput();
         typing.setHandler((ch) => this.onChar(ch));
         this.offFocus = typing.onFocusChange(() => this.refreshHint());
-        // A tap brings the keyboard back if it was closed.
+        // A tap brings the keyboard back if it was closed, and resumes a paused game.
         // On release, not press: iOS only opens the keyboard from the end of a tap.
+        this.input.on('pointerdown', this.onPointerDown, this);
         this.input.on('pointerup', this.onTap, this);
+        window.addEventListener('keydown', this.onKeyDown);
+        this.events.on(Scenes.Events.PRE_UPDATE, this.onPreUpdate);
         this.scale.on(Scale.Events.RESIZE, this.layout, this);
         this.events.once('shutdown', () => {
             typing.setHandler(null);
             this.offFocus?.();
+            this.input.off('pointerdown', this.onPointerDown, this);
             this.input.off('pointerup', this.onTap, this);
+            window.removeEventListener('keydown', this.onKeyDown);
+            this.events.off(Scenes.Events.PRE_UPDATE, this.onPreUpdate);
             this.scale.off(Scale.Events.RESIZE, this.layout, this);
         });
         this.layout();
@@ -129,15 +167,26 @@ export class Game extends Scene {
                 words: { get: () => this.round.words.map((w) => ({ text: w.text, typed: w.typed, p: w.p, gold: !!w.gold })) },
                 effects: { get: () => this.effects },
                 lockBand: { get: () => this.lockBand.visible },
+                paused: { get: () => this.pause.isPaused },
                 type: { value: (text: string) => [...text].forEach((c) => this.onChar(c)) },
             });
             (window as unknown as { __qa: unknown }).__qa = qa;
         }
     }
 
-    update(_time: number, delta: number) {
+    /**
+     * Runs before the Scene's Clock and Tween updates, so a pause applies on its first frame (no timer or
+     * tween ticks while paused) and a resumed frame advances everything normally.
+     */
+    private onPreUpdate = (_time: number, delta: number) => {
+        this.frameDt = this.pause.frame(delta);
+        this.syncPause();
+    };
+
+    update(_time: number, _delta: number) {
         if (this.guard.active) return; // the rotate notice holds the clock
-        const dt = delta / 1000;
+        if (this.pause.isPaused) return; // time stands still; the last frame stays on screen
+        const dt = this.frameDt;
         if (this.round.ended) {
             this.endTimer += dt;
             if (this.endTimer >= RESULT_DELAY) this.finish();
@@ -154,8 +203,9 @@ export class Game extends Scene {
     }
 
     private onChar(ch: string) {
-        if (this.guard.active) return;
-        const outcome = this.round.typeChar(ch);
+        const accepted = acceptChar(this.pause, ch, this.guard.active);
+        if (accepted === null) return;
+        const outcome = this.round.typeChar(accepted);
         if (outcome.kind === 'miss') shake(this, MISS_SHAKE_MS, MISS_SHAKE_INTENSITY);
         if (outcome.kind === 'clear') this.popCleared(outcome.word, outcome.points);
         if (outcome.kind !== 'ignored') {
@@ -164,8 +214,70 @@ export class Game extends Scene {
         }
     }
 
+    /** A pointer press: while paused the tap resumes (and refocuses the hidden input) and nothing else. */
+    private onPointerDown() {
+        if (!pausePointerDown(this.pause, this.guard.active)) return;
+        if (this.pause.isPaused) typingInput().focus();
+    }
+
+    /** A keydown for the pause: a fresh Space / Enter resumes while paused (and refocuses the hidden input). */
+    private onKeyDown = (event: KeyboardEvent) => {
+        if (event.ctrlKey || event.metaKey || event.altKey) return; // browser shortcuts, not play
+        if (event.isComposing) return; // confirming IME text, not a resume press
+        if (this.guard.active) return; // the rotate notice takes all input
+        if (this.pause.isPaused && isResumePress(event.key, event.repeat)) typingInput().focus();
+        pauseKeyDown(this.pause, event.key, event.repeat, this.guard.active);
+    };
+
     private onTap() {
         if (!this.guard.active && this.round.phase === 'playing') typingInput().focus();
+    }
+
+    /** The veil: a dark layer with the title and the hint, fixed to the logical screen. */
+    private createPauseLayer() {
+        const { height } = logicalSize(this);
+        const text = (offsetY: number, content: string, fontSize: number, color: string) => ({
+            x: SCREEN_WIDTH / 2,
+            y: height / 2 + offsetY,
+            text: content,
+            style: { fontFamily: UI_FONT, fontSize: `${fontSize}px`, color, align: 'center' as const },
+        });
+        this.pauseLayer = createPauseOverlay(this, {
+            width: SCREEN_WIDTH,
+            height,
+            dimAlpha: PAUSE_DIM_ALPHA,
+            depth: PAUSE_LAYER_DEPTH,
+            title: text(PAUSE_TITLE_OFFSET_Y, PAUSE_TITLE, PAUSE_TITLE_SIZE, PAUSE_TITLE_COLOR),
+            hint: text(PAUSE_HINT_OFFSET_Y, PAUSE_HINT, PAUSE_HINT_SIZE, PAUSE_HINT_COLOR),
+        });
+        // The render scale camera scrolls the logical screen, so the veil keeps the default scroll factor 1 to
+        // stay fixed to the logical screen (scroll factor 0 would shift it by the camera's scroll).
+        this.pauseLayer.setScrollFactor(1);
+    }
+
+    /** Fits the veil and its texts to a new logical height (resize while paused). */
+    private layoutPauseLayer(height: number) {
+        const [veil, title, hint] = this.pauseLayer.list as [GameObjects.Rectangle, GameObjects.Text, GameObjects.Text];
+        veil.setPosition(SCREEN_WIDTH / 2, height / 2).setSize(SCREEN_WIDTH, height);
+        title.setPosition(SCREEN_WIDTH / 2, height / 2 + PAUSE_TITLE_OFFSET_Y);
+        hint.setPosition(SCREEN_WIDTH / 2, height / 2 + PAUSE_HINT_OFFSET_Y);
+    }
+
+    /**
+     * Shows the veil while paused and freezes timers and tweens with the game. On pause start a running
+     * camera shake is cut, so the still frame under the veil stays still.
+     */
+    private syncPause() {
+        const paused = this.pause.isPaused;
+        this.pauseLayer.setVisible(paused);
+        if (paused === this.pauseApplied) return;
+        this.pauseApplied = paused;
+        this.time.paused = paused;
+        for (const tween of this.tweens.getTweens()) {
+            if (paused) tween.pause();
+            else tween.resume();
+        }
+        if (paused) this.cameras.main.shakeEffect.reset();
     }
 
     private finish() {
@@ -344,6 +456,7 @@ export class Game extends Scene {
         this.floorLine.setPosition(width / 2, floorY);
         this.hint.setY((floorY + height) / 2);
         this.refreshHint();
+        this.layoutPauseLayer(height);
         this.placeViews();
     }
 }
