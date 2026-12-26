@@ -19,6 +19,10 @@ export const SCORE_MULTIPLIER = 10;
 export const KILL_SCORE_ENEMY = 50;
 export const KILL_SCORE_BULLET = 5;
 
+// Auto-pause (docs/spec/pause.md): longest frame the game advances by, and the veil's opacity.
+export const MAX_DT = 0.05;
+export const PAUSE_DIM_ALPHA = 0.6;
+
 // Spiral bullets (docs/spec.md 渦巻き弾): one burst of shots, each turned a little from the last
 export const SPIRAL_SHOT_COUNT = 8;
 export const SPIRAL_SHOT_INTERVAL_SEC = 0.12;
