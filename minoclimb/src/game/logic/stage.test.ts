@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     clearHeading, fitFontSize, FIRST_STAGE, HEADING_MAX_SIZE, HEADING_MAX_WIDTH, HEADING_MIN_SIZE, hudText,
-    resultPrompt, stageAfter, type StageStart,
+    resultPrompt, stageAfter, tetrisScoreText, type StageStart,
 } from './stage';
 
 describe('stageAfter (docs/spec/stages.md "ステージ番号の持ち方")', () => {
@@ -46,6 +46,11 @@ describe('texts (docs/spec/stages.md テスト観点)', () => {
 
     it('builds the demo HUD without a stage', () => {
         expect(hudText(null, 7, 15)).toBe('高さ 7 / 15');
+    });
+
+    it('builds the stacking-side tetris score line under the HUD', () => {
+        expect(tetrisScoreText(0)).toBe('テトリス 0');
+        expect(tetrisScoreText(1300)).toBe('テトリス 1300');
     });
 
     it('builds the cleared heading with the stage that was cleared', () => {

@@ -28,6 +28,11 @@ export function hudText(stage: number | null, height: number, goal: number): str
     return stage === null ? heightText : `ステージ ${stage}${HUD_GAP}${heightText}`;
 }
 
+/** The stacking side's tetris score, shown small under the HUD line of `Game`. */
+export function tetrisScoreText(score: number): string {
+    return `テトリス ${score}`;
+}
+
 /** The heading of a cleared stage. */
 export function clearHeading(stage: number): string {
     return `ステージ ${stage} クリア！`;

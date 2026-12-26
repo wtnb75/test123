@@ -28,6 +28,12 @@ const fixedStream = (seed: number): (() => number) => {
 export type RoundStatus = 'playing' | 'cleared' | 'lost';
 export type LoseReason = 'crushed' | 'toppedOut';
 
+/** The stacking side's tetris score for `lines` rows cleared at once (5 or more counts as the last entry). */
+export const clearScore = (lines: number): number => {
+    if (lines <= 0) return 0;
+    return P.CLEAR_SCORE[Math.min(lines, P.CLEAR_SCORE.length - 1)];
+};
+
 /** What just happened, for the presentation layer (it never has to infer this from the state). */
 export type RoundEvent =
     | { kind: 'locked'; cells: Cell[] } // positions after any line clear of the same frame
@@ -74,6 +80,8 @@ export class Round {
     private readonly events: RoundEvent[] = [];
     /** Highest HUD height reached in any frame, airborne or not. */
     maxHeight = 0;
+    /** The stacking side's tetris score: rows cleared at once score 100 / 300 / 500 / 800 (display only). */
+    score = 0;
     /** The column kept open by the landing AI: the left or right edge, fixed for the round. */
     readonly wellCol: number;
     /**
@@ -278,6 +286,7 @@ export class Round {
         let lockedCells = cellsAfterClear(absolute, cleared);
         let clearedRows = cleared;
         if (cleared.length > 0) {
+            this.score += clearScore(cleared.length);
             this.crumble.followClears(cleared);
             this.player = shiftForClears(this.grid, this.player, cleared);
         }
