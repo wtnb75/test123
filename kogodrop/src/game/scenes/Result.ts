@@ -17,6 +17,7 @@ interface ResultData {
     totalCount?: number;
     wrongEntries?: KogoEntry[];
     correctEntries?: KogoEntry[];
+    maxStreak?: number;
     config?: GameConfig;
     isRetry?: boolean;
 }
@@ -26,6 +27,7 @@ export class Result extends Scene {
     private totalCount = 0;
     private wrongEntries: KogoEntry[] = [];
     private correctEntries: KogoEntry[] = [];
+    private maxStreak = 0;
     private config!: GameConfig;
     private isRetry = false;
 
@@ -38,6 +40,7 @@ export class Result extends Scene {
         this.totalCount = data.totalCount ?? 0;
         this.wrongEntries = data.wrongEntries ?? [];
         this.correctEntries = data.correctEntries ?? [];
+        this.maxStreak = data.maxStreak ?? 0;
         this.config = data.config ?? { langMode: { tile: 'kogo', slot: 'jp' }, difficulty: 'normal', questionCount: 20 };
         this.isRetry = data.isRetry ?? false;
     }
@@ -71,6 +74,7 @@ export class Result extends Scene {
             `正答数:   ${this.correctCount}問`,
             `不正答数: ${incorrectCount}問`,
             `正答率:  ${pct} %`,
+            `最大連続正解: ${this.maxStreak}問`,
         ].join('\n'), {
             color: '#edf2f4',
             fontFamily: 'sans-serif',

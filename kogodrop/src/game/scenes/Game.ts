@@ -25,6 +25,7 @@ import {
 import { kogoList } from '../data/kogoList';
 import { SLOT_BOTTOM_MARGIN_PX, SLOT_HEIGHT_PX, tileReadyY } from '../logic/screen';
 import { flashWordFontPx, slotFontPx, tileCardSize, tileFontPx } from '../logic/tileCard';
+import { initialStreak, recordStreak, type StreakState } from '../logic/streak';
 import { applyScreenSize } from './screenSize';
 
 const FALL_SPEED = 400;
@@ -79,7 +80,7 @@ export class Game extends Scene {
     private currentIndex = 0;
     private slots: KogoEntry[] = [];
     private correctCount = 0;
-    private comboCount = 0;
+    private streak: StreakState = initialStreak();
     private wrongEntries: KogoEntry[] = [];
     private correctEntries: KogoEntry[] = [];
     private results: boolean[] = [];
@@ -103,7 +104,7 @@ export class Game extends Scene {
     private nextTxt!: GameObjects.Text;
 
     private progressText!: GameObjects.Text;
-    private comboText!: GameObjects.Text;
+    private streakText!: GameObjects.Text;
     private tierNotifyText!: GameObjects.Text;
     private questionSegments: GameObjects.Rectangle[] = [];
     private flashBg!: GameObjects.Graphics;
@@ -146,7 +147,7 @@ export class Game extends Scene {
             : createQuestionSequence(this.pool, this.config.questionCount, Math.random, new Set(), this.weightOf);
         this.totalQuestions = this.questions.length;
         this.correctCount = 0;
-        this.comboCount = 0;
+        this.streak = initialStreak();
         this.wrongEntries = [];
         this.correctEntries = [];
         this.results = [];
@@ -176,13 +177,13 @@ export class Game extends Scene {
             fontSize: `${HUD_FONT_PX}px`,
         }).setOrigin(1, 0);
 
-        // Combo counter — shown below the progress bar when combo >= 2
-        this.comboText = this.add.text(width - 12, 32, '', {
+        // Current correct streak — always shown below the progress text
+        this.streakText = this.add.text(width - 12, 32, '', {
             color: '#ffd166',
             fontFamily: FONT_SANS,
-            fontSize: '18px',
+            fontSize: `${HUD_FONT_PX}px`,
             fontStyle: 'bold',
-        }).setOrigin(1, 0).setVisible(false);
+        }).setOrigin(1, 0);
 
         // Adaptive difficulty notification
         this.tierNotifyText = this.add.text(width - 12, 76, '', {
@@ -279,6 +280,7 @@ export class Game extends Scene {
         }).setOrigin(0.5, 0).setDepth(20).setVisible(false);
 
         this.buildInputHandlers(width);
+        this.updateStreakHud();
         this.startNewTile();
     }
 
@@ -529,21 +531,19 @@ export class Game extends Scene {
         saveRecords(getStorage(), this.records);
         if (correct) {
             this.correctCount++;
-            this.comboCount++;
             this.masteredIds.add(entry.id);
-        } else {
-            this.comboCount = 0;
         }
+        this.streak = recordStreak(this.streak, correct);
         this.results.push(correct);
         this.evaluateAdaptive();
 
         if (correct && !this.isRetry) this.rebuildUpcomingQuestions();
-        this.updateComboHud();
+        this.updateStreakHud();
 
         const tileVal = getLangValue(entry, this.config.langMode.tile);
         const fullMeaning = getFullMeaning(entry, this.config.langMode.slot);
 
-        this.showFlash(correct, tileVal, fullMeaning, this.comboCount);
+        this.showFlash(correct, tileVal, fullMeaning, this.streak.current);
         this.tileContainer.setVisible(false);
 
         this.currentIndex++;
@@ -570,6 +570,7 @@ export class Game extends Scene {
                     totalCount: this.totalQuestions,
                     wrongEntries: this.wrongEntries,
                     correctEntries: this.correctEntries,
+                    maxStreak: this.streak.max,
                     config: this.config,
                     isRetry: this.isRetry,
                 });
@@ -640,13 +641,8 @@ export class Game extends Scene {
         this.flashMeaningTxt.setVisible(true);
     }
 
-    private updateComboHud() {
-        if (this.comboCount >= 2) {
-            this.comboText.setText(`×${this.comboCount} 連続`);
-            this.comboText.setVisible(true);
-        } else {
-            this.comboText.setVisible(false);
-        }
+    private updateStreakHud() {
+        this.streakText.setText(`連続正解: ${this.streak.current}`);
     }
 
     private showSlotFeedback(wrongIdx: number, correctIdx: number): GameObjects.Text[] {
