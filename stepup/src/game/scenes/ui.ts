@@ -28,6 +28,7 @@ export const COLOR = {
     newBest: '#ff9f43',
     player: 0xffe066,
     ground: 0x445577,
+    wall: 0x8c9ab5,
     built: 0x66d9ef,
     goal: 0x66ff99,
     bullet: 0xff5566,
