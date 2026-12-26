@@ -3,11 +3,11 @@ import { PARAMS } from '../params';
 import { startScroll } from './board';
 import { decideDemo, newDemoMove, type DemoSight } from './demoBot';
 import { blockedHoles, initHoles, stepHoles } from './holes';
-import { LANDSCAPE, portraitLayout, type Layout } from './layout';
+import { LANDSCAPE, portraitLayout, stageLayout, type Layout } from './layout';
 import { judgeStrike, popState, type Pop } from './pop';
 import { combineScrollIn } from './scroll';
 import { firstSpawnAt, rollDecoys, stepSpawn, type SpawnRates } from './spawn';
-import { isTargetReached, newRun, stageRules, type Run } from './stage';
+import { isTargetReached, newRun, stageBoard, stageRules, type Run } from './stage';
 import { resolveStrike } from './streak';
 
 // How often the demo bot (reaction `demoReactionMs` = 250 ms) reaches the stage targets
@@ -29,10 +29,11 @@ function seeded(seed: number): () => number {
 }
 
 /** One 60 s stage from a new board; stops at `target`. Returns the score and streak it ended with. */
-function playStage(layout: Layout, seed: number, run: Run, rates: SpawnRates, target: number): Run {
+function playStage(baseLayout: Layout, seed: number, run: Run, rates: SpawnRates, target: number): Run {
+    const layout = stageLayout(baseLayout, run.stage);
     const rand = seeded(seed + run.stage * 10000);
     const holeRand = seeded(seed + run.stage * 10000 + 5000);
-    const holes = initHoles(holeRand, layout);
+    const holes = initHoles(holeRand, layout, stageBoard(run.stage).openHoleCount);
     let pops: Pop[] = [];
     let nextSpawn = firstSpawnAt();
     let { score, streak } = run;

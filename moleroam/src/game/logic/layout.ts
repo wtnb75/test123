@@ -26,6 +26,17 @@ export const LANDSCAPE: Layout = make(PARAMS.viewW, PARAMS.viewH, PARAMS.boardCo
 export const portraitLayout = (viewH: number): Layout =>
     make(PARAMS.portraitViewW, viewH, PARAMS.portraitBoardCols, PARAMS.portraitBoardRows);
 
+/**
+ * The layout of `stage` for the orientation of `base`: keeps the view and swaps in the stage's board grid
+ * (docs/spec/stages.md). Stage 1 is the same board as `base`, so existing layouts stay unchanged.
+ */
+export const stageLayout = (base: Layout, stage: number): Layout => {
+    const board = PARAMS.stageBoards[stage - 1];
+    return base.viewH > base.viewW
+        ? make(base.viewW, base.viewH, board.portraitCols, board.portraitRows)
+        : make(base.viewW, base.viewH, board.cols, board.rows);
+};
+
 /** The smallest portrait layout, 768 x 1024 (3:4). */
 export const PORTRAIT: Layout = portraitLayout(PARAMS.portraitViewHMin);
 

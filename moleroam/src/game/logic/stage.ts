@@ -4,6 +4,12 @@ import { PARAMS } from '../params';
 /** What differs from stage to stage. */
 export type StageRules = (typeof PARAMS.stages)[number];
 
+/** A stage's board grid (landscape / portrait) and how many positions have a hole (docs/spec/stages.md). */
+export type StageBoard = (typeof PARAMS.stageBoards)[number];
+
+/** The board settings of `stage`, counted from 1. */
+export const stageBoard = (stage: number): StageBoard => PARAMS.stageBoards[stage - 1];
+
 /** What a run carries from one stage to the next. Stages are numbered from 1. */
 export interface Run {
     stage: number;

@@ -3,12 +3,12 @@ import { PARAMS } from '../params';
 import { arrowFor, arrowPulse, type View } from '../logic/arrow';
 import { holeCenter, startScroll, type Pt } from '../logic/board';
 import { blockedHoles, initHoles, nextShiftAt, stepHoles, type HoleShift, type HoleState } from '../logic/holes';
-import { LANDSCAPE, type Layout } from '../logic/layout';
+import { LANDSCAPE, stageLayout, type Layout } from '../logic/layout';
 import { YELLOW_ARROW_COLOR, arrowStyle, changeLabel, judgeStrike, popState, showsArrow } from '../logic/pop';
 import { holeLook } from '../logic/popShape';
 import { displaySeconds, isLowTime, remainingMs, timePulseScale } from '../logic/run';
 import { PointerTracker } from '../logic/pointers';
-import { afterClear, isTargetReached, runFrom, stageRules, startPlay, timeUpResult } from '../logic/stage';
+import { afterClear, isTargetReached, runFrom, stageBoard, stageRules, startPlay, timeUpResult } from '../logic/stage';
 import { combineScrollIn, edgeDelta, keyDelta } from '../logic/scroll';
 import { firstSpawnAt, isSpawnDue, rollDecoys, stepSpawn } from '../logic/spawn';
 import { PopView } from './PopView';
@@ -147,10 +147,11 @@ export class Game extends Scene {
     }
 
     create(data?: unknown) {
+        const run = runFrom(data);
         this.layout = this.chooseLayout(data);
         this.view.w = this.layout.viewW;
         this.view.h = this.layout.viewH;
-        const play = startPlay(runFrom(data));
+        const play = startPlay(run);
         this.phase = 'playing';
         this.elapsedMs = play.elapsedMs;
         this.endingElapsedMs = 0;
@@ -161,7 +162,7 @@ export class Game extends Scene {
         this.bonusMs = play.bonusMs;
         this.live = [];
         this.arrows = [];
-        this.holes = initHoles(this.holeRand, this.layout);
+        this.holes = initHoles(this.holeRand, this.layout, stageBoard(play.stage).openHoleCount);
         this.pointers.clear();
         this.mouse = null;
         this.scoreShown = -1;
@@ -217,9 +218,9 @@ export class Game extends Scene {
 
     // --- hooks the Title's demo (a subclass) replaces; the game itself keeps these as they are ---
 
-    /** The layout for this run: picked from the window's shape when the Scene starts. */
-    protected chooseLayout(_data?: unknown): Layout {
-        return applyLayout(this);
+    /** The layout for this run: the window's orientation with the stage's board size when the Scene starts. */
+    protected chooseLayout(data?: unknown): Layout {
+        return stageLayout(applyLayout(this), runFrom(data).stage);
     }
 
     /** A new Scene fades in from black. */
