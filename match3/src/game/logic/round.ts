@@ -9,15 +9,21 @@ import {
     type Partners,
     type Pos,
     type Rng,
+    type SlideDir,
+    RAINBOW,
     canSwap,
     collapse,
     createBoard,
     hasMove,
+    inBoard,
     normalKinds,
     refill,
     shuffleBoard,
+    slideDest,
+    slideLine,
     swapCells,
     swapPartners,
+    oppositeSlide,
 } from './board';
 import { scoreFor } from './score';
 import { STAGES, afterTurn, type StageDef } from './stages';
@@ -65,12 +71,17 @@ export class Round {
         this.index = options.index ?? 0;
         this.moves = this.stage.moves;
         this.score = options.score ?? 0;
-        this.board = createBoard(ROWS, COLS, COLORS, rng, this.partners);
+        this.board = createBoard(ROWS, COLS, COLORS, rng, this.partners, this.isSlide);
         this.kinds = normalKinds(ROWS, COLS);
     }
 
     private get stage(): StageDef {
         return this.stages[this.index];
+    }
+
+    /** Whether this stage slides a whole row or column instead of swapping two stones. */
+    get isSlide(): boolean {
+        return this.stage.slide === true;
     }
 
     /** The swap rule of this stage: who may swap with whom. */
@@ -94,7 +105,9 @@ export class Round {
      * replays `steps`.
      */
     swap(a: Pos, b: Pos): SwapOutcome {
-        if (this.moves <= 0 || !canSwap(a, b, ROWS, COLS, this.partners)) return { accepted: false };
+        if (this.isSlide || this.moves <= 0 || !canSwap(a, b, ROWS, COLS, this.partners)) {
+            return { accepted: false };
+        }
         this.swapStones(a, b);
         const first = planClear(this.board, this.kinds, [a, b]);
         if (!first) {
@@ -106,9 +119,29 @@ export class Round {
         return { accepted: true, steps, next: this.nextState() };
     }
 
+    /**
+     * Slides the row or column of `from` one cell in `dir` (docs/spec/column-slide.md). Accepted when the
+     * slide makes a match, or when the grabbed stone is a colour stone; otherwise the board goes back.
+     */
+    slide(from: Pos, dir: SlideDir): SwapOutcome {
+        if (!this.isSlide || this.moves <= 0 || !inBoard(from, ROWS, COLS)) return { accepted: false };
+        const grabbedRainbow = this.board[from.r][from.c] === RAINBOW;
+        slideLine(this.board, from, dir, this.kinds);
+        const dest = slideDest(from, dir, ROWS, COLS);
+        const swapped = grabbedRainbow ? [dest, slideDest(dest, dir, ROWS, COLS)] : [dest];
+        const first = planClear(this.board, this.kinds, swapped);
+        if (!first) {
+            slideLine(this.board, from, oppositeSlide(dir), this.kinds);
+            return { accepted: false };
+        }
+        this.moves--;
+        const steps = this.resolve(first);
+        return { accepted: true, steps, next: this.nextState() };
+    }
+
     /** Rearranges a stuck board. Returns true when it had to be built anew. */
     reshuffle(): boolean {
-        return shuffleBoard(this.board, COLORS, this.rng, SHUFFLE_MAX_TRIES, this.kinds, this.partners);
+        return shuffleBoard(this.board, COLORS, this.rng, SHUFFLE_MAX_TRIES, this.kinds, this.partners, this.isSlide);
     }
 
     private swapStones(a: Pos, b: Pos) {
@@ -122,7 +155,7 @@ export class Round {
         const end = afterTurn(this.stages, this.index, this.score, this.moves);
         if (end === 'fail') return 'ending';
         if (end !== 'continue') return end;
-        return hasMove(this.board, this.partners) ? 'idle' : 'shuffle';
+        return hasMove(this.board, this.partners, this.isSlide) ? 'idle' : 'shuffle';
     }
 
     private resolve(first: ClearPlan): Step[] {

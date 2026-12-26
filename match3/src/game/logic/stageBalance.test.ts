@@ -1,7 +1,7 @@
 // The measurement behind the stages' goals and moves (docs/spec/stages.md): a bot that always plays the
-// hint's move goes through the stages in order, 200 seeds.
+// hint's move goes through the stages in order, 400 seeds.
 import { describe, expect, it } from 'vitest';
-import { findHint } from './hint';
+import { findHint, findSlideHint } from './hint';
 import { Round } from './round';
 import { STAGES, type StageDef } from './stages';
 import { seeded } from './testing';
@@ -11,9 +11,16 @@ function playStage(rng: () => number, stage: StageDef, score: number) {
     const round = new Round(rng, { stages: [stage], score });
     let end = '';
     while (end !== 'ending' && end !== 'allClear') {
-        const move = findHint(round.board, round.kinds, round.partners);
-        if (!move) throw new Error('no move on a board that should have one');
-        const out = round.swap(move[0], move[1]);
+        let out;
+        if (stage.slide) {
+            const move = findSlideHint(round.board, round.kinds);
+            if (!move) throw new Error('no move on a board that should have one');
+            out = round.slide(move.from, move.dir);
+        } else {
+            const move = findHint(round.board, round.kinds, round.partners);
+            if (!move) throw new Error('no move on a board that should have one');
+            out = round.swap(move[0], move[1]);
+        }
         if (!out.accepted) throw new Error('the hint move was refused');
         end = out.next;
         if (end === 'shuffle') round.reshuffle();
@@ -25,7 +32,7 @@ describe('clear rates of the hint bot', () => {
     it('the stages after stage 3 are harder than the first three and each is still clearable most of the time', () => {
         const reached = STAGES.map(() => 0);
         const cleared = STAGES.map(() => 0);
-        for (let seed = 1; seed <= 200; seed++) {
+        for (let seed = 1; seed <= 400; seed++) {
             const rng = seeded(seed);
             let score = 0;
             for (const [i, stage] of STAGES.entries()) {
@@ -43,6 +50,6 @@ describe('clear rates of the hint bot', () => {
             expect(rate[i]).toBeLessThan(0.85);
             expect(reached[i]).toBeGreaterThan(20); // the measurement reaches every stage
         }
-        expect(cleared[STAGES.length - 1]).toBeGreaterThan(0); // some plays clear all 9 stages
-    }, 60000);
+        expect(cleared[STAGES.length - 1]).toBeGreaterThan(0); // some plays clear all 12 stages
+    }, 300000);
 });

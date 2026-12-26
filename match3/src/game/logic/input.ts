@@ -4,6 +4,8 @@ import { CELL, COLS, CURSOR_START, ROWS, SWIPE_RATIO } from '../params';
 import {
     type Partners,
     type Pos,
+    type SlideDir,
+    type SlideMove,
     canSwap,
     inBoard,
     isDiagonalRule,
@@ -55,6 +57,8 @@ export interface InputOutcome {
     state: InputState;
     /** A swap to attempt (success or not decided by the board). */
     swap?: [Pos, Pos];
+    /** A slide to attempt (slide stages only; docs/spec/column-slide.md). */
+    slide?: SlideMove;
 }
 
 export const initialInput = (): InputState => ({
@@ -170,4 +174,54 @@ export function pressKey(state: InputState, key: string, partners: Partners = sw
     const to = { r: from.r + dr, c: from.c + dc };
     if (!canSwap(from, to, ROWS, COLS, partners)) return { state };
     return { state: { ...state, selected: null, cursor: from }, swap: [from, to] };
+}
+
+/**
+ * A swipe on a slide stage (docs/spec/column-slide.md): once the longer axis moved CELL × SWIPE_RATIO (the x
+ * axis wins a tie), it slides the pressed stone's row or column in that direction. Any edge can slide outward.
+ */
+export function swipeSlide(from: Pos, dx: number, dy: number): 'pending' | SlideMove {
+    const ax = Math.abs(dx);
+    const ay = Math.abs(dy);
+    if (Math.max(ax, ay) < CELL * SWIPE_RATIO) return 'pending';
+    const dir: SlideDir = ax >= ay ? (dx >= 0 ? 'right' : 'left') : dy >= 0 ? 'down' : 'up';
+    return { from, dir };
+}
+
+/** A tap on a slide stage: an orthogonally adjacent tap slides the selected stone's line that way, otherwise selects. */
+export function tapSlideStone(state: InputState, pos: Pos): InputOutcome {
+    const base = { ...state, cursorVisible: false, lastTouched: pos };
+    if (state.selected) {
+        const dr = pos.r - state.selected.r;
+        const dc = pos.c - state.selected.c;
+        if (Math.abs(dr) + Math.abs(dc) === 1) {
+            const dir: SlideDir = dr === -1 ? 'up' : dr === 1 ? 'down' : dc === -1 ? 'left' : 'right';
+            return { state: { ...base, selected: null }, slide: { from: state.selected, dir } };
+        }
+    }
+    return { state: { ...base, selected: pos } };
+}
+
+/**
+ * A key on the board on a slide stage: the same cursor and selection rules as the basic stage, and an arrow
+ * while a stone is selected slides its row or column that way (there is no edge stop for the slide).
+ */
+export function pressSlideKey(state: InputState, key: string): InputOutcome {
+    if (!isBoardKey(key)) return { state };
+    if (!state.cursorVisible) {
+        const at = state.selected ?? state.lastTouched ?? { ...CURSOR_START };
+        return { state: { ...state, cursor: at, cursorVisible: true } };
+    }
+    if (key === 'Escape') return { state: { ...state, selected: null } };
+    if (key === ' ' || key === 'Enter') {
+        const same = state.selected !== null && samePos(state.selected, state.cursor);
+        return { state: { ...state, selected: same ? null : { ...state.cursor } } };
+    }
+    const { dr, dc } = ARROWS[key];
+    if (!state.selected) {
+        return { state: { ...state, cursor: clampPos({ r: state.cursor.r + dr, c: state.cursor.c + dc }) } };
+    }
+    const dir: SlideDir = dr === -1 ? 'up' : dr === 1 ? 'down' : dc === -1 ? 'left' : 'right';
+    const from = state.selected;
+    return { state: { ...state, selected: null, cursor: from }, slide: { from, dir } };
 }

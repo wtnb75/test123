@@ -27,6 +27,109 @@ export const samePos = (a: Pos, b: Pos): boolean => a.r === b.r && a.c === b.c;
 export const inBoard = (p: Pos, rows: number, cols: number): boolean =>
     p.r >= 0 && p.r < rows && p.c >= 0 && p.c < cols;
 
+/** A slide direction (docs/spec/column-slide.md): a whole row or column moves one cell that way. */
+export type SlideDir = 'up' | 'down' | 'left' | 'right';
+export interface SlideMove {
+    from: Pos;
+    dir: SlideDir;
+}
+
+const SLIDE_DELTAS: Record<SlideDir, { dr: number; dc: number }> = {
+    up: { dr: -1, dc: 0 },
+    down: { dr: 1, dc: 0 },
+    left: { dr: 0, dc: -1 },
+    right: { dr: 0, dc: 1 },
+};
+
+export const oppositeSlide = (dir: SlideDir): SlideDir =>
+    dir === 'up' ? 'down' : dir === 'down' ? 'up' : dir === 'left' ? 'right' : 'left';
+
+/** Where the stone at `from` lands after its line slides one cell in `dir` (wrapping at the edge). */
+export function slideDest(from: Pos, dir: SlideDir, rows: number, cols: number): Pos {
+    const { dr, dc } = SLIDE_DELTAS[dir];
+    if (dc !== 0) return { r: from.r, c: ((from.c + dc) % cols + cols) % cols };
+    return { r: ((from.r + dr) % rows + rows) % rows, c: from.c };
+}
+
+/** Slides the row or column of `from` one cell in `dir`; the edge stone wraps to the other end. Moves kinds too. */
+export function slideLine(board: Board, from: Pos, dir: SlideDir, kinds?: Kinds): void {
+    const rows = board.length;
+    const cols = rows > 0 ? board[0].length : 0;
+    const { dr, dc } = SLIDE_DELTAS[dir];
+    if (dc > 0) {
+        const row = board[from.r];
+        const kindRow = kinds?.[from.r];
+        const last = row[cols - 1];
+        const lastKind = kindRow?.[cols - 1];
+        for (let c = cols - 1; c > 0; c--) {
+            row[c] = row[c - 1];
+            if (kindRow) kindRow[c] = kindRow[c - 1] as Kind;
+        }
+        row[0] = last;
+        if (kindRow) kindRow[0] = lastKind as Kind;
+    } else if (dc < 0) {
+        const row = board[from.r];
+        const kindRow = kinds?.[from.r];
+        const first = row[0];
+        const firstKind = kindRow?.[0];
+        for (let c = 0; c < cols - 1; c++) {
+            row[c] = row[c + 1];
+            if (kindRow) kindRow[c] = kindRow[c + 1] as Kind;
+        }
+        row[cols - 1] = first;
+        if (kindRow) kindRow[cols - 1] = firstKind as Kind;
+    } else if (dr > 0) {
+        const c = from.c;
+        const last = board[rows - 1][c];
+        const lastKind = kinds?.[rows - 1][c];
+        for (let r = rows - 1; r > 0; r--) {
+            board[r][c] = board[r - 1][c];
+            if (kinds) kinds[r][c] = kinds[r - 1][c];
+        }
+        board[0][c] = last;
+        if (kinds) kinds[0][c] = lastKind as Kind;
+    } else {
+        const c = from.c;
+        const first = board[0][c];
+        const firstKind = kinds?.[0][c];
+        for (let r = 0; r < rows - 1; r++) {
+            board[r][c] = board[r + 1][c];
+            if (kinds) kinds[r][c] = kinds[r + 1][c];
+        }
+        board[rows - 1][c] = first;
+        if (kinds) kinds[rows - 1][c] = firstKind as Kind;
+    }
+}
+
+/** True when some row or column has a run of MATCH_MIN or more equal colours (stops at the first). */
+export function hasMatch(board: Board): boolean {
+    const rows = board.length;
+    const cols = rows > 0 ? board[0].length : 0;
+    for (let r = 0; r < rows; r++) {
+        let run = 1;
+        for (let c = 1; c <= cols; c++) {
+            if (c < cols && isColor(board[r][c]) && board[r][c] === board[r][c - 1]) {
+                run++;
+                if (run >= MATCH_MIN) return true;
+            } else {
+                run = 1;
+            }
+        }
+    }
+    for (let c = 0; c < cols; c++) {
+        let run = 1;
+        for (let r = 1; r <= rows; r++) {
+            if (r < rows && isColor(board[r][c]) && board[r][c] === board[r - 1][c]) {
+                run++;
+                if (run >= MATCH_MIN) return true;
+            } else {
+                run = 1;
+            }
+        }
+    }
+    return false;
+}
+
 /** A colour index: `floor(rng() × colors)`. */
 export const randomColor = (colors: number, rng: Rng): number => Math.floor(rng() * colors);
 
@@ -160,8 +263,41 @@ export function findMove(board: Board, partners: Partners = swapPartners): [Pos,
     return null;
 }
 
-export const hasMove = (board: Board, partners: Partners = swapPartners): boolean =>
-    findMove(board, partners) !== null;
+/** Slide search directions, in search order. */
+export const SLIDE_DIRS: readonly SlideDir[] = ['right', 'down', 'left', 'up'];
+
+/** Whether a step from `from` to `dest` stays inside the board (not a wrap). */
+const isInsideStep = (from: Pos, dest: Pos): boolean =>
+    Math.abs(dest.r - from.r) + Math.abs(dest.c - from.c) === 1;
+
+/**
+ * The first slide that clears something (a match after the slide, or the grabbed stone is a colour stone),
+ * in search order: stones top row first, left to right; for each stone right, down, left, up; wrapping starts
+ * are left to another stone in the same line. The board is left as it was.
+ */
+export function findSlideMove(board: Board): SlideMove | null {
+    const rows = board.length;
+    const cols = rows > 0 ? board[0].length : 0;
+    for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+            const from = { r, c };
+            for (const dir of SLIDE_DIRS) {
+                if (!isInsideStep(from, slideDest(from, dir, rows, cols))) continue;
+                if (board[r][c] === RAINBOW) return { from, dir };
+                slideLine(board, from, dir);
+                const ok = hasMatch(board);
+                slideLine(board, from, oppositeSlide(dir));
+                if (ok) return { from, dir };
+            }
+        }
+    }
+    return null;
+}
+
+export const hasSlideMove = (board: Board): boolean => findSlideMove(board) !== null;
+
+export const hasMove = (board: Board, partners: Partners = swapPartners, slide = false): boolean =>
+    slide ? hasSlideMove(board) : findMove(board, partners) !== null;
 
 /** A cell's colour is forbidden when it would complete a run with the already placed stones to its left / above. */
 function forbiddenColors(board: Board, r: number, c: number): Set<number> {
@@ -185,6 +321,7 @@ export function createBoard(
     colors: number,
     rng: Rng,
     partners: Partners = swapPartners,
+    slide = false,
 ): Board {
     let board: Board = [];
     for (let attempt = 0; attempt < BOARD_MAX_TRIES; attempt++) {
@@ -196,7 +333,7 @@ export function createBoard(
                 board[r][c] = allowed[Math.floor(rng() * allowed.length)];
             }
         }
-        if (hasMove(board, partners)) return board;
+        if (hasMove(board, partners, slide)) return board;
     }
     return board;
 }
@@ -259,6 +396,7 @@ export function shuffleBoard(
     maxTries: number,
     kinds?: Kinds,
     partners: Partners = swapPartners,
+    slide = false,
 ): boolean {
     const rows = board.length;
     const cols = rows > 0 ? board[0].length : 0;
@@ -276,9 +414,9 @@ export function shuffleBoard(
                 if (kinds) kinds[r][c] = flatKinds[r * cols + c];
             }
         }
-        if (findMatches(board).length === 0 && hasMove(board, partners)) return false;
+        if (findMatches(board).length === 0 && hasMove(board, partners, slide)) return false;
     }
-    const fresh = createBoard(rows, cols, colors, rng, partners);
+    const fresh = createBoard(rows, cols, colors, rng, partners, slide);
     for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
             board[r][c] = fresh[r][c];
