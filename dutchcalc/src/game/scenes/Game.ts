@@ -3,7 +3,7 @@ import { MAX_CANDIDATES, MAX_TOTAL_UNITS, MIN_CANDIDATES } from '../logic/alloca
 import { buildResultHtml } from '../logic/resultHtml';
 import { buildResultText } from '../logic/resultText';
 import { copyText } from '../logic/clipboard';
-import { budgetFromUnits, parseBudget, unitsFromBudget } from '../logic/budget';
+import { budgetTextFromUnits, parseBudget, unitsFromBudget } from '../logic/budget';
 import { decideCalc, type CalcMode } from '../logic/liveCalc';
 import { focusIndexAfterRemove } from '../logic/rows';
 import { clearInput, initialInput, loadInput, saveInput } from '../logic/savedInput';
@@ -185,11 +185,11 @@ export class Game extends Scene {
 
         this.ui.totalUnitsInput.addEventListener('change', () => {
             const units = parseBudget(this.ui?.totalUnitsInput.value ?? '');
-            const unitPrice = Number(this.ui?.unitPriceInput.value);
             if (units === null || this.ui === undefined) {
                 return;
             }
-            this.ui.budgetInput.value = String(budgetFromUnits(units, unitPrice));
+            // A blank or unusable unit price empties the budget instead of writing 0.
+            this.ui.budgetInput.value = budgetTextFromUnits(units, this.ui.unitPriceInput.value);
             this.persist();
             this.runCalculation('auto');
         });

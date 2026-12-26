@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { budgetFromUnits, formatRemainder, parseBudget, remainderOf, unitsFromBudget } from './budget';
+import { budgetFromUnits, budgetTextFromUnits, formatRemainder, parseBudget, remainderOf, unitsFromBudget } from './budget';
 
 describe('parseBudget', () => {
     it('reads a whole yen amount', () => {
@@ -51,6 +51,16 @@ describe('unitsFromBudget（予算 → 口数、切り捨て）', () => {
 describe('budgetFromUnits（口数 → 予算）', () => {
     it('口数 10・単価 100 円 → 予算 1,000 円', () => {
         expect(budgetFromUnits(10, 100)).toBe(1000);
+    });
+});
+
+describe('budgetTextFromUnits（口数 → 予算欄の値）', () => {
+    it('単価が正しいときは 合計口数 × 単価 を文字列で返す', () => {
+        expect(budgetTextFromUnits(10, '100')).toBe('1000');
+    });
+
+    it.each(['', '   ', '0', '-100', 'abc'])('単価が使えないとき（%j）は空文字列を返す', (unitPriceText) => {
+        expect(budgetTextFromUnits(10, unitPriceText)).toBe('');
     });
 });
 

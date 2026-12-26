@@ -22,6 +22,18 @@ export function budgetFromUnits(units: number, unitPrice: number): number {
     return units * unitPrice;
 }
 
+/**
+ * The budget input text for a confirmed unit count: `units × unit price`, or an empty string when the
+ * unit price is blank, 0 or less, or not a number (so a blank price never puts 0 in the budget).
+ */
+export function budgetTextFromUnits(units: number, unitPriceText: string): string {
+    const unitPrice = Number(unitPriceText);
+    if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
+        return '';
+    }
+    return String(budgetFromUnits(units, unitPrice));
+}
+
 /** The yen left over: the budget minus the total investment. */
 export function remainderOf(budget: number, totalInvestment: number): number {
     return budget - totalInvestment;
