@@ -193,6 +193,7 @@ export class Game extends Scene {
                 scene: { get: () => 'Game' },
                 size: { get: () => ({ w: this.scale.gameSize.width, h: this.scale.gameSize.height }) },
                 guard: { get: () => this.guard.active },
+                walls: { get: () => this.sim.walls.map((w) => ({ ...w })) },
                 state: {
                     get: () => ({
                         outcome: this.sim.outcome,
@@ -394,6 +395,8 @@ export class Game extends Scene {
         const ending = s.outcome !== null;
         const g = this.world;
         g.clear();
+        g.fillStyle(COLOR.wall, 1);
+        for (const w of s.walls) g.fillRect(w.x, w.y, w.w, w.h);
         for (const p of s.platforms) {
             const blinking = ending && s.outcome === 'clear' && p.kind === 'goal';
             const alpha = blinking ? goalBlinkAlpha(this.endingFor) : platformEffectAlpha(p);

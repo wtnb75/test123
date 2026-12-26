@@ -106,6 +106,30 @@ export const STAGES: readonly StageDef[] = [
     },
 ];
 
+// Solid walls (docs/spec/stages.md "壁"): fixed rectangles for stages 2 and 3, no walls on stage 1.
+export const WALL_H = 20;
+
+export interface WallDef {
+    /** Height (m) of the wall's top surface above the start. */
+    topMeters: number;
+    /** Left edge x (logical px). */
+    x: number;
+    /** Width (logical px). */
+    w: number;
+}
+
+export const STAGE_WALLS: Readonly<Record<number, readonly WallDef[]>> = {
+    2: [
+        { topMeters: 55, x: 0, w: 210 },
+        { topMeters: 135, x: 150, w: 210 },
+    ],
+    3: [
+        { topMeters: 45, x: 0, w: 250 },
+        { topMeters: 105, x: 110, w: 250 },
+        { topMeters: 165, x: 110, w: 140 },
+    ],
+};
+
 // Touch
 export const TAP_MAX_MOVE = 12;
 export const TAP_MAX_MS = 300;

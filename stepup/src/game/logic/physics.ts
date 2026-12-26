@@ -13,6 +13,7 @@ import {
     PLAYER_W,
     SCREEN_WIDTH,
 } from '../params';
+import { rectsOverlap, type Wall } from './walls';
 
 export interface Player {
     /** Center x. */
@@ -55,9 +56,10 @@ export function createBuiltPlatform(x: number, y: number): Platform {
 
 /**
  * The action button: a jump on the ground; in the air a platform under the feet, unless the jump lock is
- * running. At most MAX_PLATFORMS built platforms exist: a new one removes the oldest.
+ * running or the platform would overlap a wall. At most MAX_PLATFORMS built platforms exist: a new one
+ * removes the oldest.
  */
-export function pressAction(player: Player, platforms: Platform[]): ActionResult {
+export function pressAction(player: Player, platforms: Platform[], walls: readonly Wall[] = []): ActionResult {
     if (player.onGround) {
         player.vy = -JUMP_SPEED;
         player.onGround = false;
@@ -65,7 +67,10 @@ export function pressAction(player: Player, platforms: Platform[]): ActionResult
         return 'jump';
     }
     if (player.lock > 0) return 'none';
-    platforms.push(createBuiltPlatform(player.x, player.y));
+    const next = createBuiltPlatform(player.x, player.y);
+    const area = { x: next.x - next.w / 2, y: next.y, w: next.w, h: next.h };
+    if (walls.some((w) => rectsOverlap(area, w))) return 'none';
+    platforms.push(next);
     const built = platforms.filter((p) => p.kind === 'built');
     for (let i = 0; i < built.length - MAX_PLATFORMS; i++) {
         platforms.splice(platforms.indexOf(built[i]), 1);
@@ -92,32 +97,96 @@ export function platformAlpha(p: Platform): number {
 
 /**
  * One step of the player: sideways move (clamped to the screen), gravity (semi-implicit Euler), landing on
- * one-way platforms, and the push back from above the top edge of the view. `dir` is -1, 0 or +1.
+ * one-way platforms and wall tops, blocking at wall sides and undersides, and the push back from above the
+ * top edge of the view. `dir` is -1, 0 or +1.
  */
-export function stepPlayer(player: Player, dir: number, dt: number, platforms: Platform[], viewTop: number): void {
+export function stepPlayer(
+    player: Player,
+    dir: number,
+    dt: number,
+    platforms: Platform[],
+    viewTop: number,
+    walls: readonly Wall[] = [],
+): void {
+    const prevX = player.x;
     player.x += dir * MOVE_SPEED * dt;
     player.x = Math.max(PLAYER_W / 2, Math.min(SCREEN_WIDTH - PLAYER_W / 2, player.x));
+    blockWallSides(player, prevX, walls);
 
     const prevFeet = player.y;
     player.vy = Math.min(MAX_FALL, player.vy + GRAVITY * dt);
-    player.y += player.vy * dt;
-    player.onGround = false;
+    let nextY = player.y + player.vy * dt;
 
-    if (player.vy >= 0) {
-        let landed: Platform | null = null;
+    if (player.vy < 0) {
+        const stopY = wallCeilingStop(player, prevFeet, nextY, walls);
+        if (stopY !== null) {
+            nextY = stopY;
+            player.vy = 0;
+        }
+        player.y = nextY;
+        player.onGround = false;
+    } else {
+        player.y = nextY;
+        player.onGround = false;
+        let landedY: number | null = null;
         for (const p of platforms) {
             const overlapX = Math.abs(player.x - p.x) < p.w / 2 + PLAYER_W / 2;
             if (!overlapX || prevFeet > p.y || player.y < p.y) continue;
-            if (landed === null || p.y < landed.y) landed = p;
+            if (landedY === null || p.y < landedY) landedY = p.y;
         }
-        if (landed) {
-            player.y = landed.y;
+        for (const w of walls) {
+            if (!overlapsWallX(w, player.x) || prevFeet > w.y || player.y < w.y) continue;
+            if (landedY === null || w.y < landedY) landedY = w.y;
+        }
+        if (landedY !== null) {
+            player.y = landedY;
             player.vy = 0;
             player.onGround = true;
         }
     }
 
     clampToView(player, viewTop);
+}
+
+/** True when the player's rectangle overlaps the wall horizontally (touching edges do not overlap). */
+function overlapsWallX(w: Wall, playerX: number): boolean {
+    return playerX + PLAYER_W / 2 > w.x && playerX - PLAYER_W / 2 < w.x + w.w;
+}
+
+/** Blocks sideways movement into a wall whose vertical span overlaps the player (touching edges are free). */
+function blockWallSides(player: Player, prevX: number, walls: readonly Wall[]): void {
+    const top = player.y - PLAYER_H;
+    const bottom = player.y;
+    for (const w of walls) {
+        if (bottom <= w.y || top >= w.y + w.h) continue;
+        if (!overlapsWallX(w, player.x)) continue;
+        const prevLeft = prevX - PLAYER_W / 2;
+        const prevRight = prevX + PLAYER_W / 2;
+        const leftX = w.x - PLAYER_W / 2;
+        const rightX = w.x + w.w + PLAYER_W / 2;
+        const leftInScreen = leftX >= PLAYER_W / 2;
+        const rightInScreen = rightX <= SCREEN_WIDTH - PLAYER_W / 2;
+        if (prevRight <= w.x) player.x = leftX;
+        else if (prevLeft >= w.x + w.w) player.x = rightX;
+        else if (!leftInScreen) player.x = rightX;
+        else if (!rightInScreen) player.x = leftX;
+        else player.x = prevX < w.x + w.w / 2 ? leftX : rightX;
+    }
+}
+
+/** The feet y where a rising player's head hits the bottom of the nearest wall above, or null. */
+function wallCeilingStop(player: Player, prevFeet: number, nextY: number, walls: readonly Wall[]): number | null {
+    const prevHead = prevFeet - PLAYER_H;
+    const nextHead = nextY - PLAYER_H;
+    let stopY: number | null = null;
+    for (const w of walls) {
+        if (!overlapsWallX(w, player.x)) continue;
+        const bottom = w.y + w.h;
+        if (prevHead < bottom || nextHead > bottom) continue;
+        const feetY = bottom + PLAYER_H;
+        if (stopY === null || feetY > stopY) stopY = feetY;
+    }
+    return stopY;
 }
 
 /** The head never goes above the top edge of the view (bullets appear there). */

@@ -19,6 +19,7 @@ import {
 import { bulletSpeed, bulletsPerSpawn, homingChance, pickBulletVx, spawnInterval } from './difficulty';
 import type { Player } from './physics';
 import { FIRST_STAGE } from './stages';
+import { sweptCircleTouchesWalls, type Wall } from './walls';
 
 export interface Bullet {
     x: number;
@@ -76,9 +77,10 @@ function steerHoming(b: Bullet, player: Pick<Player, 'x' | 'y'>, turn: number): 
 
 /**
  * One frame of bullets, in the spec's order: (a) move the bullets that exist (homing ones turn toward the
- * player first), (b) tick the warnings that exist and turn the expired ones into bullets (not moved this
- * frame), (c) tick the spawn timer and add warnings (not ticked this frame). Then drop bullets that left the
- * view. `m` is the current height; `player` is needed to steer homing bullets (none turn without it).
+ * player first) and remove any that hit a wall (stages 2 and 3), (b) tick the warnings that exist and turn
+ * the expired ones into bullets (not moved this frame), (c) tick the spawn timer and add warnings (not
+ * ticked this frame). Then drop bullets that left the view or sit inside a wall. `m` is the current height;
+ * `player` is needed to steer homing bullets (none turn without it).
  */
 export function stepBullets(
     field: BulletField,
@@ -89,6 +91,7 @@ export function stepBullets(
     rng: () => number,
     stage: StageDef = FIRST_STAGE,
     player?: Pick<Player, 'x' | 'y'>,
+    walls: readonly Wall[] = [],
 ): void {
     for (const b of field.bullets) {
         if (b.homingLeft !== undefined) {
@@ -98,6 +101,12 @@ export function stepBullets(
         }
         b.x += b.vx * dt;
         b.y += b.vy * dt;
+    }
+    for (let i = field.bullets.length - 1; i >= 0; i--) {
+        const b = field.bullets[i];
+        const fromX = b.x - b.vx * dt;
+        const fromY = b.y - b.vy * dt;
+        if (sweptCircleTouchesWalls(fromX, fromY, b.x, b.y, walls, BULLET_R)) field.bullets.splice(i, 1);
     }
     for (let i = field.warns.length - 1; i >= 0; i--) {
         const w = field.warns[i];
@@ -117,9 +126,10 @@ export function stepBullets(
     const bottom = viewTop + viewHeight + BULLET_OFFSCREEN;
     for (let i = field.bullets.length - 1; i >= 0; i--) {
         const b = field.bullets[i];
-        if (b.y > bottom || b.x < -BULLET_OFFSCREEN || b.x > SCREEN_WIDTH + BULLET_OFFSCREEN) {
-            field.bullets.splice(i, 1);
-        }
+        const offscreen =
+            b.y > bottom || b.x < -BULLET_OFFSCREEN || b.x > SCREEN_WIDTH + BULLET_OFFSCREEN;
+        const inWall = sweptCircleTouchesWalls(b.x, b.y, b.x, b.y, walls, BULLET_R);
+        if (offscreen || inWall) field.bullets.splice(i, 1);
     }
 }
 

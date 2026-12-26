@@ -21,6 +21,7 @@ import {
     tickTimers,
 } from './physics';
 import { FIRST_STAGE } from './stages';
+import { type Wall, wallsFor } from './walls';
 
 export type Outcome = 'clear' | 'hit' | 'left-behind';
 
@@ -36,6 +37,8 @@ export interface Sim {
     highestFeetY: number;
     player: Player;
     platforms: Platform[];
+    /** Fixed walls of the stage (none on stage 1; docs/spec/stages.md "壁"). */
+    walls: Wall[];
     field: BulletField;
     /** Lives left; the run ends with a `hit` when a hit takes the last one. */
     lives: number;
@@ -59,6 +62,7 @@ export function createSim(height: number, stage: StageDef = FIRST_STAGE): Sim {
         highestFeetY: startY,
         player: createPlayer(startY),
         platforms: [createWidePlatform('ground', startY, PLATFORM_H), createWidePlatform('goal', goalY, GOAL_H)],
+        walls: wallsFor(stage, startY),
         field: createBulletField(),
         lives: LIVES,
         invuln: 0,
@@ -107,12 +111,12 @@ export function judge(s: Sim, fatalHit = false): Outcome | null {
  */
 export function stepSim(s: Sim, dir: number, actions: number, dt: number, rng: () => number): void {
     if (s.outcome) return;
-    for (let i = 0; i < actions; i++) pressAction(s.player, s.platforms);
+    for (let i = 0; i < actions; i++) pressAction(s.player, s.platforms, s.walls);
     tickTimers(s.player, s.platforms, dt);
     s.invuln = Math.max(0, s.invuln - dt);
     s.viewTop = Math.max(s.goalY - GOAL_VIEW_MARGIN, s.viewTop - scrollSpeed(simMeters(s)) * dt);
-    stepPlayer(s.player, dir, dt, s.platforms, s.viewTop);
+    stepPlayer(s.player, dir, dt, s.platforms, s.viewTop, s.walls);
     s.highestFeetY = Math.min(s.highestFeetY, s.player.y);
-    stepBullets(s.field, dt, s.viewTop, s.height, simMeters(s), rng, s.stage, s.player);
+    stepBullets(s.field, dt, s.viewTop, s.height, simMeters(s), rng, s.stage, s.player, s.walls);
     s.outcome = judge(s, resolveHits(s));
 }
