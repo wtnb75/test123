@@ -2,9 +2,28 @@
 // '.' is empty; 8 columns per row.
 import { BLOCK_COLS } from '../params';
 
+/** A sling's triangle: the kicking face (ax, ay)-(bx, by) and the third vertex (cx, cy). */
+export interface SlingDef {
+    face: readonly [number, number, number, number];
+    corner: readonly [number, number];
+}
+
+/** A sling placed on the table; (nx, ny) is the unit normal of the kicking face, pointing away from the corner. */
+export interface Sling {
+    ax: number;
+    ay: number;
+    bx: number;
+    by: number;
+    cx: number;
+    cy: number;
+    nx: number;
+    ny: number;
+}
+
 export interface StageDef {
     rows: readonly string[];
     bumpers: ReadonlyArray<readonly [number, number]>;
+    slings: ReadonlyArray<SlingDef>;
 }
 
 export interface Block {
@@ -27,38 +46,58 @@ export const STAGES: readonly StageDef[] = [
             [95, 300],
             [235, 300],
         ],
+        slings: [
+            { face: [38, 445, 74, 515], corner: [38, 494] },
+            { face: [292, 445, 256, 515], corner: [292, 494] },
+        ],
     },
     {
         rows: ['*.#.#.#.', '.#.#.#.*', '#.#.#.#.', '.#.#.#.#'],
         bumpers: [
-            [165, 250],
-            [85, 340],
-            [245, 340],
+            [165, 225],
+            [95, 280],
+            [235, 280],
+        ],
+        slings: [
+            { face: [38, 325, 74, 395], corner: [38, 374] },
+            { face: [286, 448, 252, 511], corner: [286, 492] },
         ],
     },
     {
         rows: ['*######*', '#......#', '#.####.#', '#......#', '########'],
         bumpers: [
-            [165, 290],
-            [80, 380],
-            [250, 380],
+            [165, 230],
+            [120, 310],
+            [210, 310],
+        ],
+        slings: [
+            { face: [42, 438, 78, 508], corner: [42, 487] },
+            { face: [290, 340, 256, 403], corner: [290, 384] },
         ],
     },
     {
         rows: ['...*#...', '..###*..', '.######.', '########'],
         bumpers: [
-            [80, 300],
-            [250, 300],
-            [165, 380],
+            [165, 260],
+            [85, 340],
+            [245, 340],
+        ],
+        slings: [
+            { face: [38, 186, 74, 256], corner: [38, 235] },
+            { face: [286, 300, 276, 366], corner: [302, 338] },
         ],
     },
     {
         rows: ['*######*', '##.##.##', '########', '.##..##.', '########'],
         bumpers: [
             [165, 250],
-            [70, 330],
-            [260, 330],
+            [70, 300],
+            [260, 300],
             [165, 410],
+        ],
+        slings: [
+            { face: [46, 442, 82, 512], corner: [46, 491] },
+            { face: [292, 186, 256, 256], corner: [292, 235] },
         ],
     },
 ];
@@ -78,6 +117,27 @@ export function loadBlocks(stage: number): Block[] {
 /** Bumpers of a stage (1-based). */
 export function loadBumpers(stage: number): Bumper[] {
     return STAGES[stage - 1].bumpers.map(([x, y]) => ({ x, y }));
+}
+
+/** Turn a sling's vertices into its placed geometry: the normal of the kicking face points away from the corner. */
+export function makeSling(def: SlingDef): Sling {
+    const [ax, ay, bx, by] = def.face;
+    const [cx, cy] = def.corner;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len = Math.hypot(dx, dy);
+    let nx = dy / len;
+    let ny = -dx / len;
+    if (nx * (cx - ax) + ny * (cy - ay) > 0) {
+        nx = -nx;
+        ny = -ny;
+    }
+    return { ax, ay, bx, by, cx, cy, nx, ny };
+}
+
+/** Slings of a stage (1-based), two per stage: left then right, in the order of the spec table. */
+export function loadSlings(stage: number): Sling[] {
+    return STAGES[stage - 1].slings.map(makeSling);
 }
 
 /** Whether every block of the stage is gone. */

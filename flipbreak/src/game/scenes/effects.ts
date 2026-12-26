@@ -22,8 +22,8 @@ import {
     W,
 } from '../params';
 import { ghostBall, popColor, popText, scoreBumpScale } from '../logic/hud';
-import { blockRect, SLINGS, type Sling, type World } from '../logic/physics';
-import { STAGES, type Block, type Bumper } from '../logic/stages';
+import { blockRect, type World } from '../logic/physics';
+import { STAGES, loadSlings, type Block, type Bumper, type Sling } from '../logic/stages';
 import { TrailSet, trailAlpha } from '../logic/trail';
 import { DEPTH, UI_FONT } from './ui';
 
@@ -42,16 +42,16 @@ const SLING_FACE_COLOR = 0xff4da6;
 const SLING_FACE_WIDTH = 4;
 const MAX_BUMPERS = Math.max(...STAGES.map((s) => s.bumpers.length));
 
-/** A sling's triangle, placed at its centroid so that scaling keeps the centre where it is. */
-function buildSling(scene: Scene, sl: Sling): GameObjects.Graphics {
+/** Draw a sling's triangle around its centroid, so that scaling keeps the centre where it is. */
+function drawSling(g: GameObjects.Graphics, sl: Sling): void {
     const x = (sl.ax + sl.bx + sl.cx) / 3;
     const y = (sl.ay + sl.by + sl.cy) / 3;
-    const g = scene.add.graphics({ x, y }).setDepth(DEPTH.bumpers);
+    g.clear();
+    g.setPosition(x, y);
     g.fillStyle(SLING_COLOR, 1);
     g.fillTriangle(sl.ax - x, sl.ay - y, sl.bx - x, sl.by - y, sl.cx - x, sl.cy - y);
     g.lineStyle(SLING_FACE_WIDTH, SLING_FACE_COLOR, 1);
     g.lineBetween(sl.ax - x, sl.ay - y, sl.bx - x, sl.by - y);
-    return g;
 }
 
 export class GameEffects {
@@ -90,7 +90,9 @@ export class GameEffects {
             const dot = scene.add.circle(0, 0, BUMPER_R * 0.45, 0xffffff);
             this.bumpers.push(scene.add.container(0, 0, [body, dot]).setDepth(DEPTH.bumpers).setVisible(false));
         }
-        this.slings = SLINGS.map((sl) => buildSling(scene, sl));
+        const stage1Slings = loadSlings(1);
+        this.slings = stage1Slings.map(() => scene.add.graphics().setDepth(DEPTH.bumpers));
+        this.setSlings(stage1Slings);
         // Invisible until a ball is lost: the object's alpha is animated (its fill stays fully opaque).
         this.overlay = scene.add
             .rectangle(W / 2, H / 2, W + 2 * SHAKE_BLEED, H + 2 * SHAKE_BLEED, 0xff3b3b)
@@ -107,6 +109,18 @@ export class GameEffects {
             const bu = bumpers[i];
             c.setVisible(bu !== undefined);
             if (bu) c.setPosition(bu.x, bu.y);
+        });
+    }
+
+    /** Put the stage's slings in place (redraw their triangles and hide any unused ones). */
+    setSlings(slings: readonly Sling[]): void {
+        this.slings.forEach((g, i) => {
+            const sl = slings[i];
+            g.setVisible(sl !== undefined);
+            if (!sl) return;
+            this.scene.tweens.killTweensOf(g);
+            g.setScale(1);
+            drawSling(g, sl);
         });
     }
 

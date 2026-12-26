@@ -38,12 +38,11 @@ import {
     READY_Y_MARGIN,
     SCORE_BLOCK,
     SLING_E,
-    SLING_LEFT,
     SLING_MIN_OUT,
     W,
     WALL_E,
 } from '../params';
-import { stageCleared, type Block, type Bumper } from './stages';
+import { stageCleared, type Block, type Bumper, type Sling } from './stages';
 
 export interface Ball {
     x: number;
@@ -87,6 +86,7 @@ export interface World {
     extras: Ball[];
     flippers: [Flipper, Flipper];
     bumpers: Bumper[];
+    slings: Sling[];
     blocks: Block[];
 }
 
@@ -108,7 +108,7 @@ export interface StepSink {
     /** `points` and the chain `multiplier` the block gave. */
     block(index: number, points: number, multiplier: number): void;
     bumper(index: number): void;
-    /** A kick by the sling `index` (in SLINGS: 0 left, 1 right). */
+    /** A kick by the sling at `index` in `world.slings`. */
     sling?(index: number): void;
 }
 
@@ -134,40 +134,6 @@ export const WALLS: readonly Seg[] = [
     [0, LEFT_SLANT_END[1] - SLANT_TAN * LEFT_SLANT_END[0], LEFT_SLANT_END[0], LEFT_SLANT_END[1]],
     [FIELD_W, RIGHT_SLANT_END[1] - SLANT_TAN * (FIELD_W - RIGHT_SLANT_END[0]), RIGHT_SLANT_END[0], RIGHT_SLANT_END[1]],
 ];
-
-/** A slingshot: a triangle whose face a-b kicks; (nx, ny) is that face's outward unit normal. */
-export interface Sling {
-    /** Top vertex, shared by the kicking face and the outer side. */
-    ax: number;
-    ay: number;
-    /** Inner vertex, shared by the kicking face and the bottom side. */
-    bx: number;
-    by: number;
-    /** Outer bottom vertex. */
-    cx: number;
-    cy: number;
-    nx: number;
-    ny: number;
-}
-
-/** The sling on side `s` (+1 left, -1 right): the left one of the params, mirrored for the right. */
-function makeSling(s: 1 | -1): Sling {
-    const mx = (x: number) => (s === 1 ? x : FIELD_W - x);
-    const { top, bottom, inner } = SLING_LEFT;
-    const len = Math.hypot(inner.x - top.x, inner.y - top.y);
-    return {
-        ax: mx(top.x),
-        ay: top.y,
-        bx: mx(inner.x),
-        by: inner.y,
-        cx: mx(bottom.x),
-        cy: bottom.y,
-        nx: (s * (inner.y - top.y)) / len,
-        ny: -(inner.x - top.x) / len,
-    };
-}
-
-export const SLINGS: readonly [Sling, Sling] = [makeSling(1), makeSling(-1)];
 
 /** The ball resting in the plunger lane. */
 export function makeBall(): Ball {
@@ -496,8 +462,8 @@ function stepBall(w: World, ball: Ball, dt: number, ev: StepEvents, sink?: StepS
         const seg = WALLS[i];
         collideSegment(ball, seg[0], seg[1], seg[2], seg[3], 0, WALL_E);
     }
-    for (let i = 0; i < SLINGS.length; i++) {
-        if (collideSling(ball, SLINGS[i])) {
+    for (let i = 0; i < w.slings.length; i++) {
+        if (collideSling(ball, w.slings[i])) {
             ev.slings += 1;
             sink?.sling?.(i);
         }

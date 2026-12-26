@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { BALL_R, CHAIN_MAX, H, LANE_BALL_X, LANE_FLOOR_Y, LIVES, MULTI_BALL_MAX, SCORE_BLOCK } from '../params';
 import { stepFlipper, stepWorld, makeFlippers, removeBall, type Ball, type StepSink, type World } from './physics';
 import { GameSession, type FrameInput } from './session';
-import { loadBlocks, loadBumpers, STAGES } from './stages';
+import { loadBlocks, loadBumpers, loadSlings, STAGES } from './stages';
 import { TrailSet } from './trail';
 
 const DT = 1 / 240;
@@ -19,6 +19,7 @@ function table(stage: number, balls: Ball[], bumpers = false): World {
         extras: rest,
         flippers: makeFlippers(),
         bumpers: bumpers ? loadBumpers(stage) : [],
+        slings: loadSlings(stage),
         blocks: loadBlocks(stage),
     };
 }

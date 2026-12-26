@@ -26,7 +26,7 @@ import {
     type StepSink,
     type World,
 } from './physics';
-import { loadBlocks, loadBumpers, stageCleared } from './stages';
+import { loadBlocks, loadBumpers, loadSlings, stageCleared } from './stages';
 
 export type Phase = 'playing' | 'stageClear' | 'ending';
 
@@ -260,6 +260,7 @@ export class GameSession {
             extras: [],
             flippers: makeFlippers(),
             bumpers: loadBumpers(stage),
+            slings: loadSlings(stage),
             blocks: loadBlocks(stage),
         };
     }
