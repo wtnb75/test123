@@ -6,7 +6,7 @@ import type { Round, RoundEvent } from '../logic/round';
 import { shapeCells, type Cell } from '../logic/pieces';
 import { riseMarker } from '../logic/rising';
 import { dropFrameView, frameView, telegraphView } from '../logic/telegraph';
-import { fitFontSize, hudText } from '../logic/stage';
+import { fitFontSize, hudText, tetrisScoreText } from '../logic/stage';
 
 const COLORS = [0x00d0d0, 0xf0d000, 0xa000d0, 0x00c040, 0xd02020, 0x2040e0, 0xf08000];
 // The cells of a risen row (value RISE_CELL), told apart from the seven minos.
@@ -20,6 +20,10 @@ const FLASH = 0xffffff;
 const GOAL_LINE_THICKNESS = 4;
 const HUD_FONT = {
     fontFamily: 'sans-serif', fontSize: '18px', color: '#ffffff', stroke: '#000000', strokeThickness: 3,
+};
+// The stacking side's tetris score, just under the HUD line (smaller, but still readable at 375 × 550).
+const SCORE_FONT = {
+    fontFamily: 'sans-serif', fontSize: '15px', color: '#ffffff', stroke: '#000000', strokeThickness: 3,
 };
 const LABEL_FONT = { fontFamily: 'sans-serif', fontSize: '12px', color: '#ffffff' };
 const HINT_FONT = { fontFamily: 'sans-serif', fontSize: '16px', color: '#ffffff', align: 'center' };
@@ -58,6 +62,8 @@ export interface BoardViewOptions {
 export class BoardView {
     private readonly board: GameObjects.Graphics;
     private readonly hud: GameObjects.Text;
+    /** The tetris score under the HUD; null in the Demo behind the Title (no stage). */
+    private readonly scoreText: GameObjects.Text | null;
     private readonly hints: GameObjects.Text[];
     private readonly overlay: GameObjects.Graphics;
     private readonly flashes: Flash[] = [];
@@ -74,6 +80,9 @@ export class BoardView {
         this.stage = options.stage ?? null;
         this.hud = scene.add.text(6, 4, '', HUD_FONT);
         this.fitHud();
+        this.scoreText = this.stage === null
+            ? null
+            : scene.add.text(6, this.hud.y + this.hud.height + 2, '', SCORE_FONT);
         scene.add.text(WIDTH - 6, P.GOAL_ROW * P.CELL - 4, 'GOAL', { ...LABEL_FONT, color: '#ffe040' })
             .setOrigin(1, 1).setAlpha(0.9);
         scene.add.text(WIDTH / 2, P.TOP_OUT_ROW * P.CELL - 4, 'ここまで積むと負け', LABEL_FONT)
@@ -117,6 +126,7 @@ export class BoardView {
         g.fillStyle(PLAYER, 1).fillRect(p.x * C, p.y * C, P.PLAYER_W * C, P.PLAYER_H * C);
 
         this.hud.setText(hudText(this.stage, round.height, P.ROWS - P.GOAL_ROW));
+        if (this.scoreText) this.scoreText.setVisible(active).setText(tetrisScoreText(round.score));
         this.updateHints(dt, active);
         this.drawStick(stick);
     }

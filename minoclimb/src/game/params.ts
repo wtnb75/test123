@@ -42,6 +42,8 @@ export const P = {
     AI_WELL_W: 1,
     AI_MISTAKE_RATE: 0.2,
     AI_MISTAKE_K: 6,
+    // The stacking side's tetris score by the number of rows cleared at once (1..4; 5 or more uses the last).
+    CLEAR_SCORE: [0, 100, 300, 500, 800],
     STICK_DEADZONE: 10,
     STICK_RING_RADIUS: 28,
     STICK_JUMP_FLICK: 28,
