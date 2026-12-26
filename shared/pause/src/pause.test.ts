@@ -84,6 +84,19 @@ describe('pause start', () => {
         p.frame(FRAME_MS);
         expect(p.pausedThisFrame).toBe(false);
     });
+
+    it('takes input from a trigger until the resumed frame, and while paused', () => {
+        const p = new PauseState();
+        expect(p.takesInput).toBe(false);
+        p.trigger();
+        expect(p.takesInput).toBe(true);
+        p.frame(FRAME_MS);
+        expect(p.takesInput).toBe(true);
+        expect(p.pointerDown()).toBe(true);
+        expect(p.takesInput).toBe(true);
+        p.frame(FRAME_MS);
+        expect(p.takesInput).toBe(false);
+    });
 });
 
 describe('resume', () => {

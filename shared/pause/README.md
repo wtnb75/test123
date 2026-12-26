@@ -51,4 +51,4 @@ if (pause.isPaused) return;
 - `trigger()` / `keyDown(keyCode, repeat)` / `pointerDown()` / `frame(deltaMs)`
 - `bindPauseTriggers(scene, pause)` — `hidden` と `blur` で `pause.trigger()` を呼び、Scene の `shutdown` で外す。`create()` のたびに 1 回呼ぶ。
 - `createPauseOverlay(scene, { width, height, dimAlpha, depth, title, hint })` — 黒い幕と 2 行の文字（中心が `x`・`y`）をまとめた `Container`。非表示で、画面に固定（`setScrollFactor(0)`）。
-- `isPaused` — 停止中か。`pausedThisFrame` — 停止が始まったフレームだけ `true`（飛行中の入力を捨てるのに使う）。
+- `isPaused` — 停止中か。`pausedThisFrame` — 停止が始まったフレームだけ `true`（飛行中の入力を捨てるのに使う）。`takesInput` — 入力が一時停止に取られる状態か（停止中、または停止のきっかけを受けてから次の `frame()` まで）。

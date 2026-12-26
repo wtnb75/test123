@@ -38,6 +38,11 @@ export class PauseState {
         return this.started;
     }
 
+    /** True when input is taken by the pause: while paused, and from a trigger until the next frame applies it. */
+    get takesInput(): boolean {
+        return this.paused || this.triggered;
+    }
+
     /** The page went hidden or the window lost focus. Hidden and blur together are one pause. */
     trigger(): void {
         this.triggered = true;
@@ -50,14 +55,14 @@ export class PauseState {
      * as repeats.
      */
     keyDown(keyCode: number, repeat: boolean): boolean {
-        if (!this.takesInput()) return !repeat;
+        if (!this.takesInput) return !repeat;
         if (this.paused && !repeat && this.resumeKeyCodes.includes(keyCode)) this.resumePressed = true;
         return false;
     }
 
     /** A click or touch start. Returns true when the pause takes it (it must not act or drag). */
     pointerDown(): boolean {
-        if (!this.takesInput()) return false;
+        if (!this.takesInput) return false;
         if (this.paused) this.resumePressed = true;
         return true;
     }
@@ -79,9 +84,5 @@ export class PauseState {
             this.paused = false;
         }
         return Math.min(deltaMs / 1000, this.maxDt);
-    }
-
-    private takesInput(): boolean {
-        return this.paused || this.triggered;
     }
 }
