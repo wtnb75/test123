@@ -25,6 +25,7 @@ import {
     SCORE_POP_MS,
     SCORE_POP_RISE,
     SCREEN_WIDTH,
+    TEXT_PAD_BOTTOM,
     WIPE_FADE_MS,
     WIPE_SHRINK_SCALE,
     WORD_H,
@@ -214,18 +215,20 @@ export class Game extends Scene {
         }
     }
 
-    /** A pointer press: while paused the tap resumes (and refocuses the hidden input) and nothing else. */
+    /** A pointer press: while paused the tap resumes and, while playing, refocuses the hidden input. */
     private onPointerDown() {
         if (!pausePointerDown(this.pause, this.guard.active)) return;
-        if (this.pause.isPaused) typingInput().focus();
+        if (this.pause.isPaused && this.round.phase === 'playing') typingInput().focus();
     }
 
-    /** A keydown for the pause: a fresh Space / Enter resumes while paused (and refocuses the hidden input). */
+    /** A keydown: a fresh Space / Enter resumes while paused and, while playing, refocuses the hidden input. */
     private onKeyDown = (event: KeyboardEvent) => {
         if (event.ctrlKey || event.metaKey || event.altKey) return; // browser shortcuts, not play
         if (event.isComposing) return; // confirming IME text, not a resume press
         if (this.guard.active) return; // the rotate notice takes all input
-        if (this.pause.isPaused && isResumePress(event.key, event.repeat)) typingInput().focus();
+        if (this.pause.isPaused && this.round.phase === 'playing' && isResumePress(event.key, event.repeat)) {
+            typingInput().focus();
+        }
         pauseKeyDown(this.pause, event.key, event.repeat, this.guard.active);
     };
 
@@ -240,7 +243,14 @@ export class Game extends Scene {
             x: SCREEN_WIDTH / 2,
             y: height / 2 + offsetY,
             text: content,
-            style: { fontFamily: UI_FONT, fontSize: `${fontSize}px`, color, align: 'center' as const },
+            style: {
+                fontFamily: UI_FONT,
+                fontSize: `${fontSize}px`,
+                color,
+                align: 'center' as const,
+                // Room under the glyphs for descenders ("Space" has a p), like every Text in the spec.
+                padding: { bottom: TEXT_PAD_BOTTOM },
+            },
         });
         this.pauseLayer = createPauseOverlay(this, {
             width: SCREEN_WIDTH,
@@ -250,6 +260,11 @@ export class Game extends Scene {
             title: text(PAUSE_TITLE_OFFSET_Y, PAUSE_TITLE, PAUSE_TITLE_SIZE, PAUSE_TITLE_COLOR),
             hint: text(PAUSE_HINT_OFFSET_Y, PAUSE_HINT, PAUSE_HINT_SIZE, PAUSE_HINT_COLOR),
         });
+        const [, title, hint] = this.pauseLayer.list as [GameObjects.Rectangle, GameObjects.Text, GameObjects.Text];
+        for (const label of [title, hint]) {
+            // Keep the visible glyphs centred on the given y (the padding is below them).
+            setGlyphOrigin(label, 0.5, 0.5);
+        }
         // The render scale camera scrolls the logical screen, so the veil keeps the default scroll factor 1 to
         // stay fixed to the logical screen (scroll factor 0 would shift it by the camera's scroll).
         this.pauseLayer.setScrollFactor(1);

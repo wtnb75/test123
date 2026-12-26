@@ -246,7 +246,7 @@ describe('createPause and the pause keys', () => {
 
     it('does not resume under the rotate notice; the notice going away does not resume either', () => {
         const pause = paused();
-        expect(pauseKeyDown(pause, SPACE, false, true)).toBe(true); // the notice takes it
+        expect(pauseKeyDown(pause, SPACE, false, true)).toBe(false); // the notice takes it, not a normal press
         expect(pausePointerDown(pause, true)).toBe(false); // the notice takes it, not the pause
         expect(pause.frame(FRAME_MS)).toBe(0);
         expect(pause.frame(FRAME_MS)).toBe(0); // the notice disappeared: still paused
@@ -298,6 +298,19 @@ describe('pausePointerDown and acceptChar', () => {
         expect(pause.frame(FRAME_MS)).toBeGreaterThan(0);
         expect(acceptChar(pause, 'a', false)).toBe('a');
         expect(acceptChar(pause, 'a', true)).toBeNull();
+    });
+
+    it('drops a letter that arrives after the trigger but before the frame applies the pause', () => {
+        const pause = createPause();
+        const round = roundWith(word(1, 'cat', 0.4));
+        expect(acceptChar(pause, 'c', false)).toBe('c');
+        pause.trigger();
+        const accepted = acceptChar(pause, 'c', false);
+        expect(accepted).toBeNull();
+        if (accepted !== null) round.typeChar(accepted);
+        expect(round.keystrokes).toBe(0);
+        expect(pause.frame(FRAME_MS)).toBe(0);
+        expect(pause.isPaused).toBe(true);
     });
 });
 

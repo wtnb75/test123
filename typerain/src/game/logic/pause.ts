@@ -37,7 +37,7 @@ export const isResumePress = (key: string, repeat: boolean): boolean => !repeat 
  * notice) takes it. Under the notice nothing is offered to the pause, so it can never resume there.
  */
 export function pauseKeyDown(pause: PauseState, key: string, repeat: boolean, noticeActive: boolean): boolean {
-    if (noticeActive) return true;
+    if (noticeActive) return false;
     return pause.keyDown(keyCodeOf(key), repeat);
 }
 
@@ -51,5 +51,5 @@ export function pausePointerDown(pause: PauseState, noticeActive: boolean): bool
  * the rotate notice) takes it. So letters typed while paused never count (keystrokes, miss, score or lives).
  */
 export function acceptChar(pause: PauseState, ch: string, noticeActive: boolean): string | null {
-    return noticeActive || pause.isPaused ? null : ch;
+    return noticeActive || pause.takesInput ? null : ch;
 }
