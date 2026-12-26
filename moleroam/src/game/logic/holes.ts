@@ -34,10 +34,10 @@ const takeSome = (items: number[], count: number, rand: () => number): number[] 
 const isLocked = (state: HoleState, hole: number, now: number): boolean => now < (state.lockedUntil.get(hole) ?? -Infinity);
 
 /** The first state: `openHoleCount` of the layout's positions open, the rest closed, chosen with `rand`. */
-export const initHoles = (rand: () => number, layout: Layout = LANDSCAPE): HoleState => {
+export const initHoles = (rand: () => number, layout: Layout = LANDSCAPE, openHoleCount: number = PARAMS.openHoleCount): HoleState => {
     const total = layout.cols * layout.rows;
     const positions = Array.from({ length: total }, (_, i) => i);
-    const closed = takeSome(positions, Math.max(0, total - PARAMS.openHoleCount), rand);
+    const closed = takeSome(positions, Math.max(0, total - openHoleCount), rand);
     const open = new Array<boolean>(total).fill(true);
     for (const i of closed) open[i] = false;
     return { open, lockedUntil: new Map(), shifts: 0 };

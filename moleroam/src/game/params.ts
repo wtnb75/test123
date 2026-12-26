@@ -4,19 +4,26 @@
 const FRIEND_RATE = 0.25;
 const COMBO_RATE = 0.2;
 
+// Stage boards (docs/spec/stages.md): each stage's grid size per orientation and how many of its positions have a hole.
+// Stage 1 is the original 8 x 6 landscape / 6 x 8 portrait board with 36 holes; stage 2 is 10 x 6 / 6 x 10 with 45.
+const STAGE_BOARDS = [
+    { cols: 8, rows: 6, portraitCols: 6, portraitRows: 8, openHoleCount: 36 },
+    { cols: 10, rows: 6, portraitCols: 6, portraitRows: 10, openHoleCount: 45 },
+] as const;
+
 export const PARAMS = {
     viewW: 1024,
     viewH: 768,
-    boardCols: 8,
-    boardRows: 6,
+    boardCols: STAGE_BOARDS[0].cols,
+    boardRows: STAGE_BOARDS[0].rows,
     holeSpacing: 320,
-    // portrait layout (docs/spec/portrait.md): same 48 holes and spacing, a taller view
+    // portrait layout (docs/spec/portrait.md): stage 1's 6 x 8 board, a taller view
     portraitViewW: 768,
     // the portrait height follows the window shape, kept within [Min, Max] (3:4 .. 3:7)
     portraitViewHMin: 1024,
     portraitViewHMax: 1792,
-    portraitBoardCols: 6,
-    portraitBoardRows: 8,
+    portraitBoardCols: STAGE_BOARDS[0].portraitCols,
+    portraitBoardRows: STAGE_BOARDS[0].portraitRows,
     hudMargin: 16,
     gameSeconds: 60,
     firstSpawnDelayMs: 500,
@@ -42,11 +49,13 @@ export const PARAMS = {
     goldenArrowColor: 0xffaa00,
     goldenArrowOutlinePx: 3,
     comboRate: COMBO_RATE,
-    // stages (docs/spec/stages.md): only these three values differ; `targetScore` is on the total score
+    // stages (docs/spec/stages.md): the cat share, combo share and target score (on the total score)
     stages: [
         { friendRate: FRIEND_RATE, comboRate: COMBO_RATE, targetScore: 600 },
-        { friendRate: 0.35, comboRate: 0.35, targetScore: 1600 },
+        { friendRate: 0.35, comboRate: 0.35, targetScore: 1500 },
     ],
+    // stage boards (docs/spec/stages.md): each stage's grid size (landscape / portrait) and open hole count
+    stageBoards: STAGE_BOARDS,
     comboSize: 3,
     // combo patterns (docs/spec/combo-patterns.md): relative weights of cluster / line / surround
     comboWeightCluster: 1,
@@ -54,7 +63,7 @@ export const PARAMS = {
     comboWeightSurround: 1,
     // moving holes (docs/spec/moving-holes.md): holes open at any time, and every `holeShiftIntervalMs` some close
     // (never one with a pop) and as many other positions open; a changing hole takes `holeTransitionMs` to change
-    openHoleCount: 36,
+    openHoleCount: STAGE_BOARDS[0].openHoleCount,
     holeShiftIntervalMs: 8000,
     holeShiftCount: 4,
     holeTransitionMs: 600,
