@@ -14,6 +14,7 @@ export const PADDLE_MAX_ANGLE = 60; // degrees from straight up
 export const BALL_RADIUS = 9;
 export const ENEMY_BALL_SPEED = 240; // px/s
 export const ENEMY_BALL_SPREAD = 20; // degrees from straight down
+export const ENEMY_BALL_MAX = 3; // enemy balls in play at once, all waves (own balls do not count)
 export const MY_BALL_SPEED = 460; // px/s
 
 export const ENEMY_COLS = 6;
