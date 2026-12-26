@@ -243,6 +243,8 @@ const silhouetteMismatch = (l: Shape, angle: number): { ratio: number; union: nu
 };
 
 describe('rotation: visibility bot and hit circle', () => {
+    // The 10% silhouette threshold measures whether a rotated pair is visibly different; it is not a diff-kind
+    // classifier (move, size, shape, missing and added diffs also change the silhouette by more than 10%).
     it('finds every rotated difference at 375x550 by silhouette and can tap its hit circle', () => {
         const ratios: number[] = [];
         const byAngle: Record<number, number[]> = { '-45': [], '-30': [], '30': [], '45': [] };
@@ -250,6 +252,7 @@ describe('rotation: visibility bot and hit circle', () => {
             for (const stage of STAGES) {
                 const s = makeStageFor(ROTATE_DATE, setNo)(stage);
                 s.diffs.forEach((d, i) => {
+                    // Only rotated pairs are measured; other kinds are outside this visibility check.
                     if (d.kind !== 'rotate') return;
                     const left = s.left[d.index] as Shape;
                     const right = s.right[d.index] as Shape;
