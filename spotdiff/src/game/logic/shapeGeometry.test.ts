@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { PARAMS } from '../params';
 import { SHAPE_KIND_ORDER, kindsAt } from './generate';
 import type { Point } from './layout';
-import { polygonPoints } from './shapeGeometry';
-import type { PolygonKind } from './shapeGeometry';
+import { fitRotationScale, outlinePoints, polygonPoints, rotatedOutline } from './shapeGeometry';
+import type { PolygonKind, RotatableKind } from './shapeGeometry';
 
 const KINDS: PolygonKind[] = ['star', 'cross', 'hexagon'];
 
@@ -112,5 +112,94 @@ describe('kindsAt', () => {
         expect(kindsAt(2)).toEqual(['circle', 'rect', 'triangle', 'star', 'cross']);
         expect(kindsAt(3)).toEqual(['circle', 'rect', 'triangle', 'star', 'cross', 'hexagon']);
         expect(kindsAt(4)).toEqual(['circle', 'rect', 'triangle', 'star', 'cross', 'hexagon']);
+    });
+});
+
+describe('rotated outlines', () => {
+    const ROTATABLE: RotatableKind[] = ['rect', 'triangle', 'star', 'cross', 'hexagon'];
+    const ANGLES = [-45, -30, 0, 30, 45];
+    const SIZES = [PARAMS.shapeSizeMin, 25, 32, 36, 40, 44, 48];
+
+    it('gives the upright points of every non-circle shape (rect corners and triangle vertices included)', () => {
+        expect(outlinePoints('rect', 40)).toEqual([
+            { x: -40, y: -40 },
+            { x: 40, y: -40 },
+            { x: 40, y: 40 },
+            { x: -40, y: 40 },
+        ]);
+        expect(outlinePoints('triangle', 40)).toEqual([
+            { x: 0, y: -40 },
+            { x: -40, y: 40 },
+            { x: 40, y: 40 },
+        ]);
+        for (const kind of ['star', 'cross', 'hexagon'] as const) expect(outlinePoints(kind, 40)).toEqual(polygonPoints(kind, 40));
+    });
+
+    it('turns a square 45 degrees into a diamond that touches the midpoints of its bounding square', () => {
+        const pts = rotatedOutline('rect', 40, 45);
+        [
+            { x: 0, y: -40 },
+            { x: 40, y: 0 },
+            { x: 0, y: 40 },
+            { x: -40, y: 0 },
+        ].forEach((expected, i) => {
+            expect(pts[i].x).toBeCloseTo(expected.x, 9);
+            expect(pts[i].y).toBeCloseTo(expected.y, 9);
+        });
+    });
+
+    it('turns clockwise in canvas coordinates (positive angle)', () => {
+        // (1, 0) turned 90 degrees clockwise points down (+y): the first triangle vertex is (0, -size)
+        const tri = outlinePoints('triangle', 100);
+        const turned = rotatedOutline('triangle', 100, 90);
+        const scale = fitRotationScale('triangle', 90);
+        expect(scale).toBeCloseTo(1, 9); // 90-degree turn of this triangle stays inside its square? checked below
+        expect(turned[0].x).toBeCloseTo(tri[0].x * 0 - tri[0].y * 1, 9);
+        expect(turned[0].y).toBeCloseTo(tri[0].x * 1 + tri[0].y * 0, 9);
+    });
+
+    it('keeps every vertex inside the bounding square of side 2 * size for every kind, angle and size', () => {
+        for (const kind of ROTATABLE) {
+            for (const angle of ANGLES) {
+                for (const size of SIZES) {
+                    for (const p of rotatedOutline(kind, size, angle)) {
+                        if (Math.abs(p.x) > size + 1e-9 || Math.abs(p.y) > size + 1e-9) {
+                            expect.fail(`${kind} angle ${angle} size ${size}: (${p.x}, ${p.y})`);
+                        }
+                    }
+                }
+            }
+        }
+    });
+
+    it('shrinks only as much as needed to fit: scale 1 when the turned shape already fits, else exactly 1 / max coordinate', () => {
+        for (const kind of ROTATABLE) {
+            for (const angle of ANGLES) {
+                const turned = outlinePoints(kind, 1).map((p) => {
+                    const a = (angle * Math.PI) / 180;
+                    return { x: p.x * Math.cos(a) - p.y * Math.sin(a), y: p.x * Math.sin(a) + p.y * Math.cos(a) };
+                });
+                const max = Math.max(...turned.map((p) => Math.max(Math.abs(p.x), Math.abs(p.y))));
+                const scale = fitRotationScale(kind, angle);
+                expect(scale, `${kind} ${angle}`).toBeLessThanOrEqual(1 + 1e-9);
+                if (max > 1 + 1e-9) expect(scale, `${kind} ${angle}`).toBeCloseTo(1 / max, 9);
+                else expect(scale, `${kind} ${angle}`).toBe(1);
+                const points = rotatedOutline(kind, 40, angle);
+                const furthest = Math.max(...points.map((p) => Math.max(Math.abs(p.x), Math.abs(p.y))));
+                expect(furthest).toBeLessThanOrEqual(40 + 1e-9);
+                if (max > 1 + 1e-9) expect(furthest).toBeCloseTo(40, 9);
+            }
+        }
+    });
+
+    it('does not change the upright outline at angle 0', () => {
+        for (const kind of ROTATABLE) {
+            const pts = outlinePoints(kind, 40);
+            const got = rotatedOutline(kind, 40, 0);
+            pts.forEach((p, i) => {
+                expect(got[i].x).toBeCloseTo(p.x, 9);
+                expect(got[i].y).toBeCloseTo(p.y, 9);
+            });
+        }
     });
 });

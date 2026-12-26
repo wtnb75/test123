@@ -22,6 +22,11 @@ export const PARAMS = {
     crossArmRatio: 0.35,
     shapeSizeMin: 20,
     shapeSizeMax: [48, 44, 40, 36, 32],
+    // Rotation difference (docs/spec/rotate.md): sets dated on or after `rotateFromDate` (YYYYMMDD) are the only ones
+    // that use it (earlier sets stay exactly as they were); a non-circle candidate turns the second picture by one of
+    // `rotateAngles` degrees, clockwise or anticlockwise.
+    rotateFromDate: 20261226,
+    rotateAngles: [30, 45],
     shapeSat: { min: 0.55, max: 0.9 },
     shapeLight: { min: 0.4, max: 0.6 },
     shapePadding: 20,

@@ -3,7 +3,7 @@ import type { Point } from './layout';
 import { Rng, between, shuffle } from './random';
 
 export type ShapeKind = 'circle' | 'rect' | 'triangle' | 'star' | 'cross' | 'hexagon';
-export type DiffKind = 'color' | 'move' | 'size' | 'missing' | 'added' | 'shape' | 'tone' | 'motion';
+export type DiffKind = 'color' | 'move' | 'size' | 'missing' | 'added' | 'shape' | 'tone' | 'motion' | 'rotate';
 
 export interface Shape {
     kind: ShapeKind;
@@ -13,6 +13,8 @@ export interface Shape {
     hue: number;
     sat: number;
     light: number;
+    /** Degrees clockwise from the upright shape (docs/spec/rotate.md); omitted when upright. Only non-circles can carry one. */
+    angle?: number;
 }
 
 /** A difference and its hit circle (panel-local coordinates). */
@@ -62,9 +64,12 @@ const BASE_DIFF_KINDS: readonly DiffKind[] = ['color', 'move', 'size', 'missing'
 const ANGLE_TRIES = 16;
 const LIGHT_EPS = 1e-9;
 
-/** The difference kinds a candidate can get at a stage (`si` = stage - 1): the tone kind joins from `toneFromStage` on. */
-export const diffKindsAt = (si: number): readonly DiffKind[] =>
-    si + 1 >= PARAMS.toneFromStage ? [...BASE_DIFF_KINDS, 'tone'] : BASE_DIFF_KINDS;
+/** The difference kinds a candidate can get at a stage (`si` = stage - 1): the tone kind joins from `toneFromStage` on, rotate when enabled. */
+export const diffKindsAt = (si: number, rotate = false): readonly DiffKind[] => {
+    const kinds: DiffKind[] = si + 1 >= PARAMS.toneFromStage ? [...BASE_DIFF_KINDS, 'tone'] : [...BASE_DIFF_KINDS];
+    if (rotate) kinds.push('rotate');
+    return kinds;
+};
 
 /** A colour difference: the hue moves by `hueDelta` degrees and the lightness by `lightDelta`, each in its own direction (-1 / +1). */
 export const shiftColor = (
@@ -145,8 +150,9 @@ const moveTarget = (src: Shape, dist: number, rng: Rng): Point => {
     return { x: src.x + Math.cos(ang) * dist, y: src.y + Math.sin(ang) * dist };
 };
 
-const propose = (si: number, index: number, src: Shape, rng: Rng): Proposal => {
-    const kinds = diffKindsAt(si);
+const propose = (si: number, index: number, src: Shape, rng: Rng, rotate = false): Proposal => {
+    // a circle looks the same at every angle, so it never gets the rotate kind (it keeps the six / seven ordinary kinds)
+    const kinds = diffKindsAt(si, rotate && src.kind !== 'circle');
     const kind = kinds[Math.floor(rng() * kinds.length)];
     const margin = PARAMS.hitMargin;
     if (kind === 'color') {
@@ -185,6 +191,14 @@ const propose = (si: number, index: number, src: Shape, rng: Rng): Proposal => {
         const swapped = others[Math.floor(rng() * others.length)];
         return { dst: { ...src, kind: swapped }, diff: { kind, index, x: src.x, y: src.y, r: src.size + margin } };
     }
+    if (kind === 'rotate') {
+        // the second picture turns the shape by one of the allowed angles, clockwise or anticlockwise; the bounding square stays the same
+        const degrees = PARAMS.rotateAngles[Math.floor(rng() * PARAMS.rotateAngles.length)];
+        return {
+            dst: { ...src, angle: degrees * sign(rng) },
+            diff: { kind, index, x: src.x, y: src.y, r: src.size + margin },
+        };
+    }
     return { dst: null, diff: { kind, index, x: src.x, y: src.y, r: src.size + margin } };
 };
 
@@ -194,7 +208,7 @@ const apart = (a: Diff, b: Diff, pad = 0): boolean => Math.hypot(a.x - b.x, a.y 
 /** Differences wanted at a stage: the table value, but never more than there are shapes. */
 const wantedDiffs = (si: number, shapeCount: number): number => Math.min(PARAMS.diffCounts[si], shapeCount);
 
-const buildPicture = (stage: number, rng: Rng): Stage => {
+const buildPicture = (stage: number, rng: Rng, rotate = false): Stage => {
     const si = stage - 1;
     const shapes = makeShapes(rng, PARAMS.shapeCounts[si], PARAMS.shapeSizeMax[si], kindsAt(si));
     const left: (Shape | null)[] = shapes.map((s) => ({ ...s }));
@@ -203,7 +217,7 @@ const buildPicture = (stage: number, rng: Rng): Stage => {
     const want = wantedDiffs(si, shapes.length);
     for (const index of shuffle(shapes.map((_, i) => i), rng)) {
         if (diffs.length >= want) break;
-        const p = propose(si, index, shapes[index], rng);
+        const p = propose(si, index, shapes[index], rng, rotate);
         if (!diffs.every((d) => apart(d, p.diff))) continue;
         right[index] = p.dst;
         if (p.hideLeft) left[index] = null;
@@ -252,10 +266,11 @@ const buildMotionPicture = (stage: number, rng: Rng): Stage => {
 /**
  * Builds the pictures of one stage from `rng`. Differences are chosen so their hit circles never overlap;
  * when too few fit, the whole picture is rebuilt (up to `regenMax` times) and the best attempt is kept.
+ * `rotate` enables the rotation kind on still pictures (sets dated on or after `rotateFromDate`); motion mode ignores it.
  */
-export const generateStage = (stage: number, rng: Rng, motion = false): Stage => {
+export const generateStage = (stage: number, rng: Rng, motion = false, rotate = false): Stage => {
     const s = clampStage(stage);
-    const build = motion ? buildMotionPicture : buildPicture;
+    const build = motion ? buildMotionPicture : (stageNo: number, source: Rng) => buildPicture(stageNo, source, rotate);
     let best = build(s, rng);
     for (let i = 1; i <= PARAMS.regenMax && best.diffs.length < wantedDiffs(s - 1, best.left.length); i++) {
         const next = build(s, rng);

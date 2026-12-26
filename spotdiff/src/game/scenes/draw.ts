@@ -2,7 +2,7 @@ import type { GameObjects } from 'phaser';
 import { PARAMS } from '../params';
 import { hslToHex } from '../logic/color';
 import type { Diff, Dot, Shape, Stage } from '../logic/generate';
-import { polygonPoints } from '../logic/shapeGeometry';
+import { polygonPoints, rotatedOutline } from '../logic/shapeGeometry';
 
 export const UI_FONT = 'sans-serif';
 export const MENU_HUE = 215;
@@ -31,8 +31,19 @@ export const drawShape = (g: GameObjects.Graphics, s: Shape, f: PanelFrame): voi
     const x = f.x + s.x * f.scale;
     const y = f.y + s.y * f.scale;
     const r = s.size * f.scale;
-    if (s.kind === 'circle') g.fillCircle(x, y, r);
-    else if (s.kind === 'rect') g.fillRect(x - r, y - r, r * 2, r * 2);
+    if (s.kind === 'circle') {
+        g.fillCircle(x, y, r);
+        return;
+    }
+    if (s.angle) {
+        // a rotation difference: turned and fitted inside the upright 2 * size bounding square (docs/spec/rotate.md)
+        g.beginPath();
+        rotatedOutline(s.kind, r, s.angle).forEach((p, i) => (i === 0 ? g.moveTo(x + p.x, y + p.y) : g.lineTo(x + p.x, y + p.y)));
+        g.closePath();
+        g.fillPath();
+        return;
+    }
+    if (s.kind === 'rect') g.fillRect(x - r, y - r, r * 2, r * 2);
     else if (s.kind === 'triangle') g.fillTriangle(x, y - r, x - r, y + r, x + r, y + r);
     else {
         g.beginPath();
