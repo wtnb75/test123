@@ -1,7 +1,6 @@
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
 import { generateFloor } from '../core/generator';
-import { CORRIDOR_GLYPH, advanceCorridor, corridorCellAt, corridorReach, corridorState } from '../core/corridor';
 import { HEADING_VECTOR, cellAtWorld, exitMarkers, type ExitTarget, type FloorMap } from '../core/floorLayout';
 import { roomDoors } from '../core/walls';
 import {
@@ -19,53 +18,31 @@ import {
     type BoardArea,
     type ScrollRange
 } from '../core/boardFit';
-import { FloorState, type DoorRoute } from '../core/floor';
-import type { FloorGraph } from '../core/floorGraph';
+import { FloorState } from '../core/floor';
 import { moveByDelta, chordAtPlayer, movePlayer, toggleFlag } from '../core/rules';
 import { RUN_STEP_MS, flagWaitAction, isDoorExit, runBlockAt, runSteps } from '../core/run';
 import { travelRoute } from '../core/travel';
 import { LONG_PRESS_MS, isLongPress, readPadHidden } from '../core/padSetting';
 import { inBounds, indexOf } from '../core/board';
 import { analyzeCurrentState } from '../core/solver';
-import { GLYPH_OUTLINE_COLOR, scaledDimension, scaledFont } from '../core/cellAppearance';
 import { roomExits } from '../core/exits';
 import { isBlockedViKey, isRepeatedPress, viKeyDirection, type KeyPress } from '../core/moveKeys';
 import {
     CONTROL_MARGIN,
     controlsLayout,
     mapAccepted,
-    mapAlpha,
-    mapKeyPressed,
-    mapShapes,
-    mapView,
-    type MapView
+    mapKeyPressed
 } from '../core/mapOverlay';
 import type { LogicalAnalysis } from '../core/solver';
 import type { Position, Stage } from '../core/types';
 import { REFERENCE_CELL } from '../core/title';
 import { FADE_COLOR, FADE_DEPTH, FADE_LABEL_SIZE, FloorFade, fadeLabel } from '../core/floorFade';
 import { BoardView } from './boardView';
+import { CorridorView, type CorridorWalkContext } from './corridorView';
+import { FloorMapView, type FloorMapFrame } from './floorMapView';
+import { GravePanelView } from './gravePanelView';
 import { PressTracker, StageFlow, gameOverKeyAction } from '../core/flow';
-import {
-    GRAVE_ART_FONT,
-    GRAVE_CHAR_WIDTH,
-    GRAVE_DIM_ALPHA,
-    GRAVE_DIM_COLOR,
-    GRAVE_DIM_DEPTH,
-    GRAVE_PLATE_ALPHA,
-    GRAVE_PLATE_COLOR,
-    GRAVE_PLATE_DEPTH,
-    GRAVE_RECORD_COLOR,
-    GRAVE_TEXT_COLOR,
-    GRAVE_TEXT_DEPTH,
-    graveCauseOf,
-    graveLocked,
-    gravePanelLayout,
-    gravePlateWidth,
-    graveRowParts,
-    isNewRecord,
-    type GraveInfo
-} from '../core/gravePanel';
+import { graveCauseOf, graveLocked, isNewRecord } from '../core/gravePanel';
 import { restartButtonAt, restartButtonLayout, type ButtonBox, type RestartButtonLayout, type RestartChoice } from '../core/restartButtons';
 import { HIGHSCORE_KEY, browserStore, createSessionBest, currentHighScore, recordScore, safeGetItem, safeSetItem } from '../core/highScore';
 import { STAGE_MAX, parseStagePrompt, resolveStartStage } from '../core/startStage';
@@ -125,32 +102,11 @@ const SCROLL_THRESHOLD = 8;
 const INPUT_LOCK_MS = 100;
 const START_STAGE_KEY = 'minefield-rogue-start-stage';
 const DEATH_DELAY_MS = 600;
-/** The corridor's "#" marks sit above the board layers and under the player's highlight (depth 5). */
-const CORRIDOR_MARK_DEPTH = 3;
 /** Exit arrows: how many at most (a room's entry, two exits and two loop doors), and the gap below the HUD band (spec `ExitArrowTopGap`). */
 const EXIT_ARROW_COUNT = 5;
 const EXIT_ARROW_TOP_GAP = 18;
 /** The STAGE button (and its prompt) exists only on the dev server, never in the production build. */
 const STAGE_BUTTON_ENABLED = import.meta.env.DEV;
-/** The floor map sits above the "@" mark (depth 6) and under the HUD band (7); its "?" and stairs signs just over it. */
-const MAP_DEPTH = 6.2;
-const MAP_TEXT_DEPTH = 6.3;
-/** The player's dot is the front-most part of the map (over the signs). */
-const MAP_DOT_DEPTH = 6.4;
-const MAP_COLORS = {
-    panel: 0x0a1f2f,
-    panelAlpha: 0.88,
-    room: 0x1f3b57,
-    roomCurrent: 0x2f6fa3,
-    outline: 0x6f8197,
-    corridor: 0xa4b0be,
-    door: 0x74b9ff,
-    line: 0xffd166,
-    player: 0xffffff,
-    up: '#7bed9f',
-    down: '#ffa502',
-    question: '#ffd166'
-} as const;
 
 // True until the first Game of this page is created: only that game reads `?stage=` (docs/spec.md "開始ステージの決め方").
 let firstGameOfPage = true;
@@ -216,17 +172,8 @@ export class Game extends Scene
     stageData!: Stage;
     /** The three rooms of the floor (A, B, C) and the one the player is in (docs/spec/rooms-and-floors.md). */
     floorState = new FloorState([]);
-    /** The "#" marks of each corridor (made at the first walk through it), the time walked and which way. */
-    private corridorMarks: Array<Phaser.GameObjects.Text[] | undefined> = [];
-    /** The walk in progress: which corridor, which way and which door of the room it started from. */
-    private corridorRoute: DoorRoute & { doorIndex: number } = { corridor: 0, forward: true, to: 1, toDoor: 0, doorIndex: 0 };
-    private corridorElapsed = 0;
-    /** The cell of the walk the player is drawn on (`-1`: none yet), so an unchanged cell is not drawn again. */
-    private corridorDrawn = -1;
     /** The last press handled (its code and time stamp), so a second report of it is not handled again. */
     private lastKeyPress?: KeyPress;
-    /** True when the walk goes from room A to room B (first cell to last), false on the way back. */
-    private corridorForward = true;
     /** The size of one cell (px) on this floor and screen, the play area, and the scrolls the camera may take (docs/spec/board-render.md "盤面の大きさと位置"). */
     private cell = REFERENCE_CELL;
     private floorNo = 1;
@@ -273,23 +220,13 @@ export class Game extends Scene
     /** The lit sector of the pad (drawn over the base and the thumb) and the FLAG circle's size without its frame. */
     padSectorGraphics?: Phaser.GameObjects.Graphics;
     flagBaseSize = 52;
-    /** The floor map (docs/spec/floor-map.md): its drawing, its signs, the time since it was shown (`null`: hidden). */
-    private mapGraphics?: Phaser.GameObjects.Graphics;
-    private mapDotGraphics?: Phaser.GameObjects.Graphics;
-    private mapTexts: Phaser.GameObjects.Text[] = [];
-    private mapElapsed: number | null = null;
-    /** True for the update of the frame the map was shown in: that frame's delta is not counted. */
-    private mapSkipDelta = false;
+    /** The floor map (docs/spec/floor-map.md) and the corridor walk in progress (docs/spec/rooms-and-floors.md). */
+    private floorMap!: FloorMapView;
+    private corridor!: CorridorView;
     /** The black cover and its label while the next floor is entered (docs/spec/floor-fade.md). */
     private fade = new FloorFade();
     private fadeCover?: Phaser.GameObjects.Rectangle;
     private fadeText?: Phaser.GameObjects.Text;
-    private mapPlace?: MapView;
-    /** `''`: the map has to be drawn again; otherwise what it was last drawn with is in `mapStamp`. */
-    private mapKey = '';
-    private mapStamp = { progress: -1, room: -1, x: -1, y: -1 };
-    private mapRooms: Stage[] = [];
-    private mapGraph: FloorGraph = { startRoom: 0, corridors: [] };
     mapBg?: Phaser.GameObjects.Ellipse;
     mapLabel?: Phaser.GameObjects.Text;
     mapHitArea?: Phaser.Geom.Circle;
@@ -299,12 +236,8 @@ export class Game extends Scene
     restartButtons?: Record<keyof RestartButtonLayout, { bg: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text }>;
     /** Where the game-over buttons are now (set when they appear, redone on every resize while shown). */
     restartLayout?: RestartButtonLayout;
-    /** What the gravestone panel says (set at the death), and the objects of the gravestone screen while it is shown. */
-    graveInfo?: GraveInfo;
-    /** The measured width of one character at the base size (0: not measured yet). */
-    private graveCharWidth = 0;
-    graveDim?: Phaser.GameObjects.Rectangle;
-    gravePanel?: { bg: Phaser.GameObjects.Rectangle; rows: Phaser.GameObjects.Text[] };
+    /** The gravestone panel objects and what it says while it is shown. */
+    private grave!: GravePanelView;
     /** When the gravestone screen appeared (`time.now`): the inputs of the first `GRAVE_INPUT_LOCK_MS` are ignored. */
     graveEnteredAt = 0;
 
@@ -354,14 +287,10 @@ export class Game extends Scene
             strokeThickness: 3
         }).setScrollFactor(0).setDepth(10);
         this.exitArrows = Array.from({ length: EXIT_ARROW_COUNT }, makeArrow);
-        // Phaser reuses this instance on scene.start: the map starts hidden, with its own new drawing.
-        this.mapGraphics = this.add.graphics().setScrollFactor(0).setDepth(MAP_DEPTH).setVisible(false);
-        this.mapDotGraphics = this.add.graphics().setScrollFactor(0).setDepth(MAP_DOT_DEPTH).setVisible(false);
-        this.mapTexts = [];
-        this.mapElapsed = null;
-        this.mapSkipDelta = false;
-        this.mapPlace = undefined;
-        this.mapKey = '';
+        // Phaser reuses this instance on scene.start: the views start fresh, with their own new drawings.
+        this.floorMap = new FloorMapView(this);
+        this.corridor = new CorridorView(this);
+        this.grave = new GravePanelView(this);
         // The cover is in front of everything else and never takes input. A reused instance starts with no fade.
         this.fade = new FloorFade();
         this.fadeCover = this.add.rectangle(0, 0, this.scale.width, this.scale.height, FADE_COLOR)
@@ -411,10 +340,6 @@ export class Game extends Scene
             this.mapBg = undefined;
             this.mapLabel = undefined;
             this.mapHitArea = undefined;
-            this.mapGraphics = undefined;
-            this.mapDotGraphics = undefined;
-            this.mapTexts = [];
-            this.mapElapsed = null;
             this.fade.cancel();
             this.fadeCover = undefined;
             this.fadeText = undefined;
@@ -426,13 +351,11 @@ export class Game extends Scene
             this.cancelJoystickRepeat();
             this.joystickCurrentDir = undefined;
             this.joystickHasFired = false;
-            this.cancelCorridor();
+            this.corridor.cancel();
             this.destroyViews();
             this.restartButtons = undefined;
             this.restartLayout = undefined;
-            this.graveDim = undefined;
-            this.gravePanel = undefined;
-            this.graveInfo = undefined;
+            this.grave.destroy();
         });
     }
 
@@ -442,7 +365,7 @@ export class Game extends Scene
         if (!fromFade) {
             this.cancelFade();
         }
-        this.hideMap();
+        this.floorMap.hide();
         this.flow.reset();
         this.presses.clear();
         this.cancelHold();
@@ -451,15 +374,14 @@ export class Game extends Scene
         this.travel = undefined;
         this.flagWait = false;
         this.gameOverLogical = undefined;
-        this.graveInfo = undefined;
-        this.cancelCorridor();
+        this.grave.clearInfo();
+        this.corridor.cancel();
         this.destroyViews();
         this.floorNo = stageNo;
         this.refreshBoardFit();
         const floor = generateFloor(stageNo);
         this.floorState = new FloorState(floor.rooms, floor.graph);
-        this.mapRooms = floor.rooms;
-        this.mapGraph = floor.graph;
+        this.floorMap.setFloor(floor.rooms, floor.graph);
         this.layout = floor.layout;
         this.views = floor.rooms.map(() => undefined);
         this.views[this.floorState.roomIndex] = this.makeView(this.floorState.roomIndex);
@@ -558,7 +480,7 @@ export class Game extends Scene
     /** The scroll that puts room `index`'s board in the middle of the play area; null when the board does not fit it. */
     private roomCenterScroll (index: number): Position | null
     {
-        const room = this.mapRooms[index];
+        const room = this.floorMap.floorRooms[index];
         if (!room || !roomFits(room.width, room.height, this.cell, this.area)) {
             return null;
         }
@@ -581,7 +503,7 @@ export class Game extends Scene
     private updateCameraRange (): void
     {
         const centers: Position[] = [];
-        for (let index = 0; index < this.mapRooms.length; index += 1) {
+        for (let index = 0; index < this.floorMap.floorRooms.length; index += 1) {
             const scroll = this.roomCenterScroll(index);
             if (scroll) {
                 centers.push(scroll);
@@ -592,19 +514,6 @@ export class Game extends Scene
         this.scrollRange = cameraScrollRange(this.layout.cols, this.layout.rows, this.cell, margins, this.camera, centers);
         const { minX, maxX, minY, maxY } = this.scrollRange;
         this.camera.setBounds(minX, minY, maxX - minX + this.camera.width, maxY - minY + this.camera.height);
-    }
-
-    /** The style of a corridor's "#" at the current cell size. */
-    private corridorMarkStyle (): Phaser.Types.GameObjects.Text.TextStyle
-    {
-        return {
-            fontFamily: 'monospace',
-            fontSize: scaledFont(CORRIDOR_GLYPH.size, this.cell),
-            fontStyle: 'bold',
-            color: CORRIDOR_GLYPH.color,
-            stroke: GLYPH_OUTLINE_COLOR,
-            strokeThickness: scaledDimension(CORRIDOR_GLYPH.stroke, this.cell)
-        };
     }
 
     /** The cell size changed: every room drawn so far, the corridors' "#" and the walk are drawn again at the new size. */
@@ -626,20 +535,7 @@ export class Game extends Scene
                 view.setPlayerVisible(false);
             }
         });
-        const style = this.corridorMarkStyle();
-        this.corridorMarks.forEach((marks, corridor) => {
-            marks?.forEach((mark, i) => {
-                const at = this.layout.corridors[corridor][i];
-                mark
-                    .setPosition(BOARD_ORIGIN_X + at.x * this.cell + this.cell / 2, BOARD_ORIGIN_Y + at.y * this.cell + this.cell / 2)
-                    .setFontSize(style.fontSize as number)
-                    .setStroke(GLYPH_OUTLINE_COLOR, style.strokeThickness as number);
-            });
-        });
-        if (this.flow.inCorridor) {
-            this.corridorDrawn = -1;
-            this.placeCorridorPlayer(corridorState(this.corridorElapsed, this.walkedCorridor.length).index);
-        }
+        this.corridor.relayout(this.corridorContext(), this.flow.inCorridor);
     }
 
     private onResize (gameSize: Phaser.Structs.Size): void
@@ -651,7 +547,7 @@ export class Game extends Scene
         }
         this.updateCameraRange();
         if (this.flow.inCorridor) {
-            this.followCorridor(this.corridorElapsed);
+            this.corridor.follow(this.corridor.elapsedMs, this.corridorContext());
         } else {
             this.placeCameraInRoom();
         }
@@ -659,9 +555,8 @@ export class Game extends Scene
         this.layoutVirtualControls();
         this.relayoutRestartButtons(gameSize.width, gameSize.height);
         // The map's area depends on the screen and the HUD band: place it again.
-        this.mapPlace = undefined;
-        this.mapKey = '';
-        this.drawMap();
+        this.floorMap.invalidatePlace();
+        this.floorMap.draw(this.floorMapFrame());
     }
 
     private createVirtualControls (): void
@@ -1032,29 +927,17 @@ export class Game extends Scene
             // QA only: a read-only view of the state (never part of the production bundle).
             const flow = this.flow;
             const stage = this.stageData;
-            const mapElapsedNow = (): number | null => this.mapElapsed;
+            const floorMap = this.floorMap;
             const flagModeNow = (): boolean => this.flagMode;
             const camera = this.camera;
             const cellNow = (): number => this.cell;
             const areaNow = (): BoardArea => this.area;
             const originNow = (): Position => this.roomOriginPx(this.floorState.roomIndex);
             const fadeStageNow = (): string => this.fade.stage;
-            const graveNow = (): { charWidth: number; layout: ReturnType<typeof gravePanelLayout>; rowWidth: number; rowLength: number } | null => {
-                const info = this.graveInfo;
-                const first = this.gravePanel?.rows[0];
-                if (!info || !first) {
-                    return null;
-                }
-                return {
-                    charWidth: this.graveCharWidth,
-                    layout: gravePanelLayout(this.camera.width, this.camera.height, this.hudBand.height, info, this.graveCharWidth),
-                    rowWidth: first.width,
-                    rowLength: first.text.length
-                };
-            };
+            const graveNow = () => this.grave.qaState(this.camera.width, this.camera.height, this.hudBand.height);
             (window as unknown as { __qa?: unknown }).__qa = {
                 get phase () { return flow.phase; },
-                get mapAlpha () { return mapElapsedNow() === null ? 0 : mapAlpha(mapElapsedNow() as number); },
+                get mapAlpha () { return floorMap.alpha; },
                 get flagMode () { return flagModeNow(); },
                 get fadeStage () { return fadeStageNow(); },
                 message,
@@ -1635,19 +1518,19 @@ export class Game extends Scene
         this.centerCameraOnPlayer();
 
         if (status === 'dead') {
-            this.hideMap();
+            this.floorMap.hide();
             this.flow.die();
             this.discardPointerState();
             this.gameOverStageNo = this.stageData.stageNo;
             const score = this.stageData.stageNo - 1;
             const previousHigh = currentHighScore(this.store, HIGHSCORE_KEY, sessionBest);
             recordScore(this.store, HIGHSCORE_KEY, sessionBest, score);
-            this.graveInfo = {
+            this.grave.setInfo({
                 stageNo: this.stageData.stageNo,
                 cause: graveCauseOf(ruleMessage),
                 high: currentHighScore(this.store, HIGHSCORE_KEY, sessionBest),
                 record: isNewRecord(score, previousHigh)
-            };
+            });
             this.view.setPlayerGlyph('†');
             this.gameOverLogical = analyzeCurrentState(this.stageData);
             this.revealAllBombs();
@@ -1663,7 +1546,7 @@ export class Game extends Scene
         }
 
         if (status === 'goal') {
-            this.hideMap();
+            this.floorMap.hide();
             this.flow.reachGoal();
             this.discardPointerState();
             this.refreshHud(resultMessage('goal', undefined, 0, this.inputKind()));
@@ -1685,27 +1568,8 @@ export class Game extends Scene
         this.flow.enterCorridor();
         this.discardPointerState();
         this.floorState.commit(this.stageData);
-        this.corridorRoute = { ...this.floorState.route(doorIndex), doorIndex };
-        this.corridorForward = this.corridorRoute.forward;
-        this.corridorElapsed = 0;
-        this.corridorDrawn = -1;
-        const walked = this.corridorRoute.corridor;
-        if (!this.corridorMarks[walked]) {
-            const marks: Phaser.GameObjects.Text[] = [];
-            this.corridorMarks[walked] = marks;
-            for (const cell of this.layout.corridors[walked]) {
-                marks.push(
-                    this.add.text(
-                        BOARD_ORIGIN_X + cell.x * this.cell + this.cell / 2,
-                        BOARD_ORIGIN_Y + cell.y * this.cell + this.cell / 2,
-                        '#',
-                        this.corridorMarkStyle()
-                    ).setOrigin(0.5).setDepth(CORRIDOR_MARK_DEPTH)
-                );
-            }
-        }
-        this.placeCorridorPlayer(0);
-        this.followCorridor(0);
+        const route = { ...this.floorState.route(doorIndex), doorIndex };
+        this.corridor.start(route, this.corridorContext());
         this.updateGoalArrow();
         this.refreshHud(message);
     }
@@ -1719,178 +1583,52 @@ export class Game extends Scene
         // The map (M, MAP) stops a run or a flag wait, and is shown as usual (docs/spec.md "走る").
         this.stopRun();
         this.cancelFlagWait();
-        this.mapElapsed = 0;
-        this.mapSkipDelta = true;
-        this.mapPlace = undefined;
-        this.mapKey = '';
-        this.drawMap();
-    }
-
-    private hideMap (): void
-    {
-        this.mapElapsed = null;
-        this.mapSkipDelta = false;
-        this.mapPlace = undefined;
-        this.mapKey = '';
-        this.mapGraphics?.clear().setVisible(false);
-        this.mapDotGraphics?.clear().setVisible(false);
-        for (const text of this.mapTexts) {
-            text.setVisible(false);
-        }
-    }
-
-    /**
-     * Counts the map's time (the frame it was shown in is not counted). Like a corridor walk, one frame counts at
-     * most `CORRIDOR_MAX_FRAME_MS` (spec "時間と状態"), so a long frame (a tab coming back) does not eat the display time.
-     */
-    private advanceMapClock (delta: number): void
-    {
-        if (this.mapElapsed === null) {
-            return;
-        }
-        if (this.mapSkipDelta) {
-            this.mapSkipDelta = false;
-        } else {
-            this.mapElapsed = advanceCorridor(this.mapElapsed, delta);
-        }
-    }
-
-    /** How many rooms the player has entered and how many corridors they have started to walk (they only grow). */
-    private mapProgress (): number
-    {
-        let count = 0;
-        for (const view of this.views) {
-            count += view ? 1 : 0;
-        }
-        for (const marks of this.corridorMarks) {
-            count += marks ? 1000 : 0;
-        }
-        return count;
-    }
-
-    /** The floor map as it stands: redrawn when what it shows changes, and its opacity follows the time. */
-    private drawMap (): void
-    {
-        const g = this.mapGraphics;
-        if (this.mapElapsed === null || !g || !this.layout) {
-            return;
-        }
-        const alpha = mapAlpha(this.mapElapsed);
-        if (alpha === null) {
-            this.hideMap();
-            return;
-        }
-        const layout = this.layout;
-        if (!this.mapPlace) {
-            this.mapPlace = mapView(layout.cols, layout.rows, this.camera.width, this.camera.height, this.hudBand.height);
-        }
-        const current = this.floorState.roomIndex;
-        const origin = layout.roomOrigin[current];
-        // The player's cell on the floor's grid: on the corridor cell being walked, else in the room.
-        const inWalk = this.flow.inCorridor && this.corridorDrawn >= 0;
-        const walkedAt = inWalk ? corridorCellAt(this.walkedCorridor, this.corridorDrawn, this.corridorForward) : undefined;
-        const px = walkedAt ? walkedAt.x : origin.x + this.stageData.player.x;
-        const py = walkedAt ? walkedAt.y : origin.y + this.stageData.player.y;
-        g.setVisible(true).setAlpha(alpha);
-        this.mapDotGraphics?.setVisible(true).setAlpha(alpha);
-        for (const text of this.mapTexts) {
-            text.setAlpha(alpha);
-        }
-        // Redrawn only when what it shows changed (numbers only here: this runs every frame while the map is up).
-        const progress = this.mapProgress();
-        if (
-            this.mapKey !== '' &&
-            progress === this.mapStamp.progress &&
-            current === this.mapStamp.room &&
-            px === this.mapStamp.x &&
-            py === this.mapStamp.y
-        ) {
-            return;
-        }
-        this.mapKey = 'drawn';
-        this.mapStamp = { progress, room: current, x: px, y: py };
-        const walkedCell = { x: px, y: py };
-        const entered = this.views.map((view) => view !== undefined);
-        const walked = layout.corridors.map((_, k) => this.corridorMarks[k] !== undefined);
-
-        const shapes = mapShapes({
-            roomOrigin: layout.roomOrigin,
-            corridors: layout.corridors,
-            rooms: this.mapRooms,
-            graph: this.mapGraph,
-            entered,
-            walked,
-            current,
-            player: walkedCell,
-            view: this.mapPlace
-        });
-        const area = this.mapPlace.area;
-        g.clear();
-        g.fillStyle(MAP_COLORS.panel, MAP_COLORS.panelAlpha);
-        g.fillRect(area.left, area.top, area.width, area.height);
-        for (const room of shapes.rooms) {
-            g.fillStyle(room.current ? MAP_COLORS.roomCurrent : MAP_COLORS.room, 1);
-            g.fillRect(room.x, room.y, room.width, room.height);
-            g.lineStyle(room.current ? 2 : 1, room.current ? MAP_COLORS.door : MAP_COLORS.outline, 1);
-            g.strokeRect(room.x, room.y, room.width, room.height);
-        }
-        g.fillStyle(MAP_COLORS.corridor, 1);
-        for (const cell of shapes.corridors) {
-            g.fillRect(cell.x, cell.y, cell.size, cell.size);
-        }
-        for (const stub of shapes.stubs) {
-            g.lineStyle(stub.thickness, MAP_COLORS.line, 1);
-            g.lineBetween(stub.x1, stub.y1, stub.x2, stub.y2);
-        }
-        g.fillStyle(MAP_COLORS.door, 1);
-        for (const door of shapes.doors) {
-            g.fillRect(door.x, door.y, door.size, door.size);
-        }
-        const dot = this.mapDotGraphics;
-        if (dot) {
-            dot.clear();
-            dot.fillStyle(MAP_COLORS.player, 1);
-            dot.fillCircle(shapes.player.x, shapes.player.y, shapes.player.size / 2);
-        }
-
-        // The signs (the stairs and the "?" of each unwalked door): a small pool of Text objects, reused.
-        const signs = [
-            ...shapes.stairs.map((s) => ({
-                x: s.x, y: s.y, text: s.glyph, color: s.glyph === '▲' ? MAP_COLORS.up : MAP_COLORS.down
-            })),
-            ...shapes.stubs.map((s) => ({ x: s.qx, y: s.qy, text: '?', color: MAP_COLORS.question }))
-        ];
-        while (this.mapTexts.length < signs.length) {
-            this.mapTexts.push(
-                this.add.text(0, 0, '', {
-                    fontFamily: 'monospace',
-                    fontSize: 11,
-                    fontStyle: 'bold',
-                    stroke: '#0b1220',
-                    strokeThickness: 3
-                }).setOrigin(0.5).setScrollFactor(0).setDepth(MAP_TEXT_DEPTH)
-            );
-        }
-        this.mapTexts.forEach((text, i) => {
-            const sign = signs[i];
-            if (!sign) {
-                text.setVisible(false);
-                return;
-            }
-            text.setText(sign.text).setColor(sign.color).setPosition(sign.x, sign.y).setAlpha(alpha).setVisible(true);
-        });
+        this.floorMap.show();
+        this.floorMap.draw(this.floorMapFrame());
     }
 
     /** The walk's progress: one corridor cell per `CORRIDOR_STEP_MS` (the walk takes as long as the corridor is long), then the other room is entered. */
     update (_time: number, delta: number): void
     {
-        this.advanceMapClock(delta);
+        this.floorMap.advance(delta);
         this.advanceFade(delta);
         this.advanceRun();
         this.advanceTravel();
         this.advanceWalk(delta);
         // After the walk, so the map shows the cell and the room of this frame.
-        this.drawMap();
+        if (this.floorMap.shown) {
+            this.floorMap.draw(this.floorMapFrame());
+        }
+    }
+
+    /** What the floor map view needs for this frame: the floor, what was entered and walked, and the player's cell on its grid. */
+    private floorMapFrame (): FloorMapFrame
+    {
+        const walkedCell = this.flow.inCorridor ? this.corridor.floorCell(this.layout) : undefined;
+        const origin = this.layout.roomOrigin[this.floorState.roomIndex];
+        return {
+            layout: this.layout,
+            entered: this.views.map((view) => view !== undefined),
+            walked: this.layout.corridors.map((_, index) => this.corridor.walked(index)),
+            current: this.floorState.roomIndex,
+            player: walkedCell ?? { x: origin.x + this.stageData.player.x, y: origin.y + this.stageData.player.y },
+            cameraWidth: this.camera.width,
+            cameraHeight: this.camera.height,
+            bandHeight: this.hudBand.height
+        };
+    }
+
+    /** What the corridor view needs: the floor's placement, the room being walked in and where to centre the camera. */
+    private corridorContext (): CorridorWalkContext
+    {
+        return {
+            layout: this.layout,
+            cell: this.cell,
+            roomIndex: this.floorState.roomIndex,
+            stage: this.stageData,
+            view: this.view,
+            centerOn: (px, py) => this.centerCameraOnPoint(px, py)
+        };
     }
 
     /** The stairs were reached: the screen goes dark, then the next floor is generated and entered (docs/spec/floor-fade.md). */
@@ -1944,48 +1682,10 @@ export class Game extends Scene
         if (!this.flow.inCorridor) {
             return;
         }
-        this.corridorElapsed = advanceCorridor(this.corridorElapsed, delta);
-        const state = corridorState(this.corridorElapsed, this.walkedCorridor.length);
-        if (state.done) {
-            this.finishCorridor();
+        if (!this.corridor.advance(delta, this.corridorContext())) {
             return;
         }
-        this.placeCorridorPlayer(state.index);
-        this.followCorridor(this.corridorElapsed);
-    }
-
-    /** The cells of the corridor being walked, on the floor's grid. */
-    private get walkedCorridor (): Position[]
-    {
-        return this.layout.corridors[this.corridorRoute.corridor];
-    }
-
-    /** The world position (px) of the centre of the `index`-th cell of the walk. */
-    private corridorPointPx (index: number): Position
-    {
-        const cell = corridorCellAt(this.walkedCorridor, index, this.corridorForward);
-        return { x: BOARD_ORIGIN_X + cell.x * this.cell + this.cell / 2, y: BOARD_ORIGIN_Y + cell.y * this.cell + this.cell / 2 };
-    }
-
-    /** The highlight and the mark on the `index`-th cell of the walk (room A to B: first to last; back: last to first). */
-    private placeCorridorPlayer (index: number): void
-    {
-        if (index === this.corridorDrawn) {
-            return;
-        }
-        this.corridorDrawn = index;
-        const cell = corridorCellAt(this.walkedCorridor, index, this.corridorForward);
-        const origin = this.layout.roomOrigin[this.floorState.roomIndex];
-        this.view.updatePlayer({ ...this.stageData, player: { x: cell.x - origin.x, y: cell.y - origin.y } });
-    }
-
-    /** The camera glides along the corridor: its centre is on the point the walk has reached between two cells. */
-    private followCorridor (elapsedMs: number): void
-    {
-        const { index, fraction } = corridorReach(elapsedMs, this.walkedCorridor.length);
-        const from = this.corridorPointPx(index);
-        const to = this.corridorPointPx(index + 1);
-        this.centerCameraOnPoint(from.x + (to.x - from.x) * fraction, from.y + (to.y - from.y) * fraction);
+        this.finishCorridor();
     }
 
     /** The walk is over: the player is in the other room, on its door cell (where they left it, or the entry of room B). */
@@ -1995,7 +1695,7 @@ export class Game extends Scene
             return;
         }
         this.view.setPlayerVisible(false);
-        this.stageData = this.floorState.cross(this.corridorRoute.doorIndex);
+        this.stageData = this.floorState.cross(this.corridor.doorIndex);
         const index = this.floorState.roomIndex;
         if (!this.views[index]) {
             this.views[index] = this.makeView(index);
@@ -2004,18 +1704,6 @@ export class Game extends Scene
         this.renderBoard();
         this.placeCameraInRoom();
         this.refreshHud(ENTER_ROOM_MESSAGE);
-    }
-
-    /** Drops a corridor walk in progress and the marks (a new floor starts, or the Scene ends). */
-    private cancelCorridor (): void
-    {
-        for (const marks of this.corridorMarks) {
-            for (const mark of marks ?? []) {
-                mark.destroy();
-            }
-        }
-        this.corridorMarks = [];
-        this.corridorElapsed = 0;
     }
 
     /** Second stage of the game over: dims the board, puts the panel over it and shows the three buttons. */
@@ -2027,84 +1715,8 @@ export class Game extends Scene
         // A finger that went down on the revealed bombs does nothing when it lifts (spec: only presses after this one act).
         this.presses.clear();
         this.graveEnteredAt = this.time.now;
-        this.showGravePanel();
+        this.grave.show(this.camera.width, this.camera.height, this.hudBand.height);
         this.showRestartButtons();
-    }
-
-    private showGravePanel (): void
-    {
-        this.graveDim = this.add.rectangle(0, 0, this.camera.width, this.camera.height, GRAVE_DIM_COLOR, GRAVE_DIM_ALPHA)
-            .setOrigin(0).setScrollFactor(0).setDepth(GRAVE_DIM_DEPTH);
-        this.gravePanel = {
-            bg: this.add.rectangle(0, 0, 1, 1, GRAVE_PLATE_COLOR, GRAVE_PLATE_ALPHA)
-                .setScrollFactor(0).setDepth(GRAVE_PLATE_DEPTH),
-            rows: []
-        };
-        this.layoutGravePanel();
-    }
-
-    /** Sizes the dim to the screen and puts the tombstone art (rows of one monospace font) and its plate where the layout says. */
-    private layoutGravePanel (): void
-    {
-        const panel = this.gravePanel;
-        const info = this.graveInfo;
-        if (!panel || !info || !this.graveDim) {
-            return;
-        }
-        this.graveDim.setSize(this.camera.width, this.camera.height);
-        const charWidth = this.graveCharWidthAtBase();
-        const layout = gravePanelLayout(this.camera.width, this.camera.height, this.hudBand.height, info, charWidth);
-        for (const text of panel.rows) {
-            text.destroy();
-        }
-        // A row with "New record!" is two lines of equal length drawn over each other (body colour, accent words),
-        // so the walls beside the words keep the body colour. `rows` keeps every Text, the base of row 0 first.
-        const drawLine = (text: string, y: number, color: string): Phaser.GameObjects.Text => this.add.text(layout.centerX, y, text, {
-            fontFamily: 'monospace',
-            fontSize: layout.fontPx,
-            color
-        }).setOrigin(0.5).setScrollFactor(0).setDepth(GRAVE_TEXT_DEPTH);
-        panel.rows = [];
-        layout.rows.forEach((row, i) => {
-            const parts = graveRowParts(row);
-            panel.rows.push(drawLine(parts.base, layout.rowCenterY[i], GRAVE_TEXT_COLOR));
-            if (parts.accent !== null) {
-                panel.rows.push(drawLine(parts.accent, layout.rowCenterY[i], GRAVE_RECORD_COLOR));
-            }
-        });
-        // The plate is as wide as the art at the size it was drawn: every row has the same number of characters, so one drawn
-        // row gives the width of one character (the scaled probe width when it reads 0).
-        const first = panel.rows[0];
-        const drawn = first && first.text.length > 0 && first.width > 0 ? first.width / first.text.length : (charWidth * layout.fontPx) / GRAVE_ART_FONT;
-        panel.bg.setSize(gravePlateWidth(layout.rows, drawn, layout.platePadX), layout.height)
-            .setPosition(layout.centerX, layout.top + layout.height / 2);
-    }
-
-    /** One character's width (px) of the art's monospace font at the base size, measured once with a probe text (the assumed width, not kept, when it reads 0). */
-    private graveCharWidthAtBase (): number
-    {
-        if (this.graveCharWidth <= 0) {
-            const probeLength = 20;
-            const probe = this.add.text(0, 0, 'M'.repeat(probeLength), { fontFamily: 'monospace', fontSize: GRAVE_ART_FONT });
-            const measured = probe.width / probeLength;
-            probe.destroy();
-            if (measured <= 0) {
-                return GRAVE_CHAR_WIDTH;
-            }
-            this.graveCharWidth = measured;
-        }
-        return this.graveCharWidth;
-    }
-
-    private hideGravePanel (): void
-    {
-        this.graveDim?.destroy();
-        this.graveDim = undefined;
-        this.gravePanel?.bg.destroy();
-        for (const text of this.gravePanel?.rows ?? []) {
-            text.destroy();
-        }
-        this.gravePanel = undefined;
     }
 
     private showRestartButtons (): void
@@ -2124,7 +1736,7 @@ export class Game extends Scene
      */
     private relayoutRestartButtons (width: number, height: number): void
     {
-        this.layoutGravePanel();
+        this.grave.layout(width, height, this.hudBand.height);
         const buttons = this.restartButtons;
         if (!buttons) {
             return;
@@ -2160,7 +1772,7 @@ export class Game extends Scene
         }
         this.restartButtons = undefined;
         this.restartLayout = undefined;
-        this.hideGravePanel();
+        this.grave.hide();
     }
 
     private doRestart (choice: RestartChoice): void
