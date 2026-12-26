@@ -30,11 +30,14 @@ const OUTLINE_COLOR = 0x1a0f05;
 const EYE_COLOR = 0x111111;
 const NOSE_COLOR = 0xf0a58f;
 const INNER_EAR_COLOR = 0xf4a6b6;
+/** Clock face and hands (blue-white face, dark blue rim and hands, so it reads apart from mole and cat). */
+const CLOCK_DETAIL_COLOR = 0x123a4d;
 const SHADOW_ALPHA = 0.35;
 /** Body tones: shaded side, lit side, highlight. */
 const TONES: Record<Kind, readonly [number, number, number]> = {
     mole: [0x5c3716, 0x8b5a2b, 0xb8834f],
     cat: [0x6c7278, 0x9aa0a6, 0xd2d6da],
+    clock: [0x2f6f8f, 0xeaf6ff, 0xffffff],
 };
 
 /** Graphics only reads x and y of the points it fills, so the layout's plain points can be passed as they are. */
@@ -172,9 +175,18 @@ export class ShapeView {
         g.fillPoints(vectors(layout.inner), true);
         g.fillStyle(light, 1);
         g.fillCircle(head.x - head.r * 0.3, head.y - head.r * 0.35, head.r * 0.32);
-        g.lineStyle(POP_OUTLINE_PX, OUTLINE_COLOR, 1);
+        g.lineStyle(POP_OUTLINE_PX, kind === 'clock' ? CLOCK_DETAIL_COLOR : OUTLINE_COLOR, 1);
         g.strokePoints(vectors(layout.hull), true);
         if (kind === 'cat') for (const ear of layout.ears) if (ear.front) this.drawEar(ear, kind);
+        if (kind === 'clock') {
+            // Two hands from the centre of the face: up and to the right.
+            g.lineStyle(POP_OUTLINE_PX, CLOCK_DETAIL_COLOR, 1);
+            g.lineBetween(head.x, head.y, head.x, head.y - head.r * 0.6);
+            g.lineBetween(head.x, head.y, head.x + head.r * 0.45, head.y);
+            g.fillStyle(CLOCK_DETAIL_COLOR, 1);
+            g.fillCircle(head.x, head.y, Math.max(2, head.r * 0.12));
+            return;
+        }
         g.fillStyle(EYE_COLOR, 1);
         for (const eye of layout.eyes) if (eye.visible) g.fillCircle(eye.x, eye.y, head.r * 0.14);
         if (kind === 'mole' && layout.nose.visible) {

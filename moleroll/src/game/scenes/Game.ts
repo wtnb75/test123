@@ -2,6 +2,7 @@ import { Scene, type Input, type Types } from 'phaser';
 import {
     BANNER_FONT_PX,
     CAT_PENALTY,
+    CLOCK_BONUS_SEC,
     HUD_FONT_PX,
     HUD_MARGIN_PX,
     LOW_TIME_PULSE_SEC,
@@ -40,6 +41,7 @@ export interface ResultData {
 
 const HUD_COLOR = '#ffffff';
 const LOW_TIME_COLOR = '#ff6b6b';
+const CLOCK_TEXT_COLOR = '#7fe3ff';
 /** The stage label sits under the progress text (docs/spec/stages.md "Game の HUD"). */
 const STAGE_DY = 40;
 
@@ -193,9 +195,11 @@ export class Game extends Scene {
         if (hit.kind === 'mole') {
             hitRing(this, hit.at.x, hit.at.y);
             floatText(this, hit.at.x, hit.at.y, '+1', '#ffe066');
-        } else {
+        } else if (hit.kind === 'cat') {
             floatText(this, hit.at.x, hit.at.y, `−${CAT_PENALTY}`, '#ff6b6b');
             shakeForCat(this);
+        } else {
+            floatText(this, hit.at.x, hit.at.y, `+${CLOCK_BONUS_SEC}秒`, CLOCK_TEXT_COLOR);
         }
     }
 

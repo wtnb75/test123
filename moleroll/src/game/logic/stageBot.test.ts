@@ -68,7 +68,8 @@ function pickJob(pops: Pop[], rot: ReturnType<typeof createRun>['rot'], skill: S
     let bestLeft = Infinity;
     for (const pop of pops) {
         const hidden = isHiddenSide(rot, pop.hole);
-        // A visible cat is seen as a cat; a hidden cat without an arrow is never looked for.
+        // The bot ignores clocks. A visible cat is seen as a cat; a hidden cat without an arrow is never looked for.
+        if (pop.kind === 'clock') continue;
         if (pop.kind === 'cat' && (!hidden || !hasArrow(pop, rot))) continue;
         if (hidden && !hasArrow(pop, rot)) continue;
         const cost = hidden ? skill.turnSec + skill.tapSec : skill.tapSec;

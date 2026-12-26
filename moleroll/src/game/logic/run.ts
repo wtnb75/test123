@@ -1,6 +1,7 @@
 // One play: the state of a run and its update order (docs/spec.md "Game の進行フェーズ").
 import {
     CAT_PENALTY,
+    CLOCK_BONUS_SEC,
     COMBO_SIZE,
     ENDING_SEC,
     FIRST_SPAWN_SEC,
@@ -54,9 +55,11 @@ export function createRun(stage = 1): Run {
     };
 }
 
-/** The new progress after hitting a Pop of `kind`. */
+/** The new progress after hitting a Pop of `kind` (a clock leaves it unchanged). */
 export function applyHit(progress: number, kind: Kind): number {
-    return kind === 'mole' ? progress + 1 : Math.max(0, progress - CAT_PENALTY);
+    if (kind === 'mole') return progress + 1;
+    if (kind === 'cat') return Math.max(0, progress - CAT_PENALTY);
+    return progress;
 }
 
 /** Clear wins over time-up (a hit that reaches the norma in the update where time runs out counts). */
@@ -97,6 +100,7 @@ export function tap(run: Run, x: number, y: number, o: Point): TapResult | null 
     const at = popScreen(pop, run.rot, o);
     run.pops.splice(i, 1);
     run.progress = applyHit(run.progress, pop.kind);
+    if (pop.kind === 'clock') run.timeLeft += CLOCK_BONUS_SEC;
     return { kind: pop.kind, at };
 }
 
@@ -145,7 +149,8 @@ export function step(run: Run, dt: number, keys: KeyDir, shape: Shape, rng: () =
 /** One spawn: a single Pop, or a combo of moles when the pick is a mole and all of them fit under maxActive. */
 function spawn(run: Run, shape: Shape, rng: () => number): void {
     const occupied = new Set(run.pops.map((p) => p.hole.id));
-    const pick = pickSpawn(shape.holes, occupied, run.rot, rng, run.params);
+    const clockOut = run.pops.some((p) => p.kind === 'clock');
+    const pick = pickSpawn(shape.holes, occupied, run.rot, rng, run.params, clockOut);
     if (!pick) return;
     const fits = run.params.maxActive - run.pops.length >= COMBO_SIZE;
     const extra =

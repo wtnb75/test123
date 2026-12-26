@@ -55,20 +55,20 @@ describe('tetrahedron visibility and hidden side', () => {
 describe('tetrahedron spawn and combo', () => {
     const stage = { catRatio: 0.2, decoyRatio: 0.5 };
 
-    it('picks the first hidden hole (0) for a decoy cat, four draws', () => {
-        const { rng, calls } = sequence([0.59, 0, 0.1999, 0.4999]);
-        const pick = pickSpawn(TETRA.holes, new Set(), IDENTITY, rng, stage);
+    it('picks the first hidden hole (0) for a decoy cat, five draws', () => {
+        const { rng, calls } = sequence([0.9, 0.59, 0, 0.1999, 0.4999]);
+        const pick = pickSpawn(TETRA.holes, new Set(), IDENTITY, rng, stage, false);
         expect(pick).toMatchObject({ kind: 'cat', decoy: true });
         expect(pick?.hole.id).toBe(0);
-        expect(calls()).toBe(4);
+        expect(calls()).toBe(5);
     });
 
-    it('picks the first visible hole (3) for a mole, three draws', () => {
-        const { rng, calls } = sequence([0.6, 0, 0.2]);
-        const pick = pickSpawn(TETRA.holes, new Set(), IDENTITY, rng, stage);
+    it('picks the first visible hole (3) for a mole, four draws', () => {
+        const { rng, calls } = sequence([0.9, 0.6, 0, 0.2]);
+        const pick = pickSpawn(TETRA.holes, new Set(), IDENTITY, rng, stage, false);
         expect(pick).toMatchObject({ kind: 'mole', decoy: false });
         expect(pick?.hole.id).toBe(3);
-        expect(calls()).toBe(3);
+        expect(calls()).toBe(4);
     });
 
     it('only ever picks the 12 tetrahedron holes, both sides and both kinds', () => {
@@ -77,7 +77,7 @@ describe('tetrahedron spawn and combo', () => {
         let hidden = 0;
         let cats = 0;
         for (let i = 0; i < 1000; i++) {
-            const p = pickSpawn(TETRA.holes, new Set(), IDENTITY, rng, stage);
+            const p = pickSpawn(TETRA.holes, new Set(), IDENTITY, rng, stage, false);
             if (!p) expect.fail('no pick with all holes free');
             picked.add(p.hole.id);
             if (isHiddenSide(IDENTITY, p.hole)) hidden++;
@@ -180,7 +180,7 @@ describe('a stage 3 run with the tetrahedron', () => {
     });
 
     it('steps with the tetrahedron hole spacing for combos (3 holes of one face)', () => {
-        const rng = sequence([0.6, 0, 0.5, 0, 0]).rng;
+        const rng = sequence([0.9, 0.6, 0, 0.5, 0, 0]).rng;
         const run = createRun(3);
         run.rot = IDENTITY;
         run.params = { ...run.params, comboRatio: 1 };

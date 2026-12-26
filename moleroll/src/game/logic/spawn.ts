@@ -1,5 +1,5 @@
 // Spawning (docs/spec.md "ルール" 出現判定・出現の選び方).
-import { BACK_SPAWN_RATIO, HOLE_SPACING, SPAWN_INTERVAL_SEC, type StageParams } from '../params';
+import { BACK_SPAWN_RATIO, CLOCK_RATE, HOLE_SPACING, SPAWN_INTERVAL_SEC, type StageParams } from '../params';
 import { isHiddenSide, type Mat3 } from './math';
 import type { Kind } from './pop';
 import type { Hole } from './shape';
@@ -12,9 +12,10 @@ export interface SpawnPick {
 
 /**
  * Picks the hole and kind of a new Pop, or null when no hole is free (then no random number is drawn).
- * Otherwise draws: (a) back side or visible side, (b) the hole among that side's free holes
- * (all free holes when that side has none), (c) cat or mole, and (d) only for a cat, decoy or not.
- * That is three draws for a mole and four for a cat.
+ * Otherwise draws: (0) clock or not, only while no clock is out, (a) back side or visible side, (b) the hole
+ * among that side's free holes (all free holes when that side has none), (c) cat or mole, and (d) only for a
+ * cat, decoy or not. A clock skips (c) and (d): three draws for a clock, four for a mole and five for a cat
+ * (one fewer each while a clock is out).
  */
 export function pickSpawn(
     holes: readonly Hole[],
@@ -22,13 +23,16 @@ export function pickSpawn(
     m: Mat3,
     rng: () => number,
     stage: Pick<StageParams, 'catRatio' | 'decoyRatio'>,
+    clockOut: boolean,
 ): SpawnPick | null {
     const free = holes.filter((h) => !occupied.has(h.id));
     if (free.length === 0) return null;
+    const clock = !clockOut && rng() < CLOCK_RATE;
     const wantBack = rng() < BACK_SPAWN_RATIO;
     const side = free.filter((h) => isHiddenSide(m, h) === wantBack);
     const pool = side.length > 0 ? side : free;
     const hole = pool[Math.floor(rng() * pool.length)];
+    if (clock) return { hole, kind: 'clock', decoy: false };
     const kind: Kind = rng() < stage.catRatio ? 'cat' : 'mole';
     const decoy = kind === 'cat' && rng() < stage.decoyRatio;
     return { hole, kind, decoy };

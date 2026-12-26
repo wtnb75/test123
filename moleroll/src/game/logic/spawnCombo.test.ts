@@ -83,43 +83,43 @@ describe('step with a combo', () => {
 
     it('brings out three plain moles in distinct adjacent holes and restarts the timer once', () => {
         const run = due(0);
-        const { rng, calls } = sequence([0.6, 0, 0.5, 0, 0]);
+        const { rng, calls } = sequence([0.9, 0.6, 0, 0.5, 0, 0]);
         step(run, 0.01, NO_KEYS, SHAPE, rng);
         expect(ids(run.pops.map((p) => p.hole))).toEqual([36, 37, 38]);
         for (const p of run.pops) expect(p).toMatchObject({ kind: 'mole', decoy: false, age: 0 });
         expect(run.spawnTimer).toBe(0.9);
-        expect(calls()).toBe(5);
+        expect(calls()).toBe(6);
     });
 
     it('fills up to maxActive exactly: 1 out of 4 allows a combo', () => {
         const run = due(1);
-        step(run, 0.01, NO_KEYS, SHAPE, sequence([0.6, 0, 0.5, 0, 0]).rng);
+        step(run, 0.01, NO_KEYS, SHAPE, sequence([0.9, 0.6, 0, 0.5, 0, 0]).rng);
         expect(run.pops).toHaveLength(4);
     });
 
     it('with fewer than three free slots spawns a single without any combo draw', () => {
         const run = due(2);
-        const { rng, calls } = sequence([0.6, 0, 0.5]);
+        const { rng, calls } = sequence([0.9, 0.6, 0, 0.5]);
         step(run, 0.01, NO_KEYS, SHAPE, rng);
         expect(run.pops).toHaveLength(3);
-        expect(calls()).toBe(3);
+        expect(calls()).toBe(4);
     });
 
-    it('a cat stays single, with its four draws', () => {
+    it('a cat stays single, with its five draws', () => {
         const run = due(0, 1);
-        const { rng, calls } = sequence([0.6, 0, 0.1, 0.9]);
+        const { rng, calls } = sequence([0.9, 0.6, 0, 0.1, 0.9]);
         step(run, 0.01, NO_KEYS, SHAPE, rng);
         expect(run.pops).toHaveLength(1);
-        expect(calls()).toBe(4);
+        expect(calls()).toBe(5);
     });
 
     it('a failed lottery leaves exactly the single spawn of pickSpawn', () => {
         const run = due(0);
-        const { rng, calls } = sequence([0.6, 0.5, 0.5, 0.99]);
+        const { rng, calls } = sequence([0.9, 0.6, 0.5, 0.5, 0.99]);
         step(run, 0.01, NO_KEYS, SHAPE, rng);
-        const single = pickSpawn(SHAPE.holes, new Set(), IDENTITY, sequence([0.6, 0.5, 0.5]).rng, STAGES[0]);
+        const single = pickSpawn(SHAPE.holes, new Set(), IDENTITY, sequence([0.9, 0.6, 0.5, 0.5]).rng, STAGES[0], false);
         expect(run.pops.map((p) => p.hole.id)).toEqual([single?.hole.id]);
-        expect(calls()).toBe(4);
+        expect(calls()).toBe(5);
     });
 });
 

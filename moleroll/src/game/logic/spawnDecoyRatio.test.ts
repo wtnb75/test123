@@ -4,25 +4,26 @@ import { pickSpawn } from './spawn';
 import { SHAPE, sequence } from './testing';
 
 function pickWithRatio(decoyRatio: number, draws: number[], catRatio = 0.2) {
-    const { rng, calls } = sequence(draws);
-    const pick = pickSpawn(SHAPE.holes, new Set(), IDENTITY, rng, { catRatio, decoyRatio });
+    // 0.9 first: above the clock rate, so the clock lottery is not drawn.
+    const { rng, calls } = sequence([0.9, ...draws]);
+    const pick = pickSpawn(SHAPE.holes, new Set(), IDENTITY, rng, { catRatio, decoyRatio }, false);
     return { pick, calls: calls() };
 }
 
 describe('pickSpawn with extreme decoy ratios', () => {
-    // [back, hole, cat, decoy draw]: hole choice and kind do not depend on the ratio.
+    // [clock, back, hole, cat, decoy draw]: hole choice and kind do not depend on the ratio.
     const draws = [0.59, 0, 0.1999, 0.9999];
 
-    it('decoyRatio 0: a cat is always a plain cat, and the decoy draw is still made (four draws)', () => {
+    it('decoyRatio 0: a cat is always a plain cat, and the decoy draw is still made (five draws)', () => {
         const { pick, calls } = pickWithRatio(0, [0.59, 0, 0.1999, 0]);
         expect(pick).toMatchObject({ kind: 'cat', decoy: false });
-        expect(calls).toBe(4);
+        expect(calls).toBe(5);
     });
 
-    it('decoyRatio 1: a cat is always a decoy (even for a draw of 0.9999), with four draws', () => {
+    it('decoyRatio 1: a cat is always a decoy (even for a draw of 0.9999), with five draws', () => {
         const { pick, calls } = pickWithRatio(1, draws);
         expect(pick).toMatchObject({ kind: 'cat', decoy: true });
-        expect(calls).toBe(4);
+        expect(calls).toBe(5);
     });
 
     it('the hole and kind picked are the same for ratio 0 and 1 (only the decoy flag differs)', () => {
@@ -32,10 +33,10 @@ describe('pickSpawn with extreme decoy ratios', () => {
         expect(zero.pick?.kind).toBe(one.pick?.kind);
     });
 
-    it('a mole is never a decoy, even at ratio 1, and takes three draws', () => {
+    it('a mole is never a decoy, even at ratio 1, and takes four draws', () => {
         const { pick, calls } = pickWithRatio(1, [0.6, 0, 0.2]);
         expect(pick).toMatchObject({ kind: 'mole', decoy: false });
-        expect(calls).toBe(3);
+        expect(calls).toBe(4);
     });
 });
 
