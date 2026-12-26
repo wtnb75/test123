@@ -1,11 +1,11 @@
-// The slingshots above the flippers (docs/spec.md "台の幾何" / "ルール").
+// The slingshots (docs/spec.md "台の幾何" / "面" / "ルール").
 import { describe, expect, it } from 'vitest';
 import {
     BALL_R,
     FIELD_W,
+    H,
     PHYSICS_DT,
     SCORE_BLOCK,
-    SLING_LEFT,
     SLING_MIN_OUT,
     SLING_SCORE,
     STAGE_COUNT,
@@ -14,20 +14,24 @@ import {
     ballSpeed,
     collideSling,
     makeFlippers,
-    SLINGS,
     stepWorld,
-    WALLS,
     type Ball,
-    type Sling,
     type World,
 } from './physics';
 import { GameSession } from './session';
-import { loadBumpers } from './stages';
+import { loadBumpers, loadSlings, type Sling } from './stages';
 
 const ball = (x: number, y: number, vx = 0, vy = 0): Ball => ({ x, y, vx, vy });
-const emptyWorld = (b: Ball): World => ({ ball: b, extras: [], flippers: makeFlippers(), bumpers: [], blocks: [] });
+const emptyWorld = (b: Ball, slings: Sling[] = loadSlings(1)): World => ({
+    ball: b,
+    extras: [],
+    flippers: makeFlippers(),
+    bumpers: [],
+    slings,
+    blocks: [],
+});
 
-/** A ball just touching the inner face at fraction `t` from the top, with velocity (along the normal, along the face). */
+/** A ball just touching the inner face at fraction `t` from the face's first vertex. */
 const atFace = (s: Sling, t: number, vn: number, vt: number): Ball => {
     const len = Math.hypot(s.bx - s.ax, s.by - s.ay);
     const tx = (s.bx - s.ax) / len;
@@ -41,6 +45,8 @@ const atFace = (s: Sling, t: number, vn: number, vt: number): Ball => {
     );
 };
 
+const STAGE1_SLINGS = loadSlings(1);
+const ALL_SLINGS = Array.from({ length: STAGE_COUNT }, (_, i) => loadSlings(i + 1)).flat();
 const SIDES: Array<[string, number, 1 | -1]> = [
     ['left', 0, 1],
     ['right', 1, -1],
@@ -57,33 +63,59 @@ const runUntilDrain = (w: World, seconds: number, left = false, right = false): 
     return null;
 };
 
+const pointInTriangle = (px: number, py: number, s: Sling): boolean => {
+    const s1 = (s.bx - s.ax) * (py - s.ay) - (s.by - s.ay) * (px - s.ax);
+    const s2 = (s.cx - s.bx) * (py - s.by) - (s.cy - s.by) * (px - s.bx);
+    const s3 = (s.ax - s.cx) * (py - s.cy) - (s.ay - s.cy) * (px - s.cx);
+    const hasNeg = s1 < 0 || s2 < 0 || s3 < 0;
+    const hasPos = s1 > 0 || s2 > 0 || s3 > 0;
+    return !(hasNeg && hasPos);
+};
+
 describe('sling geometry', () => {
-    it('mirrors the right sling from the left one about the middle of the table', () => {
-        const [l, r] = SLINGS;
+    it('keeps stage 1 at the original vertices', () => {
+        const [l, r] = STAGE1_SLINGS;
+        expect([l.ax, l.ay, l.bx, l.by, l.cx, l.cy]).toEqual([38, 445, 74, 515, 38, 494]);
+        expect([r.ax, r.ay, r.bx, r.by, r.cx, r.cy]).toEqual([292, 445, 256, 515, 292, 494]);
+    });
+
+    it('mirrors stage 1’s right sling from its left one about the middle of the table', () => {
+        const [l, r] = STAGE1_SLINGS;
         expect([r.ax, r.bx, r.cx]).toEqual([FIELD_W - l.ax, FIELD_W - l.bx, FIELD_W - l.cx]);
         expect([r.ay, r.by, r.cy]).toEqual([l.ay, l.by, l.cy]);
-        expect([l.ax, l.ay]).toEqual([SLING_LEFT.top.x, SLING_LEFT.top.y]);
     });
 
-    it.each(SIDES)('faces the %s sling up and toward the middle of the table', (_name, i, s) => {
-        expect(SLINGS[i].nx * s).toBeGreaterThan(0.5);
-        expect(SLINGS[i].ny).toBeLessThan(0);
-        expect(Math.hypot(SLINGS[i].nx, SLINGS[i].ny)).toBeCloseTo(1, 9);
-    });
-
-    it('leaves more than a ball of room between each sling and the slant, and the side wall', () => {
-        const slant = WALLS[6];
-        const slope = (slant[3] - slant[1]) / slant[2];
-        const cos = 1 / Math.hypot(1, slope);
-        for (const p of [SLING_LEFT.bottom, SLING_LEFT.inner]) {
-            expect((slant[1] + slope * p.x - p.y) * cos).toBeGreaterThan(2 * BALL_R + 6);
+    it('gives every stage two slings whose unit normal points away from the third vertex', () => {
+        for (let stage = 1; stage <= STAGE_COUNT; stage++) {
+            const slings = loadSlings(stage);
+            expect(slings).toHaveLength(2);
+            for (const s of slings) {
+                expect(Math.hypot(s.bx - s.ax, s.by - s.ay)).toBeGreaterThan(BALL_R);
+                expect(Math.hypot(s.nx, s.ny)).toBeCloseTo(1, 9);
+                expect(s.nx * (s.cx - s.ax) + s.ny * (s.cy - s.ay)).toBeLessThan(0);
+            }
         }
-        expect(SLING_LEFT.top.x).toBeGreaterThan(2 * BALL_R + 6);
+    });
+
+    it('leaves more than a ball of room between every sling and the slant and the side walls', () => {
+        const slope = 0.5317;
+        const cos = 1 / Math.hypot(1, slope);
+        for (const sl of ALL_SLINGS) {
+            for (const [x, y] of [
+                [sl.ax, sl.ay],
+                [sl.bx, sl.by],
+                [sl.cx, sl.cy],
+            ]) {
+                expect(Math.min(x, FIELD_W - x)).toBeGreaterThan(2 * BALL_R + 6);
+                const slantY = 501.56 + slope * Math.min(x, FIELD_W - x);
+                expect((slantY - y) * cos).toBeGreaterThan(2 * BALL_R + 6);
+            }
+        }
     });
 });
 
-describe.each(SIDES)('the %s sling kick', (_name, i, s) => {
-    const sling = SLINGS[i];
+describe.each(SIDES)('the stage 1 %s sling kick', (_name, i, s) => {
+    const sling = STAGE1_SLINGS[i];
 
     it.each([
         ['a ball barely moving into the face', -1, 0],
@@ -111,16 +143,16 @@ describe.each(SIDES)('the %s sling kick', (_name, i, s) => {
         expect(Math.hypot(b.vx, b.vy)).toBeCloseTo(50, 6);
     });
 
-    /** The velocity along the face, from the top end toward the inner one. */
+    /** The velocity along the face, from the first endpoint toward the second. */
     const alongFace = (b: Ball): number =>
         (b.vx * (sling.bx - sling.ax) + b.vy * (sling.by - sling.ay)) /
         Math.hypot(sling.bx - sling.ax, sling.by - sling.ay);
 
     it.each([
-        ['keeps the speed along the face, down it', -600, 200, 200],
-        ['keeps the speed along the face, up it', -600, -200, -200],
-        ['cuts the speed down the face to the normal one', -10, 900, SLING_MIN_OUT],
-        ['cuts the speed up the face to the normal one', -10, -900, -SLING_MIN_OUT],
+        ['keeps the speed along the face, along it', -600, 200, 200],
+        ['keeps the speed along the face, against it', -600, -200, -200],
+        ['cuts the speed along the face to the normal one', -10, 900, SLING_MIN_OUT],
+        ['cuts the speed against the face to the normal one', -10, -900, -SLING_MIN_OUT],
     ])('%s', (_case, vn, vt, expected) => {
         const b = atFace(sling, 0.5, vn, vt);
         collideSling(b, sling);
@@ -209,12 +241,23 @@ describe.each(SIDES)('the %s sling kick', (_name, i, s) => {
     });
 });
 
+describe('every sling on every stage', () => {
+    it('kicks a ball into its face normal at SLING_MIN_OUT at least', () => {
+        for (const sling of ALL_SLINGS) {
+            const b = atFace(sling, 0.5, -200, 0);
+            expect(collideSling(b, sling)).toBe(true);
+            expect(ballSpeed(b)).toBeGreaterThanOrEqual(SLING_MIN_OUT - 1e-6);
+            expect(b.vx * sling.nx + b.vy * sling.ny).toBeGreaterThanOrEqual(SLING_MIN_OUT - 1e-6);
+        }
+    });
+});
+
 describe('both slings in one frame', () => {
     it('lists them in ascending order, even when the right one kicks first', () => {
         const session = new GameSession();
         session.world.bumpers = [];
-        session.world.ball = atFace(SLINGS[1], 0.5, -200, 0);
-        session.world.extras.push(atFace(SLINGS[0], 0.5, -200, 0));
+        session.world.ball = atFace(STAGE1_SLINGS[1], 0.5, -200, 0);
+        session.world.extras.push(atFace(STAGE1_SLINGS[0], 0.5, -200, 0));
         const ev = session.frame({ left: false, right: false, charge: false }, 1000 / 240);
         expect(ev.hitSlings).toEqual([0, 1]);
         expect(session.score).toBe(2 * SLING_SCORE);
@@ -222,44 +265,70 @@ describe('both slings in one frame', () => {
 });
 
 describe('balls around the slings (no stall, no endless rally)', () => {
-    // Positions all around both slings: the channel by the wall, over the slant, the top vertex and the face.
-    const starts: Array<[number, number, number]> = [];
-    for (let x = 8; x <= 104; x += 8) {
-        for (let y = 400; y <= 536; y += 8) {
-            for (const vx of [-60, 0, 60]) {
-                // Skip starts below the slant: they are outside the table.
-                if (y > 501.56 + 0.5317 * x - BALL_R) continue;
-                starts.push([x, y, vx], [FIELD_W - x, y, -vx]);
+    it('drains every ball dropped around a stage’s slings within 20 s', () => {
+        for (let stage = 1; stage <= STAGE_COUNT; stage++) {
+            const slings = loadSlings(stage);
+            const stuck: string[] = [];
+            let total = 0;
+            for (const sl of slings) {
+                const xs = [sl.ax, sl.bx, sl.cx];
+                const ys = [sl.ay, sl.by, sl.cy];
+                const minX = Math.max(8, Math.min(...xs) - 24);
+                const maxX = Math.min(FIELD_W - 8, Math.max(...xs) + 24);
+                const minY = Math.max(16, Math.min(...ys) - 24);
+                const maxY = Math.min(H - 10, Math.max(...ys) + 24);
+                for (let x = Math.ceil(minX / 8) * 8; x <= maxX; x += 8) {
+                    for (let y = Math.ceil(minY / 8) * 8; y <= maxY; y += 8) {
+                        // Skip starts below the slants: they are outside the table.
+                        const slantY = 501.56 + 0.5317 * Math.min(x, FIELD_W - x);
+                        if (y > slantY - BALL_R) continue;
+                        if (pointInTriangle(x, y, sl)) continue;
+                        for (const vx of [-60, 0, 60]) {
+                            total += 1;
+                            if (runUntilDrain(emptyWorld(ball(x, y, vx, 0), slings), 20) === null) {
+                                stuck.push(`stage ${stage} (${x}, ${y}) vx ${vx}`);
+                            }
+                        }
+                    }
+                }
             }
+            expect(total).toBeGreaterThan(500);
+            expect(stuck).toEqual([]);
         }
-    }
-
-    it('drains every ball dropped around them within 20 s', () => {
-        const stuck = starts.filter(([x, y, vx]) => runUntilDrain(emptyWorld(ball(x, y, vx, 0)), 20) === null);
-        expect(starts.length).toBeGreaterThan(500);
-        expect(stuck).toEqual([]);
     });
 
-    it('never keeps a ball going between the two slings (at most 8 hits before it drains), on any stage', () => {
-        let most = 0;
+    it('never keeps a ball going between slings (at most 8 hits in 30 s), on any stage', () => {
+        const over: string[] = [];
         for (let stage = 1; stage <= STAGE_COUNT; stage++) {
             const bumpers = loadBumpers(stage);
+            const slings = loadSlings(stage);
+            let most = 0;
+            let worst = '';
             for (let x = 10; x <= 320; x += 10) {
                 for (let vx = -300; vx <= 300; vx += 50) {
-                    const w = emptyWorld(ball(x, 200, vx, 0));
-                    w.bumpers = bumpers;
-                    // Counted over 30 s whether or not the ball drains (some are kept up by the bumpers alone).
+                    const w: World = {
+                        ball: ball(x, 175, vx, 0),
+                        extras: [],
+                        flippers: makeFlippers(),
+                        bumpers,
+                        slings,
+                        blocks: [],
+                    };
                     let hits = 0;
                     for (let i = 0; i < 240 * 30; i++) {
                         const ev = stepWorld(w, false, false, PHYSICS_DT);
                         hits += ev.slings;
                         if (ev.drained) break;
                     }
-                    most = Math.max(most, hits);
+                    if (hits > most) {
+                        most = hits;
+                        worst = `x ${x}, vx ${vx}`;
+                    }
                 }
             }
+            if (most > 8) over.push(`stage ${stage}: ${most} hits (${worst})`);
         }
-        expect(most).toBeLessThanOrEqual(8);
+        expect(over).toEqual([]);
     });
 
     it('lets a ball held next to a sling by raised flippers drain once they drop', () => {

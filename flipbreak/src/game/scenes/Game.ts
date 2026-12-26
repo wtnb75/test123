@@ -311,6 +311,7 @@ export class Game extends Scene {
         if (this.drawnStage !== s.stage) {
             this.drawnStage = s.stage;
             this.effects.setBumpers(world.bumpers);
+            this.effects.setSlings(world.slings);
         }
         if (this.drawnBlocksVersion !== s.blocksVersion) {
             this.drawnBlocksVersion = s.blocksVersion;

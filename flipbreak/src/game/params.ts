@@ -40,10 +40,8 @@ export const FLIPPER_SPEED = 18; // rad/s
 export const FLIPPER_LEFT_PIVOT = { x: 95, y: 560 } as const;
 export const FLIPPER_RIGHT_PIVOT = { x: 235, y: 560 } as const;
 
-// Slingshots above the flippers: the left triangle (the right one is its mirror about FIELD_W / 2). The face
-// from `top` to `inner` kicks; the other two sides are walls.
-export const SLING_LEFT = { top: { x: 38, y: 445 }, bottom: { x: 38, y: 494 }, inner: { x: 74, y: 515 } } as const;
-// Picked by simulation: at 450 and below, and at 600-650, balls could rally between the two slings for good.
+// Slingshots: each stage places and turns its two slings (docs/spec.md "面" and "台の幾何"). The kicking
+// face's outward normal (away from the third vertex) is the direction a ball is kicked in.
 export const SLING_MIN_OUT = 520; // px/s
 export const SLING_E = 1;
 

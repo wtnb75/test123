@@ -12,6 +12,7 @@ import {
 } from '../params';
 import { InputRouter, type PointerState } from './input';
 import { GameSession, type FrameInput, type FrameEvents } from './session';
+import { loadSlings } from './stages';
 
 const idle: FrameInput = { left: false, right: false, charge: false };
 const hold: FrameInput = { ...idle, charge: true };
@@ -381,6 +382,7 @@ describe('stage clear', () => {
         expect(s.message).toBeNull();
         expect(s.world.blocks).toHaveLength(16);
         expect(s.world.bumpers).toHaveLength(3);
+        expect(s.world.slings).toEqual(loadSlings(2));
         // Resting in the lane (it may settle by a hair on the floor after the first steps).
         expect(s.world.ball.x).toBe(LANE_BALL_X);
         expect(s.world.ball.y).toBeCloseTo(LANE_FLOOR_Y - BALL_R, 0);

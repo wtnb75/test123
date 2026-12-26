@@ -13,6 +13,7 @@ import {
     H,
     LANE_BALL_X,
     LANE_FLOOR_Y,
+    LANE_X,
     MAX_SPEED,
     PHYSICS_DT,
 } from '../params';
@@ -36,14 +37,21 @@ import {
     type Flipper,
     type World,
 } from './physics';
-import { loadBlocks, loadBumpers } from './stages';
+import { loadBlocks, loadBumpers, loadSlings } from './stages';
 
 
 const ball = (x: number, y: number, vx = 0, vy = 0): Ball => ({ x, y, vx, vy });
 const deg = (d: number) => (d * Math.PI) / 180;
 
-/** A table with no blocks or bumpers, the flippers down, and the given ball. */
-const emptyWorld = (b: Ball): World => ({ ball: b, extras: [], flippers: makeFlippers(), bumpers: [], blocks: [] });
+/** A table with no blocks or bumpers, stage 1's slings, the flippers down, and the given ball. */
+const emptyWorld = (b: Ball): World => ({
+    ball: b,
+    extras: [],
+    flippers: makeFlippers(),
+    bumpers: [],
+    slings: loadSlings(1),
+    blocks: [],
+});
 
 describe('launchSpeed', () => {
     it('maps a charge of 0 / 0.5 / 1 to LAUNCH_MIN / the middle / LAUNCH_MAX', () => {
@@ -429,14 +437,16 @@ describe('bumper loop', () => {
         expect(Math.hypot(b.vx, b.vy)).toBeCloseTo(BUMPER_MIN_OUT, 9);
     });
 
-    it('leaves the bumper within BUMPER_LOOP_LEAVE_TIME after a turned hit on the real stage 5 bumpers', () => {
+    it('leaves a bumper within BUMPER_LOOP_LEAVE_TIME after a turned hit on the real stage 5 bumpers', () => {
         const w: World = {
-            ball: ball(190, 200, 80, 0),
+            ball: ball(165, 200),
             extras: [],
             flippers: makeFlippers(),
             bumpers: loadBumpers(5),
+            slings: loadSlings(5),
             blocks: loadBlocks(5),
         };
+        w.ball.bumperHits = BUMPER_LOOP_HITS;
         let t = 0;
         let turnT = -1;
         let turnIndex = -1;
@@ -571,7 +581,7 @@ describe('blockRect / collideBlock', () => {
         const b = ball(40, 77 + 6, 0, 100); // overlapping the bottom face, already moving down and away
         expect(collideBlock(b, block)).toBe(true);
         expect(b.vy).toBe(100);
-        const w: World = { ball: ball(40, 83, 0, 100), extras: [], flippers: makeFlippers(), bumpers: [], blocks: [{ col: 0, row: 0, alive: true }] };
+        const w: World = { ball: ball(40, 83, 0, 100), extras: [], flippers: makeFlippers(), bumpers: [], slings: loadSlings(1), blocks: [{ col: 0, row: 0, alive: true }] };
         const ev = stepWorld(w, false, false, PHYSICS_DT);
         expect(ev.blocks).toBe(1);
         expect(w.blocks[0].alive).toBe(false);
@@ -628,21 +638,21 @@ describe('stepWorld', () => {
     });
 
     it('breaks both blocks a ball overlaps in one step and counts 2', () => {
-        const w: World = { ball: ball(57, 69), extras: [], flippers: makeFlippers(), bumpers: [], blocks: loadBlocks(1) };
+        const w: World = { ball: ball(57, 69), extras: [], flippers: makeFlippers(), bumpers: [], slings: loadSlings(1), blocks: loadBlocks(1) };
         const ev = stepWorld(w, false, false, PHYSICS_DT);
         expect(ev.blocks).toBe(2);
         expect(w.blocks.filter((b) => !b.alive)).toHaveLength(2);
     });
 
     it('counts a bumper hit once per step', () => {
-        const w: World = { ball: ball(95, 280), extras: [], flippers: makeFlippers(), bumpers: loadBumpers(1), blocks: [] };
+        const w: World = { ball: ball(95, 280), extras: [], flippers: makeFlippers(), bumpers: loadBumpers(1), slings: loadSlings(1), blocks: [] };
         const ev = stepWorld(w, false, false, PHYSICS_DT);
         expect(ev.bumpers).toBe(1);
         expect(ev.blocks).toBe(0);
     });
 
     it('tells the sink which blocks were hit (by index), without changing the result', () => {
-        const make = (): World => ({ ball: ball(57, 69), extras: [], flippers: makeFlippers(), bumpers: [], blocks: loadBlocks(1) });
+        const make = (): World => ({ ball: ball(57, 69), extras: [], flippers: makeFlippers(), bumpers: [], slings: loadSlings(1), blocks: loadBlocks(1) });
         const withSink = make();
         const without = make();
         const blocks: number[] = [];
@@ -655,7 +665,7 @@ describe('stepWorld', () => {
     });
 
     it('tells the sink which bumper was hit (by index), without changing the result', () => {
-        const make = (): World => ({ ball: ball(95, 280), extras: [], flippers: makeFlippers(), bumpers: loadBumpers(1), blocks: [] });
+        const make = (): World => ({ ball: ball(95, 280), extras: [], flippers: makeFlippers(), bumpers: loadBumpers(1), slings: loadSlings(1), blocks: [] });
         const withSink = make();
         const without = make();
         const bumpers: number[] = [];
@@ -705,7 +715,7 @@ describe('stepWorld', () => {
         const f = makeFlippers();
         for (let i = 0; i < 6; i++) stepFlipper(f[0], true, PHYSICS_DT);
         const [tx, ty] = flipperTip(f[0]);
-        const w: World = { ball: ball(tx - 10, ty - 14, 0, 0), extras: [], flippers: f, bumpers: [], blocks: [] };
+        const w: World = { ball: ball(tx - 10, ty - 14, 0, 0), extras: [], flippers: f, bumpers: [], slings: loadSlings(1), blocks: [] };
         for (let i = 0; i < 4; i++) {
             stepWorld(w, true, false, PHYSICS_DT);
             expect(ballSpeed(w.ball)).toBeLessThanOrEqual(MAX_SPEED + 1e-9);
@@ -780,6 +790,29 @@ describe('launching from the lane', () => {
             }
         }
         expect(reachedTable).toBe(true);
+    });
+
+    it.each([1, 2, 3, 4, 5])('stage %i: various charges get the ball out of the lane onto the table', (stage) => {
+        for (const charge of [0.7, 0.8, 0.9, 1]) {
+            const w: World = {
+                ball: makeBall(),
+                extras: [],
+                flippers: makeFlippers(),
+                bumpers: loadBumpers(stage),
+                slings: loadSlings(stage),
+                blocks: loadBlocks(stage),
+            };
+            w.ball.vy = -launchSpeed(charge);
+            let reachedTable = false;
+            for (let i = 0; i < 240 * 3; i++) {
+                stepWorld(w, false, false, PHYSICS_DT);
+                if (w.ball.x < LANE_X) {
+                    reachedTable = true;
+                    break;
+                }
+            }
+            expect(reachedTable, `stage ${stage}, charge ${charge}`).toBe(true);
+        }
     });
 });
 

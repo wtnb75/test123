@@ -5,7 +5,7 @@ import { BLOCK_H, BLOCK_W, BLOCK_X0, BLOCK_Y0, BUMPER_SCORE, SCORE_BLOCK } from 
 import { popColor, popText } from './hud';
 import { chainMultiplier, makeBall, makeFlippers, stepWorld, type Ball, type StepEvents, type StepSink, type World } from './physics';
 import { GameSession, type FrameInput } from './session';
-import { loadBlocks, type Block } from './stages';
+import { loadBlocks, loadSlings, type Block } from './stages';
 
 const idle: FrameInput = { left: false, right: false, charge: false };
 const hold: FrameInput = { ...idle, charge: true };
@@ -28,7 +28,7 @@ const sinkFor = (seen: Seen): StepSink => ({
 /** A table with only the given blocks (no bumpers) and the given balls; the first ball is the world's `ball`. */
 function table(blocks: Block[], balls: Ball[]): World {
     const [first, ...rest] = balls;
-    return { ball: first, extras: rest, flippers: makeFlippers(), bumpers: [], blocks };
+    return { ball: first, extras: rest, flippers: makeFlippers(), bumpers: [], slings: loadSlings(1), blocks };
 }
 const live = (row: number, col: number, special = false): Block => ({ row, col, alive: true, ...(special ? { special } : {}) });
 const ball = (x: number, y: number, vx = 0, vy = 0, chain = 0): Ball => ({ x, y, vx, vy, chain });
