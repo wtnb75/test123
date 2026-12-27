@@ -107,3 +107,30 @@ export class JoystickInput {
         );
     }
 }
+
+/**
+ * The virtual controller's touch state: the joystick drag and the finger on the BOMB button.
+ * `clear()` empties both (the pause begins, or a new round starts), so the player stands still
+ * and every finger has to touch down anew.
+ */
+export class TouchControls {
+    readonly joystick = new JoystickInput();
+    private bombPointerId = -1;
+
+    /** A finger goes down on the BOMB button; it holds the button until it lifts (a newer touch replaces it). */
+    bombDown(pointerId: number): void {
+        this.bombPointerId = pointerId;
+    }
+
+    /** A finger lifts; true when it was the one holding the BOMB button. */
+    bombUp(pointerId: number): boolean {
+        if (pointerId !== this.bombPointerId) return false;
+        this.bombPointerId = -1;
+        return true;
+    }
+
+    clear(): void {
+        this.joystick.clear();
+        this.bombPointerId = -1;
+    }
+}
