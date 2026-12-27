@@ -5,6 +5,7 @@ import { HEADINGS, headingPairFromDraw, layoutTree, oppositeHeading, type FloorM
 import { enterableDoors, placeLoops, type PlacedLoop } from './floorLoops';
 import { DEEP_ROOM_MIN_LEVEL, ROOM_COUNT, buildFloorTree, entryHeadingOf, roomLevels, type FloorTree } from './floorTree';
 import { createRng } from './random';
+import { aspectDimensions, aspectFromDraw, type RoomAspect } from './roomAspect';
 import { analyzeSolvability } from './solver';
 import type { Heading, Position, Stage, StageDoor, StageParams } from './types';
 import { roomDoors } from './walls';
@@ -22,6 +23,12 @@ const HEADING_SEED_OFFSET = 3;
  */
 const LOOP_SEED_OFFSET = 1000;
 const REMADE_ROOM_SEED_OFFSET = 2000;
+/** The aspects' own stream (separate from the floor's draws, so an aspect changes no tree, wall or corridor). */
+const ROOM_ASPECT_SEED_OFFSET = 3000;
+/** Seed offset of room `k`: room A has none; rooms B, C, D ... take 1, 4, 7 ... (clear of the corridor and heading offsets). */
+const roomSeedOffset = (room: number): number => (room === 0 ? 0 : 3 * room - 2);
+/** The aspect of room A (square, like the Title demo). */
+const SQUARE: RoomAspect = '1:1';
 /** How many times a corridor's shape is drawn again when the floor does not fit apart (docs/spec/rooms-and-floors.md). */
 export const LAYOUT_RETRIES = 8;
 /** How many times a parent and child may be made again (the corridor lengthening cap is in `corridor.ts`). */
@@ -48,22 +55,43 @@ export const baseDepthTarget = (stageNo: number): number => Math.min(5, Math.flo
 export const DEEP_ROOM_EXTRA_SIZE = 1;
 export const DEEP_ROOM_EXTRA_DEPTH = 1;
 
+/**
+ * The aspect of room `room` of a floor drawn from `seed` at `stageNo` (docs/spec/rooms-and-floors.md "部屋の難しさ"):
+ * room A is always square; every other room picks one of the five aspects (1:1, 4:3, 3:4, 3:2, 2:3) with one draw
+ * from its own stream, so the floor's tree, walls, corridors and loops do not depend on it.
+ */
+export const roomAspectFor = (seed: number, stageNo: number, room: number): RoomAspect => {
+  if (room === 0) {
+    return SQUARE;
+  }
+  const rng = createRng(seed + stageNo * STAGE_SEED_STRIDE + ROOM_ASPECT_SEED_OFFSET + roomSeedOffset(room));
+  return aspectFromDraw(rng());
+};
+
 /** The parameters a room of stage `stageNo` starts from: a deep room is bigger and aims one step deeper. */
-export const roomParams = (stageNo: number, deep: boolean): StageParams =>
+export const roomParams = (stageNo: number, deep: boolean, aspect: RoomAspect = SQUARE): StageParams =>
   stageParams(
     stageNo,
     deep ? Math.min(5, baseDepthTarget(stageNo) + DEEP_ROOM_EXTRA_DEPTH) : baseDepthTarget(stageNo),
-    deep
+    deep,
+    aspect
   );
 
 /**
  * The parameters of a room of stage `stageNo` (docs/spec/rooms-and-floors.md "部屋の難しさ"). `deep`: a deep room
  * is `DEEP_ROOM_EXTRA_SIZE` bigger; the bomb formula is the same on the bigger area
- * (its linear term and density stay those of stage `stageNo`). `depthTarget` is what the generation starts from.
+ * (its linear term and density stay those of stage `stageNo`). `aspect`: the room's width:height shape, taken on
+ * the baseline side (a deep room's larger side) with both edges rounded to whole cells. `depthTarget` is what the
+ * generation starts from.
  */
-export const stageParams = (stageNo: number, depthTarget: number, deep = false): StageParams => {
-  const width = 7 + stageNo + (deep ? DEEP_ROOM_EXTRA_SIZE : 0);
-  const height = width;
+export const stageParams = (
+  stageNo: number,
+  depthTarget: number,
+  deep = false,
+  aspect: RoomAspect = SQUARE
+): StageParams => {
+  const side = 7 + stageNo + (deep ? DEEP_ROOM_EXTRA_SIZE : 0);
+  const { width, height } = aspectDimensions(side, aspect);
   const area = width * height;
   const density = Math.min(MAX_BOMB_DENSITY, BASE_BOMB_DENSITY + stageNo * DENSITY_INCREASE_PER_STAGE);
   const linearBombs = 4 + stageNo * 4;
@@ -90,6 +118,8 @@ export type GenerateOptions = {
   withDown?: boolean;
   /** `true`: a deep room (bigger, aims one step deeper). Default `false`; room A (the Title demo's room) is never deep. */
   deep?: boolean;
+  /** The room's aspect (rooms other than A; default square, like room A and the Title demo). */
+  aspect?: RoomAspect;
   /** The walls of a branching room's exits (role `C`), in child order. */
   exits?: Heading[];
   /** Anchors to keep (a room made again with the same start, doors and down-stairs). */
@@ -124,9 +154,10 @@ export const generateStage = (stageNo: number, options?: GenerateOptions): Stage
   const altStarts = options?.altStarts ?? [];
   const rng = createRng(baseSeed + stageNo * STAGE_SEED_STRIDE);
 
-  // A deep room (the floor's tree decides) is bigger and aims one step deeper.
+  // A deep room (the floor's tree decides) is bigger and aims one step deeper; room A is always square.
   const deep = role !== 'A' && (options?.deep ?? false);
-  let depthTarget = roomParams(stageNo, deep).depthTarget;
+  const aspect: RoomAspect = role === 'A' ? SQUARE : (options?.aspect ?? SQUARE);
+  let depthTarget = roomParams(stageNo, deep, aspect).depthTarget;
   let bombPenalty = 0;
   let retries = 0;
 
@@ -139,7 +170,7 @@ export const generateStage = (stageNo: number, options?: GenerateOptions): Stage
   while (retries < maxRetries) {
     retries += 1;
 
-    const params = stageParams(stageNo, depthTarget, deep);
+    const params = stageParams(stageNo, depthTarget, deep, aspect);
     params.bombCount = Math.max(1, params.bombCount - bombPenalty);
 
     const stage = createRandomStage(params, rng, role, heading, roomOptions);
@@ -187,7 +218,7 @@ export const generateStage = (stageNo: number, options?: GenerateOptions): Stage
   }
 
   const fallback = createRandomStage(
-    stageParams(Math.max(1, stageNo - 1), 1, deep),
+    stageParams(Math.max(1, stageNo - 1), 1, deep, aspect),
     rng,
     role,
     heading,
@@ -225,7 +256,7 @@ export type Floor = {
 
 export type FloorOptions = Omit<
   GenerateOptions,
-  'role' | 'heading' | 'heading2' | 'withDown' | 'deep' | 'exits' | 'anchors' | 'extraDoors' | 'altStarts'
+  'role' | 'heading' | 'heading2' | 'withDown' | 'deep' | 'exits' | 'anchors' | 'extraDoors' | 'altStarts' | 'aspect'
 > & {
   /** How many times a parent and child may be made again when a corridor cannot be placed (default `LAYOUT_REBUILDS`). */
   layoutRebuilds?: number;
@@ -237,10 +268,9 @@ export type FloorOptions = Omit<
   rerollLimit?: number;
   /** The most loops a floor gets (default `LOOP_COUNT_MAX`; 0: a plain tree). */
   maxLoops?: number;
+  /** Force this aspect on every room other than A (the dev `?aspect=`; default: each room's own aspect from the seed). */
+  aspect?: RoomAspect;
 };
-
-/** Seed offset of room `k`: room A has none; rooms B, C, D ... take 1, 4, 7 ... (clear of the corridor and heading offsets). */
-const roomSeedOffset = (room: number): number => (room === 0 ? 0 : 3 * room - 2);
 
 type FloorTry = Floor | null;
 
@@ -258,7 +288,8 @@ const tryFloor = (stageNo: number, seed: number, options: FloorOptions | undefin
   const levels = roomLevels(tree.parent);
 
   const make = (room: number, again?: Pick<GenerateOptions, 'anchors' | 'extraDoors' | 'altStarts'>): Stage => {
-    const extra: Partial<GenerateOptions> = { ...again, deep: levels[room] >= DEEP_ROOM_MIN_LEVEL };
+    const aspect = options?.aspect ?? roomAspectFor(seed, stageNo, room);
+    const extra: Partial<GenerateOptions> = { ...again, deep: levels[room] >= DEEP_ROOM_MIN_LEVEL, aspect };
     let role: RoomRole;
     let heading: Heading;
     if (room === 0) {

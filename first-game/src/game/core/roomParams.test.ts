@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeSolvability } from './solver';
 import { roomLevels } from './floorTree';
-import { generateFloor, generateStage, roomParams, stageParams } from './generator';
+import { generateFloor, generateStage, roomAspectFor, roomParams, stageParams } from './generator';
+import { aspectDimensions } from './roomAspect';
 
 // docs/spec/rooms-and-floors.md "部屋の難しさ": the hand-worked values (`deep` = true: a room 2 or more tree steps from room A).
 describe('roomParams', () => {
@@ -72,10 +73,11 @@ describe('the rooms a floor makes', () => {
 
         floor.rooms.forEach((room, index) => {
           const deep = levels[index] >= 2;
-          expect(room.width).toBe(7 + stageNo + (deep ? 1 : 0));
-          expect(room.height).toBe(7 + stageNo + (deep ? 1 : 0));
+          const side = 7 + stageNo + (deep ? 1 : 0);
+          const dims = aspectDimensions(side, roomAspectFor(seed, stageNo, index));
+          expect([room.width, room.height]).toEqual([dims.width, dims.height]);
           const bombs = room.cells.filter((cell) => cell.hasBomb).length;
-          expect(bombs).toBe(roomParams(stageNo, deep).bombCount);
+          expect(bombs).toBe(roomParams(stageNo, deep, roomAspectFor(seed, stageNo, index)).bombCount);
           deepRooms += deep ? 1 : 0;
         });
         // RoomCount - 3 = 2 deep rooms in a floor of five.
@@ -106,14 +108,17 @@ describe('the rooms a floor makes', () => {
     for (let seed = 1; seed <= 8; seed += 1) {
       const floor = generateFloor(5, { seed, maxGenerationMs: 600_000, maxLoops: 0 });
       const levels = roomLevels(floor.tree.parent);
+      const dimsOf = (index: number) => aspectDimensions(levels[index] >= 2 ? 13 : 12, roomAspectFor(seed, 5, index));
 
       floor.rooms.forEach((room, index) => {
         if (index > 0 && room.goalKind === 'none') {
-          expect(room.width).toBe(levels[index] >= 2 ? 13 : 12);
+          const dims = dimsOf(index);
+          expect([room.width, room.height]).toEqual([dims.width, dims.height]);
           deadEnds += 1;
         }
       });
-      expect(floor.rooms[floor.downRoom].width).toBe(levels[floor.downRoom] >= 2 ? 13 : 12);
+      const down = dimsOf(floor.downRoom);
+      expect([floor.rooms[floor.downRoom].width, floor.rooms[floor.downRoom].height]).toEqual([down.width, down.height]);
       expect(analyzeSolvability(floor.rooms[floor.downRoom]).solvable).toBe(true);
     }
     expect(deadEnds).toBeGreaterThan(0);
