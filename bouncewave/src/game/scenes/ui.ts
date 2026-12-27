@@ -10,6 +10,8 @@ import {
     FIELD_TOP,
     FRAME_WIDTH,
     HUD_FONT_SIZE,
+    OBSTACLE_HEIGHT,
+    OBSTACLE_WIDTH,
     PADDLE_HEIGHT,
     PADDLE_WIDTH,
     SCREEN_HEIGHT_MAX,
@@ -49,6 +51,7 @@ export const DEPTH = {
     frame: 5,
     danger: 7,
     aim: 8,
+    obstacle: 9,
     formation: 10,
     paddle: 20,
     enemyBall: 30,
@@ -64,6 +67,7 @@ export const DEPTH = {
 
 export const TEX = {
     paddle: 'paddle',
+    obstacle: 'obstacle',
     enemy: 'enemy',
     tough: 'tough',
     toughHit: 'toughHit',
@@ -153,6 +157,18 @@ const TOUGH_COLOR = 0x4f7dff;
 const TOUGH_HIT_COLOR = 0xa9c1ff;
 const SNIPER_COLOR = 0xffa226;
 
+/** Obstacle block: warm stone, apart from the grey walls, the enemies and the red/coloured balls. */
+const OBSTACLE_COLOR = 0x9c7b5a;
+const OBSTACLE_TOP = 0xc4a582;
+const OBSTACLE_BOTTOM = 0x6e5540;
+const OBSTACLE_EDGE = 2; // px highlight and shadow bands
+
+function drawObstacle(g: GameObjects.Graphics): void {
+    g.fillStyle(OBSTACLE_COLOR).fillRect(0, 0, OBSTACLE_WIDTH, OBSTACLE_HEIGHT);
+    g.fillStyle(OBSTACLE_TOP).fillRect(0, 0, OBSTACLE_WIDTH, OBSTACLE_EDGE);
+    g.fillStyle(OBSTACLE_BOTTOM).fillRect(0, OBSTACLE_HEIGHT - OBSTACLE_EDGE, OBSTACLE_WIDTH, OBSTACLE_EDGE);
+}
+
 /** The boss: a purple invader inside a frame. */
 const BOSS_COLOR = 0xb98cff;
 const BOSS_FRAME_COLOR = 0xff8ae8;
@@ -204,6 +220,9 @@ export function makeTextures(scene: Scene): void {
     const r = BALL_RADIUS;
     g.fillStyle(0xffffff).fillRect(0, 0, PADDLE_WIDTH, PADDLE_HEIGHT);
     g.generateTexture(TEX.paddle, PADDLE_WIDTH, PADDLE_HEIGHT);
+    g.clear();
+    drawObstacle(g);
+    g.generateTexture(TEX.obstacle, OBSTACLE_WIDTH, OBSTACLE_HEIGHT);
     g.clear();
     drawInvader(g);
     g.generateTexture(TEX.enemy, ENEMY_WIDTH, ENEMY_HEIGHT);

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { AIM_MAX_BOUNCES, FIELD_LEFT, FIELD_RIGHT, FIELD_TOP, BALL_RADIUS, PADDLE_WIDTH } from '../params';
 import { aimPath, arrivalX, contactY, createAimPath, dashSegments, pickAimBall } from './aim';
-import type { Ball } from './physics';
-import { createRun, type Run } from './run';
+import { paddleBounce, type Ball } from './physics';
+import { createRun, startWave, stepRun, type Run } from './run';
 
 const HEIGHT = 792; // paddle y = 692, ball contact y = 692 - 8 - 9 = 675
 const CY = 675;
@@ -247,5 +247,121 @@ describe('aimPath: the line', () => {
         run.balls.push(ball({ x: 305 }));
         const out = path(run, 305);
         expect(out.pts[3]).toBeCloseTo(FIELD_TOP + BALL_RADIUS, 9);
+    });
+});
+
+describe('aimPath: obstacles (docs/spec/obstacles.md)', () => {
+    /** A wave-3 run on height 792: blocks centred at (180, 452) and (360, 452), top 445, bottom 459. */
+    const wave3 = (): Run => {
+        const run = createRun(HEIGHT, () => 0.5);
+        startWave(run, () => 0.5); // wave 2
+        startWave(run, () => 0.5); // wave 3
+        run.balls.length = 0;
+        return run;
+    };
+
+    it('bounces straight up off the bottom of block 1 and comes back to the contact height: (180, 675) -> (180, 468) -> (180, 675)', () => {
+        const run = wave3();
+        run.balls.push(ball({ x: 180, y: 600, vy: 240 }));
+        const out = path(run, 180);
+        expect(out.pts).toHaveLength(6);
+        expect(out.pts[0]).toBeCloseTo(180, 9);
+        expect(out.pts[1]).toBeCloseTo(CY, 9);
+        expect(out.pts[2]).toBeCloseTo(180, 9);
+        expect(out.pts[3]).toBeCloseTo(468, 9); // block bottom 459 + radius 9
+        expect(out.pts[4]).toBeCloseTo(180, 9);
+        expect(out.pts[5]).toBeCloseTo(CY, 9);
+    });
+
+    it('reflects off the right face of block 2 after the right wall (55 degrees to the right)', () => {
+        const run = wave3();
+        const offset = 55 / 60; // 55 degrees from straight up
+        const startX = 270 + offset * (PADDLE_WIDTH / 2);
+        run.balls.push(ball({ x: startX, y: 600, vy: 240 }));
+        const out = path(run, 270);
+        expect(out.pts[0]).toBeCloseTo(startX, 9);
+        expect(out.pts[1]).toBeCloseTo(CY, 9);
+        expect(out.pts[2]).toBeCloseTo(FIELD_RIGHT - BALL_RADIUS, 9); // right wall
+        expect(out.pts[3]).toBeCloseTo(533.14, 1);
+        expect(out.pts[4]).toBeCloseTo(397, 9); // block 2 right face 360 + 28 + 9
+        expect(out.pts[5]).toBeCloseTo(444.91, 1);
+    });
+
+    it('does not bounce where a block has been crushed or is absent', () => {
+        const run = wave3();
+        run.obstacles = [];
+        run.balls.push(ball({ x: 180, y: 600, vy: 240 }));
+        const out = path(run, 180);
+        // No block: the line goes on to the bottom-row enemy of column 1 (bottom 292 + radius 9 = 301).
+        expect(Math.abs(out.pts[3] - 301)).toBeLessThan(1);
+    });
+
+    it('passes just outside a block corner without bouncing', () => {
+        const run = wave3();
+        const angle = (30 * Math.PI) / 180; // offset 0.5
+        const startX = 217.05 - (CY - 468) * Math.tan(angle); // 0.05 px right of block 1's bottom-right corner (217, 468)
+        const paddleX = startX - 0.5 * (PADDLE_WIDTH / 2);
+        run.balls.push(ball({ x: startX, y: 600, vy: 240 }));
+        const out = path(run, paddleX);
+        for (let i = 0; i + 1 < out.pts.length; i += 2) {
+            expect(Math.hypot(out.pts[i] - 217, out.pts[i + 1] - 468)).toBeGreaterThan(0.5);
+        }
+        expect(out.pts[3]).toBeLessThan(300); // goes on to the enemy above, not thrown back down
+    });
+
+    it('changes nothing in the run, blocks included', () => {
+        const run = wave3();
+        run.balls.push(ball({ x: 180, y: 600, vy: 240 }));
+        const before = structuredClone(run);
+        path(run, 180);
+        expect(run).toEqual(before);
+    });
+
+    /** Runs an own ball from the catch point until `done` and returns it. */
+    const fly = (run: Run, x: number, offset: number, done: (prev: Ball, now: Ball) => boolean): Ball => {
+        const v = paddleBounce(offset);
+        const b: Ball = { id: run.nextId++, x, y: CY, vx: v.vx, vy: v.vy, owner: 'mine', tier: 1 };
+        run.balls.push(b);
+        for (let i = 0; i < 5000; i++) {
+            const before = { ...b };
+            stepRun(run, 0.001, -1000, () => 0.5);
+            if (done(before, b)) return b;
+        }
+        expect.fail('the ball never met the block');
+    };
+
+    it('matches a real own ball bounced off the bottom of block 1: position within 1 px, then straight down', () => {
+        const aim = wave3();
+        aim.balls.push(ball({ x: 180, y: 600, vy: 240 }));
+        const out = path(aim, 180);
+        const run = wave3();
+        run.fireTimer = 1e9;
+        const b = fly(run, 180, 0, (prev, now) => prev.vy < 0 && now.vy > 0);
+        expect(Math.abs(b.x - out.pts[2])).toBeLessThan(1);
+        expect(Math.abs(b.y - out.pts[3])).toBeLessThan(1);
+        expect(b.vx).toBeCloseTo(0, 9);
+        expect(b.vy).toBeGreaterThan(0);
+    });
+
+    it('matches a real own ball bounced off the right face of block 2: position within 1 px, direction equals the next leg', () => {
+        const offset = 55 / 60;
+        const startX = 270 + offset * (PADDLE_WIDTH / 2);
+        const aim = wave3();
+        aim.balls.push(ball({ x: startX, y: 600, vy: 240 }));
+        const out = path(aim, 270);
+        expect(out.pts[4]).toBeCloseTo(397, 9);
+        const run = wave3();
+        run.fireTimer = 1e9;
+        let wallBounced = false;
+        const b = fly(run, startX, offset, (prev, now) => {
+            if (prev.vx > 0 && now.vx < 0) wallBounced = true;
+            return wallBounced && prev.vx < 0 && now.vx > 0;
+        });
+        expect(Math.abs(b.x - out.pts[4])).toBeLessThan(1);
+        expect(Math.abs(b.y - out.pts[5])).toBeLessThan(1);
+        // The predicted next leg leaves the block's right face at the same slope as the real ball.
+        const len = Math.hypot(out.pts[6] - out.pts[4], out.pts[7] - out.pts[5]);
+        expect(b.vx / Math.hypot(b.vx, b.vy)).toBeCloseTo((out.pts[6] - out.pts[4]) / len, 6);
+        expect(b.vy / Math.hypot(b.vx, b.vy)).toBeCloseTo((out.pts[7] - out.pts[5]) / len, 6);
     });
 });

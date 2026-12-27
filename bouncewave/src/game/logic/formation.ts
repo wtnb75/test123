@@ -113,10 +113,14 @@ export function formationSpeed(alive: number, total: number): number {
     return FORMATION_SPEED * (1 + FORMATION_SPEEDUP * (1 - alive / total));
 }
 
+/** Bottom edge of a formation of `rows` rows where it spawns (the lowest row's bottom). */
+export function formationBottom(rows: number): number {
+    return FORMATION_TOP + rows * ENEMY_HEIGHT + (rows - 1) * ENEMY_GAP;
+}
+
 /** Drop per turn so an untouched formation reaches the danger line on turn FORMATION_TURNS_TO_INVADE. */
 export function formationDrop(rows: number, dangerY: number): number {
-    const bottom = FORMATION_TOP + rows * ENEMY_HEIGHT + (rows - 1) * ENEMY_GAP;
-    return (dangerY - bottom) / FORMATION_TURNS_TO_INVADE;
+    return (dangerY - formationBottom(rows)) / FORMATION_TURNS_TO_INVADE;
 }
 
 /** Whether the lowest living enemy's bottom has reached the danger line at dangerY. */

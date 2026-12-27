@@ -11,7 +11,7 @@ import {
     PADDLE_WIDTH,
 } from '../params';
 import type { Enemy } from './formation';
-import { overlapsRect, type Ball } from './physics';
+import { overlapsRect, type Ball, type Rect } from './physics';
 import type { Run } from './run';
 
 const DEG = Math.PI / 180;
@@ -20,6 +20,8 @@ const STEP = 3;
 /** Bisection rounds that pin the touch point down (error well under 0.1 px). */
 const REFINE = 10;
 const MAX_SEGMENTS = 64;
+/** Smallest advance into a block that counts as entering it (px along the line). */
+const ENTER_EPS = 1e-9;
 
 /** The line as a polyline `pts` = [x0, y0, x1, y1, ...] (reused between calls). */
 export interface AimPath {
@@ -103,6 +105,48 @@ function setBox(enemies: readonly Enemy[]): void {
     }
 }
 
+/** Where the moving circle enters a block's box grown by the radius: distance along the ray and the face crossed. */
+interface BlockHit {
+    t: number;
+    axis: 'x' | 'y';
+}
+
+/**
+ * First block the circle moving from (x, y) along the unit vector (dx, dy) enters within distance maxT, using the
+ * block's rectangle grown by the ball radius (as `bounceOffRect` sees it). A tie between the two faces bounces on
+ * y, like `bounceOffRect`.
+ */
+function firstBlockHit(blocks: readonly Rect[], x: number, y: number, dx: number, dy: number, maxT: number): BlockHit | undefined {
+    let best: BlockHit | undefined;
+    for (const rc of blocks) {
+        const hw = rc.w / 2 + BALL_RADIUS;
+        const hh = rc.h / 2 + BALL_RADIUS;
+        let txMin: number;
+        let txMax: number;
+        if (dx === 0) {
+            if (x <= rc.x - hw || x >= rc.x + hw) continue;
+            txMin = -Infinity;
+            txMax = Infinity;
+        } else {
+            const a = (rc.x - hw - x) / dx;
+            const b = (rc.x + hw - x) / dx;
+            txMin = Math.min(a, b);
+            txMax = Math.max(a, b);
+        }
+        // dy is never 0: the paddle's steepest angle is 60 degrees from vertical and reflections only flip its sign.
+        const tyA = (rc.y - hh - y) / dy;
+        const tyB = (rc.y + hh - y) / dy;
+        const tyMin = Math.min(tyA, tyB);
+        const tyMax = Math.max(tyA, tyB);
+        const tEnter = Math.max(txMin, tyMin);
+        const tExit = Math.min(txMax, tyMax);
+        // A zero-length touch (a grazing corner) has no overlap, like bounceOffRect's strict penetration check.
+        if (tEnter <= ENTER_EPS || tEnter >= tExit || tEnter > maxT) continue;
+        if (!best || tEnter < best.t) best = { t: tEnter, axis: txMin > tyMin ? 'x' : 'y' };
+    }
+    return best;
+}
+
 /** Whether the ball at (x, y) overlaps any enemy. */
 function touchesEnemy(run: Run, x: number, y: number): boolean {
     if (x <= box.l || x >= box.r || y <= box.t || y >= box.b) return false;
@@ -140,11 +184,14 @@ export function aimPath(run: Run, paddleX: number, out: AimPath): void {
         const toSide = dx > 0 ? (right - x) / dx : dx < 0 ? (left - x) / dx : Infinity;
         const toVert = dy < 0 ? (top - y) / dy : (cy - y) / dy;
         const len = Math.max(0, Math.min(toSide, toVert));
+        // A block's bounce comes before whatever lies past it along the segment.
+        const hit = firstBlockHit(run.obstacles, x, y, dx, dy, len);
+        const scanLen = hit ? hit.t : len;
 
         // March along the segment looking for the first enemy the ball's circle would touch.
         let prev = 0;
         for (let d = STEP; ; d += STEP) {
-            const at = Math.min(d, len);
+            const at = Math.min(d, scanLen);
             if (touchesEnemy(run, x + dx * at, y + dy * at)) {
                 let lo = prev;
                 let hi = at;
@@ -156,10 +203,18 @@ export function aimPath(run: Run, paddleX: number, out: AimPath): void {
                 out.pts.push(x + dx * lo, y + dy * lo);
                 return;
             }
-            if (at >= len) break;
+            if (at >= scanLen) break;
             prev = at;
         }
 
+        if (hit) {
+            x += dx * hit.t;
+            y += dy * hit.t;
+            out.pts.push(x, y);
+            if (hit.axis === 'x') dx = -dx;
+            else dy = -dy;
+            continue; // a block bounce is not a wall bounce
+        }
         x += dx * len;
         y += dy * len;
         out.pts.push(x, y);

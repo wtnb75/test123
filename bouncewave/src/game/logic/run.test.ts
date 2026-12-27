@@ -594,6 +594,100 @@ describe('stepRun: firing', () => {
     });
 });
 
+describe('stepRun: obstacles', () => {
+    /** A quiet run on wave 3 (obstacles at x 180 and 360, y (292 + 620) / 2 = 456 on height 800). */
+    const wave3 = (): Run => {
+        const run = createRun(H, never);
+        startWave(run, never); // wave 2
+        startWave(run, never); // wave 3
+        run.fireTimer = 1e9;
+        run.balls.length = 0;
+        return run;
+    };
+
+    it('places no blocks in waves 1 and 2, and two symmetric blocks from wave 3', () => {
+        const run = quietRun();
+        expect(run.obstacles).toEqual([]);
+        startWave(run, never);
+        expect(run.wave).toBe(2);
+        expect(run.obstacles).toEqual([]);
+        startWave(run, never);
+        expect(run.wave).toBe(3);
+        expect(run.obstacles).toEqual([
+            { x: 180, y: 456, w: 56, h: 14 },
+            { x: 360, y: 456, w: 56, h: 14 },
+        ]);
+        startWave(run, never);
+        expect(run.wave).toBe(4);
+        expect(run.obstacles).toHaveLength(2);
+    });
+
+    it('bounces an own ball off a block in the step, keeping its speed and the other state', () => {
+        const run = wave3();
+        const b = addBall(run, { x: 180, y: 471, vy: -100, owner: 'mine' });
+        stepRun(run, 0.01, AWAY, never);
+        expect(b.y).toBeCloseTo(472, 9); // block bottom 463 + radius 9
+        expect(b.vy).toBe(100);
+        expect(run.score).toBe(0);
+        expect(run.lives).toBe(3);
+    });
+
+    it('bounces an own ball off a block side in the step', () => {
+        const run = wave3();
+        const b = addBall(run, { x: 145, y: 456, vx: 100, owner: 'mine' });
+        stepRun(run, 0.01, AWAY, never);
+        expect(b.x).toBeCloseTo(143, 9); // block left 152 - radius 9
+        expect(b.vx).toBe(-100);
+    });
+
+    it('lets an enemy ball pass straight through a block in the step', () => {
+        const run = wave3();
+        const b = addBall(run, { x: 180, y: 470, vy: 240 });
+        stepRun(run, 0.01, AWAY, never);
+        expect(b.y).toBeCloseTo(472.4, 9);
+        expect(b.vy).toBe(240);
+        expect(b.x).toBe(180);
+        expect(run.lives).toBe(3);
+    });
+
+    it('crushes the blocks when the formation bottom reaches their top, and the next wave restores them', () => {
+        const run = wave3();
+        const f = run.formation;
+        const blockTop = run.obstacles[0].y - run.obstacles[0].h / 2; // 449
+        const bottom = Math.max(...f.enemies.map((e) => e.rect.y + e.rect.h / 2));
+        f.enemies.forEach((e) => (e.rect.y += blockTop - bottom - f.drop + 0.0005)); // one drop lands 0.0005 past
+        f.offsetX = 58.99; // right edge 473 + 58.99: the next small step turns at the right wall
+        stepRun(run, 0.01, AWAY, never);
+        expect(run.obstacles).toEqual([]);
+        expect(run.phase).toBe('playing');
+        expect(run.invaded).toBe(false);
+        // Wipe the formation so the wave clears and the next wave starts.
+        f.enemies.length = 0;
+        stepRun(run, 0.01, AWAY, never);
+        expect(run.phase).toBe('waveClear');
+        let steps = 0;
+        while (run.phase === 'waveClear' && steps < 100) {
+            stepRun(run, 0.05, AWAY, never);
+            steps++;
+        }
+        expect(run.wave).toBe(4);
+        expect(run.obstacles).toHaveLength(2);
+        expect(run.obstacles[0].x).toBe(180);
+        expect(run.obstacles[0].y).toBe(456);
+    });
+
+    it('keeps the blocks until the formation bottom actually reaches their top', () => {
+        const run = wave3();
+        const f = run.formation;
+        const blocks = run.obstacles;
+        const blockTop = blocks[0].y - blocks[0].h / 2;
+        const bottom = Math.max(...f.enemies.map((e) => e.rect.y + e.rect.h / 2));
+        f.enemies.forEach((e) => (e.rect.y += blockTop - bottom - 0.01)); // 0.01 above the top, no turn at the walls
+        stepRun(run, 0.01, AWAY, never);
+        expect(run.obstacles).toBe(blocks);
+    });
+});
+
 /** Deterministic PRNG (mulberry32). */
 const mulberry32 = (seed: number) => () => {
     seed = (seed + 0x6d2b79f5) | 0;

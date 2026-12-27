@@ -23,6 +23,7 @@ import { createRun, stepRun, type Run } from '../logic/run';
 import { AimView } from './aimView';
 import { fadeInScene, GameFx } from './effects';
 import { FormationView } from './formationView';
+import { ObstacleView } from './obstacleView';
 import type { ResultData } from './Result';
 import {
     addLabel,
@@ -51,6 +52,7 @@ export class Game extends Scene {
     private pointerX: number | null = null;
     private keys!: Types.Input.Keyboard.CursorKeys;
     private formationView!: FormationView;
+    private obstacleView!: ObstacleView;
     private ballSprites = new Map<number, GameObjects.Image>();
     private waveText!: GameObjects.Text;
     private scoreText!: GameObjects.Text;
@@ -91,6 +93,8 @@ export class Game extends Scene {
         this.drawFrame(height);
         this.drawDangerLine();
         this.aimView = new AimView(this);
+        this.obstacleView = new ObstacleView(this, (s) => s.setDepth(DEPTH.obstacle));
+        this.obstacleView.reset(this.run);
         this.paddle = this.add.image(this.paddleX, this.run.paddleY, TEX.paddle).setDepth(DEPTH.paddle);
         this.fx = new GameFx(this, this.paddle, HUD_Y);
         this.hideHint = this.fx.hint(height - PADDLE_BOTTOM_MARGIN / 2);
@@ -226,6 +230,7 @@ export class Game extends Scene {
 
         stepRun(run, dt, this.paddleX, Math.random);
         this.playEffects(dt);
+        this.obstacleView.sync(run);
         this.formationView.sync(run);
         this.syncBalls();
         this.aimView.update(run, this.paddleX);

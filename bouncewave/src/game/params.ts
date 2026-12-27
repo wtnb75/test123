@@ -34,6 +34,12 @@ export const FORMATION_SPEEDUP = 2; // up to (1 + this) x as the formation empti
 export const FORMATION_TURNS_TO_INVADE = 25; // turns until an untouched formation reaches the danger line
 export const DANGER_MARGIN = 80; // danger line height above the paddle centre (px)
 
+// Obstacles (docs/spec/obstacles.md).
+export const OBSTACLE_FIRST_WAVE = 3; // first wave that places blocks
+export const OBSTACLE_WIDTH = 56; // px
+export const OBSTACLE_HEIGHT = 14; // px
+export const OBSTACLE_OFFSET_X = 90; // each block's centre is this far left/right of the screen centre (x 180 and 360)
+
 export const FIRE_INTERVAL_BASE = 1.2; // s
 export const FIRE_INTERVAL_DECAY = 0.85;
 export const FIRE_INTERVAL_MIN = 0.45; // s
