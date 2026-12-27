@@ -1,10 +1,11 @@
 // One play's state: the board, the moves left and the score (docs/spec.md "ルール"). Pure: the Scene animates
 // the steps this returns; nothing here knows about Phaser or time.
-import { BONUS_PER_EXTRA_GEM, COLORS, COLS, ROWS, SCORE_PER_GEM, SHUFFLE_MAX_TRIES } from '../params';
+import { BOARD_MAX_TRIES, BONUS_PER_EXTRA_GEM, COLORS, COLS, ROWS, SCORE_PER_GEM, SHUFFLE_MAX_TRIES } from '../params';
 import {
     type Added,
     type Board,
     type Fall,
+    type Kind,
     type Kinds,
     type Partners,
     type Pos,
@@ -14,10 +15,12 @@ import {
     canSwap,
     collapse,
     createBoard,
+    findMatches,
     hasMove,
     inBoard,
     normalKinds,
     refill,
+    samePos,
     shuffleBoard,
     slideDest,
     slideLine,
@@ -53,9 +56,105 @@ export interface RoundOptions {
     index?: number;
     /** The score carried over from the earlier stages. */
     score?: number;
+    /** The board the cleared stage ended on: its special stones carry over (docs/spec/special-gems.md). */
+    carry?: { board: Board; kinds: Kinds };
 }
 
 export type SwapOutcome = { accepted: false } | { accepted: true; steps: Step[]; next: NextState };
+
+/** A special stone of a carried board. */
+interface Carried extends Pos {
+    color: number;
+    kind: Kind;
+}
+
+/** The special stones of `carry`, in board order. */
+function carriedStones(carry: { board: Board; kinds: Kinds }): Carried[] {
+    const out: Carried[] = [];
+    for (let r = 0; r < carry.kinds.length; r++) {
+        for (let c = 0; c < carry.kinds[r].length; c++) {
+            const kind = carry.kinds[r][c];
+            if (kind !== 'normal') out.push({ r, c, color: carry.board[r][c] ?? RAINBOW, kind });
+        }
+    }
+    return out;
+}
+
+/** Swaps two cells' stones, kinds included. */
+function swapAt(board: Board, kinds: Kinds, a: Pos, b: Pos): void {
+    swapCells(board, a, b);
+    const kind = kinds[a.r][a.c];
+    kinds[a.r][a.c] = kinds[b.r][b.c];
+    kinds[b.r][b.c] = kind;
+}
+
+/**
+ * Moves the carried stone at `cause` to the nearest normal cell (Manhattan distance) where neither cell is in a
+ * match afterwards, so the cause's match is gone and no new one appears. Returns false when no cell works.
+ */
+function relocateCarried(board: Board, kinds: Kinds, cause: Pos): boolean {
+    const rows = board.length;
+    const cols = rows > 0 ? board[0].length : 0;
+    const cells: Pos[] = [];
+    for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+            if ((r === cause.r && c === cause.c) || kinds[r][c] !== 'normal') continue;
+            cells.push({ r, c });
+        }
+    }
+    const distance = (p: Pos) => Math.abs(p.r - cause.r) + Math.abs(p.c - cause.c);
+    cells.sort((a, b) => distance(a) - distance(b) || a.r - b.r || a.c - b.c);
+    for (const dest of cells) {
+        swapAt(board, kinds, cause, dest);
+        const clash = findMatches(board).some((p) => samePos(p, cause) || samePos(p, dest));
+        if (!clash) return true;
+        swapAt(board, kinds, cause, dest);
+    }
+    return false;
+}
+
+/**
+ * Resolves the matches made by carried special stones: one carried stone of each match moves to a nearby cell
+ * (other carried stones still take part). Returns true once the board has no match.
+ */
+function settleCarried(board: Board, kinds: Kinds): boolean {
+    const rows = board.length;
+    const cols = rows > 0 ? board[0].length : 0;
+    for (let guard = 0; guard <= rows * cols; guard++) {
+        const matches = findMatches(board);
+        if (matches.length === 0) return true;
+        const matched = new Set(matches.map((p) => p.r * cols + p.c));
+        let cause: Pos | null = null;
+        for (let r = 0; r < rows && !cause; r++) {
+            for (let c = 0; c < cols && !cause; c++) {
+                if (kinds[r][c] !== 'normal' && matched.has(r * cols + c)) cause = { r, c };
+            }
+        }
+        if (!cause || !relocateCarried(board, kinds, cause)) return false;
+    }
+    return false;
+}
+
+/** A new board for the next stage: fresh normal stones, with `carried` special stones on their old cells. */
+function buildCarriedBoard(
+    rng: Rng,
+    partners: Partners,
+    slide: boolean,
+    carried: readonly Carried[],
+): { board: Board; kinds: Kinds } {
+    let board: Board = [];
+    let kinds: Kinds = [];
+    for (let attempt = 0; attempt < BOARD_MAX_TRIES; attempt++) {
+        board = createBoard(ROWS, COLS, COLORS, rng, partners, slide);
+        kinds = normalKinds(ROWS, COLS);
+        for (const s of carried) {
+            board[s.r][s.c] = s.color;
+            kinds[s.r][s.c] = s.kind;
+        }
+        if (settleCarried(board, kinds) && hasMove(board, partners, slide)) break;
+    }
+    return { board, kinds };
+}
 
 export class Round {
     readonly board: Board;
@@ -71,8 +170,15 @@ export class Round {
         this.index = options.index ?? 0;
         this.moves = this.stage.moves;
         this.score = options.score ?? 0;
-        this.board = createBoard(ROWS, COLS, COLORS, rng, this.partners, this.isSlide);
-        this.kinds = normalKinds(ROWS, COLS);
+        const carried = options.carry ? carriedStones(options.carry) : [];
+        if (carried.length > 0) {
+            const built = buildCarriedBoard(rng, this.partners, this.isSlide, carried);
+            this.board = built.board;
+            this.kinds = built.kinds;
+        } else {
+            this.board = createBoard(ROWS, COLS, COLORS, rng, this.partners, this.isSlide);
+            this.kinds = normalKinds(ROWS, COLS);
+        }
     }
 
     private get stage(): StageDef {
