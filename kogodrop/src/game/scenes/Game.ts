@@ -24,7 +24,7 @@ import {
 } from '../logic/weakWords';
 import { kogoList } from '../data/kogoList';
 import { SLOT_BOTTOM_MARGIN_PX, SLOT_HEIGHT_PX, tileReadyY } from '../logic/screen';
-import { flashWordFontPx, slotFontPx, tileCardSize, tileFontPx } from '../logic/tileCard';
+import { flashWordFontPx, SLOT_FONT_PX, slotFontPx, tileCardSize, tileFontPx } from '../logic/tileCard';
 import { initialStreak, recordStreak, type StreakState } from '../logic/streak';
 import { applyScreenSize } from './screenSize';
 
@@ -48,7 +48,6 @@ const ADAPTIVE_UPGRADE_RATE = 0.8;
 const ADAPTIVE_DOWNGRADE_RATE = 0.4;
 const ADAPTIVE_SLOT_COUNTS = [4, 5, 6] as const;
 const ADAPTIVE_TIER_MAX = ADAPTIVE_SLOT_COUNTS.length - 1;
-const SLOT_NUMBERS = ['①', '②', '③', '④', '⑤', '⑥'] as const;
 
 const TILE_STYLES: Record<Level, { fill: number; stroke: number; accent: number; textColor: string }> = {
     basic:    { fill: 0xfdf5e3, stroke: 0xb22222, accent: 0xc8922e, textColor: '#2c1a0e' },
@@ -60,7 +59,6 @@ interface SlotView {
     background: GameObjects.Rectangle;
     label: GameObjects.Text;
     deco: GameObjects.Graphics;
-    indexLabel: GameObjects.Text;
 }
 
 function toVertical(text: string): string {
@@ -245,15 +243,15 @@ export class Game extends Scene {
             const bg = this.add.rectangle(x, slotTop, this.colWidth, SLOT_HEIGHT, fillColor)
                 .setOrigin(0)
                 .setStrokeStyle(1, 0x778da9);
-            const { deco, indexLabel } = this.createSlotDeco(i, x, slotTop);
+            const deco = this.createSlotDeco(i, x, slotTop);
             const lbl = this.add.text(x + this.colWidth / 2, slotTop + SLOT_HEIGHT / 2, '', {
                 align: 'center',
                 color: '#f1faee',
                 fontFamily: FONT_MINCHO,
-                fontSize: '17px',
+                fontSize: `${SLOT_FONT_PX}px`,
                 wordWrap: { width: this.colWidth - 8, useAdvancedWrap: true },
             }).setOrigin(0.5);
-            this.slotViews.push({ background: bg, deco, indexLabel, label: lbl });
+            this.slotViews.push({ background: bg, deco, label: lbl });
         }
 
         this.flashBg = this.add.graphics().setDepth(19).setVisible(false);
@@ -739,7 +737,7 @@ export class Game extends Scene {
         this.tierNotifyTimer = this.time.delayedCall(2000, () => { this.tierNotifyText.setVisible(false); });
     }
 
-    private createSlotDeco(i: number, x: number, slotTop: number): { deco: GameObjects.Graphics; indexLabel: GameObjects.Text } {
+    private createSlotDeco(i: number, x: number, slotTop: number): GameObjects.Graphics {
         const colWidth = this.colWidth;
         const deco = this.add.graphics();
 
@@ -775,14 +773,7 @@ export class Game extends Scene {
         deco.lineTo(x + colWidth - 1, slotTop + SLOT_HEIGHT - bsz);
         deco.strokePath();
 
-        const indexLabel = this.add.text(
-            x + colWidth / 2,
-            slotTop + 5,
-            SLOT_NUMBERS[i],
-            { color: '#778da9', fontFamily: FONT_SANS, fontSize: '11px' },
-        ).setOrigin(0.5, 0).setAlpha(0.7);
-
-        return { deco, indexLabel };
+        return deco;
     }
 
     private rebuildSlotViews(count: number) {
@@ -790,7 +781,6 @@ export class Game extends Scene {
             sv.background.destroy();
             sv.label.destroy();
             sv.deco.destroy();
-            sv.indexLabel.destroy();
         });
         this.slotViews = [];
 
@@ -804,15 +794,15 @@ export class Game extends Scene {
             const bg = this.add.rectangle(x, slotTop, this.colWidth, SLOT_HEIGHT, fillColor)
                 .setOrigin(0)
                 .setStrokeStyle(1, 0x778da9);
-            const { deco, indexLabel } = this.createSlotDeco(i, x, slotTop);
+            const deco = this.createSlotDeco(i, x, slotTop);
             const lbl = this.add.text(x + this.colWidth / 2, slotTop + SLOT_HEIGHT / 2, '', {
                 align: 'center',
                 color: '#f1faee',
                 fontFamily: FONT_MINCHO,
-                fontSize: '17px',
+                fontSize: `${SLOT_FONT_PX}px`,
                 wordWrap: { width: this.colWidth - 8, useAdvancedWrap: true },
             }).setOrigin(0.5);
-            this.slotViews.push({ background: bg, deco, indexLabel, label: lbl });
+            this.slotViews.push({ background: bg, deco, label: lbl });
         }
     }
 }

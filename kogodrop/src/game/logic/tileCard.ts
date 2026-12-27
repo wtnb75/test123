@@ -25,9 +25,9 @@ export function flashWordFontPx(value: string): number {
     return 44;
 }
 
-export function slotFontPx(text: string): number {
-    if (text.length > 20) return 14;
-    if (text.length > 14) return 16;
-    if (text.length > 8) return 19;
-    return 22;
+export const SLOT_FONT_PX = 25;
+
+/** Slot answers keep at least 25 logical px at every length (docs/spec.md "画面の大きさ"). */
+export function slotFontPx(_text: string): number {
+    return SLOT_FONT_PX;
 }

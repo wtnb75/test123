@@ -54,10 +54,10 @@ describe('unchanged font rules', () => {
         expect(flashWordFontPx('abcdefghijk')).toBe(28);
     });
 
-    it('slot font size steps down by length', () => {
-        expect(slotFontPx('あ')).toBe(22);
-        expect(slotFontPx('123456789')).toBe(19);
-        expect(slotFontPx('1234567890123456')).toBe(16);
-        expect(slotFontPx('1'.repeat(21))).toBe(14);
+    it('slot font size is at least 25 for any answer length', () => {
+        for (let len = 0; len <= 30; len++) {
+            expect(slotFontPx('あ'.repeat(len))).toBeGreaterThanOrEqual(25);
+            expect(slotFontPx('a'.repeat(len))).toBeGreaterThanOrEqual(25);
+        }
     });
 });
