@@ -38,6 +38,7 @@ import {
     type Ball,
     type Rect,
 } from './physics';
+import { bounceOffObstacles, crushObstacles, obstaclesForWave } from './obstacles';
 
 export type Phase = 'playing' | 'waveClear' | 'ending';
 
@@ -72,6 +73,8 @@ export interface Run {
     score: number;
     lives: number;
     formation: Formation;
+    /** The field's blocks for this wave (docs/spec/obstacles.md); replaced when a new wave starts or they are crushed. */
+    obstacles: Rect[];
     balls: Ball[];
     fireTimer: number;
     /** Seconds left in waveClear or ending. */
@@ -127,6 +130,7 @@ export function createRun(height: number, rng: Rng = Math.random): Run {
         score: 0,
         lives: LIVES,
         formation: { enemies: [], fallen: [], offsetX: 0, dir: 1, total: 0, drop: 0 }, // replaced by startWave below
+        obstacles: [],
         balls: [],
         fireTimer: 0,
         phaseTimer: 0,
@@ -158,6 +162,7 @@ export function startWave(run: Run, rng: Rng = Math.random): void {
     });
     run.formation = createFormation(run.wave, run.nextId, run.dangerY, bossColumn(rng()), rng);
     run.nextId += run.formation.enemies.length;
+    run.obstacles = obstaclesForWave(run.wave, run.dangerY);
     run.fireTimer = fireInterval(run.wave);
     run.phase = 'playing';
     run.phaseTimer = 0;
@@ -266,6 +271,7 @@ function moveBalls(run: Run, dt: number, paddleX: number): number {
             catchBall(b, paddleX, run.paddleY);
             run.caught.push({ id: b.id, x: b.x, y: b.y, tier: b.tier });
         }
+        bounceOffObstacles(b, run.obstacles); // own balls only; enemy shots pass through
         if (b.owner === 'mine') {
             hitEnemy(run, b);
             keepInsideWalls(b);
@@ -303,6 +309,7 @@ export function stepRun(run: Run, rawDt: number, paddleX: number, rng: Rng): voi
     }
     if (run.phase === 'playing') {
         moveFormation(run.formation, dt);
+        run.obstacles = crushObstacles(run.obstacles, run.formation);
         revive(run, dt);
         // Judged before the balls move; this frame's hits still count. No new shot on the game-over frame.
         run.invaded = reachedDanger(run.formation, run.dangerY);

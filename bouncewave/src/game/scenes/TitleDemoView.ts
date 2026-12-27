@@ -14,6 +14,7 @@ import {
 } from '../params';
 import type { DemoLayout, DemoState } from '../logic/titleDemo';
 import { FormationView } from './formationView';
+import { ObstacleView } from './obstacleView';
 import { BG_COLOR, ENEMY_RED, FRAME_COLOR, myBallTexture, TEX } from './ui';
 
 const WINDOW_BG = 0x0a101c; // a shade darker than the Scene background, so the window reads as a frame
@@ -30,11 +31,13 @@ const DANGER_THICKNESS = 4; // Run px (the game's 2 would be under 1 on-screen p
  */
 export class TitleDemoView {
     private readonly content: GameObjects.Container;
+    private readonly obstacleLayer: GameObjects.Container;
     private readonly enemyLayer: GameObjects.Container;
     private readonly enemyBallLayer: GameObjects.Container;
     private readonly myBallLayer: GameObjects.Container;
     private readonly paddle: GameObjects.Image;
     private readonly formation: FormationView;
+    private readonly obstacles: ObstacleView;
     private readonly balls = new Map<number, GameObjects.Image>();
 
     constructor(
@@ -47,12 +50,14 @@ export class TitleDemoView {
         this.content.add(scene.add.rectangle(0, DEMO_CROP_TOP, SCREEN_WIDTH, DEMO_VIEW_HEIGHT, WINDOW_BG).setOrigin(0, 0));
         this.content.add(this.drawFrame());
         this.content.add(this.drawDangerLine(dangerY));
+        this.obstacleLayer = scene.add.container(0, 0);
         this.enemyLayer = scene.add.container(0, 0);
         this.paddle = scene.add.image(SCREEN_WIDTH / 2, 0, TEX.paddle);
         this.enemyBallLayer = scene.add.container(0, 0);
         this.myBallLayer = scene.add.container(0, 0);
-        this.content.add([this.enemyLayer, this.paddle, this.enemyBallLayer, this.myBallLayer]);
+        this.content.add([this.obstacleLayer, this.enemyLayer, this.paddle, this.enemyBallLayer, this.myBallLayer]);
         this.formation = new FormationView(scene, (s) => this.enemyLayer.add(s), false);
+        this.obstacles = new ObstacleView(scene, (s) => this.obstacleLayer.add(s));
 
         // Hides what overshoots the window's bottom edge: a ball is drawn until its centre is a radius below the
         // field, so up to 2 radii stick out. Capped at the gap above the best-score text (at most ~0.7 px of a ball's
@@ -100,12 +105,14 @@ export class TitleDemoView {
         this.balls.clear();
         this.paddle.setPosition(demo.paddleX, demo.run.paddleY);
         this.formation.reset(demo.run);
+        this.obstacles.reset(demo.run);
     }
 
     /** Draws the state after a `stepDemo` (reads that step's outputs: killed enemies, removed balls, new wave). */
     sync(demo: DemoState): void {
         const run = demo.run;
         this.formation.sync(run);
+        this.obstacles.sync(run);
         this.paddle.x = demo.paddleX;
 
         for (const id of run.removedBallIds) {
