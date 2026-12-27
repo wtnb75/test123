@@ -293,6 +293,18 @@ describe('hintTapArea (landscape tap target)', () => {
         expect(hintTapArea(1024, 600)).toEqual(face);
     });
 
+    it('uses the actual display scale when it is smaller than the viewport estimate (rotated canvas, safe-area padding)', () => {
+        const area = hintTapArea(844, 390, 0.375);
+        expect(area.width * 0.375).toBeGreaterThanOrEqual(44);
+        expect(area.height * 0.375).toBeGreaterThanOrEqual(44);
+        expect(area.width).toBeGreaterThan(hintTapArea(844, 390).width);
+    });
+
+    it('falls back to the face when the given scale is unusable', () => {
+        expect(hintTapArea(667, 310, 0)).toEqual(face);
+        expect(hintTapArea(667, 310, Number.NaN)).toEqual(face);
+    });
+
     it('caps the expanded area inside the canvas on a very short landscape screen (320 × 200)', () => {
         const bounds = rectOf(hintTapArea(320, 200));
         expect(bounds.left).toBeGreaterThanOrEqual(0);

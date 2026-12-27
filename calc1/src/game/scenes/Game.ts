@@ -211,7 +211,7 @@ export class Game extends Scene {
     }
 
     private createHintButton(): void {
-        const tap = hintTapArea(window.innerWidth, window.innerHeight);
+        const tap = hintTapArea(window.innerWidth, window.innerHeight, this.fitScale());
         const expanded = tap.x !== HINT_BUTTON_X || tap.y !== RESULT_BUTTON_Y
             || tap.width !== HINT_BUTTON_WIDTH || tap.height !== RESULT_BUTTON_HEIGHT;
         this.hintButton = this.createActionButton(
@@ -225,6 +225,16 @@ export class Game extends Scene {
         );
         this.hintButton.txt.setAlign('center');
         this.actionButtons.push(this.hintButton);
+    }
+
+    /**
+     * CSS px per logical px of the canvas as Phaser actually lays it out. It differs from the window
+     * ratio with safe-area padding, or when the logical height fixed at startup no longer matches a rotation.
+     */
+    private fitScale(): number | undefined {
+        const { x, y } = this.scale.displayScale;
+        if (!(x > 0) || !(y > 0) || !Number.isFinite(x) || !Number.isFinite(y)) return undefined;
+        return Math.min(1 / x, 1 / y);
     }
 
     /** Dims the hint button once it cannot be used (already used, or too little time left). */

@@ -99,9 +99,15 @@ const HINT_LANDSCAPE_MAX_SIZE = CANVAS_MIN_HEIGHT - TABLE_BOTTOM;
  * Tap area of the hint button for a viewport. Portrait keeps the 104 × 77 face.
  * On a landscape screen (`width > height`) whose FIT scale is too small for the 44 px tap target,
  * the tap area grows to at least 44 CSS px on each side, placed right-aligned in the margin below
- * the 12-row table (the visible face does not move; docs/spec.md).
+ * the 12-row table (the visible face does not move; docs/spec.md). `fitScale` is the canvas' actual
+ * CSS px per logical px (`Scene.scale.displayScale`); without it, the viewport and the minimum canvas
+ * give an estimate that ignores the safe-area padding and a logical height fixed at startup.
  */
-export function hintTapArea(viewWidth: number, viewHeight: number): HintTapArea {
+export function hintTapArea(
+    viewWidth: number,
+    viewHeight: number,
+    fitScale = Math.min(viewWidth / CANVAS_WIDTH, viewHeight / CANVAS_MIN_HEIGHT),
+): HintTapArea {
     const face: HintTapArea = {
         x: HINT_BUTTON_X,
         y: RESULT_BUTTON_Y,
@@ -109,8 +115,9 @@ export function hintTapArea(viewWidth: number, viewHeight: number): HintTapArea 
         height: RESULT_BUTTON_HEIGHT,
     };
     if (!(viewWidth > 0) || !(viewHeight > 0) || viewWidth <= viewHeight) return face;
+    if (!(fitScale > 0)) return face;
 
-    const scale = Math.min(viewWidth / CANVAS_WIDTH, viewHeight / CANVAS_MIN_HEIGHT);
+    const scale = fitScale;
     if (Math.min(HINT_BUTTON_WIDTH, RESULT_BUTTON_HEIGHT) * scale >= MIN_TAP_SIZE) return face;
 
     const needed = Math.min(Math.ceil(MIN_TAP_SIZE / scale), HINT_LANDSCAPE_MAX_SIZE);
