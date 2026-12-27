@@ -1,4 +1,5 @@
 import { countPieces } from './board';
+import type { CpuLevel } from './cpu';
 import type { GameState, Outcome } from './rules';
 
 export interface HudLines {
@@ -24,6 +25,8 @@ export function hudLines(state: GameState): HudLines {
 
 export interface ResultTexts {
     winner: string;
+    /** The opponent CPU's strength ("相手: CPU つよい"). */
+    level: string;
     reason: string;
     counts: string;
     plies: string;
@@ -52,12 +55,22 @@ export function reasonText(outcome: Outcome, mine: number, theirs: number): stri
     return won ? '相手に動かせる駒がない' : 'あなたに動かせる駒がない';
 }
 
-export function resultTexts(state: GameState): ResultTexts {
+const LEVEL_NAMES: Record<CpuLevel, string> = {
+    weak: 'よわい',
+    normal: 'ふつう',
+    strong: 'つよい',
+};
+
+/** The opponent line on Result: the CPU's strength for this game. */
+export const opponentLine = (level: CpuLevel): string => `相手: CPU ${LEVEL_NAMES[level]}`;
+
+export function resultTexts(state: GameState, level: CpuLevel): ResultTexts {
     const outcome = state.outcome!;
     const mine = countPieces(state.board, 0);
     const theirs = countPieces(state.board, 1);
     return {
         winner: winnerText(outcome),
+        level: opponentLine(level),
         reason: reasonText(outcome, mine, theirs),
         counts: `あなた ${mine} / CPU ${theirs}`,
         plies: `${state.plies} 手`,

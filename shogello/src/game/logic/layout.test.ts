@@ -230,7 +230,8 @@ describe('resultLayout', () => {
     it('stacks the text, then the again button above the title button with a gap, all inside the screen', () => {
         for (const h of HEIGHTS) {
             const r = resultLayout(h);
-            expect(r.winnerY).toBeLessThan(r.reasonY);
+            expect(r.winnerY).toBeLessThan(r.levelY);
+            expect(r.levelY).toBeLessThan(r.reasonY);
             expect(r.reasonY).toBeLessThan(r.countsY);
             expect(r.countsY).toBeLessThan(r.pliesY);
             expect(r.pliesY).toBeLessThan(r.copyStatusY);

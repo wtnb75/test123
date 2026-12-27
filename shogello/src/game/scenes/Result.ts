@@ -2,6 +2,7 @@ import { type GameObjects, Scale, Scene } from 'phaser';
 import { copyText } from '../logic/clipboard';
 import { formatKifu } from '../logic/kifu';
 import { resultLayout } from '../logic/layout';
+import { CPU_LEVEL_KEY, parseLevel } from '../logic/level';
 import { resultTexts } from '../logic/messages';
 import type { Move } from '../logic/moves';
 import type { GameState } from '../logic/rules';
@@ -39,9 +40,11 @@ export class Result extends Scene {
     create() {
         const { width, height } = applyScreenSize(this);
         const layout = resultLayout(height);
-        const texts = resultTexts(this.data0.state);
+        const level = parseLevel(this.registry.get(CPU_LEVEL_KEY));
+        const texts = resultTexts(this.data0.state, level);
         const cx = width / 2;
         addLabel(this, cx, layout.winnerY, texts.winner, FONT_RESULT_WINNER, COLOR.accent);
+        addLabel(this, cx, layout.levelY, texts.level, FONT_RESULT_INFO);
         addLabel(this, cx, layout.reasonY, texts.reason, FONT_RESULT_INFO);
         addLabel(this, cx, layout.countsY, texts.counts, FONT_RESULT_INFO);
         addLabel(this, cx, layout.pliesY, texts.plies, FONT_RESULT_INFO);
@@ -71,6 +74,7 @@ export class Result extends Scene {
             Object.defineProperties(qa, {
                 scene: { get: () => 'Result' },
                 winner: { get: () => this.data0.state.outcome?.winner },
+                level: { get: () => level },
                 guard: { get: () => this.guard.active },
                 kifu: { get: () => this.kifu },
                 size: { get: () => ({ w: this.scale.gameSize.width, h: this.scale.gameSize.height }) },
