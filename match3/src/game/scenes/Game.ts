@@ -719,7 +719,11 @@ export class Game extends Scene {
         this.phase = 'staging';
         this.showNotice(`STAGE ${this.round.stageNumber} CLEAR!`);
         await this.wait(STAGE_CLEAR_MS);
-        this.round = new Round(Math.random, { index: this.round.stageNumber, score: this.round.score });
+        this.round = new Round(Math.random, {
+            index: this.round.stageNumber,
+            score: this.round.score,
+            carry: { board: this.round.board, kinds: this.round.kinds },
+        });
         this.shownMoves = this.round.moves;
         this.inp = initialInput();
         // A press held over from the previous stage must not drag or slide on a knight / slide stage's new board.

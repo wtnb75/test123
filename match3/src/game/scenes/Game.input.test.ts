@@ -1,5 +1,6 @@
 // The Game scene's pointer handling on a press: the handlers are called directly, without Phaser.
 import { describe, expect, it, vi } from 'vitest';
+import { RAINBOW } from '../logic/board';
 import { cellCenter } from '../logic/layout';
 import { Round } from '../logic/round';
 import { Game } from './Game';
@@ -42,6 +43,7 @@ function scene(index: number) {
     };
     // The handlers are private: the test reaches them on purpose.
     const game = Object.assign(new Game(), stubs) as unknown as {
+        round: Round;
         down: unknown;
         onDown(p: unknown): void;
         onMove(p: unknown): void;
@@ -117,5 +119,17 @@ describe('a drag on a knight stage', () => {
         expect(stubs.cursor.visible).toBe(true);
         game.onGameOut();
         expect(stubs.cursor.visible).toBe(false);
+    });
+});
+
+describe('moving to the next stage', () => {
+    it('carries the special stones of the cleared board over to the new stage', async () => {
+        const { game, stubs } = scene(KNIGHT - 1);
+        stubs.round.kinds[2][3] = 'rainbow';
+        stubs.round.board[2][3] = RAINBOW;
+        await game.nextStage();
+        expect(game.round.stageNumber).toBe(KNIGHT + 1);
+        expect(game.round.kinds[2][3]).toBe('rainbow');
+        expect(game.round.board[2][3]).toBe(RAINBOW);
     });
 });
