@@ -11,6 +11,7 @@ import {
 } from '../params';
 import { type BulletField, bulletHitsPlayer, createBulletField, stepBullets } from './bullets';
 import { meters, scrollSpeed } from './difficulty';
+import { type Enemy, enemiesFor, enemyTouchesPlayer, type Spike, spikeTouchesPlayer, spikesFor, stepEnemies } from './hazards';
 import {
     type Platform,
     type Player,
@@ -24,6 +25,9 @@ import { FIRST_STAGE } from './stages';
 import { type Wall, wallsFor } from './walls';
 
 export type Outcome = 'clear' | 'hit' | 'left-behind';
+
+/** What ended the run with a `hit` (docs/spec/lives.md; priority bullet > enemy > spike). */
+export type HitCause = 'bullet' | 'enemy' | 'spike';
 
 export interface Sim {
     stage: StageDef;
@@ -39,11 +43,17 @@ export interface Sim {
     platforms: Platform[];
     /** Fixed walls of the stage (none on stage 1; docs/spec/stages.md "壁"). */
     walls: Wall[];
+    /** Fixed spikes of the stage (docs/spec/stages.md "トゲと横切る敵"). */
+    spikes: Spike[];
+    /** Patrolling enemies of the stage. */
+    enemies: Enemy[];
     field: BulletField;
     /** Lives left; the run ends with a `hit` when a hit takes the last one. */
     lives: number;
     /** Seconds of invulnerability left after a hit (bullets pass through while it is above 0). */
     invuln: number;
+    /** What caused the last hit (the fatal one is passed to Result). */
+    hitCause: HitCause | null;
     outcome: Outcome | null;
 }
 
@@ -63,9 +73,12 @@ export function createSim(height: number, stage: StageDef = FIRST_STAGE): Sim {
         player: createPlayer(startY),
         platforms: [createWidePlatform('ground', startY, PLATFORM_H), createWidePlatform('goal', goalY, GOAL_H)],
         walls: wallsFor(stage, startY),
+        spikes: spikesFor(stage, startY),
+        enemies: enemiesFor(stage, startY),
         field: createBulletField(),
         lives: LIVES,
         invuln: 0,
+        hitCause: null,
         outcome: null,
     };
 }
@@ -79,19 +92,24 @@ export const isCleared = (player: Player, goalY: number): boolean => player.onGr
 export const isLeftBehind = (player: Player, viewBottom: number): boolean => player.y - PLAYER_H > viewBottom;
 
 /**
- * Hit check of a frame. Not invulnerable and touching a bullet: every touching bullet is removed and one life is
- * lost; a life that remains starts the invulnerability. Returns true when the hit took the last life.
+ * Hit check of a frame. Not invulnerable and touching a bullet, spike or enemy: every touching bullet
+ * is removed (spikes and enemies stay), one life is lost, and a life that remains starts the
+ * invulnerability. The cause is kept with priority bullet > enemy > spike. Returns true when the hit
+ * took the last life.
  */
 export function resolveHits(s: Sim): boolean {
     if (s.invuln > 0) return false;
-    let touched = false;
+    let bulletTouched = false;
     const bullets = s.field.bullets;
     for (let i = bullets.length - 1; i >= 0; i--) {
         if (!bulletHitsPlayer(bullets[i], s.player)) continue;
         bullets.splice(i, 1);
-        touched = true;
+        bulletTouched = true;
     }
-    if (!touched) return false;
+    const enemyTouched = s.enemies.some((e) => enemyTouchesPlayer(e, s.player));
+    const spikeTouched = s.spikes.some((sp) => spikeTouchesPlayer(sp, s.player));
+    if (!bulletTouched && !enemyTouched && !spikeTouched) return false;
+    s.hitCause = bulletTouched ? 'bullet' : enemyTouched ? 'enemy' : 'spike';
     s.lives = Math.max(0, s.lives - 1);
     if (s.lives > 0) s.invuln = INVULN_SEC;
     return s.lives === 0;
@@ -106,8 +124,9 @@ export function judge(s: Sim, fatalHit = false): Outcome | null {
 }
 
 /**
- * One frame of play in the spec's order: actions, timers, scroll, player, highest point, bullets, hits, end check.
- * `dir` is the move direction (-1..1), `actions` the button presses since the last frame. No-op after the end.
+ * One frame of play in the spec's order: actions, timers, scroll, player, highest point, enemies,
+ * bullets, hits, end check. `dir` is the move direction (-1..1), `actions` the button presses since
+ * the last frame. No-op after the end.
  */
 export function stepSim(s: Sim, dir: number, actions: number, dt: number, rng: () => number): void {
     if (s.outcome) return;
@@ -117,6 +136,7 @@ export function stepSim(s: Sim, dir: number, actions: number, dt: number, rng: (
     s.viewTop = Math.max(s.goalY - GOAL_VIEW_MARGIN, s.viewTop - scrollSpeed(simMeters(s)) * dt);
     stepPlayer(s.player, dir, dt, s.platforms, s.viewTop, s.walls);
     s.highestFeetY = Math.min(s.highestFeetY, s.player.y);
+    stepEnemies(s.enemies, dt);
     stepBullets(s.field, dt, s.viewTop, s.height, simMeters(s), rng, s.stage, s.player, s.walls);
     s.outcome = judge(s, resolveHits(s));
 }
