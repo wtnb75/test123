@@ -92,14 +92,31 @@ describe('reasonText', () => {
 });
 
 describe('resultTexts', () => {
-    it('gives the winner, the reason, the counts and the number of moves', () => {
+    it('gives the winner, the opponent CPU strength, the reason, the counts and the number of moves', () => {
         const board = boardFrom(rowsWith({ '0,0': 'K', '1,0': 'G', '2,0': 'P', '3,0': 'k', '4,0': 'g' }));
         const s = stateFrom(board, { plies: 64, outcome: outcome(0, 'limit') });
-        expect(resultTexts(s)).toEqual({
+        expect(resultTexts(s, 'normal')).toEqual({
             winner: 'あなたの勝ち',
+            level: '相手: CPU ふつう',
             reason: '手数制限（3 対 2）',
             counts: 'あなた 3 / CPU 2',
             plies: '64 手',
         });
+    });
+
+    it('names each CPU strength under the winner for a win, a loss and a draw', () => {
+        const board = boardFrom(rowsWith({ '0,0': 'K', '3,0': 'k' }));
+        const cases = [
+            ['weak', 'よわい'],
+            ['normal', 'ふつう'],
+            ['strong', 'つよい'],
+        ] as const;
+        const ends = [outcome(0, 'king'), outcome(1, 'king'), outcome('draw', 'limit')];
+        for (const [level, name] of cases) {
+            for (const end of ends) {
+                const s = stateFrom(board, { plies: 12, outcome: end });
+                expect(resultTexts(s, level).level).toBe(`相手: CPU ${name}`);
+            }
+        }
     });
 });

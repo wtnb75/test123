@@ -111,6 +111,8 @@ export function titleLayout(height: number): TitleLayout {
 
 export interface ResultLayout {
     winnerY: number;
+    /** Centre y of the opponent CPU strength line, right under the winner. */
+    levelY: number;
     reasonY: number;
     countsY: number;
     pliesY: number;
@@ -132,9 +134,10 @@ export function resultLayout(height: number): ResultLayout {
     const copyTop = againTop - RESULT_BUTTON_GAP - BUTTON_H;
     return {
         winnerY,
-        reasonY: winnerY + 70,
-        countsY: winnerY + 118,
-        pliesY: winnerY + 156,
+        levelY: winnerY + 52,
+        reasonY: winnerY + 110,
+        countsY: winnerY + 158,
+        pliesY: winnerY + 196,
         copyStatusY: copyTop - 28,
         copy: { x: BOARD_MARGIN, y: copyTop, w: BUTTON_W, h: BUTTON_H },
         again: { x: BOARD_MARGIN, y: againTop, w: BUTTON_W, h: BUTTON_H },
