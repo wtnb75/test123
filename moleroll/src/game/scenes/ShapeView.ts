@@ -7,9 +7,15 @@ import type { Pop, Kind } from '../logic/pop';
 import { popPoint } from '../logic/hit';
 import { apply, isFacing, project, type Mat3, type Point, type Vec3 } from '../logic/math';
 import { createPopLayout, layoutPop, type Ear, type PopLayout } from '../logic/popShape';
-import type { Run } from '../logic/run';
 import type { Shape } from '../logic/shape';
 import { DEPTH } from './ui';
+
+/** What ShapeView draws: a pose, the Pops out, and the seconds played (arrow pulse). A Run or a demo frame fits. */
+export interface BoardFrame {
+    readonly rot: Mat3;
+    readonly pops: readonly Pop[];
+    readonly elapsed: number;
+}
 
 const CIRCLE_SEGMENTS = 20;
 const CIRCLE_COS_SIN: readonly (readonly [number, number])[] = Array.from({ length: CIRCLE_SEGMENTS }, (_, i) => {
@@ -86,13 +92,18 @@ export class ShapeView {
         }
     }
 
-    draw(run: Run): void {
+    /** `arrows` is off for the Title demo, which turns the cube instead of showing direction arrows. */
+    draw(board: BoardFrame, arrows = true): void {
         const g = this.g;
-        const m = run.rot;
+        const m = board.rot;
         g.clear();
         this.drawFaces(m);
-        this.drawPops(run);
-        this.drawArrows(run);
+        this.drawPops(board);
+        if (arrows) this.drawArrows(board);
+    }
+
+    setAlpha(alpha: number): void {
+        this.g.setAlpha(alpha);
     }
 
     private drawFaces(m: Mat3): void {
@@ -127,10 +138,10 @@ export class ShapeView {
         }
     }
 
-    private drawPops(run: Run): void {
-        const m = run.rot;
+    private drawPops(board: BoardFrame): void {
+        const m = board.rot;
         this.order.length = 0;
-        for (const pop of run.pops) {
+        for (const pop of board.pops) {
             if (isFacing(m, pop.hole)) this.order.push({ pop, z: popPoint(pop, m)[2] });
         }
         this.order.sort((a, b) => a.z - b.z);
@@ -195,13 +206,13 @@ export class ShapeView {
         }
     }
 
-    private drawArrows(run: Run): void {
+    private drawArrows(board: BoardFrame): void {
         const g = this.g;
         g.fillStyle(ARROW_COLOR, 1);
-        const pulse = arrowPulseScale(run.elapsed);
-        for (const pop of run.pops) {
-            if (!hasArrow(pop, run.rot) || !popArrowVisible(pop)) continue;
-            const [tip, b1, b2] = arrowTriangle(arrowFor(pop, run.rot, this.origin), pulse);
+        const pulse = arrowPulseScale(board.elapsed);
+        for (const pop of board.pops) {
+            if (!hasArrow(pop, board.rot) || !popArrowVisible(pop)) continue;
+            const [tip, b1, b2] = arrowTriangle(arrowFor(pop, board.rot, this.origin), pulse);
             this.tri[0].set(tip.x, tip.y);
             this.tri[1].set(b1.x, b1.y);
             this.tri[2].set(b2.x, b2.y);

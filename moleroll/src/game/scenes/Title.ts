@@ -1,6 +1,11 @@
 import { Scale, Scene } from 'phaser';
 import { showGameListLink } from 'game-list-link';
+import { TitleDemoRunner } from 'title-demo';
+import { DEMO_CYCLE_SEC } from '../params';
+import { demoAt, TITLE_DEMO_GAME, TITLE_DEMO_OPTIONS } from '../logic/demo';
+import type { Point } from '../logic/math';
 import { normalizeStage } from '../logic/stage';
+import { TitleDemoView } from './TitleDemoView';
 import {
     addButton,
     addLabel,
@@ -26,6 +31,11 @@ export class Title extends Scene {
     private exit!: SceneExit;
     /** Rebuilt for a new logical size after a rotation: no fade, so rotating doesn't flash the screen black. */
     private relayout = false;
+    private origin!: Point;
+    private runner!: TitleDemoRunner<number, number, undefined>;
+    private demo!: TitleDemoView;
+    /** The runner's clock when the current demo run began (0 on create, then at each fade-in). */
+    private demoStart = 0;
 
     constructor() {
         super('Title');
@@ -40,6 +50,12 @@ export class Title extends Scene {
         applyScreenSize(this);
         if (!this.relayout) fadeInScene(this);
         const o = screenCenter(this);
+        this.origin = o;
+        // Build the demo first so it sits behind every text and button (docs/spec/title-demo.md "配置").
+        this.runner = new TitleDemoRunner(TITLE_DEMO_GAME, TITLE_DEMO_OPTIONS);
+        this.demoStart = 0;
+        this.demo = new TitleDemoView(this, o);
+        this.drawDemo();
         addLabel(this, o.x, o.y + NAME_DY, 'モグラロール', 56);
         addLabel(this, o.x, o.y + TAGLINE_DY, '矢印の先は、モグラとは限らない！', 24);
         HOW_TO.forEach((line, i) => addLabel(this, o.x, o.y + HOW_TO_DY[i], line, 22, '#d6dcea'));
@@ -55,9 +71,32 @@ export class Title extends Scene {
             // QA only, written inline so none of it reaches the production bundle.
             Object.defineProperty(window, '__qa', {
                 configurable: true,
-                get: () => ({ scene: 'Title' }),
+                get: () => ({
+                    scene: 'Title',
+                    demoVisible: true,
+                    demoPhase: this.runner.director.phase,
+                    demoRounds: this.runner.director.rounds,
+                    demoElapsed: this.demoElapsedMs(),
+                }),
             });
         }
+    }
+
+    update(_time: number, deltaMs: number) {
+        const event = this.runner.update(deltaMs);
+        if (this.runner.leaving) return;
+        if (event?.kind === 'fade-in') this.demoStart = this.runner.clock;
+        this.drawDemo();
+    }
+
+    private drawDemo() {
+        this.demo.draw(demoAt(this.demoElapsedMs(), this.origin));
+        this.demo.setOpacity(this.runner.opacity());
+    }
+
+    /** Milliseconds into the current demo run, stopped at one cycle while the rebuild fades out. */
+    private demoElapsedMs(): number {
+        return Math.max(0, Math.min(this.runner.clock - this.demoStart, DEMO_CYCLE_SEC * 1000));
     }
 
     private onResize() {
@@ -65,6 +104,8 @@ export class Title extends Scene {
     }
 
     private start() {
+        // The first start request wins; from then on the demo's clock stops.
+        if (!this.runner.requestStart()) return;
         if (import.meta.env.DEV) {
             // QA only: `?stage=3` starts that stage (stripped from the production bundle; START is stage 1).
             const raw = new URLSearchParams(window.location.search).get('stage');

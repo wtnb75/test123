@@ -113,3 +113,12 @@ export const BUTTON_WIDTH_PX = 260;
 export const BUTTON_HEIGHT_PX = 80;
 /** Scene fade-in (docs/spec.md "Scene の始まり": 0.3 s or less). */
 export const SCENE_FADE_SEC = 0.25;
+
+// Title demo (docs/spec/title-demo.md)
+export const DEMO_CYCLE_SEC = 12;
+export const DEMO_FADE_MS = 300;
+export const DEMO_WAIT_MS = (DEMO_CYCLE_SEC * 1000) / 2;
+export const DEMO_TILT_X = 0.55;
+export const DEMO_TURN_Y = 0.7;
+export const DEMO_SPIN_RAD_PER_SEC = (Math.PI * 2) / DEMO_CYCLE_SEC;
+export const DEMO_ALPHA = 0.4;
