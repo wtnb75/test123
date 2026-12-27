@@ -49,7 +49,8 @@ export const boardArea = (width: number, height: number): BoardArea => {
 
 /**
  * The size of one cell (whole px) on floor `stageNo`: as large as is comfortable to tap (`area.comfort`), as large as
- * the biggest room of the stage (a deep room) fits the area, and never below `CELL_MIN`.
+ * the largest baseline side of the stage (a deep room) fits the area, and never below `CELL_MIN`. The long side of a
+ * rectangular room is not fitted yet: such a room scrolls, like any room that does not fit.
  */
 export const boardCell = (stageNo: number, area: BoardArea): number => {
   const largest = roomParams(stageNo, true).width;

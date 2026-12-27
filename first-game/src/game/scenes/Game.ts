@@ -1,6 +1,7 @@
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
-import { generateFloor } from '../core/generator';
+import { generateFloor, type FloorOptions } from '../core/generator';
+import { parseAspectOverride } from '../core/roomAspect';
 import { exitMarkers, type ExitTarget, type FloorMap } from '../core/floorLayout';
 import {
     BOARD_AREA_SIDE,
@@ -236,7 +237,7 @@ export class Game extends Scene implements InputActions
         this.destroyViews();
         this.floorNo = stageNo;
         this.refreshBoardFit();
-        const floor = generateFloor(stageNo);
+        const floor = generateFloor(stageNo, this.floorOptions());
         this.floorState = new FloorState(floor.rooms, floor.graph);
         this.floorMap.setFloor(floor.rooms, floor.graph);
         this.layout = floor.layout;
@@ -248,6 +249,15 @@ export class Game extends Scene implements InputActions
         this.legendText.setVisible(false);
         this.refreshHud(stageStartMessage(inputKind(), this.stageData.stageNo));
         this.placeCameraInRoom();
+    }
+
+    /** The dev-only `?aspect=` (docs/spec/rooms-and-floors.md); production ignores it and reads nothing. */
+    private floorOptions (): Pick<FloorOptions, 'aspect'> | undefined {
+        if (!import.meta.env.DEV) {
+            return undefined;
+        }
+        const aspect = parseAspectOverride(new URLSearchParams(window.location.search).get('aspect'));
+        return aspect ? { aspect } : undefined;
     }
 
     private startFirstStage (): void
@@ -471,6 +481,7 @@ export class Game extends Scene implements InputActions
             const originNow = (): Position => this.roomOriginPx(this.floorState.roomIndex);
             const fadeStageNow = (): string => this.fade.stage;
             const graveNow = () => this.grave.qaState(this.camera.width, this.camera.height, this.hudBand.height);
+            const layoutNow = (): FloorMap => this.layout;
             (window as unknown as { __qa?: unknown }).__qa = {
                 get phase () { return flow.phase; },
                 get mapAlpha () { return floorMap.alpha; },
@@ -486,6 +497,9 @@ export class Game extends Scene implements InputActions
                 get scroll () { return { x: camera.scrollX, y: camera.scrollY }; },
                 get area () { return { ...areaNow() }; },
                 room: String.fromCharCode(65 + this.floorState.roomIndex),
+                roomIndex: this.floorState.roomIndex,
+                get roomSizes () { return floorMap.floorRooms.map((r) => ({ width: r.width, height: r.height })); },
+                get floorSize () { return { cols: layoutNow().cols, rows: layoutNow().rows }; },
                 doorSide: stage.doorSide,
                 doors: (stage.doors ?? []).map((door) => ({ x: door.cell.x, y: door.cell.y, side: door.side })),
                 corridorLengths: this.layout.corridors.map((cells) => cells.length),

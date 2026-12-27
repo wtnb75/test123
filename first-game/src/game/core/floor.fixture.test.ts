@@ -8,16 +8,19 @@ import { enterableDoors } from './floorLoops';
 import { buildFloorTree, roomLevels } from './floorTree';
 import { floorHeadings, generateFloor, type Floor } from './generator';
 import { createRng } from './random';
+import { ROOM_ASPECTS, aspectDimensions } from './roomAspect';
 import type { Position } from './types';
 
 /**
  * Regression for docs/spec/rooms-and-floors.md "旧実装との一致": `__fixtures__/floors.json` records the floors of the
  * room tree with loops (seeds 1-50 at stages 1, 5, 10 and 20; `seed` is the floor's seed value); the same seed and
  * stage must give the same floor. `floors.before-down-room.json` is the record of the floors before the down-stairs
- * room became bigger: the tree (when the floor was not drawn again) and room A are the same. `floors.three-rooms.json`
- * is the record of the three-room floors before that: room A of a floor whose room A was not made again is the same
- * room. Write `floors.json` again only for an intended change of behavior (`WRITE_FIXTURE=1`, from the
- * implementation that is to be the reference).
+ * room became bigger: the tree (when the floor was not drawn again) and room A are the same, and so are the square
+ * rooms A, B and C (rooms B and C now pick an aspect ratio, so an old board is only comparable when it is 1:1).
+ * `floors.three-rooms.json` is the record of the three-room floors before that: room A of a floor whose room A was
+ * not made again is the same room. `floors.json` was recorded again for the rectangle rooms (`rect-rooms`). Write
+ * `floors.json` again only for an intended change of behavior (`WRITE_FIXTURE=1`, from the implementation that is to
+ * be the reference).
  */
 const NO_TIME_LIMIT = 10 * 60 * 1000;
 
@@ -114,7 +117,7 @@ describe('floor fixture (the rooms, corridors and loops of a seed and stage do n
     expect(counts.filter((n) => n === 0).length).toBeGreaterThan(20);
     expect(counts.filter((n) => n === 1).length).toBeGreaterThan(20);
     expect(counts.filter((n) => n === 2).length).toBeGreaterThan(0);
-    // The spec's range (測定: 32 / 38 / 46 / 38% have a loop, 0-8% have two; stages 1 / 5 / 10 / 20).
+    // The spec's range (測定: 40 / 36 / 48 / 30% have a loop, 2 / 0 / 6 / 0% have two; stages 1 / 5 / 10 / 20).
     for (const stageNo of [1, 5, 10, 20]) {
       const own = recorded.filter((floor) => floor.stageNo === stageNo);
       const some = own.filter((floor) => floor.loops.length >= 1).length / own.length;
@@ -159,7 +162,7 @@ describe('floor fixture (the rooms, corridors and loops of a seed and stage do n
     expect(roomA).toBeGreaterThan(150);
   });
 
-  it('keeps the board of rooms A, B and C (a down-stairs room at level 1 included: it is the baseline again) where nothing was made again (no loop, same exit walls)', () => {
+  it('keeps the board of the square rooms A, B and C (a down-stairs room at level 1 included: it is the baseline again) where nothing was made again (no loop, same exit walls)', () => {
     let compared = 0;
     for (const now of recorded.filter((floor) => floor.rerolls === 0 && floor.loops.length === 0)) {
       const before = (beforeDownRoom as LoopFloorRecord[]).find((old) => old.seed === now.seed && old.stageNo === now.stageNo);
@@ -167,6 +170,10 @@ describe('floor fixture (the rooms, corridors and loops of a seed and stage do n
         continue;
       }
       [0, 1, 2].forEach((index) => {
+        // Rooms B and C pick an aspect ratio (1:1..3:2); only a square one has the shape of the old record.
+        if (now.rooms[index].width !== now.rooms[index].height) {
+          return;
+        }
         expect(now.rooms[index]).toEqual(before.rooms[index]);
         compared += 1;
       });
@@ -174,14 +181,21 @@ describe('floor fixture (the rooms, corridors and loops of a seed and stage do n
     expect(compared).toBeGreaterThan(100);
   });
 
-  it('gives a room 2 or more tree steps from room A one more cell, and rooms A, B and C (down-stairs or not) the baseline size (7 + n)', () => {
+  it('gives a room 2 or more tree steps from room A one more cell on the baseline side, with room A square and an aspect ratio for the others', () => {
     let downAtLevelOne = 0;
     let downDeep = 0;
     for (const floor of recorded) {
       const levels = roomLevels(floor.parent);
       floor.rooms.forEach((room, index) => {
-        expect(room.width).toBe(7 + floor.stageNo + (levels[index] >= 2 ? 1 : 0));
-        expect(room.height).toBe(room.width);
+        const side = 7 + floor.stageNo + (levels[index] >= 2 ? 1 : 0);
+        const fits = ROOM_ASPECTS.some((aspect) => {
+          const dims = aspectDimensions(side, aspect);
+          return dims.width === room.width && dims.height === room.height;
+        });
+        expect(fits).toBe(true);
+        if (index === 0) {
+          expect([room.width, room.height]).toEqual([7 + floor.stageNo, 7 + floor.stageNo]);
+        }
       });
       downAtLevelOne += levels[floor.downRoom] === 1 ? 1 : 0;
       downDeep += levels[floor.downRoom] >= 2 ? 1 : 0;
