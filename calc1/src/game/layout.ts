@@ -79,6 +79,57 @@ export const HINT_BUTTON_X = 420;
 export const HINT_BUTTON_WIDTH = 104;
 /** Centre x of the "hint used" note on the top line of a result, between the level and the remaining time. */
 export const HINT_USED_TEXT_X = 200;
+/** Minimum tap target on screen in CSS px (AGENTS.md 4.6). */
+export const MIN_TAP_SIZE = 44;
+
+/** A centred rectangle in logical px. */
+export type HintTapArea = {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+};
+
+const HINT_RIGHT = HINT_BUTTON_X + HINT_BUTTON_WIDTH / 2;
+const TABLE_BOTTOM = TABLE_TOP + 12 * ROW_HEIGHT;
+/** Space below the 12-row table inside the minimum canvas (960 − 782 = 178). */
+const HINT_LANDSCAPE_MAX_SIZE = CANVAS_MIN_HEIGHT - TABLE_BOTTOM;
+
+/**
+ * Tap area of the hint button for a viewport. Portrait keeps the 104 × 77 face.
+ * On a landscape screen (`width > height`) whose FIT scale is too small for the 44 px tap target,
+ * the tap area grows to at least 44 CSS px on each side, placed right-aligned in the margin below
+ * the 12-row table (the visible face does not move; docs/spec.md). `fitScale` is the canvas' actual
+ * CSS px per logical px (`Scene.scale.displayScale`); without it, the viewport and the minimum canvas
+ * give an estimate that ignores the safe-area padding and a logical height fixed at startup.
+ */
+export function hintTapArea(
+    viewWidth: number,
+    viewHeight: number,
+    fitScale = Math.min(viewWidth / CANVAS_WIDTH, viewHeight / CANVAS_MIN_HEIGHT),
+): HintTapArea {
+    const face: HintTapArea = {
+        x: HINT_BUTTON_X,
+        y: RESULT_BUTTON_Y,
+        width: HINT_BUTTON_WIDTH,
+        height: RESULT_BUTTON_HEIGHT,
+    };
+    if (!(viewWidth > 0) || !(viewHeight > 0) || viewWidth <= viewHeight) return face;
+    if (!(fitScale > 0)) return face;
+
+    const scale = fitScale;
+    if (Math.min(HINT_BUTTON_WIDTH, RESULT_BUTTON_HEIGHT) * scale >= MIN_TAP_SIZE) return face;
+
+    const needed = Math.min(Math.ceil(MIN_TAP_SIZE / scale), HINT_LANDSCAPE_MAX_SIZE);
+    const width = Math.max(HINT_BUTTON_WIDTH, needed);
+    const height = Math.max(RESULT_BUTTON_HEIGHT, needed);
+    return {
+        x: HINT_RIGHT - width / 2,
+        y: TABLE_BOTTOM + height / 2,
+        width,
+        height,
+    };
+}
 
 /** Logical canvas height for a viewport: fit the aspect ratio, never below CANVAS_MIN_HEIGHT. */
 export function canvasHeight(viewWidth: number, viewHeight: number): number {

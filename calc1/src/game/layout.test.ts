@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import {
-    BUTTON_CENTERS_X, BUTTON_HEIGHT, BUTTON_WIDTH, canvasHeight, HEADER_TEXT_X, HEADER_TEXT_Y, LEVEL_TEXT_X,
+    BUTTON_CENTERS_X, BUTTON_HEIGHT, BUTTON_WIDTH, canvasHeight, HEADER_TEXT_X, HEADER_TEXT_Y,
+    hintTapArea, LEVEL_TEXT_X,
     rowCenterY, RESULT_BUTTON_HEIGHT, RESULT_BUTTON_WIDTH, RESULT_BUTTON_X, RESULT_BUTTON_Y, scoreY, statusY,
     TABLE_TOP, TIMER_TEXT_RIGHT_X, TOP_TEXT_SIZE, TOP_TEXT_Y, ROW_HEIGHT, CANVAS_WIDTH, tableMetrics, valuePairScale,
-    HINT_BUTTON_WIDTH, HINT_BUTTON_X, HINT_USED_TEXT_X, valueFitScale,
+    HINT_BUTTON_WIDTH, HINT_BUTTON_X, HINT_USED_TEXT_X, type HintTapArea, valueFitScale,
 } from './layout';
 import { OPERATION_POOL } from './logic';
 
@@ -236,5 +237,79 @@ describe('hint button', () => {
         // Widths at 26 px, read off the QA screenshots: "Lv. 10" about 80, the timer about 160, the note about 130.
         expect(HINT_USED_TEXT_X - 130 / 2).toBeGreaterThan(LEVEL_TEXT_X + 80);
         expect(HINT_USED_TEXT_X + 130 / 2).toBeLessThan(TIMER_TEXT_RIGHT_X - 160);
+    });
+});
+
+describe('hintTapArea (landscape tap target)', () => {
+    const rectOf = (area: HintTapArea) => ({
+        left: area.x - area.width / 2,
+        right: area.x + area.width / 2,
+        top: area.y - area.height / 2,
+        bottom: area.y + area.height / 2,
+    });
+    const face = { x: HINT_BUTTON_X, y: RESULT_BUTTON_Y, width: HINT_BUTTON_WIDTH, height: RESULT_BUTTON_HEIGHT };
+
+    it('keeps the portrait face as the tap area (375 × 550 and 390 × 844)', () => {
+        expect(hintTapArea(375, 550)).toEqual(face);
+        expect(hintTapArea(390, 844)).toEqual(face);
+    });
+
+    it('falls back to the face for a zero or unusable viewport', () => {
+        expect(hintTapArea(0, 844)).toEqual(face);
+        expect(hintTapArea(844, 0)).toEqual(face);
+    });
+
+    it('expands the 667 × 310 tap area to at least 44 × 44 CSS px on screen', () => {
+        const area = hintTapArea(667, 310);
+        const scale = Math.min(667 / CANVAS_WIDTH, 310 / SPEC_CANVAS_MIN_HEIGHT);
+        expect(area.width * scale).toBeGreaterThanOrEqual(44);
+        expect(area.height * scale).toBeGreaterThanOrEqual(44);
+    });
+
+    it('keeps the 667 × 310 tap area inside the 480 × 960 canvas', () => {
+        const bounds = rectOf(hintTapArea(667, 310));
+        expect(bounds.left).toBeGreaterThanOrEqual(0);
+        expect(bounds.right).toBeLessThanOrEqual(CANVAS_WIDTH);
+        expect(bounds.top).toBeGreaterThanOrEqual(0);
+        expect(bounds.bottom).toBeLessThanOrEqual(SPEC_CANVAS_MIN_HEIGHT);
+    });
+
+    it('does not overlap any play-mode option button at 667 × 310', () => {
+        const bounds = rectOf(hintTapArea(667, 310));
+        for (let i = 0; i < 12; i += 1) {
+            const cy = rowCenterY(i);
+            const top = cy - BUTTON_HEIGHT / 2;
+            const bottom = cy + BUTTON_HEIGHT / 2;
+            for (const cx of BUTTON_CENTERS_X) {
+                const left = cx - BUTTON_WIDTH / 2;
+                const right = cx + BUTTON_WIDTH / 2;
+                const overlaps = bounds.left < right && bounds.right > left && bounds.top < bottom && bounds.bottom > top;
+                expect(overlaps, `row ${i}, x = ${cx}`).toBe(false);
+            }
+        }
+    });
+
+    it('does not expand a landscape screen whose scale already meets 44 px (1024 × 600)', () => {
+        expect(hintTapArea(1024, 600)).toEqual(face);
+    });
+
+    it('uses the actual display scale when it is smaller than the viewport estimate (rotated canvas, safe-area padding)', () => {
+        const area = hintTapArea(844, 390, 0.375);
+        expect(area.width * 0.375).toBeGreaterThanOrEqual(44);
+        expect(area.height * 0.375).toBeGreaterThanOrEqual(44);
+        expect(area.width).toBeGreaterThan(hintTapArea(844, 390).width);
+    });
+
+    it('falls back to the face when the given scale is unusable', () => {
+        expect(hintTapArea(667, 310, 0)).toEqual(face);
+        expect(hintTapArea(667, 310, Number.NaN)).toEqual(face);
+    });
+
+    it('caps the expanded area inside the canvas on a very short landscape screen (320 × 200)', () => {
+        const bounds = rectOf(hintTapArea(320, 200));
+        expect(bounds.left).toBeGreaterThanOrEqual(0);
+        expect(bounds.right).toBeLessThanOrEqual(CANVAS_WIDTH);
+        expect(bounds.top).toBeGreaterThanOrEqual(0);
+        expect(bounds.bottom).toBeLessThanOrEqual(SPEC_CANVAS_MIN_HEIGHT);
     });
 });
