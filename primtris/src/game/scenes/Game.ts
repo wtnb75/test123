@@ -1,4 +1,5 @@
-import { Input, Scene, type GameObjects } from 'phaser';
+import { Input, Scenes, Scene, type GameObjects } from 'phaser';
+import { bindPauseTriggers, createPauseOverlay } from 'pause';
 
 import {
     BOX_ORDER,
@@ -37,6 +38,29 @@ import {
     type HoldState
 } from '../logic/hold';
 import { remainingSeconds, stepWait, waitMs } from '../logic/timer';
+import {
+    createGrabState,
+    createPause,
+    grabDown,
+    grabHoldsWait,
+    grabUp,
+    isGrabbing,
+    keyAction,
+    PAUSE_DIM_ALPHA,
+    PAUSE_HINT,
+    PAUSE_HINT_COLOR,
+    PAUSE_HINT_OFFSET_Y,
+    PAUSE_HINT_SIZE,
+    PAUSE_LAYER_DEPTH,
+    PAUSE_TITLE,
+    PAUSE_TITLE_COLOR,
+    PAUSE_TITLE_OFFSET_Y,
+    PAUSE_TITLE_SIZE,
+    pauseGrab,
+    pausePointerDown,
+    type GameAction,
+    type GrabState
+} from '../logic/pause';
 import { ENTRY_FALL_SPEED, READY_Y } from '../logic/screen';
 import { BoxesView, type BoxesViewStyle } from './boxesView';
 
@@ -88,7 +112,7 @@ export class Game extends Scene
     private currentY = 0;
     private currentValueTopText!: GameObjects.Text;
     private dropZoneTop = 0;
-    private dragging = false;
+    private grab: GrabState = createGrabState();
     private difficulty: Difficulty = { ...DEFAULT_DIFFICULTY };
     private distributionState: DistributionState = createDistributionState();
     private isEntering = true;
@@ -125,6 +149,14 @@ export class Game extends Scene
     private holdLabel!: GameObjects.Text;
     /** The HOLD label last drawn ('' before the first draw). */
     private holdLabelText = '';
+    /** Shared auto-pause state, recreated on every play (docs/spec/pause.md). */
+    private pause = createPause();
+    /** Veil and texts shown over everything while auto-paused. */
+    private pauseLayer!: GameObjects.Container;
+    /** Whether the pause's freeze was applied to timers and tweens (compared on every frame). */
+    private pauseApplied = false;
+    /** Seconds to advance the game by this frame, set in `onPreUpdate` (0 while paused). */
+    private frameDt = 0;
 
     constructor ()
     {
@@ -159,7 +191,8 @@ export class Game extends Scene
                     hold: { ...this.hold },
                     waitLeftMs: this.waitLeftMs,
                     waitTotalMs: this.waitTotalMs,
-                    tally: { ...this.tally }
+                    tally: { ...this.tally },
+                    paused: this.pause.isPaused
                 })
             };
         }
@@ -170,8 +203,53 @@ export class Game extends Scene
 
         this.buildStaticUi(width, height);
         this.buildInputHandlers(width);
+        bindPauseTriggers(this, this.pause);
+        this.events.on(Scenes.Events.PRE_UPDATE, this.onPreUpdate);
+        this.events.once('shutdown', () => {
+            this.events.off(Scenes.Events.PRE_UPDATE, this.onPreUpdate);
+        });
         this.syncCurrentValueDisplay();
         this.refreshUi();
+    }
+
+    /**
+     * Runs before the Scene's Clock and Tween updates, so a pause applies on its first frame (no timer or
+     * tween ticks while paused) and a resumed frame advances everything normally.
+     */
+    private onPreUpdate = (_time: number, delta: number) => {
+        this.frameDt = this.pause.frame(delta);
+        this.syncPause();
+    };
+
+    /** Shows the veil while paused and freezes timers and tweens with the game (docs/spec/pause.md). */
+    private syncPause ()
+    {
+        const paused = this.pause.isPaused;
+
+        this.pauseLayer.setVisible(paused);
+
+        if (this.pause.pausedThisFrame) {
+            this.grab = pauseGrab(this.grab);
+        }
+
+        if (paused === this.pauseApplied) {
+            return;
+        }
+
+        this.pauseApplied = paused;
+        this.time.paused = paused;
+        for (const tween of this.tweens.getTweens()) {
+            if (paused) {
+                tween.pause();
+            } else {
+                tween.resume();
+            }
+        }
+
+        if (paused) {
+            // Cut a running game-over flash so the veil sits on a still frame.
+            this.cameras.main.flashEffect.reset();
+        }
     }
 
     private resetRuntimeState (width: number, height: number)
@@ -182,7 +260,7 @@ export class Game extends Scene
         this.dropZoneTop = height - BOX_REGION_HEIGHT - 72;
         this.currentX = this.getColumnCenter(this.getDefaultColumnIndex());
         this.currentY = ENTRY_START_Y;
-        this.dragging = false;
+        this.grab = createGrabState();
         this.isEntering = true;
         this.isGameOver = false;
         this.isResolving = false;
@@ -195,16 +273,28 @@ export class Game extends Scene
         this.distributionState = createDistributionState();
         this.hold = createHoldState();
         this.holdLabelText = '';
+        this.pause = createPause();
+        this.pauseApplied = false;
+        this.frameDt = 0;
+        this.time.paused = false;
+        this.time.timeScale = 1;
+        this.tweens.timeScale = 1;
     }
 
-    update (_time: number, delta: number)
+    update (_time: number, _delta: number)
     {
+        if (this.pause.isPaused) {
+            return; // time stands still; the last frame stays on screen
+        }
+
         if (this.isGameOver) {
             return;
         }
 
+        const deltaMs = this.frameDt * 1000;
+
         if (this.isEntering) {
-            this.currentY += ENTRY_FALL_SPEED * (delta / 1000);
+            this.currentY += ENTRY_FALL_SPEED * (deltaMs / 1000);
 
             if (this.currentY >= READY_Y) {
                 this.currentY = READY_Y;
@@ -212,9 +302,9 @@ export class Game extends Scene
                 this.waitLeftMs = waitMs(this.placed);
                 this.waitTotalMs = this.waitLeftMs;
             }
-        } else if (!this.isResolving && this.waitLeftMs > 0) {
+        } else if (!this.isResolving && this.waitLeftMs > 0 && !grabHoldsWait(this.grab)) {
             // the wait runs only while the number is at READY; holding it does not stop the wait. The frame it arrives in does not count.
-            this.waitLeftMs = stepWait(this.waitLeftMs, delta);
+            this.waitLeftMs = stepWait(this.waitLeftMs, deltaMs);
 
             if (this.waitLeftMs === 0) {
                 this.confirmDrop(true);
@@ -310,23 +400,57 @@ export class Game extends Scene
             fontStyle: 'bold'
         }).setOrigin(0.5);
         this.holdButton.on('pointerdown', () => {
+            if (pausePointerDown(this.pause)) {
+                return; // a resume tap neither holds nor drops
+            }
+
             this.tryHold();
+        });
+
+        this.buildPauseLayer(width, height);
+    }
+
+    /** The veil: a dark layer with the title and the hint, fixed to the logical screen. */
+    private buildPauseLayer (width: number, height: number)
+    {
+        const text = (offsetY: number, content: string, fontSize: number, color: string) => ({
+            x: width / 2,
+            y: height / 2 + offsetY,
+            text: content,
+            style: { fontFamily: 'sans-serif', fontSize: `${fontSize}px`, color, align: 'center' as const }
+        });
+
+        this.pauseLayer = createPauseOverlay(this, {
+            width,
+            height,
+            dimAlpha: PAUSE_DIM_ALPHA,
+            depth: PAUSE_LAYER_DEPTH,
+            title: text(PAUSE_TITLE_OFFSET_Y, PAUSE_TITLE, PAUSE_TITLE_SIZE, PAUSE_TITLE_COLOR),
+            hint: text(PAUSE_HINT_OFFSET_Y, PAUSE_HINT, PAUSE_HINT_SIZE, PAUSE_HINT_COLOR)
         });
     }
 
     private buildInputHandlers (width: number)
     {
         this.currentValueText.on('pointerdown', (pointer: Input.Pointer) => {
+            if (pausePointerDown(this.pause)) {
+                return; // a resume tap neither grabs nor drops
+            }
+
             if (this.isGameOver || this.isEntering || this.isResolving) {
                 return;
             }
 
-            this.dragging = true;
+            this.grab = grabDown();
             this.syncPointerX(pointer.x, width);
         });
 
+        this.input.on('pointerdown', () => {
+            pausePointerDown(this.pause); // a tap anywhere resumes while paused
+        });
+
         this.input.on('pointermove', (pointer: Input.Pointer) => {
-            if (!this.dragging || this.isResolving) {
+            if (this.pause.takesInput || !isGrabbing(this.grab) || this.isResolving) {
                 return;
             }
 
@@ -334,14 +458,15 @@ export class Game extends Scene
         });
 
         this.input.on('pointerup', (pointer: Input.Pointer) => {
-            if (!this.dragging) {
-                return;
+            if (this.pause.takesInput) {
+                return; // input during a pause belongs to the pause
             }
 
+            const outcome = grabUp(this.grab);
             // release the grab even while a drop is resolving, so that the next number is not left held
-            this.dragging = false;
+            this.grab = outcome.state;
 
-            if (this.isResolving) {
+            if (!outcome.drop || this.isResolving) {
                 return;
             }
 
@@ -349,45 +474,37 @@ export class Game extends Scene
             this.confirmDrop();
         });
 
-        this.input.keyboard?.on('keydown-LEFT', () => {
-            if (this.isGameOver || this.isEntering || this.isResolving) {
-                return;
+        this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
+            const action = keyAction(this.pause, event.keyCode, event.repeat);
+
+            if (action) {
+                this.handleKeyAction(action);
             }
-
-            const currentIndex = this.getNearestColumnIndex(this.currentX);
-            const nextIndex = Math.max(0, currentIndex - 1);
-            this.currentX = this.getColumnCenter(nextIndex);
         });
+    }
 
-        this.input.keyboard?.on('keydown-RIGHT', () => {
-            if (this.isGameOver || this.isEntering || this.isResolving) {
-                return;
-            }
+    /** Runs a key's game action; the pause has already had first pick (docs/spec/pause.md). */
+    private handleKeyAction (action: GameAction)
+    {
+        if (this.isGameOver || this.isEntering || this.isResolving) {
+            return;
+        }
 
-            const currentIndex = this.getNearestColumnIndex(this.currentX);
-            const nextIndex = Math.min(this.activeBoxes.length - 1, currentIndex + 1);
-            this.currentX = this.getColumnCenter(nextIndex);
-        });
-
-        this.input.keyboard?.on('keydown-ENTER', () => {
-            if (this.isGameOver || this.isEntering || this.isResolving) {
-                return;
-            }
-
-            this.confirmDrop();
-        });
-
-        this.input.keyboard?.on('keydown-DOWN', () => {
-            if (this.isGameOver || this.isEntering || this.isResolving) {
-                return;
-            }
-
-            this.confirmDrop();
-        });
-
-        this.input.keyboard?.on('keydown-H', () => {
+        if (action === 'hold') {
             this.tryHold();
-        });
+            return;
+        }
+
+        if (action === 'drop') {
+            this.confirmDrop();
+            return;
+        }
+
+        const currentIndex = this.getNearestColumnIndex(this.currentX);
+        const nextIndex = action === 'left'
+            ? Math.max(0, currentIndex - 1)
+            : Math.min(this.activeBoxes.length - 1, currentIndex + 1);
+        this.currentX = this.getColumnCenter(nextIndex);
     }
 
     /** Holds the current number when a charge is stored and the number is at READY; otherwise does nothing. */
@@ -407,7 +524,7 @@ export class Game extends Scene
         // The held number goes behind the two NEXT numbers; the new CURRENT enters from the top and starts a fresh wait.
         this.queue = outcome.queue;
         this.hold = outcome.hold;
-        this.dragging = false;
+        this.grab = createGrabState();
         this.currentX = this.getColumnCenter(this.getDefaultColumnIndex());
         this.currentY = ENTRY_START_Y;
         this.isEntering = true;
@@ -481,6 +598,7 @@ export class Game extends Scene
         }
 
         this.queue = advanceQueue(this.queue, this.difficulty, Math.random, this.distributionState);
+        this.grab = createGrabState();
         this.currentX = this.getColumnCenter(this.getDefaultColumnIndex());
         this.currentY = ENTRY_START_Y;
         this.isEntering = true;
