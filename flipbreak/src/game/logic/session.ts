@@ -75,7 +75,7 @@ export class GameSession {
     phase: Phase = 'playing';
     /** Plunger charge, 0..1. */
     charge = 0;
-    /** Bumped whenever the set of blocks drawn changes (a block broke, a stage started). */
+    /** Bumped whenever the blocks drawn change (a block broke, a hard block took a hit, a stage started). */
     blocksVersion = 0;
     world!: World;
 

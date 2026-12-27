@@ -380,7 +380,7 @@ export class Game extends Scene {
         });
     }
 
-    /** The blocks still alive, redrawn when a block breaks or a stage starts. */
+    /** The blocks still alive, redrawn when a block breaks, a hard block takes a hit, or a stage starts. */
     private drawBlocks() {
         const b = this.blocksGfx;
         b.clear();
@@ -390,7 +390,7 @@ export class Game extends Scene {
             let color = ROW_COLORS[block.row % ROW_COLORS.length];
             if (block.special) color = SPECIAL_COLOR;
             else if (block.hard) {
-                color = (block.hitsLeft ?? HARD_BLOCK_HITS) < HARD_BLOCK_HITS ? HARD_DAMAGED_COLOR : HARD_COLOR;
+                color = (block.hitsLeft ?? 1) < HARD_BLOCK_HITS ? HARD_DAMAGED_COLOR : HARD_COLOR;
             }
             b.fillStyle(color, 1);
             b.fillRect(r.x, r.y, r.w, r.h);
