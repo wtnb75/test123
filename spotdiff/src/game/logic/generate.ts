@@ -1,9 +1,10 @@
 import { PARAMS } from '../params';
 import type { Point } from './layout';
 import { Rng, between, shuffle } from './random';
+import { outlinePoints, polygonPoints } from './shapeGeometry';
 
 export type ShapeKind = 'circle' | 'rect' | 'triangle' | 'star' | 'cross' | 'hexagon';
-export type DiffKind = 'color' | 'move' | 'size' | 'missing' | 'added' | 'shape' | 'tone' | 'motion' | 'rotate';
+export type DiffKind = 'color' | 'move' | 'size' | 'missing' | 'added' | 'shape' | 'tone' | 'motion' | 'rotate' | 'background';
 
 export interface Shape {
     kind: ShapeKind;
@@ -55,6 +56,8 @@ export interface Stage {
     diffs: Diff[];
     bgHue: number;
     dots: Dot[];
+    /** Background difference: index into `dots` of the decoration circle hidden in the right picture. */
+    bgDiffDot?: number;
     /** Motion mode only: aligned with `shapes`. Absent in a still stage. */
     motion?: ShapeMotion[];
 }
@@ -208,23 +211,77 @@ const apart = (a: Diff, b: Diff, pad = 0): boolean => Math.hypot(a.x - b.x, a.y 
 /** Differences wanted at a stage: the table value, but never more than there are shapes. */
 const wantedDiffs = (si: number, shapeCount: number): number => Math.min(PARAMS.diffCounts[si], shapeCount);
 
-const buildPicture = (stage: number, rng: Rng, rotate = false): Stage => {
+const inPolygon = (points: readonly Point[], x: number, y: number): boolean => {
+    let inside = false;
+    for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+        const a = points[i];
+        const b = points[j];
+        if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+    }
+    return inside;
+};
+
+/** Whether the upright left-picture shape covers a panel-local point (left shapes carry no angle). */
+const shapeCovers = (s: Shape, x: number, y: number): boolean => {
+    const dx = x - s.x;
+    const dy = y - s.y;
+    if (s.kind === 'circle') return dx * dx + dy * dy <= s.size * s.size;
+    const points = s.kind === 'rect' || s.kind === 'triangle' ? outlinePoints(s.kind, s.size) : polygonPoints(s.kind, s.size);
+    return inPolygon(points, dx, dy);
+};
+
+/**
+ * Index of a decoration dot that can carry the background difference: its hit circle fits inside the panel
+ * (no cut-off dot) and its centre is not covered by a shape or another decoration dot (so its disappearance is
+ * visible on the left picture), or -1.
+ */
+const chooseBgDot = (dots: readonly Dot[], shapes: readonly Shape[], rng: Rng): number => {
+    const candidates: number[] = [];
+    dots.forEach((d, i) => {
+        const r = d.r + PARAMS.hitMargin;
+        const inPanel = d.x - r >= 0 && d.x + r <= PARAMS.panelSize && d.y - r >= 0 && d.y + r <= PARAMS.panelSize;
+        const underDot = dots.some((o, j) => j !== i && Math.hypot(o.x - d.x, o.y - d.y) <= o.r);
+        if (inPanel && !underDot && !shapes.some((s) => shapeCovers(s, d.x, d.y))) candidates.push(i);
+    });
+    if (candidates.length === 0) return -1;
+    return candidates[Math.floor(rng() * candidates.length)];
+};
+
+const buildPicture = (stage: number, rng: Rng, rotate = false, background = false): Stage => {
     const si = stage - 1;
     const shapes = makeShapes(rng, PARAMS.shapeCounts[si], PARAMS.shapeSizeMax[si], kindsAt(si));
     const left: (Shape | null)[] = shapes.map((s) => ({ ...s }));
     const right: (Shape | null)[] = shapes.map((s) => ({ ...s }));
     const diffs: Diff[] = [];
     const want = wantedDiffs(si, shapes.length);
+    const withBg = background && stage >= PARAMS.bgDiffFromStage;
+    let dots: Dot[] | null = null;
+    let bgDot = -1;
+    let bgDiff: Diff | null = null;
+    if (withBg) {
+        dots = makeDots(rng);
+        bgDot = chooseBgDot(dots, shapes, rng);
+        if (bgDot >= 0) {
+            const d = dots[bgDot];
+            bgDiff = { kind: 'background', index: -(bgDot + 1), x: d.x, y: d.y, r: d.r + PARAMS.hitMargin };
+        }
+    }
+    const shapeWant = want - (bgDiff ? 1 : 0);
     for (const index of shuffle(shapes.map((_, i) => i), rng)) {
-        if (diffs.length >= want) break;
+        if (diffs.length >= shapeWant) break;
         const p = propose(si, index, shapes[index], rng, rotate);
+        if (bgDiff && !apart(bgDiff, p.diff)) continue;
         if (!diffs.every((d) => apart(d, p.diff))) continue;
         right[index] = p.dst;
         if (p.hideLeft) left[index] = null;
         diffs.push(p.diff);
     }
+    if (bgDiff) diffs.push(bgDiff);
     const bgHue = Math.floor(rng() * 360);
-    return { stage, shapes, left, right, diffs, bgHue, dots: makeDots(rng) };
+    const finalDots = dots ?? makeDots(rng);
+    const result: Stage = { stage, shapes, left, right, diffs, bgHue, dots: finalDots };
+    if (bgDot >= 0) result.bgDiffDot = bgDot;
+    return result;
 };
 
 /**
@@ -266,11 +323,12 @@ const buildMotionPicture = (stage: number, rng: Rng): Stage => {
 /**
  * Builds the pictures of one stage from `rng`. Differences are chosen so their hit circles never overlap;
  * when too few fit, the whole picture is rebuilt (up to `regenMax` times) and the best attempt is kept.
- * `rotate` enables the rotation kind on still pictures (sets dated on or after `rotateFromDate`); motion mode ignores it.
+ * `rotate` enables the rotation kind on still pictures (sets dated on or after `rotateFromDate`), and `background`
+ * allows one background difference (dated on or after `bgDiffFromDate`); motion mode ignores both.
  */
-export const generateStage = (stage: number, rng: Rng, motion = false, rotate = false): Stage => {
+export const generateStage = (stage: number, rng: Rng, motion = false, rotate = false, background = false): Stage => {
     const s = clampStage(stage);
-    const build = motion ? buildMotionPicture : (stageNo: number, source: Rng) => buildPicture(stageNo, source, rotate);
+    const build = motion ? buildMotionPicture : (stageNo: number, source: Rng) => buildPicture(stageNo, source, rotate, background);
     let best = build(s, rng);
     for (let i = 1; i <= PARAMS.regenMax && best.diffs.length < wantedDiffs(s - 1, best.left.length); i++) {
         const next = build(s, rng);

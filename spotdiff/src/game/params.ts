@@ -88,6 +88,10 @@ export const PARAMS = {
     hitMargin: 14,
     bgDots: 14,
     bgDotRadius: { min: 8, max: 26 },
+    // Background difference (docs/spec.md "背景の差分"): still sets dated on or after `bgDiffFromDate` (YYYYMMDD)
+    // may hide one decoration circle in the right picture from `bgDiffFromStage` on, with hit radius r + hitMargin.
+    bgDiffFromDate: 20261227,
+    bgDiffFromStage: 3,
     regenMax: 50,
     stageClearPauseMs: 900,
     resultRevealMs: 1500,

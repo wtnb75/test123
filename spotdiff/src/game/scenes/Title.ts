@@ -193,8 +193,8 @@ export class Title extends Scene {
     private drawStage() {
         const { stage } = this.demo.state;
         this.panels.clear();
-        drawPanel(this.panels, this.frames[0], stage.left, stage);
-        drawPanel(this.panels, this.frames[1], stage.right, stage);
+        drawPanel(this.panels, this.frames[0], stage.left, stage, 0);
+        drawPanel(this.panels, this.frames[1], stage.right, stage, 1);
         this.drawMarks();
     }
 
