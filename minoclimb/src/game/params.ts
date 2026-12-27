@@ -100,6 +100,13 @@ export const P = {
     DEMO_ROAM_PERIOD_S: 12.6,
     DEMO_ARRIVE_TOL: 0.15,
     DEMO_BODY_MARGIN: 0.08,
+    // Auto-pause (docs/spec/pause.md): the veil covers the whole board while paused.
+    PAUSE_DIM_ALPHA: 0.6,
+    PAUSE_LAYER_DEPTH: 80,
+    PAUSE_TITLE_SIZE: 44,
+    PAUSE_HINT_SIZE: 20,
+    PAUSE_TITLE_OFFSET_Y: -30,
+    PAUSE_HINT_OFFSET_Y: 24,
 } as const;
 
 /** Logical canvas size in px. */
