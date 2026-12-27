@@ -806,6 +806,9 @@ importers:
       phaser:
         specifier: 'catalog:'
         version: 4.2.1
+      screen:
+        specifier: workspace:*
+        version: link:../shared/screen
       terser:
         specifier: 'catalog:'
         version: 5.51.4

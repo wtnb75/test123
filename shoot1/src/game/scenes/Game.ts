@@ -11,10 +11,12 @@ import {
     MINE_RIPPLE_START_RADIUS, MINE_RIPPLE_ALPHA,
     ITEM_RADIUS, BARRIER_RING_MARGIN,
     BG_STAR_COUNT, BG_STAR_SPEED_MIN, BG_STAR_SPEED_MAX, BG_SCANLINE_GAP, BG_SCANLINE_ALPHA,
-    PAUSE_DIM_ALPHA
+    PAUSE_DIM_ALPHA,
+    HUD_FONT_PX, BOMB_LABEL_FONT_PX
 } from '../core/constants';
 import { bindPauseTriggers, createPauseOverlay } from 'pause';
-import { createPause, pauseKeyDown } from '../core/pause';
+import { createPause, gameKeyDown, pauseKeyDown, pausePointerDown, rotatePromptChanged } from '../core/pause';
+import { RotateGuard } from './rotateGuard';
 import { MoveKeys, TouchControls, type Direction } from '../core/input';
 import { advanceStar, backdropColorOf, ENEMY_SHAPE, PLAYER_SHAPE } from '../core/look';
 import { bulletRotation, countdownRingRadius, isInBlastWarning, rippleState } from '../core/visuals';
@@ -116,6 +118,8 @@ export class Game extends Scene {
     private pauseApplied = false;
     /** Seconds to advance the game by this frame, set in `onPreUpdate` (0 while paused). */
     private frameDt = 0;
+    /** The "rotate to portrait" notice (docs/spec.md「画面の大きさと回転の案内」). */
+    private rotateGuard!: RotateGuard;
 
     // キー入力
     private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
@@ -202,13 +206,13 @@ export class Game extends Scene {
 
         // HUD
         this.hudText = this.add.text(10, 10, '', {
-            fontFamily: 'monospace', fontSize: 20, color: '#ffffff'
+            fontFamily: 'monospace', fontSize: HUD_FONT_PX, color: '#ffffff'
         }).setDepth(10);
         this.mineText = this.add.text(10, 36, '', {
-            fontFamily: 'monospace', fontSize: 20, color: '#ffdd00'
+            fontFamily: 'monospace', fontSize: HUD_FONT_PX, color: '#ffdd00'
         }).setDepth(10);
         this.barrierText = this.add.text(10, 62, 'BARRIER', {
-            fontFamily: 'monospace', fontSize: 20, color: '#00e5ff'
+            fontFamily: 'monospace', fontSize: HUD_FONT_PX, color: '#00e5ff'
         }).setDepth(10).setVisible(false);
         this.barrierRing = this.add.circle(this.px, this.py, PLAYER_RADIUS + BARRIER_RING_MARGIN)
             .setStrokeStyle(2, BARRIER_COLOR).setDepth(BARRIER_RING_DEPTH).setVisible(false);
@@ -218,6 +222,16 @@ export class Game extends Scene {
         this.setupVirtualController();
         this.createPauseLayer();
         bindPauseTriggers(this, this.pause);
+        // The rotate notice pauses the run and drops the input in flight (it never resumes by itself).
+        this.rotateGuard = new RotateGuard(this, (active) => {
+            rotatePromptChanged(this.pause, active);
+            if (!active) return;
+            this.moveKeys.clear();
+            this.touch.clear();
+            this.resetJoystickView();
+            this.mineQueued = false;
+            this.input.keyboard?.resetKeys();
+        });
 
         // Runs before the Scene's Clock and Tween updates, so a pause applies on its first frame (no timer or
         // tween ticks while paused) and a resumed frame advances everything normally.
@@ -239,6 +253,7 @@ export class Game extends Scene {
                     scene: this,
                     gameOver: this.gameOver,
                     paused: this.pause.isPaused,
+                    guard: this.rotateGuard.active,
                     elapsedMs: this.elapsedMs,
                     px: this.px,
                     py: this.py,
@@ -275,7 +290,7 @@ export class Game extends Scene {
         const by = GAME_HEIGHT - 90;
         this.bombBtnGfx = this.add.circle(bx, by, BOMB_BTN_RADIUS, 0xcc4400, 0.7).setDepth(20);
         this.bombBtnLabel = this.add.text(bx, by, 'BOMB', {
-            fontFamily: 'monospace', fontSize: 14, color: '#ffffff'
+            fontFamily: 'monospace', fontSize: BOMB_LABEL_FONT_PX, color: '#ffffff'
         }).setOrigin(0.5).setDepth(21);
 
         const visible = this.isTouchDevice;
@@ -288,8 +303,11 @@ export class Game extends Scene {
     private bindKeys() {
         const move = (key: Phaser.Input.Keyboard.Key, dir: Direction) => {
             key.on('down', (_k: Phaser.Input.Keyboard.Key, event: KeyboardEvent) => {
-                // The pause takes a press while paused (or just triggered) and every auto-repeat.
-                if (this.pause.keyDown(event.keyCode, event.repeat)) this.moveKeys.keyDown(dir, event.repeat);
+                // The pause takes a press while paused (or just triggered) and every auto-repeat;
+                // the rotate notice takes every key (docs/spec/pause.md 停止のきっかけ).
+                if (gameKeyDown(this.pause, event.keyCode, event.repeat, this.rotateGuard.active)) {
+                    this.moveKeys.keyDown(dir, event.repeat);
+                }
             });
             key.on('up', () => this.moveKeys.keyUp(dir));
         };
@@ -302,9 +320,12 @@ export class Game extends Scene {
         move(this.keyS, 'down');
         move(this.keyD, 'right');
 
-        // Space (mine and resume), Z (mine) and Enter (resume): only a press the pause does not take is a mine.
+        // Space (mine and resume), Z (mine) and Enter (resume): only a press the pause or notice
+        // does not take is a mine.
         const mineOrResume = (_k: Phaser.Input.Keyboard.Key, event: KeyboardEvent) => {
-            if (pauseKeyDown(this.pause, event.keyCode, event.repeat)) this.mineQueued = true;
+            if (pauseKeyDown(this.pause, event.keyCode, event.repeat, this.rotateGuard.active)) {
+                this.mineQueued = true;
+            }
         };
         this.cursors.space.on('down', mineOrResume);
         this.keyZ.on('down', mineOrResume);
@@ -364,7 +385,8 @@ export class Game extends Scene {
     }
 
     private onPointerDown(pointer: Phaser.Input.Pointer) {
-        if (this.pause.pointerDown()) return; // a resume tap neither places a mine nor drags
+        // a resume tap neither places a mine nor drags; the rotate notice takes the tap without resuming
+        if (pausePointerDown(this.pause, this.rotateGuard.active)) return;
         if (!this.isTouchDevice) return;
 
         const bx = GAME_WIDTH - 80;
@@ -386,7 +408,7 @@ export class Game extends Scene {
     }
 
     private onPointerMove(pointer: Phaser.Input.Pointer) {
-        if (!this.isTouchDevice) return;
+        if (this.rotateGuard.active || !this.isTouchDevice) return;
         if (!this.touch.joystick.move(pointer.id, pointer.x, pointer.y)) return;
 
         const dx = this.touch.joystick.currentX - this.touch.joystick.startX;
@@ -399,7 +421,7 @@ export class Game extends Scene {
     }
 
     private onPointerUp(pointer: Phaser.Input.Pointer) {
-        if (!this.isTouchDevice) return;
+        if (this.rotateGuard.active || !this.isTouchDevice) return;
         if (this.touch.joystick.up(pointer.id)) this.resetJoystickView();
         this.touch.bombUp(pointer.id);
     }

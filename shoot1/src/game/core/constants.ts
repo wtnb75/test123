@@ -2,6 +2,14 @@
 export const GAME_WIDTH = 480;
 export const GAME_HEIGHT = 720;
 
+// Screen-size arithmetic and the rotate notice (docs/spec.md 画面の大きさと回転の案内)
+export const ROTATE_PROMPT_SCALE = 0.7;
+export const PROMPT_REAL_FONT_SIZE = 18;
+export const PROMPT_MAX_FONT_SIZE = 120;
+// HUD and controller label sizes, in logical px (AGENTS.md 4.6 real-size floors)
+export const HUD_FONT_PX = 20;
+export const BOMB_LABEL_FONT_PX = 16;
+
 export const PLAYER_RADIUS = 12;
 export const PLAYER_SPEED = 280;
 export const BULLET_BASE_SPEED = 180;
