@@ -292,6 +292,37 @@ describe('resolveHits with hazards', () => {
         expect(s.spikes).toHaveLength(3);
     });
 
+    it('treats invuln 0.001 as invulnerable and 0 as a hit for spikes and enemies', () => {
+        for (const make of [standOnStage2WallSpike, holdStage3EnemyOnPlayer]) {
+            const safe = make();
+            safe.invuln = 0.001;
+            expect(resolveHits(safe)).toBe(false);
+            expect(safe.lives).toBe(LIVES);
+            expect(safe.hitCause).toBeNull();
+
+            const hit = make();
+            hit.invuln = 0;
+            expect(resolveHits(hit)).toBe(false);
+            expect(hit.lives).toBe(LIVES - 1);
+            expect(hit.invuln).toBe(INVULN_SEC);
+        }
+    });
+
+    it('uses the cause of the frame that takes the last life, replacing an earlier hit cause', () => {
+        const s = standOnStage2WallSpike();
+        s.lives = 2;
+        expect(resolveHits(s)).toBe(false); // spike: 2 -> 1, not fatal
+        expect(s.lives).toBe(1);
+        expect(s.hitCause).toBe('spike');
+        s.invuln = 0; // invulnerability ran out
+        s.player.x = 10; // clear of the spike
+        s.field.bullets.push(bulletOn(s));
+        stepSim(s, 0, 0, 1 / 60, idle); // bullet: 1 -> 0
+        expect(s.lives).toBe(0);
+        expect(s.outcome).toBe('hit');
+        expect(s.hitCause).toBe('bullet');
+    });
+
     it('counts one life per frame with a bullet and a spike, removes only the bullet', () => {
         const s = standOnStage2WallSpike();
         s.field.bullets.push(bulletOn(s), bulletOn(s));
