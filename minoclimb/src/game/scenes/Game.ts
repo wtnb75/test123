@@ -37,7 +37,7 @@ export class Game extends Scene {
     protected view!: BoardView;
     private controls: SceneInput | null = null;
     private arbiter: InputArbiter | null = null;
-    /** Frame clock (ms) while playing; frozen once the round ends so the landing frame stops pulsing. */
+    /** Frame clock (ms) while playing; advances by the capped frame time and stops while paused or once the round ends. */
     private clock = 0;
     /** Seconds of play so far (dt capped at MAX_DT like the round's). */
     protected playSec = 0;
@@ -77,7 +77,7 @@ export class Game extends Scene {
         this.view.draw(this.round, null, 0, 0, false);
     }
 
-    update(time: number, deltaMs: number): void {
+    update(_time: number, deltaMs: number): void {
         if (this.phase === 'ended') {
             // The round is over: only the shake needs frames; afterwards the picture is static.
             this.sinceEnd += deltaMs;
@@ -102,7 +102,8 @@ export class Game extends Scene {
         }
 
         const control = this.readControl(dt);
-        this.clock = time;
+        // Advance from the frozen value so a paused stretch is never counted in the clock (docs/spec/pause.md).
+        this.clock += dt * 1000;
         this.playSec += dt;
         this.round.step(dt, control.move);
         if (this.round.status !== 'playing') this.finish();
