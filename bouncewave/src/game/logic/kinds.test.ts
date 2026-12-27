@@ -61,9 +61,9 @@ describe('wave mix', () => {
     });
 
     it.each([
-        [2, 3, 2],
-        [3, 6, 3],
-        [7, 12, 7],
+        [2, 2, 1], // V shape: 11 small fry
+        [3, 3, 2], // checkerboard: 11 small fry
+        [7, 6, 3], // checkerboard: 17 small fry
     ])('wave %i mixes in %i tough and %i sniper enemies, never over the boss', (wave, tough, sniper) => {
         for (const seed of [1, 2, 3]) {
             const c = counts(runAtWave(wave, seed).formation.enemies);
