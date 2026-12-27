@@ -454,7 +454,7 @@ describe('stepRun: killing enemies and wave flow', () => {
         expect(run.balls).toContain(mine);
         expect(run.balls.some((b) => b.owner === 'enemy')).toBe(false);
         expect(run.fireTimer).toBeCloseTo(1.02, 10);
-        expect(run.formation.enemies).toHaveLength(18);
+        expect(run.formation.enemies).toHaveLength(12); // wave 2 is the V shape (6 + 4 + 2)
         expect(run.formation.offsetX).toBe(0);
         expect(run.formation.dir).toBe(1);
         const ids = new Set(run.formation.enemies.map((e) => e.id));

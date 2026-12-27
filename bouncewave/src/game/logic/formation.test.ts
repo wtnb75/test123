@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+    FORMATION_SHAPES,
     createFormation,
     enemyShotVelocity,
     fireInterval,
@@ -9,6 +10,7 @@ import {
     pickShooter,
     reachedDanger,
     rowsForWave,
+    shapeForWave,
     shooters,
     type Enemy,
     type Formation,
@@ -140,9 +142,127 @@ describe('createFormation', () => {
         expect(f.enemies.filter((e) => e.col === 0).map((e) => e.rect.x)).toEqual([95, 95, 95]);
     });
 
-    it('uses the rows for the wave (wave 7 has 6 rows)', () => {
-        expect(createFormation(7, 1, DANGER_PHONE).enemies).toHaveLength(36);
+    it('uses the rows for the wave (wave 7 has 6 rows, in the checker shape)', () => {
+        const f = createFormation(7, 1, DANGER_PHONE);
+        expect(new Set(f.enemies.map((e) => e.row))).toEqual(new Set([0, 1, 2, 3, 4, 5]));
+        expect(f.enemies).toHaveLength(18); // 2 + 4 + 2 + 4 + 2 + 4
     });
+});
+
+describe('shapeForWave', () => {
+    it('cycles rectangle, v, checker, wall from wave 1', () => {
+        expect(FORMATION_SHAPES).toEqual(['rectangle', 'v', 'checker', 'wall']);
+        const order = [1, 2, 3, 4, 5, 6, 7, 8].map(shapeForWave);
+        expect(order).toEqual(['rectangle', 'v', 'checker', 'wall', 'rectangle', 'v', 'checker', 'wall']);
+        expect(shapeForWave(1)).toBe('rectangle');
+    });
+});
+
+describe('createFormation shapes', () => {
+    const ALL = [0, 1, 2, 3, 4, 5];
+    const cellsByRow = (f: Formation): number[][] => {
+        const rows: number[][] = [];
+        for (const e of f.enemies) (rows[e.row] ??= []).push(e.col);
+        return rows.map((cols) => cols.sort((a, b) => a - b));
+    };
+
+    it('wave 1 is the rectangle: all 6 columns in all 3 rows', () => {
+        const f = createFormation(1, 1, DANGER_PHONE);
+        expect(f.enemies).toHaveLength(18);
+        expect(cellsByRow(f)).toEqual([ALL, ALL, ALL]);
+    });
+
+    it('wave 2 is a V: 6, 4, 2 per row, keeping the centre columns at the bottom', () => {
+        const f = createFormation(2, 1, DANGER_PHONE);
+        expect(f.enemies).toHaveLength(12);
+        expect(cellsByRow(f)).toEqual([ALL, [1, 2, 3, 4], [2, 3]]);
+    });
+
+    it('wave 3 is a checkerboard of 2-column blocks, with columns 2 and 3 in the top row', () => {
+        const f = createFormation(3, 1, DANGER_PHONE);
+        expect(f.enemies).toHaveLength(12);
+        expect(cellsByRow(f)).toEqual([
+            [2, 3],
+            [0, 1, 4, 5],
+            [2, 3],
+            [0, 1, 4, 5],
+        ]);
+    });
+
+    it('wave 4 is a wall with gaps in columns 1 and 4', () => {
+        const f = createFormation(4, 1, DANGER_PHONE);
+        expect(f.enemies).toHaveLength(16);
+        const wallRow = [0, 2, 3, 5];
+        expect(cellsByRow(f)).toEqual([wallRow, wallRow, wallRow, wallRow]);
+    });
+
+    it('wraps around after wave 4 (wave 5 is the full 5-row rectangle, wave 8 the 6-row wall)', () => {
+        expect(createFormation(5, 1, DANGER_PHONE).enemies).toHaveLength(30);
+        expect(createFormation(8, 1, DANGER_PHONE).enemies).toHaveLength(24); // 6 rows x 4 columns
+    });
+});
+
+describe('boss in every shape', () => {
+    it.each([1, 2, 3, 4, 5, 6, 7, 8])('wave %i has exactly one boss in the top row at the chosen middle column', (wave) => {
+        for (const col of [2, 3]) {
+            const f = createFormation(wave, 1, DANGER_PHONE, col);
+            const bosses = f.enemies.filter((e) => e.kind === 'boss');
+            expect(bosses).toHaveLength(1);
+            expect(bosses[0]).toMatchObject({ row: 0, col, hp: 3 });
+            expect(f.enemies.every((e) => e.rect.w === 56 && e.rect.h === 30)).toBe(true);
+        }
+    });
+});
+
+describe('every shape keeps the formation rules', () => {
+    const WAVES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+
+    it.each(WAVES)('wave %i: top row has columns 2 and 3, edges and bottom row are present in the 6-column frame', (wave) => {
+        const f = createFormation(wave, 1, DANGER_PHONE, 2);
+        const rows = rowsForWave(wave);
+        const cols = new Set(f.enemies.map((e) => e.col));
+        expect(cols.has(0)).toBe(true);
+        expect(cols.has(5)).toBe(true);
+        const top = f.enemies.filter((e) => e.row === 0).map((e) => e.col);
+        expect(top).toContain(2);
+        expect(top).toContain(3);
+        expect(f.enemies.some((e) => e.row === rows - 1)).toBe(true);
+        const xs = f.enemies.map((e) => e.rect.x);
+        expect(Math.min(...xs) - 28).toBeCloseTo(67, 10);
+        expect(Math.max(...xs) + 28).toBeCloseTo(473, 10);
+    });
+
+    function measure(wave: number, dangerY: number): { turns: number; time: number } {
+        const f = createFormation(wave, 1, dangerY);
+        let turns = 0;
+        let lastDir = f.dir;
+        let time = 0;
+        const dt = 0.05;
+        for (let i = 0; i < 100000; i++) {
+            moveFormation(f, dt);
+            time += dt;
+            if (f.dir !== lastDir) {
+                turns++;
+                lastDir = f.dir;
+            }
+            if (reachedDanger(f, dangerY)) return { turns, time };
+        }
+        throw new Error('the formation never reached the danger line');
+    }
+
+    for (const [name, danger] of [
+        ['phone (1169)', DANGER_PHONE],
+        ['SE (792)', DANGER_SE],
+    ] as const) {
+        it(`untouched, every shape reaches the line on turn 25 with the same timing — ${name}`, () => {
+            const base = measure(1, danger);
+            for (const wave of [1, 2, 3, 4, 5, 6, 7, 8]) {
+                const r = measure(wave, danger);
+                expect(r.turns, `wave ${wave}`).toBe(25);
+                expect(r.time, `wave ${wave}`).toBeCloseTo(base.time, 6);
+            }
+        });
+    }
 });
 
 describe('moveFormation', () => {

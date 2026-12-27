@@ -34,6 +34,11 @@ import type { Rect } from './physics';
 
 export type EnemyKind = keyof typeof ENEMY_KINDS | 'boss';
 
+export type FormationShape = 'rectangle' | 'v' | 'checker' | 'wall';
+
+/** The shapes in order, one per wave, repeating every 4 waves (wave 1 is the rectangle). */
+export const FORMATION_SHAPES: readonly FormationShape[] = ['rectangle', 'v', 'checker', 'wall'];
+
 export interface Enemy {
     id: number;
     col: number;
@@ -72,6 +77,30 @@ const EPSILON = 0.001;
 export function rowsForWave(wave: number): number {
     const extra = Math.floor((wave - 1) / ENEMY_ROWS_EVERY_WAVES);
     return Math.min(ENEMY_ROWS_BASE + extra, ENEMY_ROWS_MAX);
+}
+
+export function shapeForWave(wave: number): FormationShape {
+    const n = FORMATION_SHAPES.length;
+    return FORMATION_SHAPES[(((wave - 1) % n) + n) % n];
+}
+
+/** Whether the shape puts an enemy in this grid cell (row 0 is the top, column 0 the left). */
+function inShape(shape: FormationShape, row: number, col: number, rows: number): boolean {
+    switch (shape) {
+        case 'rectangle':
+            return true;
+        case 'v': {
+            // Wide at the top, narrowing to the middle columns (2 and 3) at the bottom.
+            const shrink = Math.min(2, Math.ceil((row * 2) / Math.max(1, rows - 1)));
+            return col >= shrink && col <= ENEMY_COLS - 1 - shrink;
+        }
+        case 'checker':
+            // 2-column blocks, alternating by row: the top row is columns 2 and 3 (the boss cells).
+            return (Math.floor(col / 2) + row) % 2 === 1;
+        case 'wall':
+            // A wall with vertical gaps in columns 1 and 4 (each 84 px wide).
+            return col !== 1 && col !== 4;
+    }
 }
 
 export function fireInterval(wave: number): number {
@@ -141,11 +170,13 @@ export function restoreHits(e: Enemy): void {
  */
 export function createFormation(wave: number, firstId: number, dangerY: number, bossCol?: number, rng?: () => number): Formation {
     const rows = rowsForWave(wave);
+    const shape = shapeForWave(wave);
     const totalW = ENEMY_COLS * ENEMY_WIDTH + (ENEMY_COLS - 1) * ENEMY_GAP;
     const left = (FIELD_LEFT + FIELD_RIGHT - totalW) / 2; // centred between the walls
     const enemies: Enemy[] = [];
     for (let row = 0; row < rows; row++) {
         for (let col = 0; col < ENEMY_COLS; col++) {
+            if (!inShape(shape, row, col, rows)) continue;
             const x = left + col * (ENEMY_WIDTH + ENEMY_GAP) + ENEMY_WIDTH / 2;
             const y = FORMATION_TOP + row * (ENEMY_HEIGHT + ENEMY_GAP) + ENEMY_HEIGHT / 2;
             const e: Enemy = { id: firstId + enemies.length, col, row, kind: 'normal', baseX: x, rect: { x, y, w: ENEMY_WIDTH, h: ENEMY_HEIGHT } };
