@@ -33,7 +33,7 @@ import {
     BUTTON_HEIGHT, HEADER_TEXT_X, HEADER_TEXT_Y, LEVEL_TEXT_X, RESULT_BUTTON_HEIGHT,
     RESULT_BUTTON_WIDTH, RESULT_BUTTON_X, RESULT_BUTTON_Y, ROW_HEIGHT, rowCenterY, scoreY, statusY, TABLE_TOP,
     TIMER_TEXT_RIGHT_X, TOP_TEXT_SIZE, TOP_TEXT_Y, tableMetrics, VALUE_PAIR_GAP, valuePairScale,
-    HINT_BUTTON_WIDTH, HINT_BUTTON_X, HINT_USED_TEXT_X, valueFitScale,
+    HINT_BUTTON_WIDTH, HINT_BUTTON_X, HINT_USED_TEXT_X, hintTapArea, type HintTapArea, valueFitScale,
 } from '../layout';
 
 /** 'leaving' is set once the player has chosen to go back to `Title`, so no later input reaches this Scene. */
@@ -42,6 +42,8 @@ type SceneMode = 'playing' | 'result' | 'leaving';
 type RowButton = {
     bg: Phaser.GameObjects.Rectangle;
     txt: Phaser.GameObjects.Text;
+    /** Receives taps: the background, or an invisible zone over the expanded hint tap area. */
+    hit: Phaser.GameObjects.Rectangle | Phaser.GameObjects.Zone;
 };
 
 export class Game extends Scene {
@@ -209,6 +211,9 @@ export class Game extends Scene {
     }
 
     private createHintButton(): void {
+        const tap = hintTapArea(window.innerWidth, window.innerHeight);
+        const expanded = tap.x !== HINT_BUTTON_X || tap.y !== RESULT_BUTTON_Y
+            || tap.width !== HINT_BUTTON_WIDTH || tap.height !== RESULT_BUTTON_HEIGHT;
         this.hintButton = this.createActionButton(
             HINT_BUTTON_X,
             RESULT_BUTTON_Y,
@@ -216,6 +221,7 @@ export class Game extends Scene {
             RESULT_BUTTON_HEIGHT,
             'ヒント\n-10秒',
             () => this.onHint(),
+            expanded ? tap : undefined,
         );
         this.hintButton.txt.setAlign('center');
         this.actionButtons.push(this.hintButton);
@@ -226,7 +232,8 @@ export class Game extends Scene {
         const used = this.hintMove !== null;
         if (!this.hintButton || canUseHint(restMs, used)) return;
         // Reset the hand cursor only after a press: an automatic dimming must not clear it over another button.
-        this.hintButton.bg.setFillStyle(C.DISABLED).disableInteractive(used);
+        this.hintButton.bg.setFillStyle(C.DISABLED);
+        this.hintButton.hit.disableInteractive(used);
         this.hintButton.txt.setColor('#64748b');
         this.hintButton = undefined;
     }
@@ -376,21 +383,23 @@ export class Game extends Scene {
         h: number,
         label: string,
         onClick: () => void,
+        tap?: HintTapArea,
     ): RowButton {
-        const bg = this.add.rectangle(x, y, w, h, C.BTN)
-            .setDepth(5000)
-            .setInteractive({ useHandCursor: true })
-            .on('pointerdown', (_p: Phaser.Input.Pointer, _lx: number, _ly: number, e: Phaser.Types.Input.EventData) => {
-                e.stopPropagation();
-                if (this.pause.pointerDown()) return;
-                onClick();
-            });
+        const bg = this.add.rectangle(x, y, w, h, C.BTN).setDepth(5000);
         const txt = this.add.text(x, y, label, {
             fontFamily: FONT,
             fontSize: '22px',
             color: '#f8fafc',
         }).setOrigin(0.5).setDepth(5001);
-        return { bg, txt };
+        const hit: Phaser.GameObjects.Rectangle | Phaser.GameObjects.Zone = tap
+            ? this.add.zone(tap.x, tap.y, tap.width, tap.height).setDepth(4999)
+            : bg;
+        hit.setInteractive({ useHandCursor: true }).on('pointerdown', (_p: Phaser.Input.Pointer, _lx: number, _ly: number, e: Phaser.Types.Input.EventData) => {
+            e.stopPropagation();
+            if (this.pause.pointerDown()) return;
+            onClick();
+        });
+        return { bg, txt, hit };
     }
 
     private renderTable(): void {
@@ -487,6 +496,7 @@ export class Game extends Scene {
         this.actionButtons.forEach((btn) => {
             btn.bg.destroy();
             btn.txt.destroy();
+            if (btn.hit !== btn.bg) btn.hit.destroy();
         });
         this.actionButtons = [];
         this.hintButton = undefined;
