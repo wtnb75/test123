@@ -178,11 +178,11 @@ TYPE RAIN（`typerain`）。Title には `TYPE RAIN` と出す。
 ### 単語
 
 - 語彙は下の「単語リスト」（240 語。英小文字だけ。3〜8 文字が各 40 語）。同時に出す数の上限は `MAX_ON_SCREEN`
-- 出す間隔: 経過時間 t（秒。`playing` で進み、案内の間は進まない）から `max(下限(t), SPAWN_START_SEC − SPAWN_DECAY_PER_SEC × t)` 秒。下限(t) = `SPAWN_MIN_SEC` − (`SPAWN_MIN_SEC` − `SPAWN_MIN_SEC_LATE`) × `u`（`u` は下の「後半の圧力」）。t < `LATE_RAMP_START` では `u` = 0 なので下限は `SPAWN_MIN_SEC` のまま。最初の単語は、プレイが始まってから `FIRST_SPAWN_SEC` 秒後に出す。盤面の一掃のあとは、「床に着く」の「一掃のあとの出現」の待ち（`WIPE_PAUSE_SEC`）が、ここの出す間隔より先に効く。出す時刻になっても、次のどれかを満たすあいだは出さず、満たさなくなった最初のフレームで出す（そのとき間隔のタイマーを 0 に戻す）: 画面の単語が `MAX_ON_SCREEN` 個、または、直前に出した単語がまだ `FIELD_TOP` + `WORD_H` + `SPAWN_GAP` より上にある（単語どうしが縦に重ならないため）
+- 出す間隔: 経過時間 t（秒。`playing` で進み、案内の間は進まない）から `max(下限(t), SPAWN_START_SEC − SPAWN_DECAY_PER_SEC × t)` 秒。下限(t) = `SPAWN_MIN_SEC` − (`SPAWN_MIN_SEC` − `SPAWN_MIN_SEC_LATE`) × `u`（`u` は下の「後半の圧力」）。t < `LATE_RAMP_START` では `u` = 0 なので下限は `SPAWN_MIN_SEC` のまま。最初の単語は、プレイが始まってから `FIRST_SPAWN_SEC` 秒後に出す。盤面の一掃のあとは、「床に着く」の「一掃のあとの出現」の待ち（`WIPE_PAUSE_SEC`）が、ここの出す間隔より優先される。出す時刻になっても、次のどれかを満たすあいだは出さず、満たさなくなった最初のフレームで出す（そのとき間隔のタイマーを 0 に戻す）: 画面の単語が `MAX_ON_SCREEN` 個、または、直前に出した単語がまだ `FIELD_TOP` + `WORD_H` + `SPAWN_GAP` より上にある（単語どうしが縦に重ならないため）
 - 出す単語の選び方: 文字数 n を、`WORD_MIN_LEN` から `maxLen(t)` までの整数から一様に選ぶ。`maxLen(t)` = `min(WORD_MAX_LEN, WORD_MAX_LEN_START + floor(t / WORD_LEN_UP_SEC))`。次に、文字数が n で、画面に出ていない単語のうち、先頭の文字が画面の他の単語の先頭の文字と重ならないものから一様に選ぶ。そのような単語が無ければ、重なってもよいので、文字数が n で画面に出ていない単語から選ぶ。それも無ければ、画面に出ていない全語から選ぶ
 - 横の位置: 単語の左端 x を、`MARGIN` から `SCREEN_WIDTH − MARGIN − 単語の幅` までの一様な乱数で決める（単語の幅は等幅フォントの 1 文字の幅 `CHAR_W` × 文字数。実際の幅を測って使ってよい）。範囲が 0 以下なら `MARGIN`
 - 落下の速さ: `FALL_DISTANCE` に対する割合 / 秒で、`min(速さの上限(t), FALL_SPEED_START + FALL_SPEED_RAMP × t)`。速さの上限(t) = `FALL_SPEED_MAX` + (`FALL_SPEED_MAX_LATE` − `FALL_SPEED_MAX`) × `u`。すべての画面の高さで、落ちきるまでの時間は同じ（開始時は約 11.9 秒、t = `LATE_RAMP_START` では約 3.6 秒、`LATE_RAMP_END` 以降では約 2.5 秒）
-- 後半の圧力（`late-pressure`）: 難易度が `FALL_SPEED_MAX` と `SPAWN_MIN_SEC` で頭打ちになる t = `LATE_RAMP_START` のあとも、落下の速さの上限と出す間隔の下限を `LATE_RAMP_END` まで線形に変える。進み具合 `u` = `clamp((t − LATE_RAMP_START) ÷ (LATE_RAMP_END − LATE_RAMP_START), 0, 1)`。t < `LATE_RAMP_START` は変わらない（`u` = 0）。t ≥ `LATE_RAMP_END` は一定（`u` = 1）。新しい規則・要素は無い。単語どうしの縦のすき間（`SPAWN_GAP`）が先に効く小さい画面の高さでは、間隔の下限の変更は効かず、落下の速さの変更だけが効く
+- 後半の圧力（`late-pressure`）: 難易度が `FALL_SPEED_MAX` と `SPAWN_MIN_SEC` で頭打ちになる t = `LATE_RAMP_START` のあとも、落下の速さの上限と出す間隔の下限を `LATE_RAMP_END` まで線形に変える。進み具合 `u` = `clamp((t − LATE_RAMP_START) ÷ (LATE_RAMP_END − LATE_RAMP_START), 0, 1)`。t < `LATE_RAMP_START` は変わらない（`u` = 0）。t ≥ `LATE_RAMP_END` は一定（`u` = 1）。新しい規則・要素は無い。後半の圧力の間は、単語どうしの縦のすき間（`SPAWN_GAP`）は、対応するどの画面の高さでも出現を制限しない。そのため、後半の圧力では、どの画面の高さでも、間隔の下限の変更と落下の速さの変更の両方が効く
 
 ### 金の単語
 
