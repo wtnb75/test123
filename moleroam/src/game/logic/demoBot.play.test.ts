@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PARAMS } from '../params';
 import { holeCenter, startScroll } from './board';
 import { decideDemo, newDemoMove, type DemoSight } from './demoBot';
-import { LANDSCAPE, portraitLayout, type Layout } from './layout';
+import { LANDSCAPE, WIDE, portraitLayout, type Layout } from './layout';
 import { applyStrike, judgeStrike, popState, type Pop } from './pop';
 import { blockedHoles, initHoles, stepHoles } from './holes';
 import { combineScrollIn } from './scroll';
@@ -95,6 +95,7 @@ function playDemo(layout: Layout, seed: number): RunResult {
 
 const LAYOUTS: { name: string; layout: Layout }[] = [
     { name: 'landscape 1024 x 768', layout: LANDSCAPE },
+    { name: 'wide 1664 x 768', layout: WIDE },
     { name: 'portrait 768 x 1126', layout: portraitLayout(1126) },
     { name: 'portrait 768 x 1662', layout: portraitLayout(1662) },
 ];

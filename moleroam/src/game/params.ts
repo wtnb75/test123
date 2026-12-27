@@ -14,6 +14,10 @@ const STAGE_BOARDS = [
 export const PARAMS = {
     viewW: 1024,
     viewH: 768,
+    // wide layout (docs/spec/wide.md): landscape windows at least this wide, a wider fixed 1664 x 768 canvas
+    wideAspectMin: 1.6,
+    wideViewW: 1664,
+    wideViewH: 768,
     boardCols: STAGE_BOARDS[0].cols,
     boardRows: STAGE_BOARDS[0].rows,
     holeSpacing: 320,
@@ -83,6 +87,8 @@ export const PARAMS = {
     dragThresholdPx: 10,
     maxTouchPointers: 2,
     arrowMargin: 40,
+    // wide layout (docs/spec/wide.md): the top of the arrow area sits below the HUD band so arrows never cross it
+    wideArrowTopMargin: 140,
     edgeScrollZonePx: 90,
     edgeScrollSpeed: 600,
     endingMs: 500,

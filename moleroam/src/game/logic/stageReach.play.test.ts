@@ -3,7 +3,7 @@ import { PARAMS } from '../params';
 import { startScroll } from './board';
 import { decideDemo, newDemoMove, type DemoSight } from './demoBot';
 import { blockedHoles, initHoles, stepHoles } from './holes';
-import { LANDSCAPE, portraitLayout, stageLayout, type Layout } from './layout';
+import { LANDSCAPE, WIDE, portraitLayout, stageLayout, type Layout } from './layout';
 import { judgeStrike, popState, type Pop } from './pop';
 import { combineScrollIn } from './scroll';
 import { firstSpawnAt, rollDecoys, stepSpawn, type SpawnRates } from './spawn';
@@ -84,6 +84,7 @@ function reach(layout: Layout) {
 
 const LAYOUTS: { name: string; layout: Layout }[] = [
     { name: 'landscape 1024 x 768', layout: LANDSCAPE },
+    { name: 'wide 1664 x 768', layout: WIDE },
     { name: 'portrait 768 x 1126', layout: portraitLayout(1126) },
     { name: 'portrait 768 x 1662', layout: portraitLayout(1662) },
 ];

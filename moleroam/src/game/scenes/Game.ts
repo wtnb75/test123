@@ -3,7 +3,7 @@ import { PARAMS } from '../params';
 import { arrowFor, arrowPulse, type View } from '../logic/arrow';
 import { holeCenter, startScroll, type Pt } from '../logic/board';
 import { blockedHoles, initHoles, nextShiftAt, stepHoles, type HoleShift, type HoleState } from '../logic/holes';
-import { LANDSCAPE, stageLayout, type Layout } from '../logic/layout';
+import { LANDSCAPE, arrowTopMargin, stageLayout, type Layout } from '../logic/layout';
 import { YELLOW_ARROW_COLOR, arrowStyle, changeLabel, judgeStrike, popState, showsArrow } from '../logic/pop';
 import { holeLook } from '../logic/popShape';
 import { displaySeconds, isLowTime, remainingMs, timePulseScale } from '../logic/run';
@@ -491,9 +491,10 @@ export class Game extends Scene {
         this.view.x = cam.scrollX;
         this.view.y = cam.scrollY;
         let used = 0;
+        const topMargin = arrowTopMargin(this.layout);
         for (const v of this.live) {
             if (!showsArrow(v.pop, this.elapsedMs) || used >= this.arrows.length) continue;
-            const arrow = arrowFor(v.center, this.view);
+            const arrow = arrowFor(v.center, this.view, topMargin);
             if (!arrow) continue;
             const style = arrowStyle(v.pop);
             const scale = PARAMS.arrowScale * arrowPulse(this.elapsedMs);
