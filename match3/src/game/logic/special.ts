@@ -1,7 +1,7 @@
 // Special stones (docs/spec/special-gems.md): which stones one clear removes, and which special stones it leaves.
-// Pure: no Phaser, no randomness, no time.
+// Pure: no Phaser, no time; the only randomness is the colour a caught colour stone sweeps (passed in as `rng`).
 import { BOMB_RADIUS, LINE_MIN, MATCH_MIN, RAINBOW_MIN } from '../params';
-import { RAINBOW, samePos, type Board, type Fall, type Kind, type Kinds, type Pos } from './board';
+import { RAINBOW, samePos, type Board, type Fall, type Kind, type Kinds, type Pos, type Rng } from './board';
 
 /** A straight run of equal colours. `cells` are in board order (left to right, or top to bottom). */
 export interface Run {
@@ -152,7 +152,7 @@ function rainbowSeeds(board: Board, swapped: Pos[]): Pos[] {
     return out;
 }
 
-/** The cells a special stone at `p` removes when it goes off. A colour stone caught in a blast removes only itself. */
+/** The cells a special stone at `p` removes when it goes off. A colour stone has no reach of its own (see sweep). */
 function reach(kind: Kind, p: Pos, rows: number, cols: number): Pos[] {
     const out: Pos[] = [];
     if (kind === 'lineRow') for (let c = 0; c < cols; c++) out.push({ r: p.r, c });
@@ -169,10 +169,11 @@ function reach(kind: Kind, p: Pos, rows: number, cols: number): Pos[] {
 
 /**
  * Decides one clear on `board` (already holding the swap, if any). `swapped` is the two cells of the swap in the
- * order the player gave them, for the first clear of a swap; it is empty for the later laps of a chain. Returns
- * null when nothing clears. The board and kinds are not changed.
+ * order the player gave them, for the first clear of a swap; it is empty for the later laps of a chain. `rng` is
+ * used only when a colour stone is caught in a blast: it picks one remaining colour to sweep. Returns null when
+ * nothing clears. The board and kinds are not changed.
  */
-export function planClear(board: Board, kinds: Kinds, swapped: Pos[]): ClearPlan | null {
+export function planClear(board: Board, kinds: Kinds, swapped: Pos[], rng: Rng = () => 0): ClearPlan | null {
     const rows = board.length;
     const cols = rows > 0 ? board[0].length : 0;
     const key = (p: Pos) => p.r * cols + p.c;
@@ -193,10 +194,42 @@ export function planClear(board: Board, kinds: Kinds, swapped: Pos[]): ClearPlan
     if (all.size === 0) return null;
 
     // Special stones that go off set off the ones they reach, until nothing new is added. The stones about to be
-    // made are not set off.
+    // made are not set off. A colour stone caught in a blast sweeps one colour still on the board (not counting
+    // the stones this clear removes), picking uniformly among the colours not swept yet; a colour stone used in
+    // the swap does not sweep.
     const queue = [...all.values()];
+    const swapRainbows = new Set(swapped.filter((p) => board[p.r][p.c] === RAINBOW).map(key));
+    const swept = new Set<number>();
+    const sweep = (): void => {
+        const present = new Set<number>();
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+                const color = board[r][c];
+                if (color === null || color < 0) continue;
+                const k = r * cols + c;
+                if (all.has(k) && !spawns.has(k)) continue;
+                present.add(color);
+            }
+        }
+        const choices = [...present].filter((color) => !swept.has(color)).sort((x, y) => x - y);
+        if (choices.length === 0) return;
+        const color = choices[Math.min(choices.length - 1, Math.floor(rng() * choices.length))];
+        swept.add(color);
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+                if (board[r][c] !== color) continue;
+                const q = { r, c };
+                if (add(q)) queue.push(q);
+            }
+        }
+    };
     for (let p = queue.pop(); p; p = queue.pop()) {
-        if (spawns.has(key(p))) continue;
+        const k = key(p);
+        if (spawns.has(k)) continue;
+        if (board[p.r][p.c] === RAINBOW) {
+            if (!swapRainbows.has(k)) sweep();
+            continue;
+        }
         for (const q of reach(kinds[p.r][p.c], p, rows, cols)) if (add(q)) queue.push(q);
     }
 

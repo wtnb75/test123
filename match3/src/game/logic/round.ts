@@ -215,7 +215,7 @@ export class Round {
             return { accepted: false };
         }
         this.swapStones(a, b);
-        const first = planClear(this.board, this.kinds, [a, b]);
+        const first = planClear(this.board, this.kinds, [a, b], this.rng);
         if (!first) {
             this.swapStones(a, b);
             return { accepted: false };
@@ -235,7 +235,7 @@ export class Round {
         slideLine(this.board, from, dir, this.kinds);
         const dest = slideDest(from, dir, ROWS, COLS);
         const swapped = grabbedRainbow ? [dest, slideDest(dest, dir, ROWS, COLS)] : [dest];
-        const first = planClear(this.board, this.kinds, swapped);
+        const first = planClear(this.board, this.kinds, swapped, this.rng);
         if (!first) {
             slideLine(this.board, from, oppositeSlide(dir), this.kinds);
             return { accepted: false };
@@ -283,7 +283,7 @@ export class Round {
             applyFalls(this.kinds, falls);
             const added = refill(this.board, COLORS, this.rng);
             steps.push({ chain, cleared, spawned, count, gain, falls, added });
-            plan = planClear(this.board, this.kinds, []);
+            plan = planClear(this.board, this.kinds, [], this.rng);
         }
         return steps;
     }
