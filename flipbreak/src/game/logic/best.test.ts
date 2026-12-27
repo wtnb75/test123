@@ -56,9 +56,9 @@ describe('recordPlay (through best-store)', () => {
         expect(recordPlay(store, { score: 501, stage: 4 }).best).toMatchObject({ score: 501, label: 'STAGE 4' });
     });
 
-    it('records the all-clear as STAGE 5', () => {
+    it('records the all-clear as STAGE 10', () => {
         const s = new MapStorage();
-        expect(recordPlay(newStore(s), { score: 13000, stage: 5 }).best?.label).toBe('STAGE 5');
+        expect(recordPlay(newStore(s), { score: 13000, stage: 10 }).best?.label).toBe('STAGE 10');
     });
 
     it('falls back to the saved best when record() has nothing to record (a non-finite score)', () => {

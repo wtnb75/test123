@@ -3,6 +3,9 @@ import { BALL_R, BLOCK_COLS, BUMPER_R, FIELD_W, HARD_BLOCK_HITS, STAGE_COUNT } f
 import { blockRect } from './physics';
 import { STAGES, loadBlocks, loadBumpers, loadSlings, stageCleared, type Sling } from './stages';
 
+/** Stages 1..STAGE_COUNT, for the table-driven tests. */
+const ALL_STAGES = Array.from({ length: STAGE_COUNT }, (_, i) => i + 1);
+
 /** Distance from a point to a segment. */
 function distToSegment(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
     const abx = bx - ax;
@@ -94,23 +97,35 @@ function triangleCircleGap(s: Sling, cx: number, cy: number, radius: number): nu
 }
 
 describe('stages', () => {
-    it('has STAGE_COUNT stages', () => {
-        expect(STAGES).toHaveLength(STAGE_COUNT);
+    it('has 10 stages (STAGE_COUNT)', () => {
+        expect(STAGE_COUNT).toBe(10);
+        expect(STAGES).toHaveLength(10);
     });
 
-    it('has 24 / 16 / 26 / 20 / 34 blocks, 120 in all', () => {
+    it('has 24 / 16 / 26 / 20 / 34 blocks on stages 1-5, 120 in all (unchanged)', () => {
         const counts = [1, 2, 3, 4, 5].map((s) => loadBlocks(s).length);
         expect(counts).toEqual([24, 16, 26, 20, 34]);
         expect(counts.reduce((a, b) => a + b, 0)).toBe(120);
     });
 
-    // Copied by hand from docs/spec.md "面（手作りの 5 面）".
+    it('has 24 / 16 / 26 / 20 / 34 / 24 / 26 / 22 / 16 / 30 blocks on stages 1-10, 238 in all', () => {
+        const counts = ALL_STAGES.map((s) => loadBlocks(s).length);
+        expect(counts).toEqual([24, 16, 26, 20, 34, 24, 26, 22, 16, 30]);
+        expect(counts.reduce((a, b) => a + b, 0)).toBe(238);
+    });
+
+    // Copied by hand from docs/spec.md "面（手作りの 10 面）".
     const SPEC_BUMPERS: Array<Array<[number, number]>> = [
         [[95, 300], [235, 300]],
         [[165, 225], [95, 280], [235, 280]],
         [[165, 230], [120, 310], [210, 310]],
         [[165, 260], [85, 340], [245, 340]],
         [[165, 250], [70, 300], [260, 300], [165, 410]],
+        [[165, 230], [95, 290], [235, 290]],
+        [[165, 250], [110, 310], [220, 310]],
+        [[165, 215], [75, 285], [255, 285], [165, 350]],
+        [[165, 240], [105, 315], [225, 315]],
+        [[165, 245], [90, 305], [240, 305], [165, 365]],
     ];
     const SPEC_SLINGS: Array<Array<{ face: [number, number, number, number]; corner: [number, number] }>> = [
         [
@@ -133,6 +148,26 @@ describe('stages', () => {
             { face: [46, 442, 82, 512], corner: [46, 491] },
             { face: [292, 186, 256, 256], corner: [292, 235] },
         ],
+        [
+            { face: [50, 350, 86, 420], corner: [50, 399] },
+            { face: [278, 350, 242, 420], corner: [278, 399] },
+        ],
+        [
+            { face: [36, 340, 72, 410], corner: [36, 389] },
+            { face: [294, 340, 258, 410], corner: [294, 389] },
+        ],
+        [
+            { face: [58, 370, 94, 430], corner: [58, 409] },
+            { face: [274, 370, 238, 430], corner: [274, 409] },
+        ],
+        [
+            { face: [62, 350, 98, 420], corner: [62, 399] },
+            { face: [266, 350, 230, 420], corner: [266, 399] },
+        ],
+        [
+            { face: [42, 370, 78, 430], corner: [42, 419] },
+            { face: [286, 370, 250, 430], corner: [286, 419] },
+        ],
     ];
     // Block columns per row (top to bottom), from the same table.
     const SPEC_ROWS: number[][][] = [
@@ -141,13 +176,24 @@ describe('stages', () => {
         [[0, 1, 2, 3, 4, 5, 6, 7], [0, 7], [0, 2, 3, 4, 5, 7], [0, 7], [0, 1, 2, 3, 4, 5, 6, 7]],
         [[3, 4], [2, 3, 4, 5], [1, 2, 3, 4, 5, 6], [0, 1, 2, 3, 4, 5, 6, 7]],
         [[0, 1, 2, 3, 4, 5, 6, 7], [0, 1, 3, 4, 6, 7], [0, 1, 2, 3, 4, 5, 6, 7], [1, 2, 5, 6], [0, 1, 2, 3, 4, 5, 6, 7]],
+        [[0, 1, 2, 3, 4, 5, 6, 7], [0, 1, 3, 4, 6, 7], [1, 2, 3, 4, 5, 6], [2, 3, 4, 5]],
+        [[2, 3, 4, 5], [1, 2, 3, 4, 5, 6], [0, 1, 3, 4, 6, 7], [1, 2, 3, 4, 5, 6], [2, 3, 4, 5]],
+        [[0, 1, 2, 5, 6, 7], [0, 2, 5, 7], [0, 7], [1, 2, 3, 4, 5, 6], [2, 3, 4, 5]],
+        [[3, 4], [2, 3, 4, 5], [1, 2, 5, 6], [0, 1, 6, 7], [1, 6]],
+        [
+            [0, 1, 2, 3, 4, 5, 6, 7],
+            [0, 1, 3, 4, 6, 7],
+            [0, 1, 2, 3, 4, 5, 6, 7],
+            [1, 2, 5, 6],
+            [2, 3, 4, 5],
+        ],
     ];
 
-    it.each([1, 2, 3, 4, 5])('puts the bumpers of stage %i at the positions in the spec table', (stage) => {
+    it.each(ALL_STAGES)('puts the bumpers of stage %i at the positions in the spec table', (stage) => {
         expect(loadBumpers(stage).map((b) => [b.x, b.y])).toEqual(SPEC_BUMPERS[stage - 1]);
     });
 
-    it.each([1, 2, 3, 4, 5])('puts the slings of stage %i at the vertices in the spec table', (stage) => {
+    it.each(ALL_STAGES)('puts the slings of stage %i at the vertices in the spec table', (stage) => {
         const loaded = loadSlings(stage).map((s) => ({ face: [s.ax, s.ay, s.bx, s.by], corner: [s.cx, s.cy] }));
         expect(loaded).toEqual(SPEC_SLINGS[stage - 1]);
     });
@@ -161,20 +207,20 @@ describe('stages', () => {
     });
 
     it('gives every stage its own sling and bumper arrangement', () => {
-        const arrangements = [1, 2, 3, 4, 5].map((stage) =>
+        const arrangements = ALL_STAGES.map((stage) =>
             JSON.stringify({
                 bumpers: loadBumpers(stage),
                 slings: loadSlings(stage).map((s) => [s.ax, s.ay, s.bx, s.by, s.cx, s.cy]),
             }),
         );
         expect(new Set(arrangements).size).toBe(STAGE_COUNT);
-        const triangles = [1, 2, 3, 4, 5].flatMap((stage) =>
+        const triangles = ALL_STAGES.flatMap((stage) =>
             loadSlings(stage).map((s) => JSON.stringify([s.ax, s.ay, s.bx, s.by, s.cx, s.cy])),
         );
         expect(new Set(triangles).size).toBe(triangles.length);
     });
 
-    it.each([1, 2, 3, 4, 5])('keeps every sling of stage %i clear of every block rectangle and bumper circle', (stage) => {
+    it.each(ALL_STAGES)('keeps every sling of stage %i clear of every block rectangle and bumper circle', (stage) => {
         for (const sl of loadSlings(stage)) {
             for (const b of loadBlocks(stage)) {
                 const r = blockRect(b);
@@ -186,7 +232,7 @@ describe('stages', () => {
         }
     });
 
-    it.each([1, 2, 3, 4, 5])('lays out the blocks of stage %i row by row as in the spec table', (stage) => {
+    it.each(ALL_STAGES)('lays out the blocks of stage %i row by row as in the spec table', (stage) => {
         const rows = SPEC_ROWS[stage - 1];
         const blocks = loadBlocks(stage);
         rows.forEach((cols, row) => {
@@ -264,9 +310,14 @@ describe('hard blocks in the stage definitions', () => {
         ],
         [],
         [],
+        [],
+        [],
+        [],
+        [],
+        [],
     ];
 
-    it.each([1, 2, 3, 4, 5])('puts the hard blocks of stage %i at the positions in the spec table', (stage) => {
+    it.each(ALL_STAGES)('puts the hard blocks of stage %i at the positions in the spec table', (stage) => {
         const found = loadBlocks(stage)
             .filter((b) => b.hard)
             .map((b) => [b.row, b.col]);
@@ -274,7 +325,7 @@ describe('hard blocks in the stage definitions', () => {
     });
 
     it('starts each hard block with HARD_BLOCK_HITS left and no special mark', () => {
-        const hards = [1, 2, 3, 4, 5].flatMap((stage) => loadBlocks(stage).filter((b) => b.hard));
+        const hards = ALL_STAGES.flatMap((stage) => loadBlocks(stage).filter((b) => b.hard));
         expect(hards).toHaveLength(5);
         for (const b of hards) {
             expect(b).toMatchObject({ alive: true, hard: true, hitsLeft: HARD_BLOCK_HITS });
@@ -283,7 +334,7 @@ describe('hard blocks in the stage definitions', () => {
     });
 
     it('keeps the block counts per stage (hard blocks count as blocks)', () => {
-        expect([1, 2, 3, 4, 5].map((s) => loadBlocks(s).length)).toEqual([24, 16, 26, 20, 34]);
+        expect(ALL_STAGES.map((s) => loadBlocks(s).length)).toEqual([24, 16, 26, 20, 34, 24, 26, 22, 16, 30]);
     });
 });
 

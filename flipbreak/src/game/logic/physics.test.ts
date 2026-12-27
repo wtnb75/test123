@@ -16,6 +16,7 @@ import {
     LANE_X,
     MAX_SPEED,
     PHYSICS_DT,
+    STAGE_COUNT,
 } from '../params';
 import {
     WALLS,
@@ -792,7 +793,9 @@ describe('launching from the lane', () => {
         expect(reachedTable).toBe(true);
     });
 
-    it.each([1, 2, 3, 4, 5])('stage %i: various charges get the ball out of the lane onto the table', (stage) => {
+    const ALL_STAGES = Array.from({ length: STAGE_COUNT }, (_, i) => i + 1);
+
+    it.each(ALL_STAGES)('stage %i: various charges get the ball out of the lane onto the table', (stage) => {
         for (const charge of [0.7, 0.8, 0.9, 1]) {
             const w: World = {
                 ball: makeBall(),
