@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GOAL_VIEW_MARGIN, PLAYER_H } from '../params';
 import type { Bullet } from './bullets';
+import { createPause } from './pause';
 import {
     createSim,
     isCleared,
@@ -160,6 +161,36 @@ describe('stepSim', () => {
         s.field.bullets.push(bulletOn(s));
         stepSim(s, 0, 0, 1 / 60, idle);
         expect(s.outcome).toBe('hit');
+    });
+
+    it('takes one life and removes a wobbling or speed-changing bullet that touches the player', () => {
+        const kinds = [
+            { wobble: { x0: 180, age: 0 } },
+            { stop: { phase: 'to-stop' as const, left: 0 } },
+        ];
+        for (const kind of kinds) {
+            const s = noBullets(createSim(528));
+            s.field.bullets.push({ ...bulletOn(s), ...kind });
+            stepSim(s, 0, 0, 1 / 60, idle);
+            expect(s.lives).toBe(2);
+            expect(s.field.bullets).toHaveLength(0);
+            expect(s.outcome).toBeNull();
+        }
+    });
+
+    it('does not move or age bullets, or count a stop down, while auto-paused', () => {
+        const s = noBullets(createSim(528));
+        s.field.bullets.push(
+            { x: 100, y: 180, vx: 0, vy: 200, stop: { phase: 'stopped', left: 0.2 } },
+            { x: 200, y: 50, vx: 0, vy: 200, wobble: { x0: 200, age: 0.3 } },
+        );
+        const pause = createPause();
+        pause.trigger();
+        const dt = pause.frame(16);
+        expect(dt).toBe(0);
+        const before = JSON.stringify(s.field.bullets);
+        stepSim(s, 0, 0, dt, idle);
+        expect(JSON.stringify(s.field.bullets)).toBe(before);
     });
 });
 

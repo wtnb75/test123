@@ -11,6 +11,7 @@ import {
     platformEffectAlpha,
     playerLook,
     pulsedWarnDiamond,
+    pulsedWarnMark,
     pulsedWarnTriangle,
     puffOffsets,
     puffParams,
@@ -312,5 +313,25 @@ describe('pulsedWarnDiamond (scaled about the centre, shifted to stay inside the
             [100, 53],
             [91, 44],
         ]);
+    });
+});
+
+describe('pulsedWarnMark (circle / square warning scaled about (x, WARN_Y), kept inside the screen)', () => {
+    it('returns the scaled half size at (x, WARN_Y) without moving when inside', () => {
+        expect(pulsedWarnMark(14, 9, 1.25)).toEqual({ x: 14, y: 44, half: 11.25 });
+        expect(pulsedWarnMark(100, 9, 1)).toEqual({ x: 100, y: 44, half: 9 });
+    });
+
+    it('shifts right at the left edge: x = 5, half = 9, scale 1.25 -> left edge at 0', () => {
+        const m = pulsedWarnMark(5, 9, 1.25);
+        expect(m.half).toBe(11.25);
+        expect(m.x - m.half).toBeCloseTo(0, 10);
+        expect(m.x).toBeCloseTo(11.25, 10);
+    });
+
+    it('shifts left at the right edge: x = 355, half = 9, scale 1.25 -> right edge at 360', () => {
+        const m = pulsedWarnMark(355, 9, 1.25);
+        expect(m.x + m.half).toBeCloseTo(360, 10);
+        expect(m.x).toBeCloseTo(348.75, 10);
     });
 });

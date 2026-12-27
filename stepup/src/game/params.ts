@@ -64,6 +64,16 @@ export const HOMING_TURN_SEC = 0.4;
 export const HOMING_TURN_RATE = 2.5;
 export const WARN_HOMING_R = 9;
 export const HOMING_CORE_R = 3;
+// Wobbling and speed-changing bullets (docs/spec/bullet-motion.md)
+export const WOBBLE_CHANCE = 0.2;
+export const WOBBLE_AMPLITUDE = 30;
+export const WOBBLE_PERIOD = 1.2;
+export const STOP_CHANCE = 0.15;
+export const STOP_FROM_TOP = 0.35;
+export const STOP_TIME = 0.3;
+export const STOP_SPEED_MULT = 1.5;
+export const WARN_WOBBLE_R = 9;
+export const WARN_STOP_R = 9;
 
 // Stages (docs/spec/stages.md): only what differs between them; everything else is shared.
 export interface StageDef {
@@ -74,6 +84,8 @@ export interface StageDef {
     doubleSpawnMeters: number;
     diagonalChanceBase: number;
     diagonalChanceMax: number;
+    wobbleChance: number;
+    stopChance: number;
 }
 
 export const STAGES: readonly StageDef[] = [
@@ -85,6 +97,8 @@ export const STAGES: readonly StageDef[] = [
         doubleSpawnMeters: DOUBLE_SPAWN_METERS,
         diagonalChanceBase: DIAGONAL_CHANCE_BASE,
         diagonalChanceMax: DIAGONAL_CHANCE_MAX,
+        wobbleChance: 0,
+        stopChance: 0,
     },
     {
         number: 2,
@@ -94,6 +108,8 @@ export const STAGES: readonly StageDef[] = [
         doubleSpawnMeters: 80,
         diagonalChanceBase: 0.35,
         diagonalChanceMax: 0.7,
+        wobbleChance: WOBBLE_CHANCE,
+        stopChance: 0,
     },
     {
         number: 3,
@@ -103,6 +119,8 @@ export const STAGES: readonly StageDef[] = [
         doubleSpawnMeters: 70,
         diagonalChanceBase: 0.45,
         diagonalChanceMax: 0.75,
+        wobbleChance: WOBBLE_CHANCE,
+        stopChance: STOP_CHANCE,
     },
 ];
 
