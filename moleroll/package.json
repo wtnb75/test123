@@ -45,6 +45,7 @@
     "phaser": "catalog:",
     "terser": "catalog:",
     "best-store": "workspace:*",
-    "game-list-link": "workspace:*"
+    "game-list-link": "workspace:*",
+    "title-demo": "workspace:*"
   }
 }
