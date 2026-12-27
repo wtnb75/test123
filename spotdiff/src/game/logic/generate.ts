@@ -14,7 +14,7 @@ export interface Shape {
     hue: number;
     sat: number;
     light: number;
-    /** Degrees clockwise from the upright shape (docs/spec/rotate.md); omitted when upright. Only non-circles can carry one. */
+    /** Degrees clockwise from the upright shape (docs/spec/rotate.md); omitted when upright. Rings and circles never carry one. */
     angle?: number;
 }
 

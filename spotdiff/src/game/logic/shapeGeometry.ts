@@ -2,7 +2,7 @@ import { PARAMS } from '../params';
 import type { Point } from './layout';
 
 export type PolygonKind = 'star' | 'cross' | 'hexagon';
-/** The shape kinds that have an outline to turn: every kind except a circle (a circle looks the same at any angle). */
+/** The shape kinds that have an outline to turn: every kind except a circle and a ring (both look the same at any angle). */
 export type RotatableKind = 'rect' | 'triangle' | PolygonKind;
 
 const RAD = Math.PI / 180;

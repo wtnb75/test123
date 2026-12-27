@@ -182,13 +182,13 @@ describe('ring: new still sets', () => {
         expect(rotateDiffs).toBeGreaterThan(0);
     });
 
-    it('treats rings like other kinds in shape differences, including circle <-> ring', () => {
-        const swaps = new Set<string>();
+    it('treats rings like other kinds in shape differences and reaches every ordered pair of stage kinds', () => {
         const allowed: Record<number, string[]> = {
             3: ['circle', 'rect', 'triangle', 'star', 'cross', 'ring'],
             4: ['circle', 'rect', 'triangle', 'star', 'cross', 'hexagon', 'ring'],
             5: ['circle', 'rect', 'triangle', 'star', 'cross', 'hexagon', 'ring'],
         };
+        const swaps: Record<number, Set<string>> = { 3: new Set(), 4: new Set(), 5: new Set() };
         for (let setNo = 1; setNo <= 300; setNo++) {
             for (const stage of [3, 4, 5]) {
                 const s = makeStageFor(RING_DATE, setNo)(stage);
@@ -199,12 +199,20 @@ describe('ring: new still sets', () => {
                     if (!allowed[stage].includes(l.kind) || !allowed[stage].includes(r.kind)) {
                         expect.fail(`shape diff outside stage kinds: set ${setNo} stage ${stage} ${l.kind}->${r.kind}`);
                     }
-                    swaps.add(`${l.kind}->${r.kind}`);
+                    if (l.kind === r.kind) expect.fail(`shape diff kept kind: set ${setNo} stage ${stage} ${l.kind}`);
+                    swaps[stage].add(`${l.kind}->${r.kind}`);
                 }
             }
         }
-        expect(swaps.has('circle->ring')).toBe(true);
-        expect(swaps.has('ring->circle')).toBe(true);
+        for (const stage of [3, 4, 5]) {
+            const all = new Set<string>();
+            for (const from of allowed[stage]) {
+                for (const to of allowed[stage]) {
+                    if (from !== to) all.add(`${from}->${to}`);
+                }
+            }
+            expect([...swaps[stage]].sort(), `stage ${stage} ordered pairs`).toEqual([...all].sort());
+        }
     });
 
     it('keeps every hit circle apart and reaches the stage count on ring-enabled sets', () => {

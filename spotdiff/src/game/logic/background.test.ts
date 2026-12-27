@@ -153,6 +153,31 @@ describe('background difference: generation', () => {
         }
     });
 
+    it('keeps the background dot clear of every shape, rings included, on ring dates', () => {
+        const ringDate = PARAMS.ringFromDate;
+        let checked = 0;
+        let ringChecks = 0;
+        for (let setNo = 1; setNo <= 120; setNo++) {
+            const make = makeStageFor(ringDate, setNo);
+            for (const stage of STAGES.slice(BG_FROM_STAGE - 1)) {
+                const s = make(stage);
+                const tag = `set ${setNo} stage ${stage}`;
+                const bg = s.diffs.find((d) => d.kind === 'background');
+                if (!bg) continue;
+                checked++;
+                expect(s.bgDiffDot, tag).toBeDefined();
+                const dot = s.dots[s.bgDiffDot as number];
+                expect(dot, tag).toBeDefined();
+                for (const sh of s.left) {
+                    if (sh?.kind === 'ring') ringChecks++;
+                    if (sh && covered(sh, dot.x, dot.y)) expect.fail(`background dot hidden under a shape: ${tag}`);
+                }
+            }
+        }
+        expect(checked).toBeGreaterThan(0);
+        expect(ringChecks).toBeGreaterThan(0);
+    });
+
     it('picks only a decoration circle fully inside the panel and keeps its hit circle inside and apart', () => {
         let checked = 0;
         for (let setNo = 1; setNo <= 120; setNo++) {
