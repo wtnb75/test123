@@ -5,6 +5,7 @@ import type { Layout } from '../logic/layout';
 import type { Pop } from '../logic/pop';
 import {
     animalShape,
+    bombShape,
     clockShape,
     shadowShape,
     type AnimalKind,
@@ -38,6 +39,13 @@ const RED_PALETTE: Palette = {
 const CLOCK_FACE_COLOR = 0xffffff;
 const CLOCK_RIM_COLOR = 0x333333;
 const CLOCK_HAND_PX = 6;
+const BOMB_BODY_COLOR = 0x22262d;
+const BOMB_OUTLINE_COLOR = 0x0b0d10;
+const BOMB_HIGHLIGHT_COLOR = 0x8a94a6;
+const BOMB_FUSE_COLOR = 0x8d6e63;
+const BOMB_FUSE_OUTLINE_COLOR = 0x2b1d16;
+const BOMB_SPARK_COLOR = 0xff8f00;
+const BOMB_SPARK_CORE_COLOR = 0xffe082;
 
 /** Graphics only reads x and y of the points it fills, so the layout's plain points can be passed as they are. */
 const vectors = (points: readonly ShapePt[]): PMath.Vector2[] => points as unknown as PMath.Vector2[];
@@ -101,6 +109,8 @@ export class PopView {
         container.add(g);
         if (this.pop.kind === 'clock') {
             this.drawClock(g);
+        } else if (this.pop.kind === 'bomb') {
+            this.drawBomb(g);
         } else {
             const animal = this.pop.kind;
             this.animal = animal;
@@ -203,6 +213,25 @@ export class PopView {
         g.lineStyle(CLOCK_HAND_PX, CLOCK_RIM_COLOR, 1);
         g.lineBetween(c.cx, c.cy, c.cx, c.cy - c.r * 0.6);
         g.lineBetween(c.cx, c.cy, c.cx + c.r * 0.45, c.cy);
+    }
+
+    private drawBomb(g: GameObjects.Graphics): void {
+        const b = bombShape();
+        g.fillStyle(BOMB_BODY_COLOR, 1);
+        g.fillCircle(b.cx, b.cy, b.r);
+        g.lineStyle(PARAMS.popOutlinePx, BOMB_OUTLINE_COLOR, 1);
+        g.strokeCircle(b.cx, b.cy, b.r);
+        g.fillStyle(BOMB_HIGHLIGHT_COLOR, 0.9);
+        g.fillCircle(b.highlight.x, b.highlight.y, b.highlight.r);
+        const [from, to] = b.fuse;
+        g.lineStyle(6, BOMB_FUSE_OUTLINE_COLOR, 1);
+        g.lineBetween(from.x, from.y, to.x, to.y);
+        g.lineStyle(3, BOMB_FUSE_COLOR, 1);
+        g.lineBetween(from.x, from.y, to.x, to.y);
+        g.fillStyle(BOMB_SPARK_COLOR, 1);
+        g.fillCircle(b.spark.x, b.spark.y, b.spark.r);
+        g.fillStyle(BOMB_SPARK_CORE_COLOR, 1);
+        g.fillCircle(b.spark.x, b.spark.y, b.spark.r * 0.45);
     }
 
     private stopSparkle(): void {

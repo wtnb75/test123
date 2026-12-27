@@ -62,6 +62,26 @@ export const playMoleHit = (scene: Scene, view: PopView, label: string, layout: 
     squash(scene, view);
 };
 
+/**
+ * A bomb was whacked: a light shake, a ring spreading from it, the bomb's squash and each cleared pop's
+ * squash (no red veil or flight for the cats). A "+total" label floats up when the blast scored.
+ */
+export const playBombHit = (
+    scene: Scene,
+    bomb: PopView,
+    cleared: readonly PopView[],
+    gained: number,
+    layout: Layout,
+): void => {
+    const { x, y } = bomb.center;
+    scene.cameras.main.shake(PARAMS.hitShakeMs, PARAMS.hitShakeIntensity, false);
+    const ring = scene.add.circle(x, y, 30).setStrokeStyle(6, 0xffab40).setDepth(DEPTH.fx);
+    scene.tweens.add({ targets: ring, scale: 4, alpha: 0, duration: PARAMS.starMs, onComplete: () => ring.destroy() });
+    if (gained > 0) floatText(scene, layout, x, y - 90, `+${gained}`, '#ffee58', 40);
+    squash(scene, bomb);
+    for (const view of cleared) squash(scene, view);
+};
+
 const squash = (scene: Scene, view: PopView): void => {
     if (!view.body) {
         view.destroy();

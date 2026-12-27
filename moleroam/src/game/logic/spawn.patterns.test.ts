@@ -126,32 +126,32 @@ describe('lineCandidates with holes in use', () => {
 
 describe('planSpawn: combo pattern draw', () => {
     it('draws the pattern right after the combo roll: roll, pattern, then a cluster draws anchor, neighbours and kinds', () => {
-        const r = seq([COMBO, CLUSTER, 0, 0, 0.99, 0.9, 0.99, 0.99, 0.1, 0.5, 0.99, 0.99]);
+        const r = seq([COMBO, CLUSTER, 0, 0, 0.99, 0.9, 0.99, 0.99, 0.99, 0.1, 0.5, 0.99, 0.99, 0.99]);
         const plan = planSpawn([], r.rand);
         expect(plan).toEqual([
             { hole: 0, kind: 'mole' },
             { hole: 1, kind: 'cat' },
             { hole: 9, kind: 'mole' },
         ]);
-        expect(r.calls()).toBe(12);
+        expect(r.calls()).toBe(14);
     });
 
     it('does not draw a pattern when there is no combo: a single spawn takes roll, hole, kind rolls only', () => {
-        const r = seq([0.5, 0, 0.5, 0.99, 0.99]);
+        const r = seq([0.5, 0, 0.5, 0.99, 0.99, 0.99]);
         expect(planSpawn([], r.rand)).toEqual([{ hole: 0, kind: 'mole' }]);
-        expect(r.calls()).toBe(5);
+        expect(r.calls()).toBe(6);
     });
 
     it('does not draw a pattern when the combo roll is exactly comboRate', () => {
-        const r = seq([0.2, 0, 0.5, 0.99, 0.99]);
+        const r = seq([0.2, 0, 0.5, 0.99, 0.99, 0.99]);
         expect(planSpawn([], r.rand)).toHaveLength(1);
-        expect(r.calls()).toBe(5);
+        expect(r.calls()).toBe(6);
     });
 
     it('does not draw a pattern when room is under comboSize, even with a combo-sized roll', () => {
-        const r = seq([0, 0.5, 0.99, 0.99]); // 2 pops out: room 2, no combo roll; hole pick 0 -> 2
+        const r = seq([0, 0.5, 0.99, 0.99, 0.99]); // 2 pops out: room 2, no combo roll; hole pick 0 -> 2
         expect(planSpawn([0, 1], r.rand)).toEqual([{ hole: 2, kind: 'mole' }]);
-        expect(r.calls()).toBe(4);
+        expect(r.calls()).toBe(5);
     });
 });
 
@@ -203,12 +203,12 @@ describe('planSpawn: line combo', () => {
     it('falls back to a cluster when no run is free, without drawing the pattern again', () => {
         // free holes 0 and 1 only (all others used; the cap is raised so there is room for a combo): no run of three
         const used = range(48).filter((h) => h > 1);
-        const r = seq([COMBO, LINE, 0, 0.99, 0.5, 0.99, 0.99, 0.5, 0.99, 0.99]);
+        const r = seq([COMBO, LINE, 0, 0.99, 0.5, 0.99, 0.99, 0.99, 0.5, 0.99, 0.99, 0.99]);
         // cluster draws: anchor 0 -> hole 0; near [1]: pick 0.99 -> 1; then kinds for two pops (mole, mole)
         const plan = planSpawn(used, r.rand, LANDSCAPE, 49);
         expect(holesOf(plan)).toEqual([0, 1]);
         expect(kindsOf(plan)).toEqual(['mole', 'mole']);
-        expect(r.calls()).toBe(10);
+        expect(r.calls()).toBe(12);
     });
 });
 

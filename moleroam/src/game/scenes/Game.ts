@@ -1,6 +1,7 @@
 import { GameObjects, Input, Scene, Types } from 'phaser';
 import { PARAMS } from '../params';
 import { arrowFor, arrowPulse, type View } from '../logic/arrow';
+import { sweepBomb } from '../logic/bomb';
 import { holeCenter, startScroll, type Pt } from '../logic/board';
 import { blockedHoles, initHoles, nextShiftAt, stepHoles, type HoleShift, type HoleState } from '../logic/holes';
 import { LANDSCAPE, arrowTopMargin, stageLayout, type Layout } from '../logic/layout';
@@ -13,7 +14,7 @@ import { combineScrollIn, edgeDelta, keyDelta } from '../logic/scroll';
 import { firstSpawnAt, isSpawnDue, rollDecoys, stepSpawn } from '../logic/spawn';
 import { PopView } from './PopView';
 import { resolveStrike } from '../logic/streak';
-import { createCatVeil, playCatHit, playMiss, playMoleHit, playStreakAnnounce } from './fx';
+import { createCatVeil, playBombHit, playCatHit, playMiss, playMoleHit, playStreakAnnounce } from './fx';
 import { DEPTH, UI_FONT, applyLayout, fadeInScene } from './ui';
 
 // 36 px stays 14 px or more on screen at the smallest view (AGENTS.md 4.6)
@@ -420,6 +421,17 @@ export class Game extends Scene {
         this.streak = result.streak;
         if (!hit || !view) {
             playMiss(this, at.x, at.y, this.layout);
+            return;
+        }
+        if (hit.kind === 'bomb') {
+            // the blast clears and scores the up pops in view (docs/spec/items.md 爆弾); the streak is unchanged
+            const blast: View = { x: cam.scrollX, y: cam.scrollY, w: this.layout.viewW, h: this.layout.viewH };
+            const sweep = sweepBomb(hit, this.live.map((v) => v.pop), this.score, now, blast, this.layout);
+            this.score = sweep.score;
+            const cleared = this.live.filter((v) => sweep.cleared.includes(v.pop));
+            this.live = this.live.filter((v) => v !== view && !sweep.cleared.includes(v.pop));
+            playBombHit(this, view, cleared, sweep.gained, this.layout);
+            if (this.reachedTarget()) this.clearStage();
             return;
         }
         this.live = this.live.filter((v) => v !== view);

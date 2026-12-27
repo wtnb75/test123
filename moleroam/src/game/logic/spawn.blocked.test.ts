@@ -15,8 +15,8 @@ const allBut = (keep: number[]): number[] => Array.from({ length: 48 }, (_, i) =
 
 describe('planSpawn with blocked holes (closed or still opening)', () => {
     it('spawns only on a hole that is not blocked', () => {
-        // combo roll 0.9 (no combo), pick among one free hole (draw 0), kind draws: not cat, not clock, not golden
-        const plan = planSpawn([], seq([0.9, 0, 0.9, 0.9, 0.9]), LANDSCAPE, 4, allBut([47]));
+        // combo roll 0.9 (no combo), pick among one free hole (draw 0), kind draws: not cat, not clock, not bomb, not golden
+        const plan = planSpawn([], seq([0.9, 0, 0.9, 0.9, 0.9, 0.9]), LANDSCAPE, 4, allBut([47]));
         expect(plan).toEqual([{ hole: 47, kind: 'mole' }]);
     });
 
@@ -37,7 +37,7 @@ describe('planSpawn with blocked holes (closed or still opening)', () => {
 
     it('counts only the pops in use for the room', () => {
         // used 2 of 4 -> room 2 < comboSize: no combo roll at all, so the first draw is the hole pick
-        const plan = planSpawn([0, 1], seq([0, 0.9, 0.9, 0.9]), LANDSCAPE, 4, allBut([0, 1, 20]));
+        const plan = planSpawn([0, 1], seq([0, 0.9, 0.9, 0.9, 0.9]), LANDSCAPE, 4, allBut([0, 1, 20]));
         expect(plan).toEqual([{ hole: 20, kind: 'mole' }]);
     });
 
@@ -49,7 +49,7 @@ describe('planSpawn with blocked holes (closed or still opening)', () => {
 
     it('with nothing blocked picks among all the holes that are not in use (hand-worked)', () => {
         // used 1 and 8 leave room 2 (< comboSize): no combo roll. 46 free holes 0, 2, 3, ...; draw 0.5 -> index 23 -> hole 25
-        const plan = planSpawn([1, 8], seq([0.5, 0.9, 0.9, 0.9]), LANDSCAPE, 4, []);
+        const plan = planSpawn([1, 8], seq([0.5, 0.9, 0.9, 0.9, 0.9]), LANDSCAPE, 4, []);
         expect(plan).toEqual([{ hole: 25, kind: 'mole' }]);
     });
 
@@ -58,9 +58,9 @@ describe('planSpawn with blocked holes (closed or still opening)', () => {
         stepHoles(holes, 8000, [], () => 0); // closes 12..15, opens 0..3 (locked until 8600)
         const blocked = blockedHoles(holes, 8100); // 0..15
         // only 16 onwards are free: draw 0 -> hole 16
-        const plan = planSpawn([], seq([0.9, 0, 0.9, 0.9, 0.9]), LANDSCAPE, 4, blocked);
+        const plan = planSpawn([], seq([0.9, 0, 0.9, 0.9, 0.9, 0.9]), LANDSCAPE, 4, blocked);
         expect(plan).toEqual([{ hole: 16, kind: 'mole' }]);
-        const later = planSpawn([], seq([0.9, 0, 0.9, 0.9, 0.9]), LANDSCAPE, 4, blockedHoles(holes, 8600));
+        const later = planSpawn([], seq([0.9, 0, 0.9, 0.9, 0.9, 0.9]), LANDSCAPE, 4, blockedHoles(holes, 8600));
         expect(later).toEqual([{ hole: 0, kind: 'mole' }]);
     });
 });
@@ -68,8 +68,8 @@ describe('planSpawn with blocked holes (closed or still opening)', () => {
 describe('combo patterns with blocked holes', () => {
     it('cluster: only free neighbours of the anchor are chosen', () => {
         // free holes 0, 1, 9 (8 is blocked). combo roll 0.1, pattern 0 -> cluster, anchor pick 0 -> hole 0,
-        // neighbours free: 1, 9 -> picks 1 then 9; three mole rolls (0.9 each: not cat, not clock, not golden)
-        const plan = planSpawn([], seq([0.1, 0, 0, 0, 0, ...Array<number>(9).fill(0.9)]), LANDSCAPE, 4, allBut([0, 1, 9]));
+        // neighbours free: 1, 9 -> picks 1 then 9; three mole rolls (0.9 each: not cat, not clock, not bomb, not golden)
+        const plan = planSpawn([], seq([0.1, 0, 0, 0, 0, ...Array<number>(12).fill(0.9)]), LANDSCAPE, 4, allBut([0, 1, 9]));
         expect(plan.map((p) => p.hole)).toEqual([0, 1, 9]);
     });
 
@@ -84,7 +84,7 @@ describe('combo patterns with blocked holes', () => {
 
     it('line with no free run falls back to a cluster without drawing the pattern again', () => {
         // pattern draw 0.5 -> line, but 0, 1, 9 hold no straight run of three; the cluster uses the next draws
-        const plan = planSpawn([], seq([0.1, 0.5, 0, 0, 0, ...Array<number>(9).fill(0.9)]), LANDSCAPE, 4, allBut([0, 1, 9]));
+        const plan = planSpawn([], seq([0.1, 0.5, 0, 0, 0, ...Array<number>(12).fill(0.9)]), LANDSCAPE, 4, allBut([0, 1, 9]));
         expect(plan).toEqual([
             { hole: 0, kind: 'mole' },
             { hole: 1, kind: 'mole' },
@@ -95,7 +95,7 @@ describe('combo patterns with blocked holes', () => {
 
 describe('stepSpawn with blocked holes', () => {
     it('hands the blocked holes to the plan when a check is due', () => {
-        const r = stepSpawn(500, 500, [], seq([0.9, 0, 0.9, 0.9, 0.9]), LANDSCAPE, allBut([47]));
+        const r = stepSpawn(500, 500, [], seq([0.9, 0, 0.9, 0.9, 0.9, 0.9]), LANDSCAPE, allBut([47]));
         expect(r.plan).toEqual([{ hole: 47, kind: 'mole' }]);
         expect(r.scheduledAt).toBe(1700);
     });

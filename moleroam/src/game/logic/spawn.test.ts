@@ -66,8 +66,9 @@ describe('stepSpawn', () => {
     });
 
     it('plans one spawn exactly at the scheduled time and schedules the next check 1200 ms later', () => {
-        // combo roll 0.5 (no combo), hole pick 0 -> hole 0, kind roll 0.5 -> not a cat, clock roll 0.99 -> mole
-        expect(stepSpawn(500, 500, [], seq([0.5, 0, 0.5, 0.99, 0.99]))).toEqual({
+        // combo roll 0.5 (no combo), hole pick 0 -> hole 0, kind roll 0.5 -> not a cat, clock 0.99 -> not a
+        // clock, bomb 0.99 -> not a bomb, golden 0.99 -> mole
+        expect(stepSpawn(500, 500, [], seq([0.5, 0, 0.5, 0.99, 0.99, 0.99]))).toEqual({
             plan: [{ hole: 0, kind: 'mole' }],
             scheduledAt: 1700,
         });
@@ -75,7 +76,7 @@ describe('stepSpawn', () => {
 
     it('runs one check only after a 10 s jump and counts the next check from that moment', () => {
         // seq allows exactly one spawn's worth of draws: a catch-up loop would run out and throw
-        const result = stepSpawn(10000, 500, [], seq([0.5, 0, 0.5, 0.99, 0.99]));
+        const result = stepSpawn(10000, 500, [], seq([0.5, 0, 0.5, 0.99, 0.99, 0.99]));
         expect(result.plan).toHaveLength(1);
         expect(result.scheduledAt).toBe(11200);
     });
@@ -110,8 +111,9 @@ describe('neighborHoles', () => {
 
 describe('planSpawn: single spawn', () => {
     it('picks the free hole chosen by the random value, and a mole when the roll is exactly friendRate', () => {
-        // combo roll 0.5 (no combo), hole pick 0 -> hole 0, kind roll 0.25 -> not a cat (needs < 0.25), clock roll 0.99 -> mole
-        expect(planSpawn([], seq([0.5, 0, 0.25, 0.99, 0.99]))).toEqual([{ hole: 0, kind: 'mole' }]);
+        // combo roll 0.5 (no combo), hole pick 0 -> hole 0, kind roll 0.25 -> not a cat (needs < 0.25), clock
+        // 0.99 -> not a clock, bomb 0.99 -> not a bomb, golden 0.99 -> mole
+        expect(planSpawn([], seq([0.5, 0, 0.25, 0.99, 0.99, 0.99]))).toEqual([{ hole: 0, kind: 'mole' }]);
     });
 
     it('makes a cat when the roll is just under friendRate', () => {
@@ -119,17 +121,17 @@ describe('planSpawn: single spawn', () => {
     });
 
     it('does not make a combo when the roll is exactly comboRate (a combo needs < 0.2)', () => {
-        expect(planSpawn([], seq([0.2, 0, 0.9, 0.99, 0.99]))).toHaveLength(1);
+        expect(planSpawn([], seq([0.2, 0, 0.9, 0.99, 0.99, 0.99]))).toHaveLength(1);
     });
 
     it('never picks a hole in use, and draws no combo roll when there is no room for a combo', () => {
-        // 3 pops out: room 1 < comboSize, so only the hole pick and the kind roll are drawn
-        expect(planSpawn([0, 1, 2], seq([0, 0.5, 0.99, 0.99]))).toEqual([{ hole: 3, kind: 'mole' }]);
+        // 3 pops out: room 1 < comboSize, so only the hole pick, the kind roll and its clock/bomb/golden rolls are drawn
+        expect(planSpawn([0, 1, 2], seq([0, 0.5, 0.99, 0.99, 0.99]))).toEqual([{ hole: 3, kind: 'mole' }]);
     });
 
     it('picks the last free hole for a random value just under 1, and tolerates exactly 1', () => {
-        expect(planSpawn([], seq([0.5, 0.999, 0.5, 0.99, 0.99]))[0].hole).toBe(47);
-        expect(planSpawn([], seq([0.5, 1, 0.5, 0.99, 0.99]))[0].hole).toBe(47);
+        expect(planSpawn([], seq([0.5, 0.999, 0.5, 0.99, 0.99, 0.99]))[0].hole).toBe(47);
+        expect(planSpawn([], seq([0.5, 1, 0.5, 0.99, 0.99, 0.99]))[0].hole).toBe(47);
     });
 
     it('spawns nothing when all 4 slots are taken, without drawing any random value', () => {
@@ -139,9 +141,12 @@ describe('planSpawn: single spawn', () => {
 
 describe('planSpawn: combo spawn', () => {
     it('spawns an anchor and two of its neighbours with independent kinds', () => {
-        // combo roll 0.1; anchor pick 0 -> hole 0; near [1, 8, 9]: pick 0 -> 1, then near [8, 9]: pick 0.99 -> 9;
-        // kind rolls 0.9 (not a cat, clock roll 0.99 -> mole) / 0.1 (cat, no clock roll) / 0.5 (clock roll 0.99 -> mole)
-        expect(planSpawn([], seq([0.1, 0, 0, 0, 0.99, 0.9, 0.99, 0.99, 0.1, 0.5, 0.99, 0.99]))).toEqual([
+        // combo roll 0.1, pattern 0 (cluster); anchor pick 0 -> hole 0; near [1, 8, 9]: pick 0 -> 1, then
+        // near [8, 9]: pick 0.99 -> 9;
+        // pop 1: kind 0.9 (not a cat), clock 0.99, bomb 0.99, golden 0.99 -> mole
+        // pop 2: kind 0.1 -> cat (no more draws)
+        // pop 3: kind 0.5, clock 0.99, bomb 0.99, golden 0.99 -> mole
+        expect(planSpawn([], seq([0.1, 0, 0, 0, 0.99, 0.9, 0.99, 0.99, 0.99, 0.1, 0.5, 0.99, 0.99, 0.99]))).toEqual([
             { hole: 0, kind: 'mole' },
             { hole: 1, kind: 'cat' },
             { hole: 9, kind: 'mole' },
@@ -149,7 +154,9 @@ describe('planSpawn: combo spawn', () => {
     });
 
     it('makes a combo just under comboRate', () => {
-        expect(planSpawn([], seq([0.1999, 0, 0, 0, 0, 0.5, 0.99, 0.99, 0.5, 0.99, 0.99, 0.5, 0.99, 0.99]))).toHaveLength(3);
+        expect(
+            planSpawn([], seq([0.1999, 0, 0, 0, 0, 0.5, 0.99, 0.99, 0.99, 0.5, 0.99, 0.99, 0.99, 0.5, 0.99, 0.99, 0.99])),
+        ).toHaveLength(3);
     });
 
     it('can be made of cats only', () => {
@@ -158,20 +165,26 @@ describe('planSpawn: combo spawn', () => {
     });
 
     it('works from a corner anchor (last hole) without leaving the board', () => {
-        const plan = planSpawn([], seq([0.1, 0, 0.999, 0, 0, 0.5, 0.99, 0.99, 0.5, 0.99, 0.99, 0.5, 0.99, 0.99]));
+        const plan = planSpawn(
+            [],
+            seq([0.1, 0, 0.999, 0, 0, 0.5, 0.99, 0.99, 0.99, 0.5, 0.99, 0.99, 0.99, 0.5, 0.99, 0.99, 0.99]),
+        );
         expect(plan.map((p) => p.hole)).toEqual([47, 38, 39]);
     });
 
     it('skips neighbours that are in use', () => {
         // used [1]: room 3, so a combo is possible; the free list starts at 0, which is the anchor,
         // and its free neighbours are 8 and 9
-        const plan = planSpawn([1], seq([0.1, 0, 0, 0, 0, 0.5, 0.99, 0.99, 0.5, 0.99, 0.99, 0.5, 0.99, 0.99]));
+        const plan = planSpawn(
+            [1],
+            seq([0.1, 0, 0, 0, 0, 0.5, 0.99, 0.99, 0.99, 0.5, 0.99, 0.99, 0.99, 0.5, 0.99, 0.99, 0.99]),
+        );
         expect(plan.map((p) => p.hole)).toEqual([0, 8, 9]);
     });
 
     it('does not make a combo when there are fewer free slots than comboSize', () => {
         // 2 pops out -> room 2: no combo roll is drawn and one pop appears
-        expect(planSpawn([0, 1], seq([0, 0.5, 0.99, 0.99]))).toHaveLength(1);
+        expect(planSpawn([0, 1], seq([0, 0.5, 0.99, 0.99, 0.99]))).toHaveLength(1);
     });
 });
 
@@ -182,7 +195,7 @@ describe('planSpawn: clock kind (docs/spec/items.md)', () => {
     });
 
     it('makes a mole when the clock roll is exactly itemRate (a clock needs < 0.05)', () => {
-        expect(planSpawn([], seq([0.5, 0, 0.5, 0.05, 0.99]))).toEqual([{ hole: 0, kind: 'mole' }]);
+        expect(planSpawn([], seq([0.5, 0, 0.5, 0.05, 0.99, 0.99]))).toEqual([{ hole: 0, kind: 'mole' }]);
     });
 
     it('draws no clock roll for a cat: the plan stops after the kind roll', () => {
@@ -191,10 +204,11 @@ describe('planSpawn: clock kind (docs/spec/items.md)', () => {
     });
 
     it('draws each clock roll right after its own kind roll, one pop at a time', () => {
-        // combo roll 0.1; anchor 0; near picks 0 -> 1 and 0.99 -> 9;
-        // pop 1: kind 0.5 (not a cat), clock 0.01 -> clock; pop 2: kind 0.5, clock 0.99 -> mole;
-        // pop 3: kind 0.9, clock 0.99 -> mole
-        expect(planSpawn([], seq([0.1, 0, 0, 0, 0.99, 0.5, 0.01, 0.5, 0.99, 0.99, 0.9, 0.99, 0.99]))).toEqual([
+        // combo roll 0.1, pattern 0; anchor 0; near picks 0 -> 1 and 0.99 -> 9;
+        // pop 1: kind 0.5 (not a cat), clock 0.01 -> clock (no bomb or golden draw);
+        // pop 2: kind 0.5, clock 0.99, bomb 0.99, golden 0.99 -> mole;
+        // pop 3: kind 0.9, clock 0.99, bomb 0.99, golden 0.99 -> mole
+        expect(planSpawn([], seq([0.1, 0, 0, 0, 0.99, 0.5, 0.01, 0.5, 0.99, 0.99, 0.99, 0.9, 0.99, 0.99, 0.99]))).toEqual([
             { hole: 0, kind: 'clock' },
             { hole: 1, kind: 'mole' },
             { hole: 9, kind: 'mole' },

@@ -3,7 +3,7 @@ import { holeCenter, type Pt } from './board';
 import { LANDSCAPE, type Layout } from './layout';
 import type { Kind } from './spawn';
 
-/** One mole, cat, clock or golden mole in a hole (it takes a slot of the pop cap). `spawnedAt` is in game milliseconds. */
+/** One mole, cat, clock, bomb or golden mole in a hole (it takes a slot of the pop cap). `spawnedAt` is in game milliseconds. */
 export interface Pop {
     hole: number;
     kind: Kind;
@@ -25,7 +25,7 @@ export const popState = (pop: Pop, now: number): PopState => {
 
 /**
  * Whether a pop is a candidate for a direction arrow: moles, golden moles and decoy cats, while telegraphing or up.
- * (The arrow is only drawn while the hole is off screen; that part is `arrowFor`.) Ordinary cats and clocks never.
+ * (The arrow is only drawn while the hole is off screen; that part is `arrowFor`.) Ordinary cats, clocks and bombs never.
  */
 export const showsArrow = (pop: Pop, now: number): boolean =>
     popState(pop, now) !== 'gone' && (pop.kind === 'mole' || pop.kind === 'golden' || pop.decoy === true);
