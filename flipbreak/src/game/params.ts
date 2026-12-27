@@ -60,6 +60,10 @@ export const BLOCK_X0 = 21;
 export const BLOCK_Y0 = 60;
 export const BLOCK_W = 36;
 export const BLOCK_H = 18;
+// Hard blocks (docs/spec.md "ルール" 硬いブロック): they take HARD_BLOCK_HITS hits to break.
+export const HARD_BLOCK_HITS = 2;
+export const HARD_COLOR = 0x6f7a8a;
+export const HARD_DAMAGED_COLOR = 0xe8ecf4;
 
 // Rules
 export const STAGE_COUNT = 5;
