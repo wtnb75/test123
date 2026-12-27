@@ -103,7 +103,7 @@ describe('polygonPoints: bounding square', () => {
 
 describe('kindsAt', () => {
     it('lists the order of kinds as the spec gives it', () => {
-        expect([...SHAPE_KIND_ORDER]).toEqual(['circle', 'rect', 'triangle', 'star', 'cross', 'hexagon']);
+        expect([...SHAPE_KIND_ORDER]).toEqual(['circle', 'rect', 'triangle', 'star', 'cross', 'hexagon', 'ring']);
     });
 
     it('gives the first 3 / 4 / 5 / 6 / 6 kinds of the order at stages 1-5', () => {
@@ -112,6 +112,14 @@ describe('kindsAt', () => {
         expect(kindsAt(2)).toEqual(['circle', 'rect', 'triangle', 'star', 'cross']);
         expect(kindsAt(3)).toEqual(['circle', 'rect', 'triangle', 'star', 'cross', 'hexagon']);
         expect(kindsAt(4)).toEqual(['circle', 'rect', 'triangle', 'star', 'cross', 'hexagon']);
+    });
+
+    it('adds ring from stage 3 only when the ring flag is set', () => {
+        expect(kindsAt(0, true)).toEqual(['circle', 'rect', 'triangle']);
+        expect(kindsAt(1, true)).toEqual(['circle', 'rect', 'triangle', 'star']);
+        expect(kindsAt(2, true)).toEqual(['circle', 'rect', 'triangle', 'star', 'cross', 'ring']);
+        expect(kindsAt(3, true)).toEqual(['circle', 'rect', 'triangle', 'star', 'cross', 'hexagon', 'ring']);
+        expect(kindsAt(4, true)).toEqual(['circle', 'rect', 'triangle', 'star', 'cross', 'hexagon', 'ring']);
     });
 });
 

@@ -6,7 +6,7 @@ import { judgeClick } from './judge';
 import { mulberry32 } from './random';
 import { Run } from './run';
 import { makeStageFor } from './set';
-import { outlinePoints, polygonPoints } from './shapeGeometry';
+import { outlinePoints, polygonPoints, ringInnerRadius } from './shapeGeometry';
 
 const STAGES = [1, 2, 3, 4, 5];
 const BG_DATE = PARAMS.bgDiffFromDate;
@@ -27,6 +27,11 @@ const covered = (s: Shape, x: number, y: number): boolean => {
     const dx = x - s.x;
     const dy = y - s.y;
     if (s.kind === 'circle') return dx * dx + dy * dy <= s.size * s.size;
+    if (s.kind === 'ring') {
+        const d2 = dx * dx + dy * dy;
+        const inner = ringInnerRadius(s.size);
+        return d2 <= s.size * s.size && d2 >= inner * inner;
+    }
     const pts = s.kind === 'rect' || s.kind === 'triangle' ? outlinePoints(s.kind, s.size) : polygonPoints(s.kind, s.size);
     return inPolygon(pts, dx, dy);
 };

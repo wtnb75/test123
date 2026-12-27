@@ -1,9 +1,9 @@
 import { PARAMS } from '../params';
 import type { Point } from './layout';
 import { Rng, between, shuffle } from './random';
-import { outlinePoints, polygonPoints } from './shapeGeometry';
+import { outlinePoints, polygonPoints, ringInnerRadius } from './shapeGeometry';
 
-export type ShapeKind = 'circle' | 'rect' | 'triangle' | 'star' | 'cross' | 'hexagon';
+export type ShapeKind = 'circle' | 'rect' | 'triangle' | 'star' | 'cross' | 'hexagon' | 'ring';
 export type DiffKind = 'color' | 'move' | 'size' | 'missing' | 'added' | 'shape' | 'tone' | 'motion' | 'rotate' | 'background';
 
 export interface Shape {
@@ -62,7 +62,7 @@ export interface Stage {
     motion?: ShapeMotion[];
 }
 
-export const SHAPE_KIND_ORDER: readonly ShapeKind[] = ['circle', 'rect', 'triangle', 'star', 'cross', 'hexagon'];
+export const SHAPE_KIND_ORDER: readonly ShapeKind[] = ['circle', 'rect', 'triangle', 'star', 'cross', 'hexagon', 'ring'];
 const BASE_DIFF_KINDS: readonly DiffKind[] = ['color', 'move', 'size', 'missing', 'added', 'shape'];
 const ANGLE_TRIES = 16;
 const LIGHT_EPS = 1e-9;
@@ -95,8 +95,14 @@ export const shiftLight = (light: number, delta: number, sign: number, min: numb
 
 export const clampStage = (stage: number): number => Math.min(Math.max(Math.round(stage), 1), PARAMS.stageCount);
 
-/** The shape kinds that can appear at a stage (`si` = stage - 1): the first `shapeKinds[si]` of the order. */
-export const kindsAt = (si: number): readonly ShapeKind[] => SHAPE_KIND_ORDER.slice(0, PARAMS.shapeKinds[si]);
+/**
+ * The shape kinds that can appear at a stage (`si` = stage - 1): the first `shapeKinds[si]` of the order,
+ * plus the ring from `ringFromStage` on when `ring` is set (sets dated on or after `ringFromDate`).
+ */
+export const kindsAt = (si: number, ring = false): readonly ShapeKind[] => {
+    const kinds = SHAPE_KIND_ORDER.slice(0, PARAMS.shapeKinds[si]);
+    return ring && si + 1 >= PARAMS.ringFromStage ? [...kinds, 'ring'] : kinds;
+};
 
 const makeShapes = (rng: Rng, count: number, sizeMax: number, kinds: readonly ShapeKind[]): Shape[] => {
     const shapes: Shape[] = [];
@@ -153,9 +159,9 @@ const moveTarget = (src: Shape, dist: number, rng: Rng): Point => {
     return { x: src.x + Math.cos(ang) * dist, y: src.y + Math.sin(ang) * dist };
 };
 
-const propose = (si: number, index: number, src: Shape, rng: Rng, rotate = false): Proposal => {
-    // a circle looks the same at every angle, so it never gets the rotate kind (it keeps the six / seven ordinary kinds)
-    const kinds = diffKindsAt(si, rotate && src.kind !== 'circle');
+const propose = (si: number, index: number, src: Shape, rng: Rng, rotate = false, ring = false): Proposal => {
+    // a circle or a ring looks the same at every angle, so it never gets the rotate kind (it keeps the six / seven ordinary kinds)
+    const kinds = diffKindsAt(si, rotate && src.kind !== 'circle' && src.kind !== 'ring');
     const kind = kinds[Math.floor(rng() * kinds.length)];
     const margin = PARAMS.hitMargin;
     if (kind === 'color') {
@@ -190,7 +196,7 @@ const propose = (si: number, index: number, src: Shape, rng: Rng, rotate = false
     }
     if (kind === 'shape') {
         // only the form changes, to one of the kinds of this stage other than the current one; the bounding square (2 * size) stays the same
-        const others = kindsAt(si).filter((k) => k !== src.kind);
+        const others = kindsAt(si, ring).filter((k) => k !== src.kind);
         const swapped = others[Math.floor(rng() * others.length)];
         return { dst: { ...src, kind: swapped }, diff: { kind, index, x: src.x, y: src.y, r: src.size + margin } };
     }
@@ -226,6 +232,11 @@ const shapeCovers = (s: Shape, x: number, y: number): boolean => {
     const dx = x - s.x;
     const dy = y - s.y;
     if (s.kind === 'circle') return dx * dx + dy * dy <= s.size * s.size;
+    if (s.kind === 'ring') {
+        const d2 = dx * dx + dy * dy;
+        const inner = ringInnerRadius(s.size);
+        return d2 <= s.size * s.size && d2 >= inner * inner;
+    }
     const points = s.kind === 'rect' || s.kind === 'triangle' ? outlinePoints(s.kind, s.size) : polygonPoints(s.kind, s.size);
     return inPolygon(points, dx, dy);
 };
@@ -247,9 +258,9 @@ const chooseBgDot = (dots: readonly Dot[], shapes: readonly Shape[], rng: Rng): 
     return candidates[Math.floor(rng() * candidates.length)];
 };
 
-const buildPicture = (stage: number, rng: Rng, rotate = false, background = false): Stage => {
+const buildPicture = (stage: number, rng: Rng, rotate = false, background = false, ring = false): Stage => {
     const si = stage - 1;
-    const shapes = makeShapes(rng, PARAMS.shapeCounts[si], PARAMS.shapeSizeMax[si], kindsAt(si));
+    const shapes = makeShapes(rng, PARAMS.shapeCounts[si], PARAMS.shapeSizeMax[si], kindsAt(si, ring));
     const left: (Shape | null)[] = shapes.map((s) => ({ ...s }));
     const right: (Shape | null)[] = shapes.map((s) => ({ ...s }));
     const diffs: Diff[] = [];
@@ -269,7 +280,7 @@ const buildPicture = (stage: number, rng: Rng, rotate = false, background = fals
     const shapeWant = want - (bgDiff ? 1 : 0);
     for (const index of shuffle(shapes.map((_, i) => i), rng)) {
         if (diffs.length >= shapeWant) break;
-        const p = propose(si, index, shapes[index], rng, rotate);
+        const p = propose(si, index, shapes[index], rng, rotate, ring);
         if (bgDiff && !apart(bgDiff, p.diff)) continue;
         if (!diffs.every((d) => apart(d, p.diff))) continue;
         right[index] = p.dst;
@@ -323,12 +334,15 @@ const buildMotionPicture = (stage: number, rng: Rng): Stage => {
 /**
  * Builds the pictures of one stage from `rng`. Differences are chosen so their hit circles never overlap;
  * when too few fit, the whole picture is rebuilt (up to `regenMax` times) and the best attempt is kept.
- * `rotate` enables the rotation kind on still pictures (sets dated on or after `rotateFromDate`), and `background`
- * allows one background difference (dated on or after `bgDiffFromDate`); motion mode ignores both.
+ * `rotate` enables the rotation kind on still pictures (sets dated on or after `rotateFromDate`), `background`
+ * allows one background difference (dated on or after `bgDiffFromDate`), and `ring` mixes in the ring shape from
+ * `ringFromStage` on (dated on or after `ringFromDate`); motion mode ignores all three.
  */
-export const generateStage = (stage: number, rng: Rng, motion = false, rotate = false, background = false): Stage => {
+export const generateStage = (stage: number, rng: Rng, motion = false, rotate = false, background = false, ring = false): Stage => {
     const s = clampStage(stage);
-    const build = motion ? buildMotionPicture : (stageNo: number, source: Rng) => buildPicture(stageNo, source, rotate, background);
+    const build = motion
+        ? buildMotionPicture
+        : (stageNo: number, source: Rng) => buildPicture(stageNo, source, rotate, background, ring);
     let best = build(s, rng);
     for (let i = 1; i <= PARAMS.regenMax && best.diffs.length < wantedDiffs(s - 1, best.left.length); i++) {
         const next = build(s, rng);

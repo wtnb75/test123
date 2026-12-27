@@ -30,6 +30,9 @@ const crossPoints = (size: number): Point[] => {
 const hexagonPoints = (size: number): Point[] =>
     Array.from({ length: 6 }, (_, k) => ({ x: Math.cos(60 * k * RAD) * size, y: Math.sin(60 * k * RAD) * size }));
 
+/** Inner radius of a ring shape of outer radius `size`; the band is `size - ringInnerRadius(size)` thick. */
+export const ringInnerRadius = (size: number): number => size * (1 - PARAMS.ringThicknessRatio);
+
 /** Outline of a polygon shape around (0, 0); every vertex lies inside the square of side `2 * size`. */
 export const polygonPoints = (kind: PolygonKind, size: number): Point[] => {
     if (kind === 'star') return starPoints(size);
