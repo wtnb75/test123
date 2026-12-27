@@ -45,8 +45,10 @@ export const PARAMS = {
     // clock item (docs/spec/items.md): share of non-cat pops that are clocks, and the time a clock adds
     itemRate: 0.05,
     itemTimeBonusMs: 3000,
-    // golden mole (docs/spec/golden-mole.md): share of the pops that are neither cat nor clock, how long it stays up,
-    // its fixed score (no streak multiplier) and its direction arrow (colour and the white outline width, px)
+    // bomb item (docs/spec/items.md): share of pops that are neither cat nor clock that are bombs
+    bombRate: 0.03,
+    // golden mole (docs/spec/golden-mole.md): share of the pops that are neither cat, clock nor bomb, how long it stays
+    // up, its fixed score (no streak multiplier) and its direction arrow (colour and the white outline width, px)
     goldenRate: 0.05,
     goldenLifetimeMs: 1500,
     scoreGolden: 50,
@@ -134,6 +136,7 @@ export const PARAMS = {
     earInnerScale: 0.55,
     clockRadius: 46,
     clockRimPx: 6,
+    bombRadius: 32,
     // presentation values the spec gives as "about" figures
     dustWidth: 120,
     dustHeight: 50,

@@ -1,10 +1,11 @@
 import { GameObjects, Input, Scene, Types } from 'phaser';
 import { PARAMS } from '../params';
 import { arrowFor, arrowPulse, type View } from '../logic/arrow';
+import { sweepBomb } from '../logic/bomb';
 import { holeCenter, startScroll, type Pt } from '../logic/board';
 import { blockedHoles, initHoles, nextShiftAt, stepHoles, type HoleShift, type HoleState } from '../logic/holes';
 import { LANDSCAPE, arrowTopMargin, stageLayout, type Layout } from '../logic/layout';
-import { YELLOW_ARROW_COLOR, arrowStyle, changeLabel, judgeStrike, popState, showsArrow } from '../logic/pop';
+import { YELLOW_ARROW_COLOR, arrowStyle, changeLabel, judgeStrike, popState, showsArrow, type Pop } from '../logic/pop';
 import { holeLook } from '../logic/popShape';
 import { displaySeconds, isLowTime, remainingMs, timePulseScale } from '../logic/run';
 import { PointerTracker } from '../logic/pointers';
@@ -13,7 +14,7 @@ import { combineScrollIn, edgeDelta, keyDelta } from '../logic/scroll';
 import { firstSpawnAt, isSpawnDue, rollDecoys, stepSpawn } from '../logic/spawn';
 import { PopView } from './PopView';
 import { resolveStrike } from '../logic/streak';
-import { createCatVeil, playCatHit, playMiss, playMoleHit, playStreakAnnounce } from './fx';
+import { createCatVeil, playBombHit, playCatHit, playMiss, playMoleHit, playStreakAnnounce } from './fx';
 import { DEPTH, UI_FONT, applyLayout, fadeInScene } from './ui';
 
 // 36 px stays 14 px or more on screen at the smallest view (AGENTS.md 4.6)
@@ -118,6 +119,11 @@ export class Game extends Scene {
     private streak = 0;
     /** Time the clocks have added this run (docs/spec/items.md); there is no cap. */
     private bonusMs = 0;
+    /**
+     * The pops a bomb cleared at `now`: a strike on one of them in the same frame does nothing
+     * (docs/spec/items.md 爆弾「同時発生」).
+     */
+    private blast: { now: number; pops: Pop[] } | null = null;
     protected live: PopView[] = [];
     /** Which positions have a hole (docs/spec/moving-holes.md). */
     protected holes: HoleState = { open: [], lockedUntil: new Map(), shifts: 0 };
@@ -160,6 +166,7 @@ export class Game extends Scene {
         this.score = play.score;
         this.streak = play.streak;
         this.bonusMs = play.bonusMs;
+        this.blast = null;
         this.live = [];
         this.arrows = [];
         this.holes = initHoles(this.holeRand, this.layout, stageBoard(play.stage).openHoleCount);
@@ -245,6 +252,7 @@ export class Game extends Scene {
         }
         // Order per docs/spec.md "Game の進行フェーズ": taps (already handled as input events), then the time
         // runs down, then the ending check; only a running frame moves the view and advances the pops.
+        this.blast = null;
         this.elapsedMs += delta;
         if (remainingMs(this.elapsedMs, this.bonusMs) <= 0) {
             this.timeUp();
@@ -415,11 +423,28 @@ export class Game extends Scene {
         const at = { x: cam.scrollX + sx, y: cam.scrollY + sy };
         const hit = judgeStrike(at, this.live.map((v) => v.pop), now, this.layout);
         const view = this.live.find((v) => v.pop === hit);
-        const result = resolveStrike(this.score, this.streak, hit && view ? hit.kind : 'miss');
+        if (!hit || !view) {
+            // A strike at a pop the bomb cleared in this frame does nothing (docs/spec/items.md 爆弾「同時発生」).
+            if (this.blast && this.blast.now === now && judgeStrike(at, this.blast.pops, now, this.layout)) return;
+            const miss = resolveStrike(this.score, this.streak, 'miss');
+            this.score = miss.score;
+            this.streak = miss.streak;
+            playMiss(this, at.x, at.y, this.layout);
+            return;
+        }
+        const result = resolveStrike(this.score, this.streak, hit.kind);
         this.score = result.score;
         this.streak = result.streak;
-        if (!hit || !view) {
-            playMiss(this, at.x, at.y, this.layout);
+        if (hit.kind === 'bomb') {
+            // the blast clears and scores the up pops in view (docs/spec/items.md 爆弾); the streak is unchanged
+            const blast: View = { x: cam.scrollX, y: cam.scrollY, w: this.layout.viewW, h: this.layout.viewH };
+            const sweep = sweepBomb(hit, this.live.map((v) => v.pop), this.score, now, blast, this.layout);
+            this.score = sweep.score;
+            const cleared = this.live.filter((v) => sweep.cleared.includes(v.pop));
+            this.live = this.live.filter((v) => v !== view && !sweep.cleared.includes(v.pop));
+            this.blast = { now, pops: sweep.cleared };
+            playBombHit(this, view, cleared, sweep.gained, this.layout);
+            if (this.reachedTarget()) this.clearStage();
             return;
         }
         this.live = this.live.filter((v) => v !== view);

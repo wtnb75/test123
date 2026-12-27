@@ -125,10 +125,10 @@ describe('stage 2 holes', () => {
         const state = initHoles(() => 0, wide, 45); // open 15..59, closed 0..14
         expect(blockedHoles(state, 0)).toEqual(range(0, 14));
         const freeBlocked = blockedHoles(state, 0);
-        // no combo (0.9); free list starts at hole 15; mole (0.9, 0.99, 0.99)
-        const plan = planSpawn([], seq([0.9, 0, 0.9, 0.99, 0.99]), wide, PARAMS.maxActive, freeBlocked);
+        // no combo (0.9); free list starts at hole 15; mole (0.9, 0.99, 0.99, 0.99)
+        const plan = planSpawn([], seq([0.9, 0, 0.9, 0.99, 0.99, 0.99]), wide, PARAMS.maxActive, freeBlocked);
         expect(plan).toEqual([{ hole: 15, kind: 'mole' }]);
-        const step = stepSpawn(500, 500, [], seq([0.9, 0, 0.9, 0.99, 0.99]), wide, freeBlocked);
+        const step = stepSpawn(500, 500, [], seq([0.9, 0, 0.9, 0.99, 0.99, 0.99]), wide, freeBlocked);
         expect(step.plan).toEqual([{ hole: 15, kind: 'mole' }]);
     });
 });
@@ -165,8 +165,8 @@ describe('stage 2 combo neighbours and lines', () => {
     });
 
     it('builds combo plans from the stage 2 landscape board around its edge hole 9', () => {
-        // combo roll, cluster pattern, anchor 9 (9.5/60), neighbours 0 and 0.99, then 3 kinds
-        const draws = [0.1, 0, 9.5 / 60, 0, 0.99, 0.9, 0.99, 0.99, 0.9, 0.99, 0.99, 0.9, 0.99, 0.99];
+        // combo roll, cluster pattern, anchor 9 (9.5/60), neighbours 0 and 0.99, then 3 kinds with clock, bomb and golden rolls
+        const draws = [0.1, 0, 9.5 / 60, 0, 0.99, 0.9, 0.99, 0.99, 0.99, 0.9, 0.99, 0.99, 0.99, 0.9, 0.99, 0.99, 0.99];
         const plan = planSpawn([], seq(draws), wide);
         expect(plan).toEqual([
             { hole: 9, kind: 'mole' },

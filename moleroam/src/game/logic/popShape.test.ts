@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     animalShape,
+    bombShape,
     clockShape,
     convexHull,
     holeLook,
@@ -79,6 +80,22 @@ describe('hole and shadow look', () => {
         expect(clockShape()).toEqual({ cx: 0, cy: -14, r: 46, rimPx: 6 });
         expect(popExtent('clock')).toBe(60);
         expect(popExtent('clock')).toBeLessThanOrEqual(HIT_RADIUS);
+    });
+});
+
+describe('bomb shape', () => {
+    it('puts the round bomb 14 px above the hole center with radius bombRadius, inside the hit radius', () => {
+        const b = bombShape();
+        expect(b.cx).toBe(0);
+        expect(b.cy).toBe(-14);
+        expect(b.r).toBe(32);
+        expect(b.fuse[1].y).toBeLessThan(b.cy); // the fuse and spark go up from the body
+        expect(b.spark.r).toBeGreaterThan(0);
+        // the spark tip is the farthest point: hypot(0.8 * 32, 14 + 1.25 * 32) + 6 = hypot(25.6, 54) + 6
+        close(popExtent('bomb'), 65.7609, 3);
+        expect(popExtent('bomb')).toBeLessThanOrEqual(HIT_RADIUS);
+        // the highlight sits inside the body
+        expect(distance(b.highlight, { x: b.cx, y: b.cy }) + b.highlight.r).toBeLessThan(b.r);
     });
 });
 

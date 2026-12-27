@@ -98,6 +98,6 @@ describe.each(LAYOUTS)('the 250 ms bot over 60 seeds on $name', ({ layout }) => 
 
     it('clears stage 2 in some runs, far fewer than stage 1', () => {
         expect(cleared2 / SEEDS).toBeGreaterThanOrEqual(0.1);
-        expect(cleared2 / SEEDS).toBeLessThanOrEqual(0.6);
+        expect(cleared2 / SEEDS).toBeLessThanOrEqual(0.7);
     });
 });

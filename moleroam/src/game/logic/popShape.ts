@@ -3,7 +3,7 @@
 import { PARAMS } from '../params';
 
 export type AnimalKind = 'mole' | 'cat' | 'golden';
-export type PopLookKind = AnimalKind | 'clock';
+export type PopLookKind = AnimalKind | 'clock' | 'bomb';
 
 export interface ShapePt {
     x: number;
@@ -52,6 +52,17 @@ export interface ClockShape {
     readonly cy: number;
     readonly r: number;
     readonly rimPx: number;
+}
+
+/** The bomb (docs/spec/items.md 爆弾): a dark round body, a highlight, and a fuse ending in a spark. */
+export interface BombShape {
+    readonly cx: number;
+    readonly cy: number;
+    readonly r: number;
+    readonly highlight: CirclePt;
+    /** The fuse, from the body's upper right to the spark. */
+    readonly fuse: readonly [ShapePt, ShapePt];
+    readonly spark: CirclePt;
 }
 
 const SEGMENTS = 24;
@@ -182,6 +193,20 @@ const CLOCK: ClockShape = {
     rimPx: PARAMS.clockRimPx,
 };
 
+const BOMB: BombShape = (() => {
+    const cy = -PARAMS.headOffsetY;
+    const r = PARAMS.bombRadius;
+    const sparkEnd = { x: r * 0.8, y: cy - r * 1.25 };
+    return {
+        cx: 0,
+        cy,
+        r,
+        highlight: { x: -r * 0.3, y: cy - r * 0.35, r: r * 0.28 },
+        fuse: [{ x: r * 0.45, y: cy - r * 0.8 }, sparkEnd],
+        spark: { x: sparkEnd.x, y: sparkEnd.y, r: 6 },
+    };
+})();
+
 /** The shape of an animal Pop (`mole` and `golden` share the mole's shape; the cat has ears). */
 export const animalShape = (kind: AnimalKind): AnimalShape => ANIMAL_SHAPES[kind];
 
@@ -193,9 +218,18 @@ export const shadowShape = (): EllipseShape => SHADOW;
 
 export const clockShape = (): ClockShape => CLOCK;
 
+export const bombShape = (): BombShape => BOMB;
+
 /** The farthest distance from the hole center of what the Pop shows (outline included but not the shadow). */
 export function popExtent(kind: PopLookKind): number {
     if (kind === 'clock') return Math.abs(CLOCK.cy) + CLOCK.r;
+    if (kind === 'bomb') {
+        const halfOutline = PARAMS.popOutlinePx / 2;
+        const body = Math.hypot(BOMB.cx, BOMB.cy) + BOMB.r + halfOutline;
+        const highlight = Math.hypot(BOMB.highlight.x, BOMB.highlight.y) + BOMB.highlight.r;
+        const spark = Math.hypot(BOMB.spark.x, BOMB.spark.y) + BOMB.spark.r;
+        return Math.max(body, highlight, spark);
+    }
     const shape = ANIMAL_SHAPES[kind];
     const halfOutline = PARAMS.popOutlinePx / 2;
     let extent = Math.hypot(shape.head.x, shape.head.y) + shape.head.r + halfOutline;

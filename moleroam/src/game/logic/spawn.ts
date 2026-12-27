@@ -2,10 +2,10 @@ import { PARAMS } from '../params';
 import { LANDSCAPE, type Layout } from './layout';
 
 /**
- * A mole, a cat to avoid, a clock (docs/spec/items.md: a clock adds time when hit) or a golden mole
- * (docs/spec/golden-mole.md: stays up briefly and scores a fixed bonus).
+ * A mole, a cat to avoid, a clock or a bomb (docs/spec/items.md: a clock adds time when hit, a bomb clears
+ * the in-view pops) or a golden mole (docs/spec/golden-mole.md: stays up briefly and scores a fixed bonus).
  */
-export type Kind = 'mole' | 'cat' | 'clock' | 'golden';
+export type Kind = 'mole' | 'cat' | 'clock' | 'bomb' | 'golden';
 
 export interface SpawnPlan {
     hole: number;
@@ -95,13 +95,15 @@ const freeHoles = (used: readonly number[], layout: Layout): number[] => {
 
 /**
  * The kind of one spawned pop: a cat with the given `friendRate`; otherwise one more draw decides a clock with
- * `itemRate` (docs/spec/items.md); otherwise one more decides a golden mole with `goldenRate`
- * (docs/spec/golden-mole.md), else a mole. Each later draw happens only for a pop the earlier ones did not take,
- * right after it: cat draw, clock draw, golden draw, then the next pop.
+ * `itemRate` (docs/spec/items.md); otherwise one more decides a bomb with `bombRate` (docs/spec/items.md);
+ * otherwise one more decides a golden mole with `goldenRate` (docs/spec/golden-mole.md), else a mole. Each later
+ * draw happens only for a pop the earlier ones did not take, right after it: cat draw, clock draw, bomb draw,
+ * golden draw, then the next pop.
  */
 const toKind = (rand: () => number, friendRate: number): Kind => {
     if (rand() < friendRate) return 'cat';
     if (rand() < PARAMS.itemRate) return 'clock';
+    if (rand() < PARAMS.bombRate) return 'bomb';
     return rand() < PARAMS.goldenRate ? 'golden' : 'mole';
 };
 
@@ -208,7 +210,8 @@ const comboPlan = (free: readonly number[], rand: () => number, layout: Layout, 
  * the `blocked` holes (closed or still opening, docs/spec/moving-holes.md; they only leave the choice).
  * Random draws in order: combo roll (only when there is room for a combo), then for a combo the pattern draw and
  * that pattern's draws (docs/spec/combo-patterns.md). Cluster and normal spawns draw the anchor/hole, neighbour
- * holes, then per spawned pop its kind roll, a clock roll for a non-cat and a golden roll for a non-clock after it (see toKind).
+ * holes, then per spawned pop its kind roll, a clock roll for a non-cat, a bomb roll for a non-cat non-clock and a
+ * golden roll for a non-cat non-clock non-bomb after it (see toKind).
  */
 export const planSpawn = (
     usedHoles: readonly number[],

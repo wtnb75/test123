@@ -24,35 +24,38 @@ const seq = (values: number[]): { rand: () => number; calls: () => number } => {
 const golden = (hole: number, spawnedAt = 0): Pop => ({ hole, kind: 'golden', spawnedAt });
 const mole = (hole: number, spawnedAt = 0): Pop => ({ hole, kind: 'mole', spawnedAt });
 
-describe('golden mole spawn (cat draw -> clock draw -> golden draw -> next pop)', () => {
+describe('golden mole spawn (cat draw -> clock draw -> bomb draw -> golden draw -> next pop)', () => {
     // single spawn on an empty board: combo roll 0.5 (no combo), hole pick 0, then the pop's kind draws
     it('is golden for a draw just under goldenRate (0.0499) and a mole at exactly 0.05 or more', () => {
         expect(PARAMS.goldenRate).toBe(0.05);
-        expect(planSpawn([], seq([0.5, 0, 0.5, 0.99, 0.0499]).rand)).toEqual([{ hole: 0, kind: 'golden' }]);
-        expect(planSpawn([], seq([0.5, 0, 0.5, 0.99, 0.05]).rand)).toEqual([{ hole: 0, kind: 'mole' }]);
-        expect(planSpawn([], seq([0.5, 0, 0.5, 0.99, 0.9]).rand)).toEqual([{ hole: 0, kind: 'mole' }]);
+        expect(planSpawn([], seq([0.5, 0, 0.5, 0.99, 0.99, 0.0499]).rand)).toEqual([{ hole: 0, kind: 'golden' }]);
+        expect(planSpawn([], seq([0.5, 0, 0.5, 0.99, 0.99, 0.05]).rand)).toEqual([{ hole: 0, kind: 'mole' }]);
+        expect(planSpawn([], seq([0.5, 0, 0.5, 0.99, 0.99, 0.9]).rand)).toEqual([{ hole: 0, kind: 'mole' }]);
     });
 
-    it('draws the golden roll only for a pop that is neither a cat nor a clock', () => {
-        const cat = seq([0.5, 0, 0.2]); // cat roll 0.2 < friendRate: no clock roll, no golden roll
+    it('draws the golden roll only for a pop that is neither a cat, a clock nor a bomb', () => {
+        const cat = seq([0.5, 0, 0.2]); // cat roll 0.2 < friendRate: no clock, bomb or golden roll
         expect(planSpawn([], cat.rand)).toEqual([{ hole: 0, kind: 'cat' }]);
         expect(cat.calls()).toBe(3);
-        const clock = seq([0.5, 0, 0.5, 0.0499]); // clock roll under itemRate: a clock, no golden roll
+        const clock = seq([0.5, 0, 0.5, 0.0499]); // clock roll under itemRate: a clock, no bomb or golden roll
         expect(planSpawn([], clock.rand)).toEqual([{ hole: 0, kind: 'clock' }]);
         expect(clock.calls()).toBe(4);
-        const mo = seq([0.5, 0, 0.5, 0.99, 0.99]); // a mole took all three rolls
+        const bomb = seq([0.5, 0, 0.5, 0.99, 0.01]); // bomb roll under bombRate: a bomb, no golden roll
+        expect(planSpawn([], bomb.rand)).toEqual([{ hole: 0, kind: 'bomb' }]);
+        expect(bomb.calls()).toBe(5);
+        const mo = seq([0.5, 0, 0.5, 0.99, 0.99, 0.99]); // a mole took all four rolls
         planSpawn([], mo.rand);
-        expect(mo.calls()).toBe(5);
+        expect(mo.calls()).toBe(6);
     });
 
-    it('keeps the order for a combo: each pop takes its own cat, clock and golden draws before the next pop', () => {
-        // combo roll 0.1, anchor 0, near 0 and 0.99 (holes 0, 1, 9);
-        // pop 1: cat roll 0.9, clock roll 0.99, golden roll 0.01 -> golden
+    it('keeps the order for a combo: each pop takes its own cat, clock, bomb and golden draws before the next pop', () => {
+        // combo roll 0.1, pattern 0 (cluster), anchor 0, near 0 and 0.99 (holes 0, 1, 9);
+        // pop 1: cat roll 0.9, clock roll 0.99, bomb roll 0.99, golden roll 0.01 -> golden
         // pop 2: cat roll 0.1 -> cat (no more draws for it)
-        // pop 3: cat roll 0.5, clock roll 0.99, golden roll 0.99 -> mole
-        const r = seq([0.1, 0, 0, 0, 0.99, 0.9, 0.99, 0.01, 0.1, 0.5, 0.99, 0.99]);
+        // pop 3: cat roll 0.5, clock roll 0.99, bomb roll 0.99, golden roll 0.99 -> mole
+        const r = seq([0.1, 0, 0, 0, 0.99, 0.9, 0.99, 0.99, 0.01, 0.1, 0.5, 0.99, 0.99, 0.99]);
         expect(planSpawn([], r.rand).map((p) => p.kind)).toEqual(['golden', 'cat', 'mole']);
-        expect(r.calls()).toBe(12);
+        expect(r.calls()).toBe(14);
     });
 
     it('is never a decoy: the decoy roll is for cats only, so a golden mole draws nothing for it', () => {
@@ -62,7 +65,7 @@ describe('golden mole spawn (cat draw -> clock draw -> golden draw -> next pop)'
     });
 
     it('is spawned by a due check (stepSpawn) with the golden roll included', () => {
-        const r = seq([0.5, 0, 0.5, 0.99, 0.01]);
+        const r = seq([0.5, 0, 0.5, 0.99, 0.99, 0.01]);
         expect(stepSpawn(500, 500, [], r.rand).plan).toEqual([{ hole: 0, kind: 'golden' }]);
     });
 });
