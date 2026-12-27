@@ -57,16 +57,18 @@ describe('promptFontSize (about 18 real px, capped at PROMPT_MAX_FONT_SIZE)', ()
     });
 
     it('caps the logical size, also for a scale of 0 or below', () => {
-        expect(PROMPT_MAX_FONT_SIZE).toBe(120);
-        expect(promptFontSize(0.2)).toBe(90); // ceil(18 / 0.2)
+        expect(PROMPT_MAX_FONT_SIZE).toBe(72);
+        expect(promptFontSize(0.3)).toBe(60); // ceil(18 / 0.3)
+        expect(promptFontSize(0.2)).toBe(PROMPT_MAX_FONT_SIZE); // ceil(18 / 0.2) = 90, capped
         expect(promptFontSize(0.1)).toBe(PROMPT_MAX_FONT_SIZE);
         expect(promptFontSize(0)).toBe(PROMPT_MAX_FONT_SIZE);
         expect(promptFontSize(-1)).toBe(PROMPT_MAX_FONT_SIZE);
     });
 
     it('still fits the 2-line notice in the 480 px logical width at the cap', () => {
-        // monospace advance is about 0.6 em: 6 characters per line at 120 px is 432 px
-        expect(6 * PROMPT_MAX_FONT_SIZE * 0.6).toBeLessThanOrEqual(LOGICAL.width);
+        // Japanese full-width glyphs are 1 em wide (not 0.6 em like ASCII monospace).
+        const longestLine = Math.max(...ROTATE_PROMPT_TEXT.split('\n').map((line) => line.length));
+        expect(longestLine * PROMPT_MAX_FONT_SIZE).toBeLessThanOrEqual(LOGICAL.width);
     });
 });
 

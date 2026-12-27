@@ -5,7 +5,8 @@ export const GAME_HEIGHT = 720;
 // Screen-size arithmetic and the rotate notice (docs/spec.md 画面の大きさと回転の案内)
 export const ROTATE_PROMPT_SCALE = 0.7;
 export const PROMPT_REAL_FONT_SIZE = 18;
-export const PROMPT_MAX_FONT_SIZE = 120;
+// Full-width glyphs are 1 em wide, so 6 characters fit 480 px at 72 px (6 x 72 = 432).
+export const PROMPT_MAX_FONT_SIZE = 72;
 // HUD and controller label sizes, in logical px (AGENTS.md 4.6 real-size floors)
 export const HUD_FONT_PX = 20;
 export const BOMB_LABEL_FONT_PX = 16;
