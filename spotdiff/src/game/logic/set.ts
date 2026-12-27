@@ -22,8 +22,10 @@ export const setAfter = (summary: Pick<RunSummary, 'date' | 'setNo' | 'won'> & {
 
 /** Stage generator of one set: the pictures depend only on (date, set number, stage). */
 export const makeStageFor = (date: number, setNo: number, mode: GameMode = 'still') => {
-    // Rotation (docs/spec/rotate.md) starts with `rotateFromDate`; earlier date sets keep their exact old pictures.
+    // Rotation (docs/spec/rotate.md) starts with `rotateFromDate`, the background difference with `bgDiffFromDate`;
+    // earlier date sets keep their exact old pictures.
     const rotate = mode === 'still' && date >= PARAMS.rotateFromDate;
+    const background = mode === 'still' && date >= PARAMS.bgDiffFromDate;
     return (stage: number): Stage =>
-        generateStage(stage, mulberry32(seedFor(date, setNo, stage)), mode === 'motion', rotate);
+        generateStage(stage, mulberry32(seedFor(date, setNo, stage)), mode === 'motion', rotate, background);
 };

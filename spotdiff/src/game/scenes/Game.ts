@@ -418,8 +418,8 @@ export class Game extends Scene {
         const stage = this.run.stage;
         const t = this.run.motionMs;
         for (const g of this.panels) g.clear();
-        drawPanel(this.panels[0], this.frames[0], shapesAt(stage, 0, t, this.shapeBuf[0]), stage);
-        drawPanel(this.panels[1], this.frames[1], shapesAt(stage, 1, t, this.shapeBuf[1]), stage);
+        drawPanel(this.panels[0], this.frames[0], shapesAt(stage, 0, t, this.shapeBuf[0]), stage, 0);
+        drawPanel(this.panels[1], this.frames[1], shapesAt(stage, 1, t, this.shapeBuf[1]), stage, 1);
         this.drawMarks();
     }
 

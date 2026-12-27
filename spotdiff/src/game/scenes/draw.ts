@@ -2,6 +2,7 @@ import type { GameObjects } from 'phaser';
 import { PARAMS } from '../params';
 import { hslToHex } from '../logic/color';
 import type { Diff, Dot, Shape, Stage } from '../logic/generate';
+import type { Side } from '../logic/motion';
 import { polygonPoints, rotatedOutline } from '../logic/shapeGeometry';
 
 export const UI_FONT = 'sans-serif';
@@ -64,23 +65,28 @@ const clippedCircle = (d: Dot, f: PanelFrame): { x: number; y: number }[] =>
         return { x: f.x + x * f.scale, y: f.y + y * f.scale };
     });
 
-/** One picture: panel background, decoration dots (identical on both sides), then shapes in index order. */
+/**
+ * One picture: panel background, decoration dots (identical on both sides except a background difference's dot,
+ * hidden in the right picture), then shapes in index order. `side` 0 = left / top, 1 = right / bottom.
+ */
 export const drawPanel = (
     g: GameObjects.Graphics,
     f: PanelFrame,
     shapes: readonly (Shape | null)[],
     stage: Stage,
+    side: Side = 0,
 ): void => {
     const px = PARAMS.panelSize * f.scale;
     g.fillStyle(hslToHex(stage.bgHue, 0.3, 0.9), 1);
     g.fillRect(f.x, f.y, px, px);
     g.fillStyle(hslToHex(stage.bgHue, 0.3, 0.82), 1);
-    for (const d of stage.dots) {
+    stage.dots.forEach((d, i) => {
+        if (side === 1 && i === stage.bgDiffDot) return;
         g.beginPath();
-        clippedCircle(d, f).forEach((p, i) => (i === 0 ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y)));
+        clippedCircle(d, f).forEach((p, j) => (j === 0 ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y)));
         g.closePath();
         g.fillPath();
-    }
+    });
     for (const s of shapes) if (s) drawShape(g, s, f);
 };
 
