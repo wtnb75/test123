@@ -28,12 +28,20 @@ export interface PanelFrame {
 }
 
 export const drawShape = (g: GameObjects.Graphics, s: Shape, f: PanelFrame): void => {
-    g.fillStyle(hslToHex(s.hue, s.sat, s.light), 1);
+    const color = hslToHex(s.hue, s.sat, s.light);
+    g.fillStyle(color, 1);
     const x = f.x + s.x * f.scale;
     const y = f.y + s.y * f.scale;
     const r = s.size * f.scale;
     if (s.kind === 'circle') {
         g.fillCircle(x, y, r);
+        return;
+    }
+    if (s.kind === 'ring') {
+        // a band from inner radius `size * (1 - ringThicknessRatio)` to outer radius `size`
+        const thickness = r * PARAMS.ringThicknessRatio;
+        g.lineStyle(thickness, color, 1);
+        g.strokeCircle(x, y, r - thickness / 2);
         return;
     }
     if (s.angle) {

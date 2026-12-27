@@ -16,8 +16,15 @@ export const PARAMS = {
     messageY: { landscape: 120, portrait: 150, wide: 78 },
     stageCount: 5,
     shapeCounts: [12, 18, 24, 30, 36],
-    // Kinds shown per stage: the first N of SHAPE_KIND_ORDER (circle, rect, triangle, star, cross, hexagon).
+    // Kinds shown per stage: the first N of SHAPE_KIND_ORDER (circle, rect, triangle, star, cross, hexagon);
+    // ring-enabled sets add ring from ringFromStage on (docs/spec.md "図形の種類").
     shapeKinds: [3, 4, 5, 6, 6],
+    // Ring shape (docs/spec.md "図形の種類"): still sets dated on or after `ringFromDate` (YYYYMMDD) mix in a ring
+    // from `ringFromStage` on; earlier sets keep their exact old pictures. Band thickness is `size * ringThicknessRatio`
+    // (outer radius `size`, inner radius `size - thickness`).
+    ringFromDate: 20261229,
+    ringFromStage: 3,
+    ringThicknessRatio: 0.3,
     starInnerRatio: 0.4,
     crossArmRatio: 0.35,
     shapeSizeMin: 20,

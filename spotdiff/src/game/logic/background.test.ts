@@ -6,7 +6,7 @@ import { judgeClick } from './judge';
 import { mulberry32 } from './random';
 import { Run } from './run';
 import { makeStageFor } from './set';
-import { outlinePoints, polygonPoints } from './shapeGeometry';
+import { outlinePoints, polygonPoints, ringInnerRadius } from './shapeGeometry';
 
 const STAGES = [1, 2, 3, 4, 5];
 const BG_DATE = PARAMS.bgDiffFromDate;
@@ -27,6 +27,11 @@ const covered = (s: Shape, x: number, y: number): boolean => {
     const dx = x - s.x;
     const dy = y - s.y;
     if (s.kind === 'circle') return dx * dx + dy * dy <= s.size * s.size;
+    if (s.kind === 'ring') {
+        const d2 = dx * dx + dy * dy;
+        const inner = ringInnerRadius(s.size);
+        return d2 <= s.size * s.size && d2 >= inner * inner;
+    }
     const pts = s.kind === 'rect' || s.kind === 'triangle' ? outlinePoints(s.kind, s.size) : polygonPoints(s.kind, s.size);
     return inPolygon(pts, dx, dy);
 };
@@ -146,6 +151,31 @@ describe('background difference: generation', () => {
             if (stage < BG_FROM_STAGE) expect(seen.get(stage), `stage ${stage}`).toBe(0);
             else expect(seen.get(stage), `stage ${stage}`).toBeGreaterThan(0);
         }
+    });
+
+    it('keeps the background dot clear of every shape, rings included, on ring dates', () => {
+        const ringDate = PARAMS.ringFromDate;
+        let checked = 0;
+        let ringChecks = 0;
+        for (let setNo = 1; setNo <= 120; setNo++) {
+            const make = makeStageFor(ringDate, setNo);
+            for (const stage of STAGES.slice(BG_FROM_STAGE - 1)) {
+                const s = make(stage);
+                const tag = `set ${setNo} stage ${stage}`;
+                const bg = s.diffs.find((d) => d.kind === 'background');
+                if (!bg) continue;
+                checked++;
+                expect(s.bgDiffDot, tag).toBeDefined();
+                const dot = s.dots[s.bgDiffDot as number];
+                expect(dot, tag).toBeDefined();
+                for (const sh of s.left) {
+                    if (sh?.kind === 'ring') ringChecks++;
+                    if (sh && covered(sh, dot.x, dot.y)) expect.fail(`background dot hidden under a shape: ${tag}`);
+                }
+            }
+        }
+        expect(checked).toBeGreaterThan(0);
+        expect(ringChecks).toBeGreaterThan(0);
     });
 
     it('picks only a decoration circle fully inside the panel and keeps its hit circle inside and apart', () => {

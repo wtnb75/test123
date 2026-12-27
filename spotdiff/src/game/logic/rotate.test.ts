@@ -13,7 +13,7 @@ const STAGES = [1, 2, 3, 4, 5];
 const SEEDS = Array.from({ length: 300 }, (_, i) => i + 1);
 const ROTATE_DATE = PARAMS.rotateFromDate;
 const LEGACY_DATE = ROTATE_DATE - 1;
-const ROTATABLE_KINDS = SHAPE_KIND_ORDER.filter((k) => k !== 'circle') as RotatableKind[];
+const ROTATABLE_KINDS = SHAPE_KIND_ORDER.filter((k) => k !== 'circle' && k !== 'ring') as RotatableKind[];
 const ROTATE_ANGLES = [-45, -30, 30, 45];
 const PS = PARAMS.panelSize;
 
