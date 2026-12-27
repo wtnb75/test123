@@ -1,5 +1,5 @@
 import { type GameObjects, type Input as PhaserInput, Scale, Scene } from 'phaser';
-import type { Cell, Piece } from '../logic/board';
+import type { Cell } from '../logic/board';
 import { chooseMove } from '../logic/cpu';
 import { dangerOverlay, DANGER_HINT_KEY, isDangerHintKey, parseDangerHint } from '../logic/danger';
 import { popTargets } from '../logic/effects';
@@ -18,7 +18,7 @@ import {
     toggleHint,
     visibleHint,
 } from '../logic/moveHint';
-import { type Move, movesOf } from '../logic/moves';
+import { dropsOf, type Move, movesOf } from '../logic/moves';
 import { applyMove, type GameState, newGame } from '../logic/rules';
 import {
     BOARD_SIZE,
@@ -29,27 +29,11 @@ import {
     FONT_MAIN,
     FONT_PIECE,
     FONT_SUB,
-    PIECE_SIZE,
     POP_MS,
     RESULT_DELAY_MS,
-    STONE_BORDER,
 } from '../params';
+import { paintPiece } from './pieceView';
 import { addLabel, applyScreenSize, COLOR, onKeyDown, RotateGuard, SceneExit, screenSizeChanged, UI_FONT } from './ui';
-
-const KANJI: Record<string, readonly [string, string]> = {
-    K: ['王', '王'],
-    R: ['飛', '竜'],
-    B: ['角', '馬'],
-    G: ['金', '金'],
-    S: ['銀', '全'],
-    N: ['桂', '圭'],
-    L: ['香', '杏'],
-    P: ['歩', 'と'],
-};
-
-const PIECE_HALF = PIECE_SIZE / 2;
-// A stone's outer size (border included) is PIECE_SIZE, like a piece's picture.
-const STONE_RADIUS = PIECE_SIZE / 2 - STONE_BORDER / 2;
 
 /** The most recent move, kept for the frame around it and the flip flash. */
 interface LastMove {
@@ -200,6 +184,10 @@ export class Game extends Scene {
                     // Read-only: the legal moves of the piece at (x, y), so a QA script can pick a move to play.
                     value: (x: number, y: number) =>
                         movesOf(this.state.board, x, y).map((m) => ({ x: m.to.x, y: m.to.y, promote: m.promote })),
+                },
+                drops: {
+                    // Read-only: the stone placements of the side to move, so a QA script can pick one.
+                    value: () => dropsOf(this.state.board, this.state.turn).map((m) => ({ x: m.to.x, y: m.to.y })),
                 },
                 piece: {
                     value: (x: number, y: number) => {
@@ -435,7 +423,7 @@ export class Game extends Scene {
             if (!piece) return;
             const o = cellOrigin(this.layout, target.cell);
             sprite.g.clear();
-            this.paintPiece(sprite.g, sprite.label, piece, 0, 0);
+            paintPiece(sprite.g, sprite.label, piece, 0, 0);
             sprite.box.setPosition(o.x + CELL / 2, o.y + CELL / 2).setScale(1).setVisible(true);
             this.tweens.add({
                 targets: sprite.box,
@@ -516,28 +504,10 @@ export class Game extends Scene {
                 g.fillStyle(color, 1);
                 g.fillRect(o.x, o.y, CELL - 1, CELL - 1);
                 const piece = this.state.board[y][x];
-                if (piece) this.paintPiece(g, this.kanji[y][x], piece, o.x + CELL / 2, o.y + CELL / 2);
+                if (piece) paintPiece(g, this.kanji[y][x], piece, o.x + CELL / 2, o.y + CELL / 2);
                 else this.kanji[y][x].setVisible(false);
             }
         }
-    }
-
-    /** Draws a piece (or a stone) centred at (cx, cy) on `g`; its kanji goes on `label`. */
-    private paintPiece(g: GameObjects.Graphics, label: GameObjects.Text, p: Piece, cx: number, cy: number) {
-        g.fillStyle(p.owner === 0 ? COLOR.player : COLOR.cpu, 1);
-        if (p.kind === 'O') {
-            g.fillCircle(cx, cy, STONE_RADIUS);
-            g.lineStyle(STONE_BORDER, 0xffffff, 1);
-            g.strokeCircle(cx, cy, STONE_RADIUS);
-            label.setVisible(false);
-            return;
-        }
-        g.fillRoundedRect(cx - PIECE_HALF, cy - PIECE_HALF, PIECE_HALF * 2, PIECE_HALF * 2, 6);
-        label
-            .setText(KANJI[p.kind][p.promoted ? 1 : 0])
-            .setColor(p.promoted ? '#ffd0d0' : '#ffffff')
-            .setAngle(p.owner === 0 ? 0 : 180)
-            .setVisible(true);
     }
 
     private frameCell(g: GameObjects.Graphics, c: Cell, color: number, width: number) {

@@ -1,5 +1,6 @@
 import { countPieces } from './board';
 import type { CpuLevel } from './cpu';
+import type { Review } from './review';
 import type { GameState, Outcome } from './rules';
 
 export interface HudLines {
@@ -74,5 +75,29 @@ export function resultTexts(state: GameState, level: CpuLevel): ResultTexts {
         reason: reasonText(outcome, mine, theirs),
         counts: `あなた ${mine} / CPU ${theirs}`,
         plies: `${state.plies} 手`,
+    };
+}
+
+export interface ReviewLines {
+    /** e.g. "3 手目 / 本譜 57 手"; in a branch it ends with "（分岐）". */
+    progress: string;
+    /** The progress line is highlighted while a branch is shown. */
+    progressHighlight: boolean;
+    /** Whose turn (or the winner) and both sides' stones in hand. */
+    status: string;
+    /** The status line is highlighted on the player's turn and after the game has ended. */
+    statusHighlight: boolean;
+}
+
+/** The two information lines of the Review Scene (docs/spec/review.md). */
+export function reviewLines(review: Review): ReviewLines {
+    const state = review.state;
+    const branching = review.branch.length > 0;
+    const who = state.outcome ? winnerText(state.outcome) : state.turn === 0 ? 'あなたの番' : 'CPU の番';
+    return {
+        progress: `${state.plies} 手目 / 本譜 ${review.record.length} 手${branching ? '（分岐）' : ''}`,
+        progressHighlight: branching,
+        status: `${who}\u3000持ち石 あなた ${state.stock[0]} / CPU ${state.stock[1]}`,
+        statusHighlight: state.outcome !== null || state.turn === 0,
     };
 }

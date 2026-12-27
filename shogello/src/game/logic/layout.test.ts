@@ -11,6 +11,7 @@ import {
     rectCenter,
     rectContains,
     resultLayout,
+    reviewLayout,
     titleLayout,
 } from './layout';
 
@@ -227,7 +228,7 @@ describe('titleLayout', () => {
 });
 
 describe('resultLayout', () => {
-    it('stacks the text, then the again button above the title button with a gap, all inside the screen', () => {
+    it('keeps the text in order above the two button rows, all inside the screen', () => {
         for (const h of HEIGHTS) {
             const r = resultLayout(h);
             expect(r.winnerY).toBeLessThan(r.levelY);
@@ -235,22 +236,134 @@ describe('resultLayout', () => {
             expect(r.reasonY).toBeLessThan(r.countsY);
             expect(r.countsY).toBeLessThan(r.pliesY);
             expect(r.pliesY).toBeLessThan(r.copyStatusY);
-            expect(r.copyStatusY).toBeLessThan(r.copy.y);
-            expect(r.copy.y + r.copy.h).toBeLessThan(r.again.y);
-            expect(r.again.y + r.again.h).toBeLessThan(r.title.y);
-            expect(r.title.y + r.title.h).toBeLessThanOrEqual(h);
+            expect(r.copyStatusY).toBeLessThan(r.review.y);
+            expect(r.review.y).toBe(r.copy.y);
+            expect(r.again.y).toBe(r.title.y);
+            expect(r.review.y + r.review.h + 16).toBe(r.again.y);
+            expect(r.again.y + r.again.h).toBeLessThanOrEqual(h);
         }
     });
 
-    it('puts the three buttons in the bottom third, 16px apart and as wide as the board', () => {
+    it('puts 感想戦 and 棋譜をコピー on the top row, もう一度 and タイトルへ on the bottom row, 2 x 2', () => {
         for (const h of HEIGHTS) {
             const r = resultLayout(h);
-            expect(r.copy.y).toBeGreaterThanOrEqual((h * 2) / 3);
-            expect(r.again.y - (r.copy.y + r.copy.h)).toBe(16);
-            expect(r.copy.w).toBe(BOARD_PX);
-            expect(r.copy.h).toBe(BUTTON_H);
-            expect(r.again.y).toBeGreaterThanOrEqual((h * 2) / 3 - 1);
-            expect(r.title.y).toBeGreaterThanOrEqual((h * 2) / 3);
+            const w = (BOARD_PX - 16) / 2;
+            for (const b of [r.review, r.copy, r.again, r.title]) {
+                expect(b.w).toBe(w);
+                expect(b.h).toBe(BUTTON_H);
+            }
+            expect(r.review.x).toBe(BOARD_MARGIN);
+            expect(r.copy.x).toBe(r.review.x + w + 16);
+            expect(r.copy.x + r.copy.w).toBe(BOARD_MARGIN + BOARD_PX);
+            expect(r.again.x).toBe(r.review.x);
+            expect(r.title.x).toBe(r.copy.x);
+            expect(r.title.x + r.title.w).toBe(r.copy.x + r.copy.w);
+            expect(r.review.y + r.review.h).toBeLessThan(r.again.y);
+            expect(r.copy.y + r.copy.h).toBeLessThan(r.title.y);
         }
+    });
+
+    it('puts all four buttons in the bottom third, at least 44px on screen at 375px', () => {
+        for (const h of HEIGHTS) {
+            const r = resultLayout(h);
+            for (const b of [r.review, r.copy, r.again, r.title]) {
+                expect(b.y).toBeGreaterThanOrEqual((h * 2) / 3);
+                expect(b.y + b.h).toBeLessThanOrEqual(h);
+            }
+        }
+        const scale = 375 / SCREEN_WIDTH;
+        for (const b of Object.values(resultLayout(792)).filter((v): v is { x: number; y: number; w: number; h: number } => typeof v === 'object' && 'w' in v)) {
+            expect(b.w * scale).toBeGreaterThanOrEqual(44);
+            expect(b.h * scale).toBeGreaterThanOrEqual(44);
+        }
+    });
+});
+
+describe('reviewLayout', () => {
+    it('keeps the two info lines at the top and the board between them and the button rows, for every height', () => {
+        for (const h of HEIGHTS) {
+            const l = reviewLayout(h);
+            expect(l.hudY[0]).toBeLessThan(l.hudY[1]);
+            // A 22px line is about 26px tall: the second line must end clear of the board.
+            expect(l.hudY[0] - 13).toBeGreaterThanOrEqual(0);
+            expect(l.hudY[1] + 13).toBeLessThanOrEqual(80);
+            expect(l.boardX).toBe(BOARD_MARGIN);
+            expect(l.boardY).toBeGreaterThanOrEqual(80);
+            expect(l.boardY + BOARD_PX).toBeLessThanOrEqual(l.stone.y);
+            expect(l.stone.y + l.stone.h).toBeLessThanOrEqual(l.back.y);
+            expect(l.exit.y + l.exit.h).toBeLessThanOrEqual(h);
+            const topSpace = l.boardY - 80;
+            const bottomSpace = l.stone.y - (l.boardY + BOARD_PX);
+            expect(topSpace).toBeGreaterThanOrEqual(0);
+            expect(Math.abs(topSpace - bottomSpace)).toBeLessThanOrEqual(1);
+        }
+        expect(reviewLayout(740).boardY).toBe(80);
+        expect(reviewLayout(740).boardY + BOARD_PX).toBe(reviewLayout(740).stone.y);
+    });
+
+    it('puts the stone button across the board width above the navigation row, 8px apart', () => {
+        for (const h of HEIGHTS) {
+            const l = reviewLayout(h);
+            expect(l.stone.x).toBe(BOARD_MARGIN);
+            expect(l.stone.w).toBe(BOARD_PX);
+            expect(l.stone.h).toBe(BUTTON_H);
+            expect(l.stone.y + l.stone.h + 8).toBe(l.back.y);
+            for (const b of [l.back, l.forward, l.main, l.exit]) {
+                expect(b.y).toBe(l.back.y);
+                expect(b.h).toBe(BUTTON_H);
+                expect(b.y + b.h).toBeLessThanOrEqual(h);
+            }
+            expect(l.back.w).toBe(92);
+            expect(l.forward.w).toBe(92);
+            expect(l.main.w).toBe(148);
+            expect(l.exit.w).toBe(148);
+            expect(l.back.x).toBe(BOARD_MARGIN);
+            expect(l.forward.x).toBe(l.back.x + l.back.w + 8);
+            expect(l.main.x).toBe(l.forward.x + l.forward.w + 8);
+            expect(l.exit.x).toBe(l.main.x + l.main.w + 8);
+            expect(l.exit.x + l.exit.w).toBe(BOARD_MARGIN + BOARD_PX);
+            // The promote buttons split the stone row in two with an 8px gap.
+            expect(l.promote.y).toBe(l.stone.y);
+            expect(l.promote.x).toBe(BOARD_MARGIN);
+            expect(l.promote.w).toBe((BOARD_PX - 8) / 2);
+            expect(l.keep.x).toBe(l.promote.x + l.promote.w + 8);
+            expect(l.keep.w).toBe(l.promote.w);
+            expect(l.keep.x + l.keep.w).toBe(BOARD_MARGIN + BOARD_PX);
+        }
+    });
+
+    it('puts the stone row and the navigation row in the bottom third and makes every button at least 44px on screen at 375px', () => {
+        const scale = 375 / SCREEN_WIDTH;
+        for (const h of HEIGHTS) {
+            const l = reviewLayout(h);
+            expect(l.stone.y).toBeGreaterThanOrEqual((h * 2) / 3);
+            for (const b of [l.stone, l.promote, l.keep, l.back, l.forward, l.main, l.exit]) {
+                expect(b.h * scale).toBeGreaterThanOrEqual(44);
+                expect(b.w * scale).toBeGreaterThanOrEqual(44);
+            }
+        }
+    });
+
+    it('keeps every label on one line inside its button', () => {
+        const widthOf = (text: string) =>
+            [...text].reduce((sum, ch) => sum + (/[0-9 ]/.test(ch) ? 0.55 : 1) * FONT_BUTTON, 0);
+        const l = reviewLayout(792);
+        expect(widthOf('戻る')).toBeLessThanOrEqual(l.back.w - 8);
+        expect(widthOf('進む')).toBeLessThanOrEqual(l.forward.w - 8);
+        expect(widthOf('本譜に戻る')).toBeLessThanOrEqual(l.main.w - 8);
+        expect(widthOf('結果へ戻る')).toBeLessThanOrEqual(l.exit.w - 8);
+        expect(widthOf(stoneButtonLabel(10, false))).toBeLessThanOrEqual(l.stone.w - 8);
+        expect(widthOf(STONE_MODE_LABEL)).toBeLessThanOrEqual(l.stone.w - 8);
+        expect(widthOf('成る')).toBeLessThanOrEqual(l.promote.w - 8);
+        expect(widthOf('成らない')).toBeLessThanOrEqual(l.keep.w - 8);
+    });
+
+    it('shares cellAt and cellOrigin with the review board placement', () => {
+        const l = reviewLayout(792);
+        expect(cellAt(l, l.boardX, l.boardY)).toEqual({ x: 0, y: 0 });
+        expect(cellAt(l, l.boardX + 55, l.boardY + 55)).toEqual({ x: 0, y: 0 });
+        expect(cellAt(l, l.boardX + 56, l.boardY)).toEqual({ x: 1, y: 0 });
+        expect(cellAt(l, l.boardX - 1, l.boardY)).toBeNull();
+        expect(cellOrigin(l, { x: 2, y: 3 })).toEqual({ x: l.boardX + 2 * CELL, y: l.boardY + 3 * CELL });
     });
 });

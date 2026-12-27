@@ -191,6 +191,42 @@ describe('phase stone', () => {
     });
 });
 
+describe('the other side (review branching)', () => {
+    // A CPU pawn at (4,2) that can move, and a CPU gold at (4,6) with a player pawn at (4,5):
+    // a CPU stone at (4,4) would flip it. The player's K can move but is not the side to move.
+    const cpuView: View = {
+        board: boardFrom(rowsWith({ '4,2': 'p', '4,5': 'P', '4,6': 'g', '8,8': 'K' })),
+        stock: 2,
+        owner: 1,
+    };
+
+    it('selects only the side to move pieces and highlights their moves', () => {
+        expect(step(IDLE, cell(8, 8), cpuView)).toEqual({ next: IDLE, commit: null });
+        const { next, commit } = step(IDLE, cell(4, 2), cpuView);
+        expect(commit).toBeNull();
+        expect(next.phase).toBe('selected');
+        expect(next.targets.map((m) => `${m.to.x},${m.to.y}`)).toEqual(['4,3']);
+        expect(step(next, cell(4, 3), cpuView).commit).toEqual({
+            from: { x: 4, y: 2 },
+            to: { x: 4, y: 3 },
+            promote: false,
+        });
+    });
+
+    it('enters stone mode and commits a placement using the side to move stones', () => {
+        expect(stoneEnabled(cpuView)).toBe(true);
+        const stone = step(IDLE, STONE, cpuView).next;
+        expect(stone.phase).toBe('stone');
+        expect(stone.targets.map((m) => `${m.to.x},${m.to.y}`)).toEqual(['4,4']);
+        expect(step(stone, cell(4, 4), cpuView).commit).toEqual({
+            from: null,
+            to: { x: 4, y: 4 },
+            promote: false,
+        });
+        expect(stoneEnabled({ ...cpuView, stock: 0 })).toBe(false);
+    });
+});
+
 describe('capturing', () => {
     // The player pawn at (4,6) has one move only: taking the CPU pawn in front of it.
     const onlyCapture = view({ '4,6': 'P', '4,5': 'p' });

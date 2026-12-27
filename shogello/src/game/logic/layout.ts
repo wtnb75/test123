@@ -67,15 +67,21 @@ export const rectContains = (r: Rect, px: number, py: number): boolean =>
 
 export const rectCenter = (r: Rect): { x: number; y: number } => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
 
+/** Where the board sits: enough to find cells (Game and Review layouts both have it). */
+export interface BoardGeometry {
+    boardX: number;
+    boardY: number;
+}
+
 /** The board cell under a point, or null when the point is outside the board. */
-export function cellAt(layout: GameLayout, px: number, py: number): Cell | null {
+export function cellAt(layout: BoardGeometry, px: number, py: number): Cell | null {
     const x = Math.floor((px - layout.boardX) / CELL);
     const y = Math.floor((py - layout.boardY) / CELL);
     return x >= 0 && y >= 0 && x < BOARD_SIZE && y < BOARD_SIZE ? { x, y } : null;
 }
 
 /** Top-left corner of a cell in logical px. */
-export const cellOrigin = (layout: GameLayout, cell: Cell): { x: number; y: number } => ({
+export const cellOrigin = (layout: BoardGeometry, cell: Cell): { x: number; y: number } => ({
     x: layout.boardX + cell.x * CELL,
     y: layout.boardY + cell.y * CELL,
 });
@@ -118,30 +124,84 @@ export interface ResultLayout {
     pliesY: number;
     /** Centre y of the line that says the record was copied. */
     copyStatusY: number;
-    /** "Copy the record", above the again button. */
+    /** Top row: "Post-game review" (left) and "Copy the record" (right). */
+    review: Rect;
     copy: Rect;
+    /** Bottom row: "Again" (left) and "To title" (right). */
     again: Rect;
     title: Rect;
 }
 
-/** Gap between the stacked buttons of the Result (logical px). */
+/** Gap between the buttons of the Result grid (logical px, vertical and horizontal). */
 const RESULT_BUTTON_GAP = 16;
 
 export function resultLayout(height: number): ResultLayout {
     const winnerY = Math.round(height * 0.2);
-    const titleTop = height - ACTION_BOTTOM_MARGIN - BUTTON_H;
-    const againTop = titleTop - RESULT_BUTTON_GAP - BUTTON_H;
-    const copyTop = againTop - RESULT_BUTTON_GAP - BUTTON_H;
+    const bottomTop = height - ACTION_BOTTOM_MARGIN - BUTTON_H;
+    const topTop = bottomTop - RESULT_BUTTON_GAP - BUTTON_H;
+    const w = (BUTTON_W - RESULT_BUTTON_GAP) / 2;
+    const rightX = BOARD_MARGIN + w + RESULT_BUTTON_GAP;
     return {
         winnerY,
         levelY: winnerY + 52,
         reasonY: winnerY + 110,
         countsY: winnerY + 158,
         pliesY: winnerY + 196,
-        copyStatusY: copyTop - 28,
-        copy: { x: BOARD_MARGIN, y: copyTop, w: BUTTON_W, h: BUTTON_H },
-        again: { x: BOARD_MARGIN, y: againTop, w: BUTTON_W, h: BUTTON_H },
-        title: { x: BOARD_MARGIN, y: titleTop, w: BUTTON_W, h: BUTTON_H },
+        copyStatusY: topTop - 28,
+        review: { x: BOARD_MARGIN, y: topTop, w, h: BUTTON_H },
+        copy: { x: rightX, y: topTop, w, h: BUTTON_H },
+        again: { x: BOARD_MARGIN, y: bottomTop, w, h: BUTTON_H },
+        title: { x: rightX, y: bottomTop, w, h: BUTTON_H },
+    };
+}
+
+/** Height of the two information lines at the top of the Review Scene (logical px). */
+export const REVIEW_INFO_HEIGHT = 80;
+const REVIEW_ROW_GAP = 8;
+/** Widths of the Review navigation buttons, left to right: back, forward, back to the main line, to Result. */
+const REVIEW_NAV_WIDTHS = [92, 92, 148, 148] as const;
+
+export interface ReviewLayout {
+    /** Centre y of the two information lines (moves / whose turn and stones). */
+    hudY: readonly [number, number];
+    boardX: number;
+    boardY: number;
+    /** The stone button (full board width), or the two promotion buttons in the same row. */
+    stone: Rect;
+    promote: Rect;
+    keep: Rect;
+    back: Rect;
+    forward: Rect;
+    main: Rect;
+    exit: Rect;
+}
+
+/** Layout of the Review Scene: two info lines, the board, the stone row and the navigation row. */
+export function reviewLayout(height: number): ReviewLayout {
+    const exitY = height - ACTION_BOTTOM_MARGIN - BUTTON_H;
+    const stoneY = exitY - REVIEW_ROW_GAP - BUTTON_H;
+    const boardY = Math.max(
+        REVIEW_INFO_HEIGHT,
+        REVIEW_INFO_HEIGHT + Math.floor((stoneY - REVIEW_INFO_HEIGHT - BOARD_PX) / 2),
+    );
+    const half = (BUTTON_W - BUTTON_GAP) / 2;
+    let x = BOARD_MARGIN;
+    const nav = REVIEW_NAV_WIDTHS.map((w) => {
+        const r: Rect = { x, y: exitY, w, h: BUTTON_H };
+        x += w + BUTTON_GAP;
+        return r;
+    });
+    return {
+        hudY: [24, 56],
+        boardX: BOARD_MARGIN,
+        boardY,
+        stone: { x: BOARD_MARGIN, y: stoneY, w: BUTTON_W, h: BUTTON_H },
+        promote: { x: BOARD_MARGIN, y: stoneY, w: half, h: BUTTON_H },
+        keep: { x: BOARD_MARGIN + half + BUTTON_GAP, y: stoneY, w: half, h: BUTTON_H },
+        back: nav[0],
+        forward: nav[1],
+        main: nav[2],
+        exit: nav[3],
     };
 }
 
