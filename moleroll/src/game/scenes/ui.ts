@@ -1,6 +1,7 @@
 // Shared Scene helpers: labels, buttons, key presses, Scene exit and the logical screen size.
 import type { GameObjects, Input, Scene } from 'phaser';
 import { BUTTON_HEIGHT_PX, BUTTON_WIDTH_PX, SCENE_FADE_SEC } from '../params';
+import { BestRecords } from '../logic/best';
 import { shouldHandleKey } from '../logic/guard';
 import { computeScreenSize, type ScreenSize } from '../logic/screen';
 import type { Point } from '../logic/math';
@@ -12,6 +13,9 @@ const BUTTON_FONT_PX = 32;
 
 /** Depth, back to front (docs/spec.md "演出・UI" の描く順). */
 export const DEPTH = { cube: 0, hud: 10, ring: 15, float: 20, banner: 30 } as const;
+
+/** One best-record board per page, so records kept in memory (storage unavailable) are shared by Title and Result. */
+export const bestRecords = new BestRecords();
 
 /** The area Scale.FIT fits the canvas into (the parent element), so the size matches the real scale. */
 const viewport = (scene: Scene): ScreenSize => ({

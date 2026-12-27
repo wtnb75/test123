@@ -1,0 +1,216 @@
+import { describe, expect, it } from 'vitest';
+import type { KeyValueStorage } from 'best-store';
+import { BestRecords, bestLabel, bestSecondsText, stageRecordId, GAME_ID, NEW_BEST_TEXT } from './best';
+
+const TODAY = '2026-12-27';
+
+function memoryStorage(initial: Record<string, string> = {}): KeyValueStorage & { data: Record<string, string> } {
+    const data = { ...initial };
+    return {
+        data,
+        getItem: (key) => data[key] ?? null,
+        setItem: (key, value) => {
+            data[key] = value;
+        },
+    };
+}
+
+const recordsOf = (storage: () => KeyValueStorage | null) => new BestRecords(storage, () => TODAY);
+
+const stored = (storage: { data: Record<string, string> }, key: string) => JSON.parse(storage.data[key]);
+
+describe('best record identifiers and text', () => {
+    it('uses one best-store id per stage of the game directory', () => {
+        expect(GAME_ID).toBe('moleroll');
+        expect(stageRecordId(1)).toBe('moleroll-stage1');
+        expect(stageRecordId(2)).toBe('moleroll-stage2');
+        expect(stageRecordId(3)).toBe('moleroll-stage3');
+        expect(stageRecordId(9)).toBe('moleroll-stage1');
+    });
+
+    it('labels a record with the stage and the remaining seconds', () => {
+        expect(bestLabel(1, 13)).toBe('STAGE 1 のこり 13秒');
+        expect(bestLabel(3, 0)).toBe('STAGE 3 のこり 0秒');
+        expect(bestLabel(0, 7)).toBe('STAGE 1 のこり 7秒');
+    });
+
+    it('formats the Result best row, with a dash when there is no record', () => {
+        expect(bestSecondsText(null)).toBe('自己ベスト ---');
+        expect(bestSecondsText(13)).toBe('自己ベスト のこり 13秒');
+        expect(NEW_BEST_TEXT).toBe('NEW BEST!');
+    });
+});
+
+describe('recording a clear', () => {
+    it('saves the rounded-up remaining seconds on the first clear and marks it as new best', () => {
+        const storage = memoryStorage();
+        const records = recordsOf(() => storage);
+        expect(records.finish(1, 'clear', 12.3)).toEqual({ text: 'NEW BEST! のこり 13秒', isNew: true });
+        const expected = { score: 13, label: 'STAGE 1 のこり 13秒', date: TODAY };
+        expect(stored(storage, 'moleroll-stage1.best')).toEqual(expected);
+        expect(stored(storage, 'moleroll.best')).toEqual(expected);
+        expect(records.stageBest(1)).toBe(13);
+        expect(records.titleText()).toBe('自己ベスト 1:13秒 2:-- 3:--');
+    });
+
+    it('records a clear with no seconds left as zero', () => {
+        const storage = memoryStorage();
+        const records = recordsOf(() => storage);
+        expect(records.finish(1, 'clear', 0)).toEqual({ text: 'NEW BEST! のこり 0秒', isNew: true });
+        expect(stored(storage, 'moleroll-stage1.best')).toEqual({ score: 0, label: 'STAGE 1 のこり 0秒', date: TODAY });
+    });
+
+    it('updates only when the displayed seconds are strictly higher', () => {
+        const storage = memoryStorage();
+        const records = recordsOf(() => storage);
+        records.finish(1, 'clear', 12.2); // 13
+        const saved = storage.data['moleroll-stage1.best'];
+        const latest = storage.data['moleroll.best'];
+
+        expect(records.finish(1, 'clear', 12.9)).toEqual({ text: '自己ベスト のこり 13秒', isNew: false });
+        expect(records.finish(1, 'clear', 11)).toEqual({ text: '自己ベスト のこり 13秒', isNew: false });
+        expect(storage.data['moleroll-stage1.best']).toBe(saved);
+        expect(storage.data['moleroll.best']).toBe(latest);
+
+        expect(records.finish(1, 'clear', 13.01)).toEqual({ text: 'NEW BEST! のこり 14秒', isNew: true });
+        expect(stored(storage, 'moleroll-stage1.best')).toEqual({
+            score: 14,
+            label: 'STAGE 1 のこり 14秒',
+            date: TODAY,
+        });
+        expect(stored(storage, 'moleroll.best')).toEqual({
+            score: 14,
+            label: 'STAGE 1 のこり 14秒',
+            date: TODAY,
+        });
+    });
+
+    it('does not record a failed play and shows the saved best instead', () => {
+        const storage = memoryStorage();
+        const records = recordsOf(() => storage);
+        expect(records.finish(1, 'fail', 44)).toEqual({ text: '自己ベスト ---', isNew: false });
+        expect(storage.data).toEqual({});
+
+        records.finish(1, 'clear', 10);
+        const saved = storage.data['moleroll-stage1.best'];
+        const latest = storage.data['moleroll.best'];
+        expect(records.finish(1, 'fail', 40)).toEqual({ text: '自己ベスト のこり 10秒', isNew: false });
+        expect(storage.data['moleroll-stage1.best']).toBe(saved);
+        expect(storage.data['moleroll.best']).toBe(latest);
+    });
+
+    it('keeps a separate record per stage and puts the latest updated record in moleroll.best', () => {
+        const storage = memoryStorage();
+        const records = recordsOf(() => storage);
+        records.finish(1, 'clear', 10);
+        records.finish(2, 'clear', 5.1); // 6, lower than stage 1 but the latest update
+        expect(records.stageBest(1)).toBe(10);
+        expect(records.stageBest(2)).toBe(6);
+        expect(records.stageBest(3)).toBeNull();
+        expect(stored(storage, 'moleroll-stage1.best')).toMatchObject({ score: 10, label: 'STAGE 1 のこり 10秒' });
+        expect(stored(storage, 'moleroll-stage2.best')).toMatchObject({ score: 6, label: 'STAGE 2 のこり 6秒' });
+        expect(stored(storage, 'moleroll.best')).toMatchObject({ score: 6, label: 'STAGE 2 のこり 6秒' });
+
+        expect(records.finish(2, 'clear', 5)).toEqual({ text: '自己ベスト のこり 6秒', isNew: false });
+        expect(stored(storage, 'moleroll.best')).toMatchObject({ score: 6, label: 'STAGE 2 のこり 6秒' });
+
+        expect(records.finish(3, 'clear', 7.9)).toEqual({ text: 'NEW BEST! のこり 8秒', isNew: true });
+        expect(records.stageBest(3)).toBe(8);
+        expect(stored(storage, 'moleroll.best')).toMatchObject({ score: 8, label: 'STAGE 3 のこり 8秒' });
+        expect(records.titleText()).toBe('自己ベスト 1:10秒 2:6秒 3:8秒');
+    });
+
+    it('treats an invalid stage number as stage 1', () => {
+        const storage = memoryStorage();
+        const records = recordsOf(() => storage);
+        records.finish(1, 'clear', 9);
+        expect(records.stageBest(9)).toBe(9);
+        expect(records.finish(0, 'clear', 8)).toEqual({ text: '自己ベスト のこり 9秒', isNew: false });
+    });
+
+    it('reads a record saved by an earlier page', () => {
+        const storage = memoryStorage({
+            'moleroll-stage1.best': '{"score":20,"label":"STAGE 1 のこり 20秒"}',
+        });
+        const records = recordsOf(() => storage);
+        expect(records.titleText()).toBe('自己ベスト 1:20秒 2:-- 3:--');
+        expect(records.finish(1, 'clear', 12)).toEqual({ text: '自己ベスト のこり 20秒', isNew: false });
+        expect(records.finish(1, 'clear', 21)).toEqual({ text: 'NEW BEST! のこり 21秒', isNew: true });
+    });
+
+    it('replaces a corrupted saved value with the new record', () => {
+        const storage = memoryStorage({ 'moleroll-stage1.best': 'garbage', 'moleroll.best': '{"score":"x"}' });
+        const records = recordsOf(() => storage);
+        expect(records.stageBest(1)).toBeNull();
+        expect(records.finish(1, 'clear', 8.1)).toEqual({ text: 'NEW BEST! のこり 9秒', isNew: true });
+        expect(stored(storage, 'moleroll-stage1.best')).toEqual({
+            score: 9,
+            label: 'STAGE 1 のこり 9秒',
+            date: TODAY,
+        });
+        expect(stored(storage, 'moleroll.best')).toEqual({ score: 9, label: 'STAGE 1 のこり 9秒', date: TODAY });
+    });
+
+    it('does not record a clear whose time is not a finite number and keeps the saved best', () => {
+        const storage = memoryStorage();
+        const records = recordsOf(() => storage);
+        records.finish(1, 'clear', 10);
+        const saved = storage.data['moleroll-stage1.best'];
+        expect(records.finish(1, 'clear', Number.NaN)).toEqual({ text: '自己ベスト のこり 10秒', isNew: false });
+        expect(storage.data['moleroll-stage1.best']).toBe(saved);
+    });
+});
+
+describe('a storage that fails', () => {
+    const throwing: KeyValueStorage = {
+        getItem: () => {
+            throw new Error('denied');
+        },
+        setItem: () => {
+            throw new Error('quota');
+        },
+    };
+
+    it('still returns the Result row and the Title text and keeps the record in memory', () => {
+        const records = recordsOf(() => throwing);
+        expect(records.titleText()).toBe('自己ベスト 1:-- 2:-- 3:--');
+        expect(records.finish(1, 'fail', 30)).toEqual({ text: '自己ベスト ---', isNew: false });
+        expect(records.finish(1, 'clear', 12.2)).toEqual({ text: 'NEW BEST! のこり 13秒', isNew: true });
+        expect(records.titleText()).toBe('自己ベスト 1:13秒 2:-- 3:--');
+        expect(records.finish(1, 'clear', 11)).toEqual({ text: '自己ベスト のこり 13秒', isNew: false });
+        expect(records.finish(1, 'clear', 14)).toEqual({ text: 'NEW BEST! のこり 14秒', isNew: true });
+        expect(records.titleText()).toBe('自己ベスト 1:14秒 2:-- 3:--');
+    });
+
+    it('handles a storage accessor that throws', () => {
+        const records = recordsOf(() => {
+            throw new Error('SecurityError');
+        });
+        expect(records.finish(1, 'clear', 3)).toEqual({ text: 'NEW BEST! のこり 3秒', isNew: true });
+        expect(records.titleText()).toBe('自己ベスト 1:3秒 2:-- 3:--');
+    });
+
+    it('works without any storage, keeping the records in memory', () => {
+        const records = recordsOf(() => null);
+        expect(records.finish(2, 'clear', 9.2)).toEqual({ text: 'NEW BEST! のこり 10秒', isNew: true });
+        expect(records.titleText()).toBe('自己ベスト 1:-- 2:10秒 3:--');
+        expect(records.finish(2, 'fail', 0)).toEqual({ text: '自己ベスト のこり 10秒', isNew: false });
+    });
+});
+
+describe('default storage and date', () => {
+    it('uses the browser storage and today\'s date when none are given', () => {
+        const fake = memoryStorage();
+        Object.defineProperty(globalThis, 'localStorage', { value: fake, configurable: true });
+        try {
+            const records = new BestRecords();
+            expect(records.finish(1, 'clear', 5.2)).toEqual({ text: 'NEW BEST! のこり 6秒', isNew: true });
+            const saved = stored(fake, 'moleroll-stage1.best');
+            expect(saved).toMatchObject({ score: 6, label: 'STAGE 1 のこり 6秒' });
+            expect(saved.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+            expect(stored(fake, 'moleroll.best')).toEqual(saved);
+        } finally {
+            Reflect.deleteProperty(globalThis, 'localStorage');
+        }
+    });
+});
