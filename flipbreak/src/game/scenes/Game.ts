@@ -11,6 +11,9 @@ import {
     FIELD_W,
     FLIPPER_R,
     H,
+    HARD_BLOCK_HITS,
+    HARD_COLOR,
+    HARD_DAMAGED_COLOR,
     HELP_FONT_SIZE,
     HINT_Y,
     HUD_FONT_SIZE,
@@ -123,6 +126,7 @@ export class Game extends Scene {
                     ball: { ...this.session.world.ball },
                     balls: ballCount(this.session.world),
                     blocksLeft: this.session.world.blocks.filter((b) => b.alive).length,
+                    blocksVersion: this.session.blocksVersion,
                     // Drops every ball out of the table (loses one life on the next frame).
                     dropBall: () => {
                         for (let i = 0; i < ballCount(this.session.world); i++) ballAt(this.session.world, i).y = H + 100;
@@ -383,7 +387,12 @@ export class Game extends Scene {
         for (const block of this.session.world.blocks) {
             if (!block.alive) continue;
             const r = blockRect(block);
-            b.fillStyle(block.special ? SPECIAL_COLOR : ROW_COLORS[block.row % ROW_COLORS.length], 1);
+            let color = ROW_COLORS[block.row % ROW_COLORS.length];
+            if (block.special) color = SPECIAL_COLOR;
+            else if (block.hard) {
+                color = (block.hitsLeft ?? HARD_BLOCK_HITS) < HARD_BLOCK_HITS ? HARD_DAMAGED_COLOR : HARD_COLOR;
+            }
+            b.fillStyle(color, 1);
             b.fillRect(r.x, r.y, r.w, r.h);
             if (block.special) this.drawStar(r.x + r.w / 2, r.y + r.h / 2);
         }

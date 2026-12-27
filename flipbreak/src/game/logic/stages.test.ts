@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BALL_R, BLOCK_COLS, BUMPER_R, FIELD_W, STAGE_COUNT } from '../params';
+import { BALL_R, BLOCK_COLS, BUMPER_R, FIELD_W, HARD_BLOCK_HITS, STAGE_COUNT } from '../params';
 import { blockRect } from './physics';
 import { STAGES, loadBlocks, loadBumpers, loadSlings, stageCleared, type Sling } from './stages';
 
@@ -247,6 +247,43 @@ describe('stages', () => {
                 expect(bu.x + BUMPER_R).toBeLessThan(FIELD_W - 2 * BALL_R);
             }
         }
+    });
+});
+
+describe('hard blocks in the stage definitions', () => {
+    const HARDS: Array<Array<[number, number]>> = [
+        [],
+        [
+            [0, 4],
+            [2, 2],
+        ],
+        [
+            [0, 2],
+            [0, 5],
+            [2, 3],
+        ],
+        [],
+        [],
+    ];
+
+    it.each([1, 2, 3, 4, 5])('puts the hard blocks of stage %i at the positions in the spec table', (stage) => {
+        const found = loadBlocks(stage)
+            .filter((b) => b.hard)
+            .map((b) => [b.row, b.col]);
+        expect(found).toEqual(HARDS[stage - 1]);
+    });
+
+    it('starts each hard block with HARD_BLOCK_HITS left and no special mark', () => {
+        const hards = [1, 2, 3, 4, 5].flatMap((stage) => loadBlocks(stage).filter((b) => b.hard));
+        expect(hards).toHaveLength(5);
+        for (const b of hards) {
+            expect(b).toMatchObject({ alive: true, hard: true, hitsLeft: HARD_BLOCK_HITS });
+            expect(b.special).toBeUndefined();
+        }
+    });
+
+    it('keeps the block counts per stage (hard blocks count as blocks)', () => {
+        expect([1, 2, 3, 4, 5].map((s) => loadBlocks(s).length)).toEqual([24, 16, 26, 20, 34]);
     });
 });
 

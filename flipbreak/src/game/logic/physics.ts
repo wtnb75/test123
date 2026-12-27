@@ -93,7 +93,9 @@ export interface World {
 export interface StepEvents {
     /** Blocks destroyed in this step. */
     blocks: number;
-    /** Points those blocks gave (SCORE_BLOCK times each one's chain multiplier). */
+    /** Hits that left a hard block standing (it lost one hit; docs/spec.md "ルール" 硬いブロック). */
+    blockHits: number;
+    /** Points those destroyed blocks gave (SCORE_BLOCK times each one's chain multiplier). */
     blockPoints: number;
     /** Bumper hits in this step. */
     bumpers: number;
@@ -440,7 +442,7 @@ function settleBalls(w: World, ev: StepEvents): void {
  * removed and the lane is checked (docs/spec/multiball.md).
  */
 export function stepWorld(w: World, left: boolean, right: boolean, dt: number, sink?: StepSink): StepEvents {
-    const ev: StepEvents = { blocks: 0, blockPoints: 0, bumpers: 0, slings: 0, drained: false };
+    const ev: StepEvents = { blocks: 0, blockHits: 0, blockPoints: 0, bumpers: 0, slings: 0, drained: false };
     stepFlipper(w.flippers[0], left, dt);
     stepFlipper(w.flippers[1], right, dt);
     specialBalls.length = 0;
@@ -494,9 +496,18 @@ function stepBall(w: World, ball: Ball, dt: number, ev: StepEvents, sink?: StepS
     for (let i = 0; i < w.blocks.length; i++) {
         const b = w.blocks[i];
         if (b.alive && collideBlock(ball, b)) {
+            ball.bumperHits = 0;
+            // A hard block stands through its first hits: reflect only, no chain change and no score.
+            if (b.hard) {
+                const left = (b.hitsLeft ?? 1) - 1;
+                b.hitsLeft = left;
+                if (left > 0) {
+                    ev.blockHits += 1;
+                    continue;
+                }
+            }
             b.alive = false;
             ball.chain = (ball.chain ?? 0) + 1;
-            ball.bumperHits = 0;
             const multiplier = chainMultiplier(ball.chain);
             const points = SCORE_BLOCK * multiplier;
             ev.blocks += 1;

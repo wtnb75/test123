@@ -188,7 +188,7 @@ export class GameSession {
             this.acc -= PHYSICS_DT;
             const ev = stepWorld(this.world, input.left, input.right, PHYSICS_DT, this.sink);
             this.score += ev.blockPoints + ev.bumpers * BUMPER_SCORE + ev.slings * SLING_SCORE;
-            if (ev.blocks > 0) this.blocksVersion += 1;
+            if (ev.blocks > 0 || ev.blockHits > 0) this.blocksVersion += 1;
             if (ev.drained) {
                 this.loseBall();
                 return;
