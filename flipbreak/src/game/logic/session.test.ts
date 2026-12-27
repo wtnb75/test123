@@ -393,6 +393,29 @@ describe('stage clear', () => {
         expect(s.score).toBe(SCORE_BLOCK);
     });
 
+    it('starts stage 6 after clearing stage 5 with CLEAR_PAUSE: score and lives carried, 24 blocks, stage 6 bumpers and slings', () => {
+        const s = new GameSession();
+        startStage(s, 5);
+        s.lives = 2;
+        s.score = 700;
+        setUpLastBlock(s);
+        s.frame(idle, 5);
+        expect(s.phase).toBe('stageClear');
+        expect(s.message).toBe('STAGE 5 CLEAR');
+        run(s, idle, 19);
+        expect(s.phase).toBe('stageClear');
+        run(s, idle, 2);
+        expect(s.phase).toBe('playing');
+        expect(s.stage).toBe(6);
+        expect(s.message).toBeNull();
+        expect(s.score).toBe(800);
+        expect(s.lives).toBe(2);
+        expect(s.world.blocks).toHaveLength(24);
+        expect(s.world.bumpers).toHaveLength(3);
+        expect(s.world.slings).toEqual(loadSlings(6));
+        expect(s.ready).toBe(true);
+    });
+
     it('freezes physics, input and the charge during the pause', () => {
         const s = new GameSession();
         setUpLastBlock(s);
@@ -524,6 +547,44 @@ describe('stall rescue', () => {
         expect(inLane(s)).toBe(false);
         parkedFrames(s, 1);
         expect(inLane(s)).toBe(true);
+    });
+});
+
+describe('a bot clearing stages 6-10 (seeded)', () => {
+    /** Same bot as the whole-game one: charge to 0.9, and press the low side's flipper with 90% chance. */
+    function botClearsStage(stage: number, seed: number, maxSeconds = 120): boolean {
+        let rng = seed;
+        const rand = () => ((rng = (rng * 1664525 + 1013904223) >>> 0) / 0x100000000);
+        const s = new GameSession();
+        startStage(s, stage);
+        let held = 0;
+        const holdFor = 0.9;
+        for (let frames = 0; frames < 60 * maxSeconds; frames++) {
+            const ball = s.world.ball;
+            let left = false;
+            let right = false;
+            let charge = false;
+            if (s.ready) {
+                held += 1 / 60;
+                charge = held < holdFor;
+                if (!charge && held > holdFor + 0.1) held = 0;
+            } else {
+                held = 0;
+                if (ball.y > 500) {
+                    if (ball.x < W / 2) left = rand() < 0.9;
+                    else right = rand() < 0.9;
+                }
+            }
+            s.frame({ left, right, charge }, 1000 / 60);
+            if (s.phase === 'stageClear') return true; // every block of the stage is broken
+            if (s.phase === 'ending') return false;
+        }
+        return false;
+    }
+
+    it.each([6, 7, 8, 9, 10])('clears stage %i with at least one of the fixed seeds (1-20)', (stage) => {
+        const seeds = Array.from({ length: 20 }, (_, i) => i + 1);
+        expect(seeds.some((seed) => botClearsStage(stage, seed))).toBe(true);
     });
 });
 

@@ -1,4 +1,4 @@
-// The five hand-made stages (docs/spec.md "面"). '#' is a block, '*' a special block (docs/spec/multiball.md),
+// The ten hand-made stages (docs/spec.md "面"). '#' is a block, '*' a special block (docs/spec/multiball.md),
 // 'H' a hard block (docs/spec.md "ルール" 硬いブロック), '.' is empty; 8 columns per row.
 import { BLOCK_COLS, HARD_BLOCK_HITS } from '../params';
 
@@ -102,6 +102,68 @@ export const STAGES: readonly StageDef[] = [
         slings: [
             { face: [46, 442, 82, 512], corner: [46, 491] },
             { face: [292, 186, 256, 256], corner: [292, 235] },
+        ],
+    },
+    {
+        rows: ['*######*', '##.##.##', '.######.', '..####..'],
+        bumpers: [
+            [165, 230],
+            [95, 290],
+            [235, 290],
+        ],
+        slings: [
+            { face: [50, 350, 86, 420], corner: [50, 399] },
+            { face: [278, 350, 242, 420], corner: [278, 399] },
+        ],
+    },
+    {
+        rows: ['..*##*..', '.######.', '##.##.##', '.######.', '..####..'],
+        bumpers: [
+            [165, 250],
+            [110, 310],
+            [220, 310],
+        ],
+        slings: [
+            { face: [36, 340, 72, 410], corner: [36, 389] },
+            { face: [294, 340, 258, 410], corner: [294, 389] },
+        ],
+    },
+    {
+        rows: ['#*#..#*#', '#.#..#.#', '#......#', '.######.', '..####..'],
+        bumpers: [
+            [165, 215],
+            [75, 285],
+            [255, 285],
+            [165, 350],
+        ],
+        slings: [
+            { face: [58, 370, 94, 430], corner: [58, 409] },
+            { face: [274, 370, 238, 430], corner: [274, 409] },
+        ],
+    },
+    {
+        rows: ['...**...', '..####..', '.##..##.', '##....##', '.#....#.'],
+        bumpers: [
+            [165, 240],
+            [105, 315],
+            [225, 315],
+        ],
+        slings: [
+            { face: [62, 350, 98, 420], corner: [62, 399] },
+            { face: [266, 350, 230, 420], corner: [266, 399] },
+        ],
+    },
+    {
+        rows: ['*######*', '##.##.##', '########', '.##..##.', '..####..'],
+        bumpers: [
+            [165, 245],
+            [90, 305],
+            [240, 305],
+            [165, 365],
+        ],
+        slings: [
+            { face: [42, 370, 78, 430], corner: [42, 419] },
+            { face: [286, 370, 250, 430], corner: [286, 419] },
         ],
     },
 ];

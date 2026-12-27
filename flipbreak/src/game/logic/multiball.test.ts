@@ -1,7 +1,7 @@
 // Special blocks and the multiball (docs/spec/multiball.md). Expected values are worked out by hand from the spec:
 // block cell centres from BLOCK_X0 21 / BLOCK_Y0 60 / BLOCK_W 36 / BLOCK_H 18, speeds from GRAVITY 700 and PHYSICS_DT 1/240.
 import { describe, expect, it } from 'vitest';
-import { BALL_R, CHAIN_MAX, H, LANE_BALL_X, LANE_FLOOR_Y, LIVES, MULTI_BALL_MAX, SCORE_BLOCK } from '../params';
+import { BALL_R, CHAIN_MAX, H, LANE_BALL_X, LANE_FLOOR_Y, LIVES, MULTI_BALL_MAX, SCORE_BLOCK, STAGE_COUNT } from '../params';
 import { stepFlipper, stepWorld, makeFlippers, removeBall, type Ball, type StepSink, type World } from './physics';
 import { GameSession, type FrameInput } from './session';
 import { loadBlocks, loadBumpers, loadSlings, STAGES } from './stages';
@@ -42,17 +42,23 @@ describe('special blocks in the stage definitions', () => {
         [[0, 0], [0, 7]],
         [[0, 3], [1, 5]],
         [[0, 0], [0, 7]],
+        [[0, 0], [0, 7]],
+        [[0, 2], [0, 5]],
+        [[0, 1], [0, 6]],
+        [[0, 3], [0, 4]],
+        [[0, 0], [0, 7]],
     ];
+    const ALL_STAGES = Array.from({ length: STAGE_COUNT }, (_, i) => i + 1);
 
-    it.each([1, 2, 3, 4, 5])('marks exactly the two special blocks of stage %i (row, column from the spec table)', (stage) => {
+    it.each(ALL_STAGES)('marks exactly the two special blocks of stage %i (row, column from the spec table)', (stage) => {
         const found = loadBlocks(stage)
             .filter((b) => b.special)
             .map((b) => [b.row, b.col]);
         expect(found).toEqual(SPECIALS[stage - 1]);
     });
 
-    it('keeps the block count per stage at 24 / 16 / 26 / 20 / 34 with the specials counted', () => {
-        expect([1, 2, 3, 4, 5].map((s) => loadBlocks(s).length)).toEqual([24, 16, 26, 20, 34]);
+    it('keeps the block count per stage at 24 / 16 / 26 / 20 / 34 / 24 / 26 / 22 / 16 / 30 with the specials counted', () => {
+        expect(ALL_STAGES.map((s) => loadBlocks(s).length)).toEqual([24, 16, 26, 20, 34, 24, 26, 22, 16, 30]);
     });
 
     it('leaves ordinary blocks without a special mark', () => {

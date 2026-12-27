@@ -25,9 +25,10 @@ describe('HUD texts', () => {
         expect(ballText(0, 1)).toBe('BALL ●');
     });
 
-    it('writes the stage as n/5', () => {
-        expect(stageText(1)).toBe('STAGE 1/5');
-        expect(stageText(5)).toBe('STAGE 5/5');
+    it('writes the stage as n/10', () => {
+        expect(stageText(1)).toBe('STAGE 1/10');
+        expect(stageText(5)).toBe('STAGE 5/10');
+        expect(stageText(10)).toBe('STAGE 10/10');
     });
 });
 

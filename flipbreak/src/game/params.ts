@@ -66,7 +66,7 @@ export const HARD_COLOR = 0x6f7a8a;
 export const HARD_DAMAGED_COLOR = 0xe8ecf4;
 
 // Rules
-export const STAGE_COUNT = 5;
+export const STAGE_COUNT = 10;
 export const LIVES = 3;
 export const SCORE_BLOCK = 100;
 export const BUMPER_SCORE = 10;
