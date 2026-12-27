@@ -1,4 +1,5 @@
 import type { Input, Scene } from 'phaser';
+import type { PauseState } from 'pause';
 import type { PointerState, QuickTap, RawInput } from '../logic/input';
 import { KeyTracker } from './KeyTracker';
 import { readPointers } from './pointers';
@@ -15,6 +16,10 @@ export const MAX_LATCHED_PRESSES = 8;
  * still seen; each `read` hands the latched presses over and clears them. A press that began and ended
  * between two reads is handed over as a quick tap, and a finger that ended without a normal release
  * (touch cancel, released outside the canvas) is reported as cancelled (see `TouchLatch`).
+ *
+ * With `pause` (the Game scene), keys and pointer presses go through the shared PauseState first
+ * (docs/spec/pause.md): a tap or key the pause takes to resume is never latched or recorded, so it
+ * neither jumps nor drags.
  */
 export class SceneInput {
     private readonly keys: KeyTracker;
@@ -27,9 +32,11 @@ export class SceneInput {
     private readonly latch = new TouchLatch();
     private readonly quickTaps: QuickTap[] = [];
     private readonly cancelled = new Set<number>();
+    private readonly pause?: PauseState;
 
-    constructor(private readonly scene: Scene) {
-        this.keys = new KeyTracker(scene.input.keyboard!, scene.game.events);
+    constructor(private readonly scene: Scene, pause?: PauseState) {
+        this.pause = pause;
+        this.keys = new KeyTracker(scene.input.keyboard!, scene.game.events, pause);
         this.raw = {
             keys: this.keys.down,
             pointers: this.pointerBuffer,
@@ -68,6 +75,8 @@ export class SceneInput {
     private readonly onPointerDown = (pointer: Input.Pointer): void => {
         // Right and middle mouse buttons are not presses (see readPointers).
         if (!pointer.primaryDown) return;
+        // A tap the pause takes (to resume, or while paused) is dropped here: it neither jumps nor drags.
+        if (this.pause?.pointerDown()) return;
         // A Scene that stops reading (the Game behind the Result) must not collect presses without bound.
         if (this.latchedPresses.length < MAX_LATCHED_PRESSES) this.latchedPresses.push({ x: pointer.downX, y: pointer.downY });
         this.latch.down(pointer.id, pointer.downX, pointer.downY);

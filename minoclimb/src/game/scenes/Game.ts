@@ -1,6 +1,10 @@
-import { Scene } from 'phaser';
-import { P } from '../params';
+import { Scene, type GameObjects } from 'phaser';
+import { bindPauseTriggers, createPauseOverlay } from 'pause';
+import { P, WIDTH, HEIGHT } from '../params';
 import { InputArbiter, type StickView } from '../logic/input';
+import {
+    createPause, PAUSE_HINT, PAUSE_HINT_COLOR, PAUSE_TITLE, PAUSE_TITLE_COLOR,
+} from '../logic/pause';
 import type { MoveInput } from '../logic/player';
 import { Round } from '../logic/round';
 import { risingEnabled } from '../logic/rising';
@@ -39,6 +43,10 @@ export class Game extends Scene {
     protected playSec = 0;
     /** Milliseconds since the round ended. */
     private sinceEnd = 0;
+    /** Auto-pause: the page going hidden or the window losing focus stops the round (docs/spec/pause.md). */
+    private pause = createPause();
+    /** The veil and texts shown over the board while auto-paused. */
+    private pauseLayer!: GameObjects.Container;
 
     /** The stage being played (docs/spec/stages.md): shown, and from stage 2 on rows rise (docs/spec/rising.md). */
     protected stage = FIRST_STAGE;
@@ -58,11 +66,13 @@ export class Game extends Scene {
         this.clock = 0;
         this.playSec = 0;
         this.sinceEnd = 0;
+        this.pause = createPause();
         // Rows rise from stage 2 on, never in the demo behind the Title (docs/spec/rising.md).
         this.round = new Round(Math.random, {
             swayRng: Math.random, rising: !this.isDemo && risingEnabled(this.stage), riseRng: Math.random,
         });
         this.view = new BoardView(this, this.viewOptions());
+        this.pauseLayer = this.createPauseLayer();
         this.setupControls();
         this.view.draw(this.round, null, 0, 0, false);
     }
@@ -77,31 +87,79 @@ export class Game extends Scene {
             return;
         }
 
-        const dt = Math.min(deltaMs / 1000, P.MAX_DT);
+        const wasPaused = this.pause.isPaused;
+        const dt = this.pause.frame(deltaMs);
+        const paused = this.pause.isPaused;
+        if (paused || wasPaused) {
+            this.syncPauseLayer(paused);
+            // While paused, and on the frame it resumes, the keys and fingers held right now are ignored
+            // until released: the tap or key that resumes never acts on the game (docs/spec/pause.md).
+            this.ignoreHeldInput();
+        }
+        if (paused) {
+            this.publishQa(); // the QA state keeps saying paused while the last frame stays under the veil
+            return;
+        }
+
         const control = this.readControl(dt);
         this.clock = time;
         this.playSec += dt;
-        this.round.step(deltaMs / 1000, control.move);
+        this.round.step(dt, control.move);
         if (this.round.status !== 'playing') this.finish();
         // After the round ends the scene keeps running (so the shake plays) but nothing advances.
         const playing = this.phase === 'playing';
         this.view.draw(this.round, playing ? control.stick : null, this.clock, deltaMs, playing);
+        this.publishQa();
+    }
 
-        if (import.meta.env.DEV && (this.phase as Phase) !== 'ended') {
-            // QA only (not in the production bundle): lets browser scenarios wait for a state, and
-            // gives them the Round to stage rare situations such as reaching the goal. The demo behind
-            // the Title writes its own global so it never hides the Title's or the game's.
-            (window as unknown as Record<string, unknown>)[this.isDemo ? '__qaDemo' : '__qa'] = {
-                scene: this.sys.settings.key,
-                stage: this.isDemo ? null : this.stage,
-                phase: this.phase,
-                status: this.round.status,
-                flow: this.round.flow.kind,
-                height: this.round.height,
-                player: { x: this.round.player.x, y: this.round.player.y },
-                round: this.round,
-            };
-        }
+    /** The veil and its two texts, shown over the whole board while auto-paused (docs/spec/pause.md). */
+    private createPauseLayer(): GameObjects.Container {
+        const text = (offsetY: number, content: string, fontSize: number, color: string) => ({
+            x: WIDTH / 2, y: HEIGHT / 2 + offsetY, text: content,
+            style: { fontFamily: 'sans-serif', fontSize: `${fontSize}px`, color },
+        });
+        return createPauseOverlay(this, {
+            width: WIDTH,
+            height: HEIGHT,
+            dimAlpha: P.PAUSE_DIM_ALPHA,
+            depth: P.PAUSE_LAYER_DEPTH,
+            title: text(P.PAUSE_TITLE_OFFSET_Y, PAUSE_TITLE, P.PAUSE_TITLE_SIZE, PAUSE_TITLE_COLOR),
+            hint: text(P.PAUSE_HINT_OFFSET_Y, PAUSE_HINT, P.PAUSE_HINT_SIZE, PAUSE_HINT_COLOR),
+        });
+    }
+
+    /** Shows the veil while paused; when the pause begins, cuts the shake and drops the stick from the frozen frame. */
+    private syncPauseLayer(visible: boolean): void {
+        this.pauseLayer.setVisible(visible);
+        if (!this.pause.pausedThisFrame) return;
+        // The veil must not sit on a shifted view.
+        this.cameras.main.shakeEffect.reset();
+        // The fingers in flight let go: draw the frozen frame again without the stick.
+        this.view.draw(this.round, null, this.clock, 0, true);
+    }
+
+    /** Keys and fingers held right now are ignored until released, and the input in flight is dropped. */
+    private ignoreHeldInput(): void {
+        if (this.controls && this.arbiter) this.arbiter.blockHeld(this.controls.read());
+    }
+
+    /** QA only (dev build): a read-only view of the run for browser scenarios; never in the production bundle. */
+    private publishQa(): void {
+        if (!import.meta.env.DEV || (this.phase as Phase) === 'ended') return;
+        // Lets browser scenarios wait for a state, and gives them the Round to stage rare situations such
+        // as reaching the goal. The demo behind the Title writes its own global so it never hides the
+        // Title's or the game's.
+        (window as unknown as Record<string, unknown>)[this.isDemo ? '__qaDemo' : '__qa'] = {
+            scene: this.sys.settings.key,
+            stage: this.isDemo ? null : this.stage,
+            phase: this.phase,
+            status: this.round.status,
+            flow: this.round.flow.kind,
+            height: this.round.height,
+            player: { x: this.round.player.x, y: this.round.player.y },
+            round: this.round,
+            paused: this.pause.isPaused,
+        };
     }
 
     /** What the Scene shows: the hints are for the player, not for the demo. */
@@ -111,7 +169,7 @@ export class Game extends Scene {
 
     /** Listens to the player. Keys and fingers held right now stay ignored until released. */
     protected setupControls(): void {
-        this.controls = new SceneInput(this);
+        this.controls = new SceneInput(this, this.pause);
         this.arbiter = new InputArbiter({
             deadzone: P.STICK_DEADZONE,
             ringRadius: P.STICK_RING_RADIUS,
@@ -122,6 +180,8 @@ export class Game extends Scene {
             tapJumpHold: P.TAP_JUMP_HOLD,
         });
         this.arbiter.blockHeld(this.controls.read());
+        // Auto-pause on the game's hidden / blur events (docs/spec/pause.md); the demo has none of this.
+        bindPauseTriggers(this, this.pause);
     }
 
     /** This frame's moves: the keyboard and the touch pad. `dt` is the frame time in seconds, capped. */
