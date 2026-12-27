@@ -38,6 +38,12 @@ const COLOR_START    = 0xffd166;
 const FONT = 'sans-serif';
 /** Column labels and notes: 20 logical px is 11.5 px on the smallest screen (375 x 550, scale 0.573). */
 const LABEL_FONT_PX = 20;
+/** Subtitle under the game name (same 11.5 px minimum on 375 x 550). */
+export const SUBTITLE_FONT_PX = 20;
+/** "苦手な語を多めに出す" toggle label (same 11.5 px minimum on 375 x 550). */
+export const WEAK_TOGGLE_FONT_PX = 20;
+/** "苦手な語の記録を消す" label (same 11.5 px minimum on 375 x 550). */
+export const CLEAR_RECORDS_FONT_PX = 20;
 
 // docs/spec.md "Title Scene の品詞選択の配置" and docs/spec/weak-words.md "Title Scene の配置"
 const CATEGORY_LABEL_Y = 684;
@@ -93,7 +99,7 @@ export class Title extends Scene {
         }).setOrigin(0.5);
 
         this.add.text(width / 2, height * 0.15, 'KogoDrop — 落として覚える古語', {
-            color: '#d7e3fc', fontFamily: FONT, fontSize: '18px',
+            color: '#d7e3fc', fontFamily: FONT, fontSize: `${SUBTITLE_FONT_PX}px`,
         }).setOrigin(0.5);
 
         const langPanelTopY = height * 0.19;
@@ -186,7 +192,7 @@ export class Title extends Scene {
             .setStrokeStyle(1, 0x778da9)
             .setInteractive({ useHandCursor: true });
         const label = this.add.text(width / 2, WEAK_TOGGLE_Y, '', {
-            color: '#f1faee', fontFamily: FONT, fontSize: '16px',
+            color: '#f1faee', fontFamily: FONT, fontSize: `${WEAK_TOGGLE_FONT_PX}px`,
         }).setOrigin(0.5).setInteractive({ useHandCursor: true });
 
         const refresh = () => {
@@ -209,7 +215,7 @@ export class Title extends Scene {
         if (!hasRecords(loadRecords(storage))) return;
 
         const label = this.add.text(width / 2, CLEAR_RECORDS_Y, CLEAR_LABEL_IDLE, {
-            color: '#a8dadc', fontFamily: FONT, fontSize: '16px',
+            color: '#a8dadc', fontFamily: FONT, fontSize: `${CLEAR_RECORDS_FONT_PX}px`,
         }).setOrigin(0.5);
         const hit = this.add.rectangle(width / 2, CLEAR_RECORDS_Y, CLEAR_RECORDS_HIT_W, CLEAR_RECORDS_HIT_H, 0x000000, 0)
             .setInteractive({ useHandCursor: true });
