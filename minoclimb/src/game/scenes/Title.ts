@@ -4,6 +4,8 @@ import { START_KEYS, wasPressed } from '../logic/input';
 import { DemoRunClock } from '../logic/demoRun';
 import { FIRST_STAGE, stageAfter } from '../logic/stage';
 import { DEMO_WINDOW, TITLE_LAYOUT as L } from '../logic/titleLayout';
+import { titleBestText } from '../logic/best';
+import { bestStore } from './bestStore';
 import type { Demo } from './Demo';
 import { SceneInput } from './SceneInput';
 import { showGameListLink } from 'game-list-link';
@@ -48,6 +50,13 @@ export class Title extends Scene {
         this.add.text(cx, L.nameY, 'MINOCLIMB', {
             fontFamily: FONT, fontSize: `${L.nameSize}px`, color: '#ffffff',
         }).setOrigin(0.5).setDepth(DEPTH_UI);
+        // Shown only when there is a record (docs/spec.md "記録（ベスト）").
+        const bestText = titleBestText(bestStore);
+        if (bestText) {
+            this.add.text(cx, L.bestY, bestText, {
+                fontFamily: FONT, fontSize: `${L.bestSize}px`, color: '#ffe066',
+            }).setOrigin(0.5).setDepth(DEPTH_UI);
+        }
         this.add.graphics().setDepth(DEPTH_UI)
             .fillStyle(BUTTON_COLOR, 1)
             .fillRoundedRect(cx - P.START_W / 2, L.buttonY - P.START_H / 2, P.START_W, P.START_H, BUTTON_RADIUS);

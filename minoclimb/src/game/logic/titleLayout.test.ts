@@ -21,17 +21,18 @@ describe('fitScale (Phaser FIT)', () => {
 
 describe('the hand-worked layout table of the spec', () => {
     const rows: {
-        w: number; h: number; name: number; windowW: number; windowH: number; cell: number;
+        w: number; h: number; name: number; best: number; windowW: number; windowH: number; cell: number;
         buttonW: number; buttonH: number;
     }[] = [
-        { w: 375, h: 550, name: 33.6, windowW: 201.7, windowH: 403.3, cell: 20.2, buttonW: 152.8, buttonH: 48.9 },
-        { w: 667, h: 310, name: 18.9, windowW: 113.7, windowH: 227.3, cell: 11.4, buttonW: 86.1, buttonH: 27.6 },
-        { w: 390, h: 844, name: 47.7, windowW: 286.0, windowH: 572.0, cell: 28.6, buttonW: 216.7, buttonH: 69.3 },
-        { w: 1280, h: 720, name: 44.0, windowW: 264, windowH: 528, cell: 26.4, buttonW: 200, buttonH: 64 },
+        { w: 375, h: 550, name: 33.6, best: 19.9, windowW: 183.3, windowH: 366.7, cell: 18.3, buttonW: 152.8, buttonH: 48.9 },
+        { w: 667, h: 310, name: 18.9, best: 11.2, windowW: 103.3, windowH: 206.7, cell: 10.3, buttonW: 86.1, buttonH: 27.6 },
+        { w: 390, h: 844, name: 47.7, best: 28.2, windowW: 260.0, windowH: 520.0, cell: 26.0, buttonW: 216.7, buttonH: 69.3 },
+        { w: 1280, h: 720, name: 44.0, best: 26.0, windowW: 240, windowH: 480, cell: 24.0, buttonW: 200, buttonH: 64 },
     ];
 
-    it.each(rows)('matches $w x $h', ({ w, h, name, windowW, windowH, cell, buttonW, buttonH }) => {
+    it.each(rows)('matches $w x $h', ({ w, h, name, best, windowW, windowH, cell, buttonW, buttonH }) => {
         expect(cssLength(TITLE_LAYOUT.nameSize, w, h)).toBeCloseTo(name, 1);
+        expect(cssLength(TITLE_LAYOUT.bestSize, w, h)).toBeCloseTo(best, 1);
         expect(cssLength(DEMO_WINDOW.width, w, h)).toBeCloseTo(windowW, 1);
         expect(cssLength(DEMO_WINDOW.height, w, h)).toBeCloseTo(windowH, 1);
         expect(cssLength(P.CELL * DEMO_WINDOW.scale, w, h)).toBeCloseTo(cell, 1);
@@ -43,35 +44,50 @@ describe('the hand-worked layout table of the spec', () => {
     it('keeps the START button at least 44 CSS px high on the smallest target screen (375 x 550)', () => {
         expect(buttonCss(375, 550).height).toBeGreaterThanOrEqual(44);
     });
+
+    it('keeps the best record line at least 11 CSS px on every target screen', () => {
+        const sizes: [number, number][] = [[375, 550], [667, 310], [390, 844], [1280, 720]];
+        for (const [w, h] of sizes) {
+            expect(cssLength(TITLE_LAYOUT.bestSize, w, h)).toBeGreaterThanOrEqual(11);
+        }
+    });
 });
 
 describe('the Title layout', () => {
     const nameTop = TITLE_LAYOUT.nameY - TITLE_LAYOUT.nameSize / 2;
     const nameBottom = TITLE_LAYOUT.nameY + TITLE_LAYOUT.nameSize / 2;
+    const bestTop = TITLE_LAYOUT.bestY - TITLE_LAYOUT.bestSize / 2;
+    const bestBottom = TITLE_LAYOUT.bestY + TITLE_LAYOUT.bestSize / 2;
     const windowBottom = DEMO_WINDOW.y + DEMO_WINDOW.height;
     const buttonTop = TITLE_LAYOUT.buttonY - P.START_H / 2;
     const buttonBottom = TITLE_LAYOUT.buttonY + P.START_H / 2;
 
-    it('stacks the name, the demo window and the button without overlap', () => {
+    it('stacks the name, the best line, the demo window and the button without overlap', () => {
         expect(nameTop).toBeGreaterThanOrEqual(0);
         expect(nameBottom).toBe(70);
-        expect(nameBottom).toBeLessThan(DEMO_WINDOW.y);
-        expect(windowBottom).toBe(624);
+        expect(bestTop).toBe(78);
+        expect(bestBottom).toBe(104);
+        expect(nameBottom).toBeLessThan(bestTop);
+        expect(bestBottom).toBeLessThan(DEMO_WINDOW.y);
+        expect(windowBottom).toBe(596);
         expect(windowBottom).toBeLessThan(buttonTop);
         expect(buttonTop).toBe(640);
         expect(buttonBottom).toBeLessThanOrEqual(HEIGHT);
     });
 
-    it('keeps the window and the button inside the canvas, centred', () => {
+    it('keeps the best line, the window and the button inside the canvas, centred', () => {
+        expect(bestTop).toBeGreaterThan(0);
+        expect(bestBottom).toBeLessThan(DEMO_WINDOW.y);
         expect(DEMO_WINDOW.x).toBeGreaterThanOrEqual(0);
         expect(DEMO_WINDOW.x + DEMO_WINDOW.width).toBeLessThanOrEqual(WIDTH);
         expect(DEMO_WINDOW.x + DEMO_WINDOW.width / 2).toBe(WIDTH / 2);
+        expect(DEMO_WINDOW.y).toBe(116);
         expect(TITLE_LAYOUT.centerX - P.START_W / 2).toBeGreaterThanOrEqual(0);
         expect(TITLE_LAYOUT.centerX).toBe(WIDTH / 2);
     });
 
     it('shrinks the board by the same factor in both directions', () => {
-        expect(DEMO_WINDOW.scale).toBeCloseTo(264 / 360, 9);
+        expect(DEMO_WINDOW.scale).toBeCloseTo(240 / 360, 9);
         expect(DEMO_WINDOW.width / WIDTH).toBeCloseTo(DEMO_WINDOW.height / HEIGHT, 9);
     });
 

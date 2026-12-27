@@ -44,6 +44,8 @@ export const P = {
     AI_MISTAKE_K: 6,
     // The stacking side's tetris score by the number of rows cleared at once (1..4; 5 or more uses the last).
     CLEAR_SCORE: [0, 100, 300, 500, 800],
+    // Best record score: stage * BEST_STAGE_SPAN + maxHeight, so a higher stage always wins (maxHeight <= ROWS).
+    BEST_STAGE_SPAN: 1000,
     STICK_DEADZONE: 10,
     STICK_RING_RADIUS: 28,
     STICK_JUMP_FLICK: 28,
@@ -91,10 +93,11 @@ export const P = {
     DEMO_END_HOLD_MS: 1200,
     START_W: 200,
     START_H: 64,
-    DEMO_VIEW_X: 48,
-    DEMO_VIEW_Y: 96,
-    DEMO_VIEW_W: 264,
-    DEMO_VIEW_H: 528,
+    // The demo window sits below the best record line (docs/spec/title-demo.md "レイアウト").
+    DEMO_VIEW_X: 60,
+    DEMO_VIEW_Y: 116,
+    DEMO_VIEW_W: 240,
+    DEMO_VIEW_H: 480,
     DEMO_ROAM_CENTER: 5,
     DEMO_ROAM_AMPLITUDE: 3.5,
     DEMO_ROAM_PERIOD_S: 12.6,

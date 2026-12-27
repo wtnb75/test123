@@ -6,6 +6,9 @@ export const TITLE_LAYOUT = {
     centerX: WIDTH / 2,
     nameY: 48,
     nameSize: 44,
+    // The best record line (shown only when there is a record): between the name and the demo window.
+    bestY: 91,
+    bestSize: 26,
     buttonY: 672,
     startLabelSize: 28,
 } as const;

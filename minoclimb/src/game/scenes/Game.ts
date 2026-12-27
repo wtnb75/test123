@@ -9,7 +9,9 @@ import type { MoveInput } from '../logic/player';
 import { Round } from '../logic/round';
 import { risingEnabled } from '../logic/rising';
 import { FIRST_STAGE } from '../logic/stage';
+import { recordRun } from '../logic/best';
 import { BoardView, type BoardViewOptions } from './BoardView';
+import { bestStore } from './bestStore';
 import type { ResultData } from './Result';
 import { SceneInput } from './SceneInput';
 
@@ -193,6 +195,8 @@ export class Game extends Scene {
 
     /** The round is over: show the result (the demo has none). */
     protected onRoundEnd(): void {
+        // Both a game over and a clear record the best (docs/spec.md "記録（ベスト）"); the demo never does.
+        if (!this.isDemo) recordRun(bestStore, this.stage, this.round.maxHeight);
         const data: ResultData = {
             status: this.round.status === 'cleared' ? 'cleared' : 'lost',
             reason: this.round.loseReason,
