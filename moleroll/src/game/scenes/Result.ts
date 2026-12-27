@@ -3,11 +3,24 @@ import { resultInputOpen } from '../logic/guard';
 import { displaySeconds } from '../logic/run';
 import { normalizeStage, primaryStage, PRIMARY_LABEL, resultKind, stageParams } from '../logic/stage';
 import type { ResultData } from './Game';
-import { addButton, addLabel, applyScreenSize, fadeInScene, onKeyPress, SceneExit, screenCenter } from './ui';
+import {
+    addButton,
+    addLabel,
+    applyScreenSize,
+    bestRecords,
+    fadeInScene,
+    onKeyPress,
+    SceneExit,
+    screenCenter,
+} from './ui';
 
 /** Result layout, relative to the screen centre O (docs/spec.md "レイアウト方針"). */
 const HEADING_DY = -150;
 const DETAIL_DY = -80;
+const BEST_DY = -35;
+const BEST_FONT_PX = 26;
+const BEST_COLOR = '#ffe066';
+const NEW_BEST_COLOR = '#ffb74d';
 const RETRY_DY = 30;
 const TITLE_DY = 130;
 
@@ -40,6 +53,8 @@ export class Result extends Scene {
             ? `STAGE ${stage}  のこり ${displaySeconds(this.play.timeLeft)}秒`
             : `STAGE ${stage}  モグラ ${this.play.progress}/${stageParams(stage).norma}`;
         addLabel(this, o.x, o.y + DETAIL_DY, detail, 30);
+        const best = bestRecords.finish(stage, outcome, this.play.timeLeft);
+        addLabel(this, o.x, o.y + BEST_DY, best.text, BEST_FONT_PX, best.isNew ? NEW_BEST_COLOR : BEST_COLOR);
 
         // The primary button (and Enter / Space): next stage, the same stage again, or stage 1 again.
         const open = () => resultInputOpen((this.game.loop.time - this.openedAtMs) / 1000);

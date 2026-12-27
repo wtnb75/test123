@@ -1,0 +1,94 @@
+// Clear best records (docs/spec.md "ベスト記録"): one record per stage, plus the latest update for the index page.
+// Storage itself (key, value shape, fallbacks) is the shared `best-store` package.
+import { BestStore, bestKey, browserStorage, localDateString, type Best, type KeyValueStorage } from 'best-store';
+import { STAGE_COUNT, normalizeStage } from './stage';
+import { displaySeconds, type Outcome } from './run';
+
+/** The game directory name: the index page reads `moleroll.best`. */
+export const GAME_ID = 'moleroll';
+
+export const NEW_BEST_TEXT = 'NEW BEST!';
+
+/** The store id of one stage's record (its key is `moleroll-stage<n>.best`). */
+export const stageRecordId = (stage: number): string => `${GAME_ID}-stage${normalizeStage(stage)}`;
+
+/** The label saved with a clear record; the index page shows it as-is on the game's card. */
+export const bestLabel = (stage: number, seconds: number): string =>
+    `STAGE ${normalizeStage(stage)} のこり ${seconds}秒`;
+
+/** The self-best row of Result: the saved seconds, or a dash when there is no record for the stage. */
+export const bestSecondsText = (seconds: number | null): string =>
+    seconds === null ? '自己ベスト ---' : `自己ベスト のこり ${seconds}秒`;
+
+/** What Result shows under the detail line. */
+export interface ResultBestRow {
+    text: string;
+    isNew: boolean;
+}
+
+/**
+ * Saves the clear best of each stage and gives the text Title and Result show. The storage and the date are
+ * injected so tests can use a memory storage; every read and write is guarded, so a broken storage never stops
+ * the screen (the stores keep records in memory for this page).
+ */
+export class BestRecords {
+    private readonly stores: BestStore[];
+
+    constructor(
+        private readonly storage: () => KeyValueStorage | null = browserStorage,
+        today: () => string = localDateString
+    ) {
+        this.stores = Array.from(
+            { length: STAGE_COUNT },
+            (_, i) => new BestStore(stageRecordId(i + 1), storage, today)
+        );
+    }
+
+    /** The saved best seconds of a stage (or null when it has none). */
+    stageBest(stage: number): number | null {
+        return this.store(stage).load()?.score ?? null;
+    }
+
+    /**
+     * Handles a finished play for the Result screen: a clear records its remaining seconds (rounded up like the
+     * display) when it is strictly higher than the stage's best; a failure records nothing. Either way it returns
+     * the row Result shows.
+     */
+    finish(stage: number, outcome: Outcome, timeLeft: number): ResultBestRow {
+        const s = normalizeStage(stage);
+        if (outcome !== 'clear') return { text: bestSecondsText(this.stageBest(s)), isNew: false };
+        const seconds = displaySeconds(timeLeft);
+        const result = this.store(s).record(seconds, bestLabel(s, seconds));
+        if (result === null) return { text: bestSecondsText(this.stageBest(s)), isNew: false };
+        if (!result.isNew) return { text: bestSecondsText(result.best.score), isNew: false };
+        this.writeLatest(result.best);
+        return { text: `${NEW_BEST_TEXT} のこり ${result.best.score}秒`, isNew: true };
+    }
+
+    /** The self-best line of Title: `自己ベスト 1:13秒 2:-- 3:--` (a stage with no record shows `--`). */
+    titleText(): string {
+        const parts: string[] = [];
+        for (let s = 1; s <= STAGE_COUNT; s++) {
+            const best = this.stageBest(s);
+            parts.push(`${s}:${best === null ? '--' : `${best}秒`}`);
+        }
+        return `自己ベスト ${parts.join(' ')}`;
+    }
+
+    private store(stage: number): BestStore {
+        return this.stores[normalizeStage(stage) - 1];
+    }
+
+    /**
+     * Copies the just-updated stage record into `moleroll.best`, the one record the index page reads. It replaces
+     * the previous one even when the new stage's seconds are lower: this is "the latest record updated", not a
+     * comparison across stages. A storage failure only loses this copy; the stage record stays in memory.
+     */
+    private writeLatest(best: Best): void {
+        try {
+            this.storage()?.setItem(bestKey(GAME_ID), JSON.stringify(best));
+        } catch {
+            // Storage unavailable or full: do not break the Result screen.
+        }
+    }
+}
