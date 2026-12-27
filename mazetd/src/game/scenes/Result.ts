@@ -1,5 +1,6 @@
 import { Input, Scene } from 'phaser';
-import { BG_COLOR, CANVAS_H, CANVAS_W, FADE_TIME, RESULT_INPUT_DELAY, WAVE_MAX } from '../logic/config';
+import { NEW_BEST_LABEL, bestBoard, formatBest } from '../logic/best';
+import { BG_COLOR, CANVAS_W, FADE_TIME, RESULT_INPUT_DELAY, WAVE_MAX } from '../logic/config';
 import { RESULT_BUTTONS, resultActionAt, type ResultAction } from '../logic/menu';
 import { computeScore } from '../logic/wave';
 import type { ResultData } from './Game';
@@ -7,6 +8,11 @@ import { BOARD_COLOR } from './palette';
 
 const FONT = 'sans-serif';
 const BUTTON_LABELS: Readonly<Record<ResultAction, string>> = { retry: 'もう一度', title: 'タイトルへ' };
+/** Centres (y) of the Result texts; they stay clear of the buttons (y 660 and 800) at 375 x 550. */
+const TITLE_Y = 290;
+const ROW_Y = 386;
+const ROW_STEP = 54;
+const NEW_BEST_Y = 600;
 
 export class Result extends Scene {
     constructor() {
@@ -15,23 +21,27 @@ export class Result extends Scene {
 
     create(data: ResultData) {
         const cx = CANVAS_W / 2;
-        const cy = CANVAS_H / 2;
         const score = computeScore(data.kills, data.lives, data.cleared, data.bossKills);
+        // Record once when Result starts, for both a clear and a game over.
+        const best = bestBoard.record(data.mapId, score);
 
         this.cameras.main.setBackgroundColor(BG_COLOR);
         this.cameras.main.fadeIn(FADE_TIME * 1000, 0, 0, 0);
         this.add
-            .text(cx, cy - 160, data.cleared ? 'クリア！' : 'ゲームオーバー', {
+            .text(cx, TITLE_Y, data.cleared ? 'クリア！' : 'ゲームオーバー', {
                 fontFamily: FONT,
                 fontSize: 64,
                 color: data.cleared ? '#ffe082' : '#ff5252',
                 fontStyle: 'bold'
             })
             .setOrigin(0.5);
-        const lines = [`スコア ${score}`, `撃破数 ${data.kills}`, `到達ウェーブ ${data.wave}/${WAVE_MAX}`];
+        const lines = [`スコア ${score}`, `撃破数 ${data.kills}`, `到達ウェーブ ${data.wave}/${WAVE_MAX}`, formatBest(best.best)];
         lines.forEach((line, i) => {
-            this.add.text(cx, cy - 40 + i * 56, line, { fontFamily: FONT, fontSize: i === 0 ? 40 : 30, color: '#ffffff' }).setOrigin(0.5);
+            this.add.text(cx, ROW_Y + i * ROW_STEP, line, { fontFamily: FONT, fontSize: i === 0 ? 40 : 30, color: '#ffffff' }).setOrigin(0.5);
         });
+        if (best.isNew) {
+            this.add.text(cx, NEW_BEST_Y, NEW_BEST_LABEL, { fontFamily: FONT, fontSize: 30, color: '#ffb74d' }).setOrigin(0.5);
+        }
         for (const action of Object.keys(RESULT_BUTTONS) as ResultAction[]) {
             const b = RESULT_BUTTONS[action];
             const color = action === 'retry' ? BOARD_COLOR.buttonSelected : BOARD_COLOR.button;

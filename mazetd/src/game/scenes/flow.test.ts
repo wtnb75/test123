@@ -1,5 +1,5 @@
 // The Title -> Game -> Result flow, driven through the real Scenes with Phaser replaced by a stand-in.
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CELL, RESULT_INPUT_DELAY } from '../logic/config';
 import { getCell, getTowerLevel, setCell } from '../logic/board';
 import { MAPS, createMapGame, DEFAULT_MAP_ID } from '../logic/maps';
@@ -22,12 +22,18 @@ vi.mock('phaser', () => ({
 vi.mock('game-list-link', () => ({ showGameListLink: vi.fn() }));
 
 /** Any method of a display object: does nothing and returns another stand-in, so chains work. */
-function stub(): never {
+function stub(texts?: string[]): never {
     const target = () => undefined;
     const proxy: unknown = new Proxy(target, {
         get: (_t, prop) => {
             if (prop === 'then') return undefined;
             if (prop === 'width') return 100;
+            if (prop === 'text' && texts) {
+                return (_x: number, _y: number, text: string) => {
+                    texts.push(text);
+                    return proxy;
+                };
+            }
             return () => proxy;
         }
     });
@@ -41,13 +47,13 @@ interface Harness {
 }
 
 /** Gives a Scene the parts of Phaser it uses and returns handles to drive it. */
-function mount(scene: object): Harness {
+function mount(scene: object, texts?: string[]): Harness {
     type Listener = (p: { x: number; y: number }) => void;
     const listeners = new Map<Listener, Listener>();
     const timers: { ms: number; fn: () => void }[] = [];
     const start = vi.fn();
     Object.assign(scene, {
-        add: stub(),
+        add: stub(texts),
         make: stub(),
         cameras: { main: stub() },
         events: { once: () => undefined },
@@ -95,6 +101,10 @@ function openResult(data: ResultData = result) {
 
 beforeEach(() => {
     vi.stubGlobal('window', {});
+});
+
+afterEach(() => {
+    vi.unstubAllGlobals();
 });
 
 describe('boot', () => {
@@ -227,5 +237,36 @@ describe('Result', () => {
         scene.tap(RESULT_BUTTONS.retry);
         scene.tap(RESULT_BUTTONS.title);
         expect(scene.start).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows BEST and NEW BEST! and keeps working when storage throws', () => {
+        const denied = () => {
+            throw new Error('denied');
+        };
+        vi.stubGlobal('localStorage', { getItem: denied, setItem: denied });
+        const texts: string[] = [];
+        const scene = new Result();
+        const harness = mount(scene, texts);
+        expect(() => scene.create({ ...result, mapId: MAPS[1].id, kills: 1000 })).not.toThrow();
+        expect(texts).toContain('BEST 10000');
+        expect(texts).toContain('NEW BEST!');
+        harness.advance(delay);
+        harness.tap(RESULT_BUTTONS.retry);
+        expect(harness.start).toHaveBeenCalledExactlyOnceWith('Game', { mapId: MAPS[1].id });
+    });
+
+    it('shows BEST without NEW BEST! when the score does not beat the map record', () => {
+        const first: string[] = [];
+        const firstScene = new Result();
+        mount(firstScene, first);
+        firstScene.create({ ...result, mapId: MAPS[0].id, kills: 2000 });
+        expect(first).toContain('NEW BEST!');
+
+        const texts: string[] = [];
+        const scene = new Result();
+        mount(scene, texts);
+        scene.create({ ...result, mapId: MAPS[0].id, kills: 1 });
+        expect(texts).toContain('BEST 20000');
+        expect(texts).not.toContain('NEW BEST!');
     });
 });
