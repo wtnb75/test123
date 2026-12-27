@@ -11,6 +11,7 @@ import {
     FONT_HINT,
     FONT_HUD,
     FONT_POP,
+    FONT_STAGE,
     FONT_WORD,
     GOLD_FRAME_ALPHA,
     GOLD_FRAME_WIDTH,
@@ -50,6 +51,7 @@ import {
 } from '../logic/pause';
 import { Round, type Word } from '../logic/round';
 import { fallDistanceFor, floorYFor, wordYFor } from '../logic/screen';
+import { StageBanner, stageText } from '../logic/stage';
 import { COLOR, DEPTH, MONO_FONT, RotateGuard, SceneExit, UI_FONT } from './ui';
 import { typingInput } from './typingInput';
 import { addText, glyphHeight, logicalHeight, logicalSize, RenderScaleSync, setGlyphOrigin, shake } from './render';
@@ -78,6 +80,8 @@ export class Game extends Scene {
     private livesText!: GameObjects.Text;
     private comboText!: GameObjects.Text;
     private hint!: GameObjects.Text;
+    private stageBanner!: StageBanner;
+    private stageText!: GameObjects.Text;
     private endTimer = 0;
     private offFocus: (() => void) | null = null;
     /** Timed effects playing right now (clear / pop-up / landed flash / floor glow / lost heart / wiped word). */
@@ -101,6 +105,7 @@ export class Game extends Scene {
 
     create() {
         this.round = new Round(Math.random);
+        this.stageBanner = new StageBanner();
         this.views.clear();
         this.endTimer = 0;
         this.effects = 0;
@@ -125,6 +130,10 @@ export class Game extends Scene {
         this.livesText = addText(this, SCREEN_WIDTH - HUD_MARGIN, HUD_Y, '', hud, 1, 0).setDepth(DEPTH.hud);
         const comboStyle = { ...hud, fontSize: `${FONT_COMBO}px`, color: COLOR.accent };
         this.comboText = addText(this, HUD_MARGIN, COMBO_Y, '', comboStyle, 0, 0.5).setDepth(DEPTH.hud);
+        const stageStyle = { fontFamily: MONO_FONT, fontSize: `${FONT_STAGE}px`, color: COLOR.accent };
+        this.stageText = addText(this, SCREEN_WIDTH / 2, HUD_Y, '', stageStyle, 0.5, 0)
+            .setDepth(DEPTH.hud)
+            .setVisible(false);
         // One heart's size, to place the heart that shrinks away when a life is lost.
         const probe = addText(this, 0, 0, '♥', hud);
         this.heart = { w: probe.width, h: glyphHeight(probe) };
@@ -168,6 +177,7 @@ export class Game extends Scene {
                 words: { get: () => this.round.words.map((w) => ({ text: w.text, typed: w.typed, p: w.p, gold: !!w.gold })) },
                 effects: { get: () => this.effects },
                 lockBand: { get: () => this.lockBand.visible },
+                stageLevel: { get: () => this.stageBanner.level },
                 paused: { get: () => this.pause.isPaused },
                 type: { value: (text: string) => [...text].forEach((c) => this.onChar(c)) },
             });
@@ -189,6 +199,7 @@ export class Game extends Scene {
         if (this.pause.isPaused) return; // time stands still; the last frame stays on screen
         const dt = this.frameDt;
         if (this.round.ended) {
+            this.updateStageBanner(dt);
             this.endTimer += dt;
             if (this.endTimer >= RESULT_DELAY) this.finish();
             return;
@@ -196,11 +207,24 @@ export class Game extends Scene {
         const fallDistance = fallDistanceFor(logicalHeight(this));
         const livesBefore = this.round.lives;
         const step = this.round.step(dt, fallDistance);
+        this.updateStageBanner(dt);
         if (step.spawned) this.addView(step.spawned);
         if (step.floorHits > 0) this.onLanded(step.landed, heartsLost(livesBefore, this.round.lives), fallDistance);
         if (step.wiped.length > 0) this.fadeWiped(step.wiped, fallDistance);
         if (this.round.ended) typingInput().blur();
         this.placeViews();
+    }
+
+    /** Shows LEVEL n briefly when the max word length rises; the banner's clock moves with the game's dt. */
+    private updateStageBanner(dt: number) {
+        const raised = this.stageBanner.step(dt, this.round.elapsed);
+        if (raised !== null) this.stageText.setText(stageText(raised));
+        if (this.stageBanner.level === null) {
+            if (this.stageText.visible) this.stageText.setVisible(false);
+            return;
+        }
+        if (!this.stageText.visible) this.stageText.setVisible(true);
+        this.stageText.setAlpha(this.stageBanner.alpha);
     }
 
     private onChar(ch: string) {

@@ -65,6 +65,8 @@ export const FLOOR_GLOW_MS = 250;
 export const HEART_LOSE_MS = 300;
 export const WIPE_FADE_MS = 250;
 export const WIPE_SHRINK_SCALE = 0.6;
+/** The stage banner (LEVEL n) lasts this long, fading to 0. */
+export const STAGE_BANNER_MS = 1200;
 export const LOCK_BAND_ALPHA = 0.15;
 export const LOCK_PAD_X = 4;
 export const GOLD_FRAME_WIDTH = 2;
@@ -81,6 +83,7 @@ export const WORD_H = 26;
 export const FONT_WORD = 22;
 export const FONT_HUD = 18;
 export const FONT_COMBO = 16;
+export const FONT_STAGE = 18;
 export const FONT_HINT = 13;
 export const FONT_TITLE = 36;
 export const FONT_HELP = 14;
