@@ -2,7 +2,7 @@ import { Scene } from 'phaser';
 import { FONT_RESULT, FONT_RESULT_TITLE } from '../params';
 import { recordRun } from '../logic/best';
 import { resultInputOpen, resultLayout, resultTexts } from '../logic/layout';
-import type { Outcome } from '../logic/sim';
+import type { HitCause, Outcome } from '../logic/sim';
 import { resultPlan, stageDef } from '../logic/stages';
 import { addButton, addLabel, BG_CSS, bestStore, type ButtonHandle, COLOR, onKeyDown, RotateGuard, SceneExit } from './ui';
 
@@ -12,6 +12,8 @@ export interface ResultData {
     meters: number;
     /** Number of the stage just played. */
     stage: number;
+    /** What caused a `hit` (Result's reason line); bullet when missing. */
+    cause?: HitCause;
 }
 
 export class Result extends Scene {
@@ -25,13 +27,14 @@ export class Result extends Scene {
 
     create(data: Partial<ResultData>) {
         const outcome = data.outcome ?? 'hit';
+        const cause = data.cause ?? 'bullet';
         const { width, height } = this.scale.gameSize;
         this.cameras.main.setBackgroundColor(BG_CSS);
         this.startedAt = this.time.now;
         const cx = width / 2;
         const layout = resultLayout(height);
         const stage = stageDef(data.stage);
-        const texts = resultTexts(outcome, data.meters ?? 0, stage);
+        const texts = resultTexts(outcome, data.meters ?? 0, stage, cause);
         const plan = resultPlan(stage.number, outcome);
         addLabel(this, cx, layout.stageY, `ステージ ${stage.number}`, FONT_RESULT, COLOR.sub);
         addLabel(this, cx, layout.titleY, texts.title, FONT_RESULT_TITLE, outcome === 'clear' ? COLOR.goalText : COLOR.accent);
@@ -62,6 +65,7 @@ export class Result extends Scene {
                 guard: { get: () => this.guard.active },
                 outcome: { get: () => outcome },
                 stage: { get: () => stage.number },
+                cause: { get: () => cause },
             });
             (window as unknown as { __qa: unknown }).__qa = qa;
         }

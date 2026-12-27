@@ -130,6 +130,51 @@ export const STAGE_WALLS: Readonly<Record<number, readonly WallDef[]>> = {
     ],
 };
 
+// Hazards (docs/spec/stages.md "トゲと横切る敵"): fixed spikes on stages 2 and 3, patrolling enemies on stage 3.
+export const SPIKE_W = 32;
+export const SPIKE_H = 20;
+export const ENEMY_W = 26;
+export const ENEMY_H = 22;
+
+export interface SpikeDef {
+    /** Height (m) of the spike's top edge above the start. */
+    topMeters: number;
+    /** Left edge x (logical px). */
+    x: number;
+}
+
+export interface EnemyDef {
+    /** Height (m) of the enemy's top edge above the start. */
+    topMeters: number;
+    /** Initial centre x (logical px). */
+    x: number;
+    /** Initial direction: -1 left, +1 right. */
+    dir: -1 | 1;
+    /** Horizontal speed (logical px/s). */
+    speed: number;
+}
+
+export const STAGE_SPIKES: Readonly<Record<number, readonly SpikeDef[]>> = {
+    2: [
+        { topMeters: 57, x: 130 },
+        { topMeters: 100, x: 170 },
+        { topMeters: 137, x: 240 },
+    ],
+    3: [
+        { topMeters: 47, x: 90 },
+        { topMeters: 120, x: 140 },
+        { topMeters: 167, x: 150 },
+    ],
+};
+
+export const STAGE_ENEMIES: Readonly<Record<number, readonly EnemyDef[]>> = {
+    3: [
+        { topMeters: 70, x: 80, dir: 1, speed: 60 },
+        { topMeters: 130, x: 280, dir: -1, speed: 75 },
+        { topMeters: 200, x: 180, dir: 1, speed: 90 },
+    ],
+};
+
 // Touch
 export const TAP_MAX_MOVE = 12;
 export const TAP_MAX_MS = 300;

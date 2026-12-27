@@ -77,6 +77,8 @@ import {
 
 const PLATFORM_COLOR = { ground: COLOR.ground, goal: COLOR.goal, built: COLOR.built } as const;
 const PUFF_X = puffOffsets();
+const SPIKE_TEETH = 3;
+const ENEMY_EYE_R = 2;
 
 /** A dust puff: where the feet were and the effect-clock time it started. */
 interface Puff {
@@ -194,6 +196,8 @@ export class Game extends Scene {
                 size: { get: () => ({ w: this.scale.gameSize.width, h: this.scale.gameSize.height }) },
                 guard: { get: () => this.guard.active },
                 walls: { get: () => this.sim.walls.map((w) => ({ ...w })) },
+                spikes: { get: () => this.sim.spikes.map((sp) => ({ ...sp })) },
+                enemies: { get: () => this.sim.enemies.map((e) => ({ ...e })) },
                 state: {
                     get: () => ({
                         outcome: this.sim.outcome,
@@ -206,11 +210,14 @@ export class Game extends Scene {
                         warns: this.sim.field.warns.length,
                         lives: this.sim.lives,
                         invuln: this.sim.invuln,
+                        hitCause: this.sim.hitCause,
                     }),
                 },
             });
             Object.assign(qa, {
                 press: () => this.pending++,
+                // Restart Game on another stage (QA: check stages 2 and 3 without clearing the earlier ones).
+                stage: (n: number) => this.scene.restart({ stage: n }),
                 // Put a bullet on the player (costs a life on the next frame; ends the run only on the last life).
                 hit: () => {
                     const p = this.sim.player;
@@ -335,6 +342,7 @@ export class Game extends Scene {
                     outcome: this.sim.outcome,
                     meters: displayMeters(simMeters(this.sim), this.sim.stage),
                     stage: this.sim.stage.number,
+                    cause: this.sim.hitCause ?? 'bullet',
                 });
             }
         }
@@ -403,6 +411,23 @@ export class Game extends Scene {
             const w = p.kind === 'built' ? platformDrawWidth(p.age) : p.w;
             g.fillStyle(PLATFORM_COLOR[p.kind], alpha);
             g.fillRect(p.x - w / 2, p.y, w, p.h);
+        }
+        g.fillStyle(COLOR.spike, 1);
+        for (const sp of s.spikes) {
+            const tooth = sp.w / SPIKE_TEETH;
+            for (let i = 0; i < SPIKE_TEETH; i++) {
+                const left = sp.x + i * tooth;
+                g.fillTriangle(left, sp.y + sp.h, left + tooth / 2, sp.y, left + tooth, sp.y + sp.h);
+            }
+        }
+        g.fillStyle(COLOR.enemy, 1);
+        for (const e of s.enemies) g.fillRect(e.x - e.w / 2, e.y, e.w, e.h);
+        g.fillStyle(COLOR.enemyEye, 1);
+        for (const e of s.enemies) {
+            const lead = e.vx >= 0 ? 3 : -3;
+            const eyeY = e.y + e.h * 0.35;
+            g.fillCircle(e.x + lead - 3, eyeY, ENEMY_EYE_R);
+            g.fillCircle(e.x + lead + 3, eyeY, ENEMY_EYE_R);
         }
         for (let i = this.puffs.length - 1; i >= 0; i--) {
             const look = puffParams(this.fx - this.puffs[i].t0);

@@ -19,8 +19,14 @@ import {
     TITLE_STAGE_Y,
     TITLE_SUB_Y,
 } from '../params';
-import type { Outcome } from './sim';
+import type { HitCause, Outcome } from './sim';
 import { FIRST_STAGE, isLastStage } from './stages';
+
+const HIT_REASON: Record<HitCause, string> = {
+    bullet: '弾に当たった',
+    enemy: '敵に当たった',
+    spike: 'トゲに当たった',
+};
 
 /** Center y of each element of Title for a screen height H (docs/spec.md "Title"). */
 export function titleLayout(height: number) {
@@ -70,10 +76,19 @@ export function livesDisplay(lives: number): { kept: string; lost: string } {
 }
 
 /** The texts of Result for an outcome, the shown height and the stage just played. */
-export function resultTexts(outcome: Outcome, shownMeters: number, stage: StageDef = FIRST_STAGE) {
+export function resultTexts(
+    outcome: Outcome,
+    shownMeters: number,
+    stage: StageDef = FIRST_STAGE,
+    hitCause: HitCause = 'bullet',
+) {
     const height = `高さ ${shownMeters} / ${stage.goalMeters} m`;
     if (outcome !== 'clear') {
-        return { title: 'ゲームオーバー', reason: outcome === 'hit' ? '弾に当たった' : '下に取り残された', height };
+        return {
+            title: 'ゲームオーバー',
+            reason: outcome === 'hit' ? HIT_REASON[hitCause] : '下に取り残された',
+            height,
+        };
     }
     if (isLastStage(stage)) return { title: '全クリア！', reason: `${stage.number} つのステージをクリア！`, height };
     return { title: 'クリア！', reason: 'ゴールにとうたつ！', height };
