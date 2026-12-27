@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { arrowFor, type View } from './arrow';
 import { clampScroll, holeCenter, startScroll } from './board';
 import { placeFloatText } from './float';
-import { LANDSCAPE, PORTRAIT, pickLayout, portraitLayout, verticalOffset } from './layout';
+import { LANDSCAPE, PORTRAIT, WIDE, arrowTopMargin, pickLayout, portraitLayout, stageLayout, verticalOffset } from './layout';
 import { judgeStrike, type Pop } from './pop';
 import { combineScroll, combineScrollIn, edgeDelta, edgeDir } from './scroll';
 import { neighborHoles, planSpawn, stepSpawn } from './spawn';
@@ -24,8 +24,24 @@ describe('pickLayout', () => {
         expect(pickLayout(390, 844)).toEqual({ viewW: 768, viewH: 1662, cols: 6, rows: 8, boardW: 1920, boardH: 2560 });
     });
 
-    it('is landscape for a wide phone window (844 x 390)', () => {
-        expect(pickLayout(844, 390)).toBe(LANDSCAPE);
+    it('is wide for a wide phone window (844 x 390), 1664 wide and 768 high over the 8 x 6 board', () => {
+        expect(pickLayout(844, 390)).toBe(WIDE);
+        expect(pickLayout(844, 390)).toEqual({ viewW: 1664, viewH: 768, cols: 8, rows: 6, boardW: 2560, boardH: 1920 });
+    });
+
+    it('is wide for a 667 x 310 landscape phone and a 1280 x 720 laptop', () => {
+        expect(pickLayout(667, 310)).toBe(WIDE);
+        expect(pickLayout(1280, 720)).toBe(WIDE);
+    });
+
+    it('is wide at exactly the aspect minimum 1.6 (1600 x 1000) and landscape just below it (1599 x 1000)', () => {
+        expect(pickLayout(1600, 1000)).toBe(WIDE);
+        expect(pickLayout(1599, 1000)).toBe(LANDSCAPE);
+    });
+
+    it('keeps the 4:3 landscape layout when the aspect is below 1.6 (1024 x 768 and 1000 x 800)', () => {
+        expect(pickLayout(1024, 768)).toBe(LANDSCAPE);
+        expect(pickLayout(1000, 800)).toBe(LANDSCAPE);
     });
 
     it('is landscape for a square window (800 x 800)', () => {
@@ -73,7 +89,7 @@ describe('pickLayout', () => {
     });
 });
 
-describe('the two layouts', () => {
+describe('the three layouts', () => {
     it('landscape is a 1024 x 768 view over an 8 x 6 board of 2560 x 1920', () => {
         expect(LANDSCAPE).toEqual({ viewW: 1024, viewH: 768, cols: 8, rows: 6, boardW: 2560, boardH: 1920 });
     });
@@ -82,12 +98,132 @@ describe('the two layouts', () => {
         expect(PORTRAIT).toEqual({ viewW: 768, viewH: 1024, cols: 6, rows: 8, boardW: 1920, boardH: 2560 });
     });
 
+    it('wide is a 1664 x 768 view over the same 8 x 6 board of 2560 x 1920 as landscape', () => {
+        expect(WIDE).toEqual({ viewW: 1664, viewH: 768, cols: 8, rows: 6, boardW: 2560, boardH: 1920 });
+    });
+
     it('landscape and the minimum portrait (1024 high) both have 48 holes and see 786,432 px^2, 16% of the board', () => {
         for (const l of [LANDSCAPE, PORTRAIT]) {
             expect(l.cols * l.rows).toBe(48);
             expect(l.viewW * l.viewH).toBe(786432);
             expect((l.viewW * l.viewH) / (l.boardW * l.boardH)).toBeCloseTo(0.16, 10);
         }
+    });
+
+    it('wide sees 26% of the stage 1 board and 20.8% of the stage 2 board', () => {
+        const two = stageLayout(WIDE, 2);
+        expect((WIDE.viewW * WIDE.viewH) / (WIDE.boardW * WIDE.boardH)).toBeCloseTo(0.26, 10);
+        expect((two.viewW * two.viewH) / (two.boardW * two.boardH)).toBeCloseTo(0.208, 10);
+    });
+});
+
+describe('wide phone landscape black bands (844 x 390)', () => {
+    it('fills the window width: the side bands total 0 px, below 15% of 844', () => {
+        const layout = pickLayout(844, 390);
+        const scale = Math.min(844 / layout.viewW, 390 / layout.viewH);
+        const shownW = layout.viewW * scale;
+        const sideBands = 844 - shownW;
+        expect(sideBands).toBeCloseTo(0, 6);
+        expect(sideBands).toBeLessThanOrEqual(844 * 0.15);
+    });
+
+    it('the 4:3 landscape layout would leave about 38% side bands at 844 x 390 (why wide exists)', () => {
+        const scale = Math.min(844 / LANDSCAPE.viewW, 390 / LANDSCAPE.viewH);
+        const sideBands = 844 - LANDSCAPE.viewW * scale;
+        expect(sideBands / 844).toBeGreaterThan(0.3);
+    });
+
+    it('also fills the width at 667 x 310 (no side bands)', () => {
+        const scale = Math.min(667 / WIDE.viewW, 310 / WIDE.viewH);
+        expect(667 - WIDE.viewW * scale).toBeCloseTo(0, 6);
+    });
+});
+
+describe('wide board geometry', () => {
+    const wide2 = stageLayout(WIDE, 2);
+
+    it('keeps the landscape hole centers on the 8 x 6 stage 1 board', () => {
+        expect(holeCenter(0, WIDE)).toEqual({ x: 160, y: 160 });
+        expect(holeCenter(7, WIDE)).toEqual({ x: 2400, y: 160 });
+        expect(holeCenter(8, WIDE)).toEqual({ x: 160, y: 480 });
+        expect(holeCenter(47, WIDE)).toEqual({ x: 2400, y: 1760 });
+        expect(holeCenter(47, WIDE)).toEqual(holeCenter(47, LANDSCAPE));
+    });
+
+    it('uses the 10 x 6 stage 2 landscape board of 3200 x 1920 with the last hole at (3040, 1760)', () => {
+        expect(wide2).toEqual({ viewW: 1664, viewH: 768, cols: 10, rows: 6, boardW: 3200, boardH: 1920 });
+        expect(holeCenter(59, wide2)).toEqual({ x: 3040, y: 1760 });
+    });
+
+    it('starts centered: stage 1 (448, 576), stage 2 (768, 576)', () => {
+        expect(startScroll(WIDE)).toEqual({ x: 448, y: 576 });
+        expect(startScroll(wide2)).toEqual({ x: 768, y: 576 });
+    });
+
+    it('clamps scroll to the 1664 x 768 view: stage 1 (896, 1152), stage 2 (1536, 1152)', () => {
+        expect(clampScroll(9999, 9999, WIDE)).toEqual({ x: 896, y: 1152 });
+        expect(clampScroll(-5, -5, WIDE)).toEqual({ x: 0, y: 0 });
+        expect(clampScroll(9999, 9999, wide2)).toEqual({ x: 1536, y: 1152 });
+    });
+
+    it('has the same 8-column neighbours and combos as landscape (no wrap at the right edge)', () => {
+        expect(sorted(neighborHoles(5, WIDE))).toEqual([4, 6, 12, 13, 14]);
+        expect(sorted(neighborHoles(7, WIDE))).toEqual([6, 14, 15]);
+        expect(sorted(neighborHoles(47, WIDE))).toEqual([38, 39, 46]);
+        expect(sorted(neighborHoles(5, WIDE))).toEqual(sorted(neighborHoles(5, LANDSCAPE)));
+        const draws = [0.1, 0, 0.115, 0, 0.99, 0.9, 0.99, 0.99, 0.9, 0.99, 0.99, 0.9, 0.99, 0.99];
+        expect(planSpawn([], seq(draws), WIDE)).toEqual(planSpawn([], seq(draws), LANDSCAPE));
+    });
+});
+
+describe('wide arrows, edge scroll and floating texts (1664 x 768)', () => {
+    const view: View = { x: 0, y: 0, w: 1664, h: 768 };
+
+    it('cuts arrows at the inset rectangle (half 792 x 344): (1624, 384) right and (832, 728) down', () => {
+        const right = arrowFor({ x: 3000, y: 384 }, view)!;
+        expect(right.x).toBeCloseTo(1624, 9);
+        expect(right.y).toBeCloseTo(384, 9);
+        expect(right.angle).toBeCloseTo(0, 9);
+        const down = arrowFor({ x: 832, y: 1200 }, view)!;
+        expect(down.x).toBeCloseTo(832, 9);
+        expect(down.y).toBeCloseTo(728, 9);
+        expect(down.angle).toBeCloseTo(Math.PI / 2, 9);
+        expect(arrowFor({ x: 832, y: 384 }, view)).toBeNull();
+        expect(arrowFor({ x: 1664, y: 768 }, view)).toBeNull();
+    });
+
+    it('uses the wide top inset 140 so top arrows stay below the HUD band (100 px) and clear of it', () => {
+        expect(arrowTopMargin(WIDE)).toBe(140);
+        expect(arrowTopMargin(LANDSCAPE)).toBe(40);
+        expect(arrowTopMargin(PORTRAIT)).toBe(40);
+        const top = arrowFor({ x: 832, y: -500 }, view, arrowTopMargin(WIDE))!;
+        expect(top.x).toBeCloseTo(832, 9);
+        expect(top.y).toBeCloseTo(140, 9);
+        expect(top.angle).toBeCloseTo(-Math.PI / 2, 9);
+        const left = arrowFor({ x: -1000, y: 384 }, view, arrowTopMargin(WIDE))!;
+        expect(left.x).toBeCloseTo(40, 9);
+        expect(left.y).toBeCloseTo(384, 9);
+        expect(left.angle).toBeCloseTo(Math.PI, 9);
+        // default (landscape) top margin would put the top arrow at y = 40, across the HUD
+        expect(arrowFor({ x: 832, y: -500 }, view)!.y).toBeCloseTo(40, 9);
+    });
+
+    it('edge scroll uses the 1664 x 768 canvas edges: +1 at the edge, 0 at the inner border, +0.5 half way', () => {
+        expect(edgeDir({ x: 1664, y: 500 }, WIDE).x).toBe(1);
+        expect(edgeDir({ x: 1574, y: 500 }, WIDE).x).toBe(0);
+        expect(edgeDir({ x: 1619, y: 500 }, WIDE).x).toBe(0.5);
+        expect(edgeDir({ x: 500, y: 768 }, WIDE).y).toBe(1);
+        expect(edgeDir({ x: 500, y: 678 }, WIDE).y).toBe(0);
+        expect(edgeDir({ x: 500, y: 723 }, WIDE).y).toBe(0.5);
+        expect(edgeDir({ x: 1000, y: 400 }, WIDE)).toEqual({ x: 0, y: 0 });
+    });
+
+    it('keeps floating texts inside the 1664 x 768 screen (text 100 x 40): 74/1590 and 114/724', () => {
+        expect(placeFloatText({ x: 0, y: 384 }, 100, 40, WIDE).x).toBe(74);
+        expect(placeFloatText({ x: 1664, y: 384 }, 100, 40, WIDE).x).toBe(1590);
+        expect(placeFloatText({ x: 832, y: 0 }, 100, 40, WIDE).y).toBe(114);
+        expect(placeFloatText({ x: 832, y: 768 }, 100, 40, WIDE).y).toBe(724);
+        expect(placeFloatText({ x: 832, y: 384 }, 100, 40, WIDE)).toEqual({ x: 832, y: 384 });
     });
 });
 

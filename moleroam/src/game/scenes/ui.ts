@@ -15,9 +15,10 @@ export const fadeInScene = (scene: Scene): void => {
 export const BACKDROP_COLOR = 0x1f5a27;
 
 /**
- * Picks the layout for the Scene that is starting (portrait when the window is taller than wide) and, if the
- * canvas size differs, switches the logical canvas to it. Called once at the start of every Scene: a Scene is
- * never rebuilt when the device is rotated afterwards (the canvas just rescales to fit).
+ * Picks the layout for the Scene that is starting (portrait when the window is taller than wide, wide when it
+ * is at least `wideAspectMin` times as wide as tall, landscape otherwise) and, if the canvas size differs,
+ * switches the logical canvas to it. Called once at the start of every Scene: a Scene is never rebuilt when the
+ * device is rotated afterwards (the canvas just rescales to fit).
  */
 export const applyLayout = (scene: Scene): Layout => {
     const layout = pickLayout(window.innerWidth, window.innerHeight);

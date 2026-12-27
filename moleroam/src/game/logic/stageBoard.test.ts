@@ -3,7 +3,7 @@ import { PARAMS } from '../params';
 import { arrowFor, type View } from './arrow';
 import { clampScroll, holeCenter, startScroll } from './board';
 import { blockedHoles, initHoles, isUsable, stepHoles } from './holes';
-import { LANDSCAPE, PORTRAIT, portraitLayout, stageLayout } from './layout';
+import { LANDSCAPE, PORTRAIT, WIDE, portraitLayout, stageLayout } from './layout';
 import { lineCandidates, neighborHoles, planSpawn, stepSpawn } from './spawn';
 import { stageBoard } from './stage';
 
@@ -55,6 +55,17 @@ describe('stage boards', () => {
             rows: 10,
             boardW: 1920,
             boardH: 3200,
+        });
+    });
+    it('gives wide the same stage 1 8 x 6 board and the stage 2 10 x 6 board, keeping the 1664 x 768 view', () => {
+        expect(stageLayout(WIDE, 1)).toEqual(WIDE);
+        expect(stageLayout(WIDE, 2)).toEqual({
+            viewW: 1664,
+            viewH: 768,
+            cols: 10,
+            rows: 6,
+            boardW: 3200,
+            boardH: 1920,
         });
     });
 });

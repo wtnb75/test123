@@ -27,14 +27,16 @@ export interface Arrow {
 
 /**
  * Arrow for an off-screen target: the line from the view center to the target, cut at the rectangle
- * that is `arrowMargin` inside each edge of the view. null when the target is in view.
+ * that is `arrowMargin` inside each edge of the view (`topMargin`, when given, is the inset of the top
+ * edge instead). null when the target is in view.
  */
-export const arrowFor = (target: Pt, view: View): Arrow | null => {
+export const arrowFor = (target: Pt, view: View, topMargin: number = PARAMS.arrowMargin): Arrow | null => {
     if (isInView(target, view)) return null;
     const dx = target.x - (view.x + view.w / 2);
     const dy = target.y - (view.y + view.h / 2);
     const halfW = view.w / 2 - PARAMS.arrowMargin;
-    const halfH = view.h / 2 - PARAMS.arrowMargin;
-    const t = Math.min(halfW / Math.abs(dx), halfH / Math.abs(dy));
+    const bottomH = view.h / 2 - PARAMS.arrowMargin;
+    const topH = view.h / 2 - topMargin;
+    const t = Math.min(halfW / Math.abs(dx), (dy < 0 ? topH : bottomH) / Math.abs(dy));
     return { x: view.w / 2 + dx * t, y: view.h / 2 + dy * t, angle: Math.atan2(dy, dx) };
 };
