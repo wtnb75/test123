@@ -15,7 +15,7 @@ import {
 } from '../core/constants';
 import { bindPauseTriggers, createPauseOverlay } from 'pause';
 import { createPause, pauseKeyDown } from '../core/pause';
-import { JoystickInput, MoveKeys, type Direction } from '../core/input';
+import { MoveKeys, TouchControls, type Direction } from '../core/input';
 import { advanceStar, backdropColorOf, ENEMY_SHAPE, PLAYER_SHAPE } from '../core/look';
 import { bulletRotation, countdownRingRadius, isInBlastWarning, rippleState } from '../core/visuals';
 import { bulletTextureKey } from './bulletTextures';
@@ -136,10 +136,9 @@ export class Game extends Scene {
     private isTouchDevice = false;
     private joystickBase!: Phaser.GameObjects.Arc;
     private joystickThumb!: Phaser.GameObjects.Arc;
-    private joystick = new JoystickInput();
+    private touch = new TouchControls();
     private bombBtnGfx!: Phaser.GameObjects.Arc;
     private bombBtnLabel!: Phaser.GameObjects.Text;
-    private bombBtnPointerId = -1;
 
     // プレイヤー座標
     private px = GAME_WIDTH / 2;
@@ -153,7 +152,7 @@ export class Game extends Scene {
         this.gameOver = false;
         this.mineQueued = false;
         this.moveKeys.clear();
-        this.joystick.clear();
+        this.touch.clear();
         this.field = createFieldState();
         this.enemyGfx = new Map();
         this.bulletGfx = new Map();
@@ -227,7 +226,7 @@ export class Game extends Scene {
             this.events.off('preupdate', this.onPreUpdate);
             this.input.keyboard?.removeAllKeys(true);
             this.moveKeys.clear();
-            this.joystick.clear();
+            this.touch.clear();
             this.mineQueued = false;
         });
 
@@ -352,9 +351,8 @@ export class Game extends Scene {
         }
         if (!this.pause.pausedThisFrame) return;
         this.moveKeys.clear();
-        this.joystick.clear();
+        this.touch.clear();
         this.resetJoystickView();
-        this.bombBtnPointerId = -1;
         this.mineQueued = false;
         this.input.keyboard?.resetKeys();
         this.cameras.main.shakeEffect.reset();
@@ -375,13 +373,13 @@ export class Game extends Scene {
         const dy = pointer.y - by;
         if (dx * dx + dy * dy < BOMB_BTN_RADIUS * BOMB_BTN_RADIUS) {
             // ボムボタン: このポインタを記録して地雷設置（ジョイスティックとは独立して処理）
-            this.bombBtnPointerId = pointer.id;
+            this.touch.bombDown(pointer.id);
             this.tryPlaceMine();
             return;
         }
 
         // ジョイスティック: すでに別の指で動いている場合は新規タッチで上書きしない
-        if (this.joystick.down(pointer.id, pointer.x, pointer.y)) {
+        if (this.touch.joystick.down(pointer.id, pointer.x, pointer.y)) {
             this.joystickBase.setPosition(pointer.x, pointer.y);
             this.joystickThumb.setPosition(pointer.x, pointer.y);
         }
@@ -389,31 +387,28 @@ export class Game extends Scene {
 
     private onPointerMove(pointer: Phaser.Input.Pointer) {
         if (!this.isTouchDevice) return;
-        if (!this.joystick.move(pointer.id, pointer.x, pointer.y)) return;
+        if (!this.touch.joystick.move(pointer.id, pointer.x, pointer.y)) return;
 
-        const dx = this.joystick.currentX - this.joystick.startX;
-        const dy = this.joystick.currentY - this.joystick.startY;
+        const dx = this.touch.joystick.currentX - this.touch.joystick.startX;
+        const dy = this.touch.joystick.currentY - this.touch.joystick.startY;
         const dist = Math.sqrt(dx * dx + dy * dy);
         const clamped = Math.min(dist, JOYSTICK_BASE_RADIUS);
-        const thumbX = this.joystick.startX + (dist > 0 ? (dx / dist) * clamped : 0);
-        const thumbY = this.joystick.startY + (dist > 0 ? (dy / dist) * clamped : 0);
+        const thumbX = this.touch.joystick.startX + (dist > 0 ? (dx / dist) * clamped : 0);
+        const thumbY = this.touch.joystick.startY + (dist > 0 ? (dy / dist) * clamped : 0);
         this.joystickThumb.setPosition(thumbX, thumbY);
     }
 
     private onPointerUp(pointer: Phaser.Input.Pointer) {
         if (!this.isTouchDevice) return;
-        if (this.joystick.up(pointer.id)) this.resetJoystickView();
-        if (pointer.id === this.bombBtnPointerId) {
-            this.bombBtnPointerId = -1;
-        }
+        if (this.touch.joystick.up(pointer.id)) this.resetJoystickView();
+        this.touch.bombUp(pointer.id);
     }
 
     private onInputLost() {
         if (!this.isTouchDevice) return;
 
         // フォーカス喪失時にポインタIDが残ると、再利用されたIDで入力不能になることがある
-        this.bombBtnPointerId = -1;
-        this.joystick.clear();
+        this.touch.clear();
         this.resetJoystickView();
     }
 
@@ -709,8 +704,8 @@ export class Game extends Scene {
         let vx: number;
         let vy: number;
 
-        if (this.isTouchDevice && this.joystick.active) {
-            const vel = this.joystick.velocity(JOYSTICK_DEADZONE, JOYSTICK_BASE_RADIUS, PLAYER_SPEED);
+        if (this.isTouchDevice && this.touch.joystick.active) {
+            const vel = this.touch.joystick.velocity(JOYSTICK_DEADZONE, JOYSTICK_BASE_RADIUS, PLAYER_SPEED);
             vx = vel.x;
             vy = vel.y;
         } else {
