@@ -322,6 +322,42 @@ describe('planClear: effects of special stones (docs/spec/special-gems.md "åŠ¹æž
         }
     });
 
+    it('does not offer the old colour of a stone that turns into a colour stone', () => {
+        const { board, kinds } = fresh();
+        // A 5 in row 6 of colour 0, the only stones of colour 0: (6,2) becomes a colour stone and has no colour.
+        stamp(board, 0, [[6, 0], [6, 1], [6, 2], [6, 3], [6, 4]]);
+        // Row 2 (a 3 of colour 9 with a row line stone) catches a colour stone at (2,7).
+        stamp(board, 9, [[2, 0], [2, 1], [2, 2]]);
+        kinds[2][0] = 'lineRow';
+        board[2][7] = RAINBOW;
+        kinds[2][7] = 'rainbow';
+        const plan = planClear(board, kinds, [], () => 0);
+        // Colour 0 is not a candidate, so the rng's 0 picks the smallest remaining colour, 10 at (0,0).
+        expect(plan?.spawned).toEqual([{ r: 6, c: 2, color: RAINBOW, kind: 'rainbow' }]);
+        expect(plan?.cleared).toContainEqual(pos(0, 0));
+        expect(plan?.count).toBe(14); // row 2 (8) + the 5 of row 6 (4 cleared and the colour stone) + (0,0)
+    });
+
+    it('does not offer a colour that a special stone in the same clear removes', () => {
+        const { board, kinds } = fresh();
+        // Row 2 (a 3 of colour 9 with a row line stone at (2,0)) clears the row and reaches a bomb at (2,3) and a
+        // colour stone at (2,7). Colour 2 stands only inside the bomb's 3 x 3 (rows 1..3, cols 2..4).
+        stamp(board, 9, [[2, 0], [2, 1], [2, 2]]);
+        kinds[2][0] = 'lineRow';
+        kinds[2][3] = 'bomb';
+        board[2][7] = RAINBOW;
+        kinds[2][7] = 'rainbow';
+        stamp(board, 2, [[1, 3], [3, 3]]);
+        // Colour 4 stands outside the clear and is the smallest colour that remains.
+        stamp(board, 4, [[5, 5], [6, 6]]);
+        const plan = planClear(board, kinds, [], () => 0);
+        // Colour 2 is removed by the bomb's blast, so the sweep picks colour 4: row 2 (8) + the bomb's six other
+        // cells + the two colour-4 stones.
+        expect(plan?.cleared).toContainEqual(pos(5, 5));
+        expect(plan?.cleared).toContainEqual(pos(6, 6));
+        expect(plan?.count).toBe(16);
+    });
+
     it('does nothing more when no colour is left after the clear', () => {
         const board: Board = [
             [1, RAINBOW],

@@ -197,9 +197,22 @@ export function planClear(board: Board, kinds: Kinds, swapped: Pos[], rng: Rng =
     // made are not set off. A colour stone caught in a blast sweeps one colour still on the board (not counting
     // the stones this clear removes), picking uniformly among the colours not swept yet; a colour stone used in
     // the swap does not sweep.
-    const queue = [...all.values()];
     const swapRainbows = new Set(swapped.filter((p) => board[p.r][p.c] === RAINBOW).map(key));
     const swept = new Set<number>();
+    const caught: Pos[] = [];
+    const todo: Pos[] = [...all.values()];
+    /** Sets off the line and bomb stones still to look at, and notes the colour stones the clear catches. */
+    const expand = (): void => {
+        for (let p = todo.pop(); p; p = todo.pop()) {
+            const k = key(p);
+            if (spawns.has(k)) continue;
+            if (board[p.r][p.c] === RAINBOW) {
+                if (!swapRainbows.has(k)) caught.push(p);
+                continue;
+            }
+            for (const q of reach(kinds[p.r][p.c], p, rows, cols)) if (add(q)) todo.push(q);
+        }
+    };
     const sweep = (): void => {
         const present = new Set<number>();
         for (let r = 0; r < rows; r++) {
@@ -207,7 +220,9 @@ export function planClear(board: Board, kinds: Kinds, swapped: Pos[], rng: Rng =
                 const color = board[r][c];
                 if (color === null || color < 0) continue;
                 const k = r * cols + c;
-                if (all.has(k) && !spawns.has(k)) continue;
+                const spawn = spawns.get(k);
+                // A stone about to become a colour stone has no colour, so its old colour does not remain.
+                if (spawn ? spawn.kind === 'rainbow' : all.has(k)) continue;
                 present.add(color);
             }
         }
@@ -219,18 +234,16 @@ export function planClear(board: Board, kinds: Kinds, swapped: Pos[], rng: Rng =
             for (let c = 0; c < cols; c++) {
                 if (board[r][c] !== color) continue;
                 const q = { r, c };
-                if (add(q)) queue.push(q);
+                if (add(q)) todo.push(q);
             }
         }
     };
-    for (let p = queue.pop(); p; p = queue.pop()) {
-        const k = key(p);
-        if (spawns.has(k)) continue;
-        if (board[p.r][p.c] === RAINBOW) {
-            if (!swapRainbows.has(k)) sweep();
-            continue;
-        }
-        for (const q of reach(kinds[p.r][p.c], p, rows, cols)) if (add(q)) queue.push(q);
+    // Every line and bomb effect is worked out before the sweeps, so a sweep never picks a colour that the same
+    // clear removes anyway; stones a sweep brings in are expanded the same way before the next sweep.
+    expand();
+    for (let p = caught.shift(); p; p = caught.shift()) {
+        sweep();
+        expand();
     }
 
     const cleared = [...all.entries()]
