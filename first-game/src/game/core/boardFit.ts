@@ -1,6 +1,5 @@
 // How big one cell of `Game` is and where the board sits (docs/spec/board-render.md "盤面の大きさと位置"). Pure: no Phaser.
 import { cameraBounds } from './floorLayout';
-import { roomParams } from './generator';
 import { CONTROL_MARGIN, controlsLayout } from './mapOverlay';
 import { REFERENCE_CELL } from './title';
 import type { Position } from './types';
@@ -47,14 +46,21 @@ export const boardArea = (width: number, height: number): BoardArea => {
   };
 };
 
+/** A room's size in cells (the part of `Stage` the board fit reads). */
+export type RoomSize = { width: number; height: number };
+
 /**
- * The size of one cell (whole px) on floor `stageNo`: as large as is comfortable to tap (`area.comfort`), as large as
- * the largest baseline side of the stage (a deep room) fits the area, and never below `CELL_MIN`. The long side of a
- * rectangular room is not fitted yet: such a room scrolls, like any room that does not fit.
+ * The size of one cell (whole px) on a floor whose rooms are `rooms`: as large as is comfortable to tap
+ * (`area.comfort`), as large as the widest room fits the area's width and the tallest room fits its height, and never
+ * below `CELL_MIN`. A rectangle fits both of its sides; a room that still does not fit at `CELL_MIN` scrolls.
  */
-export const boardCell = (stageNo: number, area: BoardArea): number => {
-  const largest = roomParams(stageNo, true).width;
-  const fit = Math.floor(Math.min(area.width, area.height) / largest);
+export const boardCell = (rooms: readonly RoomSize[], area: BoardArea): number => {
+  if (rooms.length === 0) {
+    return CELL_MIN;
+  }
+  const maxWidth = Math.max(...rooms.map((room) => room.width));
+  const maxHeight = Math.max(...rooms.map((room) => room.height));
+  const fit = Math.min(Math.floor(area.width / maxWidth), Math.floor(area.height / maxHeight));
   return Math.min(area.comfort, Math.max(CELL_MIN, fit));
 };
 

@@ -45,46 +45,66 @@ describe('boardArea', () => {
 
     expect(a.width).toBe(1);
     expect(a.height).toBe(1);
-    expect(boardCell(1, a)).toBe(30);
+    expect(boardCell([{ width: 9, height: 9 }], a)).toBe(30);
   });
 });
 
 describe('boardCell', () => {
-  const cellsOf = (width: number, height: number, stages: number[]) => {
+  // The floor's largest room width and height, fitted to the area's width and height (docs/spec/board-render.md).
+  const size = (width: number, height: number) => [{ width, height }];
+  const cellsOf = (width: number, height: number, sizes: [number, number][]) => {
     const area = boardArea(width, height);
-    return stages.map((n) => boardCell(n, area));
+    return sizes.map(([maxWidth, maxHeight]) => boardCell(size(maxWidth, maxHeight), area));
   };
 
-  it('390x844: 38, 31, 30, 30 for stages 1, 3, 4, 9 (floor(350 / (8 + n)); never under 30)', () => {
-    expect(cellsOf(390, 844, [1, 3, 4, 9])).toEqual([38, 31, 30, 30]);
+  it('390x844 (area 350 x 644, comfort 44): fit is min(floor(350 / maxWidth), floor(644 / maxHeight)), clamped to 30..44', () => {
+    expect(cellsOf(390, 844, [[9, 9], [10, 10], [15, 15], [10, 15], [15, 10]])).toEqual([38, 35, 30, 35, 30]);
   });
 
-  it('375x550: 37, 30, 30, 30 (floor(335 / 9) = 37, floor(335 / 11) = 30, then 27 and 19 are raised to 30)', () => {
-    expect(cellsOf(375, 550, [1, 3, 4, 9])).toEqual([37, 30, 30, 30]);
+  it('375x550 (area 335 x 350): 37, 33, 30, 30, 30 for the same sizes', () => {
+    expect(cellsOf(375, 550, [[9, 9], [10, 10], [15, 15], [10, 15], [15, 10]])).toEqual([37, 33, 30, 30, 30]);
   });
 
-  it('667x310: 30 for every stage (the area is 110 px high: floor(110 / 9) = 12 is raised to 30)', () => {
-    expect(cellsOf(667, 310, [1, 3, 4, 9])).toEqual([30, 30, 30, 30]);
+  it('667x310 (area 627 x 110): the height fits at most 12 px (floor(110 / 9)), so every size is raised to 30', () => {
+    expect(cellsOf(667, 310, [[9, 9], [10, 10], [15, 15], [10, 15], [15, 10]])).toEqual([30, 30, 30, 30, 30]);
   });
 
-  it('1280x720: 52, 45, 42, 30 for stages 1, 3, 4, 9; 50, 38, 31 for stages 2, 5, 8 (floor(504 / (8 + n)), at most 52)', () => {
-    expect(cellsOf(1280, 720, [1, 3, 4, 9])).toEqual([52, 45, 42, 30]);
-    expect(cellsOf(1280, 720, [2, 5, 8])).toEqual([50, 38, 31]);
+  it('1280x720 (area 1240 x 504, comfort 52): 52 (fit 56 capped), 50, 33, 33, 50', () => {
+    expect(cellsOf(1280, 720, [[9, 9], [10, 10], [15, 15], [10, 15], [15, 10]])).toEqual([52, 50, 33, 33, 50]);
   });
 
-  it('is never above the comfortable size even when much more would fit (1280x720, stage 1: fit 56, cell 52)', () => {
+  it('a tall room on a tall screen: 10 x 16 on 390x844 fits by its width (floor(350 / 10) = 35), not floor(350 / 16)', () => {
+    expect(boardCell(size(10, 16), boardArea(390, 844))).toBe(35);
+  });
+
+  it('a wide room on a wide screen: 24 x 10 on 1280x720 fits by its height (floor(504 / 10) = 50), not floor(504 / 24)', () => {
+    expect(boardCell(size(24, 10), boardArea(1280, 720))).toBe(50);
+  });
+
+  it('takes the largest width and the largest height across all rooms, even when they are different rooms', () => {
+    const rooms = [{ width: 7, height: 11 }, { width: 11, height: 7 }, { width: 8, height: 8 }];
+
+    // max width 11 and max height 11: 390x844 -> floor(350 / 11) = 31; 1280x720 -> floor(504 / 11) = 45.
+    expect(boardCell(rooms, boardArea(390, 844))).toBe(31);
+    expect(boardCell(rooms, boardArea(1280, 720))).toBe(45);
+  });
+
+  it('is never above the comfortable size even when much more would fit (1280x720, 9 x 9: fit 56, cell 52)', () => {
     expect(Math.floor(504 / 9)).toBe(56);
-    expect(cellsOf(1280, 720, [1])).toEqual([52]);
+    expect(cellsOf(1280, 720, [[9, 9]])).toEqual([52]);
   });
 
-  it('is never under 30, also for a huge stage', () => {
-    expect(cellsOf(1280, 720, [100])).toEqual([CELL_MIN]);
-    expect(cellsOf(390, 844, [100])).toEqual([30]);
+  it('is never under 30, also for a huge room', () => {
+    expect(cellsOf(1280, 720, [[100, 100]])).toEqual([CELL_MIN]);
+    expect(cellsOf(390, 844, [[100, 100]])).toEqual([30]);
   });
 
   it('is exactly the fit when it is between 30 and the comfortable size (a 10-cell room on a 350 px wide area: 35)', () => {
-    // 390x844, stage 2: the largest room is 10 cells; 350 / 10 = 35 exactly.
-    expect(cellsOf(390, 844, [2])).toEqual([35]);
+    expect(cellsOf(390, 844, [[10, 10]])).toEqual([35]);
+  });
+
+  it('with no rooms keeps the smallest cell', () => {
+    expect(boardCell([], boardArea(390, 844))).toBe(CELL_MIN);
   });
 });
 
