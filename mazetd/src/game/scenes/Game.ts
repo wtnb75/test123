@@ -32,6 +32,7 @@ import {
     SPLASH_FLASH,
     SPLASH_RADIUS_BY_LEVEL,
     SPLASH_TOWER_COST,
+    START_INPUT_DELAY,
     TURRET_COST,
     WALL_COST,
     WAVE_BONUS,
@@ -197,6 +198,7 @@ export class Game extends Scene {
     private rangePulse!: CellTimers;
     private popups!: PopupPool;
     private ending = false;
+    private inputBlocked = false;
     private actorsWereAnimated = false;
     private buttonsWereFlashing = false;
     private lifeWasAlert = false;
@@ -211,6 +213,11 @@ export class Game extends Scene {
         this.mapId = mapById(data?.mapId).id;
         this.state = createMapGame(this.mapId);
         this.initEffects();
+        // Ignore every tap for a short moment (spec: 操作仕様), so a burst of taps on Title's START can't reach the board.
+        this.inputBlocked = true;
+        this.time.delayedCall(START_INPUT_DELAY * 1000, () => {
+            this.inputBlocked = false;
+        });
         this.cameras.main.setBackgroundColor(BG_COLOR);
 
         this.boardGfx = this.add.graphics();
@@ -426,7 +433,7 @@ export class Game extends Scene {
     }
 
     private onPointerDown(pointer: Input.Pointer) {
-        if (this.ending) return;
+        if (this.ending || this.inputBlocked) return;
         const button = buttonAt(pointer.x, pointer.y, this.state.selected !== null);
         if (button === 'start') {
             if (!startWave(this.state)) return;

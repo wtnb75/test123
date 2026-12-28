@@ -1,10 +1,10 @@
 // The Title -> Game -> Result flow, driven through the real Scenes with Phaser replaced by a stand-in.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CELL, RESULT_INPUT_DELAY } from '../logic/config';
+import { CELL, COINS_START, RESULT_INPUT_DELAY, START_INPUT_DELAY } from '../logic/config';
 import { getCell, getTowerLevel, setCell } from '../logic/board';
 import { MAPS, createMapGame, DEFAULT_MAP_ID } from '../logic/maps';
 import { MAP_CARDS, RESULT_BUTTONS, TITLE_START } from '../logic/menu';
-import { BOARD_RECT, TOWER_BUTTONS, type Rect } from '../logic/layout';
+import { BOARD_RECT, BUTTONS, TOWER_BUTTONS, type Rect } from '../logic/layout';
 import type { GameState } from '../logic/world';
 import StartGame from '../main';
 import { Game, type ResultData } from './Game';
@@ -149,7 +149,8 @@ describe('Title to Game', () => {
     });
 
     it('selects a tower on the board, upgrades it with the upgrade button, and closes the tower panel', () => {
-        const { tap, state } = startGame({});
+        const { tap, advance, state } = startGame({});
+        advance(START_INPUT_DELAY * 1000);
         setCell(state.board, 5, 5, 'turret');
         state.coins = 100;
         const cell = { x: BOARD_RECT.x + 5 * CELL, y: BOARD_RECT.y + 5 * CELL, w: CELL, h: CELL };
@@ -165,7 +166,8 @@ describe('Title to Game', () => {
     });
 
     it('redraws and clears the tower panel when an ignored cell tap deselects the tower', () => {
-        const { tap, game, state } = startGame({});
+        const { tap, advance, game, state } = startGame({});
+        advance(START_INPUT_DELAY * 1000);
         setCell(state.board, 5, 5, 'turret');
         setCell(state.board, 6, 5, 'wall');
         const cellAt = (col: number) => ({ x: BOARD_RECT.x + col * CELL, y: BOARD_RECT.y + 5 * CELL, w: CELL, h: CELL });
@@ -194,6 +196,64 @@ describe('Title to Game', () => {
         game.create({ mapId: MAPS[1].id });
         (game as unknown as { beginEnding: (cleared: boolean) => void }).beginEnding(false);
         expect(harness.start).toHaveBeenCalledWith('Result', expect.objectContaining({ mapId: MAPS[1].id }));
+    });
+});
+
+describe('Game start tap guard', () => {
+    const delay = START_INPUT_DELAY * 1000;
+    const cellAt = (col: number, row: number) => ({ x: BOARD_RECT.x + col * CELL, y: BOARD_RECT.y + row * CELL, w: CELL, h: CELL });
+
+    it('ignores board, tool and start taps for less than START_INPUT_DELAY, then accepts them as before', () => {
+        const { tap, advance, state } = startGame({});
+        advance(delay - 1);
+        tap(cellAt(0, 1));
+        expect(getCell(state.board, 0, 1)).toBe('empty');
+        expect(state.coins).toBe(COINS_START);
+        tap(BUTTONS.turret);
+        expect(state.tool).toBe('wall');
+        tap(BUTTONS.start);
+        expect(state.phase).toBe('build');
+
+        advance(1);
+        tap(BUTTONS.turret);
+        expect(state.tool).toBe('turret');
+        tap(cellAt(0, 1));
+        expect(getCell(state.board, 0, 1)).toBe('turret');
+        tap(BUTTONS.start);
+        expect(state.phase).toBe('wave');
+    });
+
+    it('ignores the speed button until START_INPUT_DELAY has passed', () => {
+        const { tap, advance, state } = startGame({});
+        // A wave is the only phase where the speed button reacts, so put the game in it to observe the guard.
+        state.phase = 'wave';
+        advance(delay - 1);
+        tap(BUTTONS.speed);
+        expect(state.speed).toBe(1);
+        advance(1);
+        tap(BUTTONS.speed);
+        expect(state.speed).toBe(2);
+    });
+
+    it('restarts the delay when the Game scene is started again (such as Result retry)', () => {
+        const game = new Game();
+        const harness = mount(game);
+        const stateOf = () => (game as unknown as { state: GameState }).state;
+        game.create({});
+        harness.advance(delay);
+        harness.tap(cellAt(0, 1));
+        expect(getCell(stateOf().board, 0, 1)).toBe('wall');
+
+        game.create({ mapId: MAPS[0].id });
+        harness.tap(cellAt(0, 2));
+        expect(getCell(stateOf().board, 0, 2)).toBe('empty');
+        expect(stateOf().coins).toBe(COINS_START);
+        harness.advance(delay - 1);
+        harness.tap(cellAt(0, 2));
+        expect(getCell(stateOf().board, 0, 2)).toBe('empty');
+        harness.advance(1);
+        harness.tap(cellAt(0, 2));
+        expect(getCell(stateOf().board, 0, 2)).toBe('wall');
     });
 });
 
