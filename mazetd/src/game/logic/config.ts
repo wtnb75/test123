@@ -2,6 +2,10 @@
 
 export const CANVAS_W = 540;
 export const CANVAS_H = 960;
+// Rotate notice (shared/screen): shown on a landscape viewport whose FIT scale is below ROTATE_PROMPT_SCALE.
+export const ROTATE_PROMPT_SCALE = 0.5;
+export const PROMPT_REAL_FONT_SIZE = 18;
+export const PROMPT_MAX_FONT_SIZE = 72;
 export const HUD_H = 88;
 // Centers (y) and font sizes of the three HUD rows: status, message, next-wave preview (build phase only).
 export const HUD_STATUS_Y = 22;

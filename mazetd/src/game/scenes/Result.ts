@@ -5,6 +5,7 @@ import { RESULT_BUTTONS, resultActionAt, type ResultAction } from '../logic/menu
 import { computeScore } from '../logic/wave';
 import type { ResultData } from './Game';
 import { BOARD_COLOR } from './palette';
+import { RotateGuard } from './rotateGuard';
 
 const FONT = 'sans-serif';
 const BUTTON_LABELS: Readonly<Record<ResultAction, string>> = { retry: 'もう一度', title: 'タイトルへ' };
@@ -15,6 +16,8 @@ const ROW_STEP = 54;
 const NEW_BEST_Y = 600;
 
 export class Result extends Scene {
+    private guard!: RotateGuard;
+
     constructor() {
         super('Result');
     }
@@ -49,7 +52,9 @@ export class Result extends Scene {
             this.add.text(cx, b.y + b.h / 2, BUTTON_LABELS[action], { fontFamily: FONT, fontSize: 32, color: '#ffffff' }).setOrigin(0.5);
         }
 
+        this.guard = new RotateGuard(this);
         const onPointerDown = (pointer: Input.Pointer) => {
+            if (this.guard.active) return;
             const action = resultActionAt(pointer.x, pointer.y);
             if (!action) return;
             this.input.off('pointerdown', onPointerDown);
@@ -60,6 +65,14 @@ export class Result extends Scene {
         this.events.once('shutdown', () => this.input.off('pointerdown', onPointerDown));
 
         // Dev-only QA hook (not in the production bundle).
-        if (import.meta.env.DEV) (window as unknown as { __qa: unknown }).__qa = { scene: 'Result' };
+        if (import.meta.env.DEV) {
+            const guardActive = () => this.guard.active;
+            (window as unknown as { __qa: unknown }).__qa = {
+                scene: 'Result',
+                get guard() {
+                    return guardActive();
+                }
+            };
+        }
     }
 }
