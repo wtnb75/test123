@@ -1,5 +1,6 @@
 import { Scale, Scene } from 'phaser';
-import { FONT_HELP, FONT_SUB, FONT_TITLE } from '../params';
+import { stageFromQuery } from 'dev-stage';
+import { FONT_HELP, FONT_SUB, FONT_TITLE, STAGES } from '../params';
 import { titleBestText } from '../logic/best';
 import { HELP_LINES, titleLayout } from '../logic/layout';
 import { TITLE_START_STAGE } from '../logic/stages';
@@ -66,6 +67,15 @@ export class Title extends Scene {
     }
 
     private start() {
-        if (!this.guard.active) this.exit.to('Game', { stage: TITLE_START_STAGE });
+        if (this.guard.active) return;
+        if (import.meta.env.DEV) {
+            // QA only: `?stage=3` starts that stage, clamped to the last one (stripped from the production bundle).
+            const stage = stageFromQuery(window.location.search, STAGES.length);
+            if (stage !== null) {
+                this.exit.to('Game', { stage });
+                return;
+            }
+        }
+        this.exit.to('Game', { stage: TITLE_START_STAGE });
     }
 }

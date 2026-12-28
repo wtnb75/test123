@@ -43,4 +43,6 @@ npm run test:coverage
 npm run build          # dist/ に静的サイトを出力
 ```
 
+- 開発用: `?stage=N`（N は 1〜3）を付けて開くと、START でステージ N から始まります。プレイ中はブラウザのコンソールから `__qa.gotoStage(n)` でステージ n に移れます（どちらも dev のみ。仕組みは [`shared/dev-stage`](../shared/dev-stage/README.md)）
+
 仕様は [docs/spec.md](docs/spec.md)。拡張の候補は、リポジトリ直下の [docs/solo/](../docs/solo/)（`modules` が `moleroll` のもの）。

@@ -1,4 +1,5 @@
 import { Scene, type GameObjects, type Input, type Time, type Tweens } from 'phaser';
+import { resolveStage } from 'dev-stage';
 import {
     CELL,
     CLEAR_MS,
@@ -113,20 +114,21 @@ export class Game extends Scene {
         makeGemTextures(this);
     }
 
-    create() {
+    create(data: { stage?: number } = {}) {
         const { width, height } = applyScreenSize(this);
         this.rect = boardRect(height);
         this.hud = hudLayout(height);
         this.cameras.main.setBackgroundColor(BG_COLOR);
 
-        this.round = new Round(Math.random);
+        let index = 0;
+        if (import.meta.env.DEV && data.stage !== undefined) {
+            const stage = resolveStage(data.stage, STAGES.length);
+            if (stage !== null) index = stage - 1;
+        }
+        this.round = new Round(Math.random, { index });
         if (import.meta.env.DEV) {
-            // Dev-only QA aids: `?qastage=<n>` starts on stage n; `?qamoves=<n>` starts with n moves so the
-            // ending can be reached quickly.
-            const query = new URLSearchParams(window.location.search);
-            const stage = Number(query.get('qastage'));
-            if (stage > 1 && stage <= STAGES.length) this.round = new Round(Math.random, { index: stage - 1 });
-            const n = Number(query.get('qamoves'));
+            // Dev-only QA aid: `?qamoves=<n>` starts with n moves so the ending can be reached quickly.
+            const n = Number(new URLSearchParams(window.location.search).get('qamoves'));
             if (n > 0) this.round.moves = n;
         }
         this.phase = 'idle';
@@ -225,6 +227,13 @@ export class Game extends Scene {
                         this.round.isSlide
                             ? findSlideHint(this.round.board, this.round.kinds)
                             : findHint(this.round.board, this.round.kinds, this.round.partners),
+                },
+                // Restart Game on another stage (dev QA only; invalid values are ignored).
+                gotoStage: {
+                    value: (n: unknown) => {
+                        const stage = resolveStage(n, STAGES.length);
+                        if (stage !== null) this.scene.restart({ stage });
+                    },
                 },
             });
             (window as unknown as { __qa: unknown }).__qa = qa;

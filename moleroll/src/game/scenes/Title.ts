@@ -1,10 +1,11 @@
 import { Scale, Scene } from 'phaser';
+import { stageFromQuery } from 'dev-stage';
 import { showGameListLink } from 'game-list-link';
 import { TitleDemoRunner } from 'title-demo';
 import { DEMO_CYCLE_SEC } from '../params';
 import { demoAt, TITLE_DEMO_GAME, TITLE_DEMO_OPTIONS } from '../logic/demo';
 import type { Point } from '../logic/math';
-import { normalizeStage } from '../logic/stage';
+import { STAGE_COUNT } from '../logic/stage';
 import { TitleDemoView } from './TitleDemoView';
 import {
     addButton,
@@ -107,10 +108,10 @@ export class Title extends Scene {
         // The first start request wins; from then on the demo's clock stops.
         if (!this.runner.requestStart()) return;
         if (import.meta.env.DEV) {
-            // QA only: `?stage=3` starts that stage (stripped from the production bundle; START is stage 1).
-            const raw = new URLSearchParams(window.location.search).get('stage');
-            if (raw !== null) {
-                this.exit.to('Game', { stage: normalizeStage(Number(raw)) });
+            // QA only: `?stage=3` starts that stage, clamped to the last one (stripped from the production bundle).
+            const stage = stageFromQuery(window.location.search, STAGE_COUNT);
+            if (stage !== null) {
+                this.exit.to('Game', { stage });
                 return;
             }
         }

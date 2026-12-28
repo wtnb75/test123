@@ -1,4 +1,5 @@
 import { Core, type GameObjects, type Input, Scene, type Types } from 'phaser';
+import { resolveStage } from 'dev-stage';
 import {
     BAR_MARKER_H,
     BAR_MARKER_W,
@@ -39,6 +40,7 @@ import {
     SCREEN_WIDTH,
     SHAKE_INTENSITY,
     SHAKE_MS,
+    STAGES,
     WARN_STOP_R,
     WARN_WOBBLE_R,
 } from '../params';
@@ -255,8 +257,11 @@ export class Game extends Scene {
             });
             Object.assign(qa, {
                 press: () => this.pending++,
-                // Restart Game on another stage (QA: check stages 2 and 3 without clearing the earlier ones).
-                stage: (n: number) => this.scene.restart({ stage: n }),
+                // Restart Game on another stage (dev QA only; invalid values are ignored).
+                gotoStage: (n: unknown) => {
+                    const stage = resolveStage(n, STAGES.length);
+                    if (stage !== null) this.scene.restart({ stage });
+                },
                 // Set the lives (clamped to 0..LIVES) to show the hurt states and the heal item.
                 lives: (n: number) => {
                     this.sim.lives = Math.max(0, Math.min(LIVES, n));

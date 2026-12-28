@@ -169,7 +169,7 @@ Scene の数は変えない。Game の HUD の中央に面と目標を足し、G
 - 交換ルールの種類（ナナメか・桂馬か）は `board.ts` の `isDiagonalRule` / `isKnightRule` / `isJumpRule` で判定する。入力の状態（キー）は `isJumpRule`（ナナメまたは桂馬）で切り替え、`isKnightRule` なら、指を動かした時点の交換（`swipe`）は常に待ちのままにし、離した位置で決める（純ロジックに置く）。HUD と通知は `isDiagonalRule` / `isKnightRule`、スライドは `Round.isSlide` で文言を切り替える。
 - 桂馬の相手の一覧（`knightPartners`。最大 8 つ、盤面の外は除く）の順は、下 2・右 1、下 2・左 1、下 1・右 2、下 1・左 2、上 1・右 2、上 1・左 2、上 2・右 1、上 2・左 1。探索の順（ヒントの手）もこの順で組を数える。
 - スライドの純ロジックは `board.ts` の `slideDest` / `slideLine` / `findSlideMove` / `hasSlideMove`、`hasMove`・`createBoard`・`shuffleBoard` のスライド指定、`hint.ts` の `findSlideHint`、`input.ts` の `swipeSlide` / `tapSlideStone` / `pressSlideKey` に置く（[column-slide](column-slide.md)）。スライドのアニメーションの時間は `SWAP_MS` を使う。
-- 開発ビルドでは `?qastage=<n>` で n 面から始められる（QA 用）。
+- 開発ビルドだけ、Title の START 時に URL の `?stage=N` を読み、Game の `__qa.gotoStage(n)` でステージを移れる（[shared/dev-stage](../../../shared/dev-stage/README.md)）。解釈は共通部品 `dev-stage` のとおり（1 未満・数値でない値・整数でない値は無視し、最大 12 を超える値は 12）。`?stage=` は START のたびに読み、Result の「もう一度」では読まない（面 1 から）。本番ビルドは `?stage=` を無視し、`__qa` / `gotoStage` を残さない。既存の `__qa` の読み取り値は変えない。
 
 ## テスト観点
 
@@ -184,6 +184,7 @@ Scene の数は変えない。Game の HUD の中央に面と目標を足し、G
 - `swapPartners` を差し替えた面では、その相手とだけ交換できる。
 - 次の面の `Round` は、手数がその面の値で、スコアが引き継がれる。
 - 面 4〜12 の到達とクリア率をボットで測る（400 シードで、面 4〜12 のクリア率が 60〜85%、すべての面に 20 回以上到達、全クリアが 1 回以上）。
+- 開発用のステージ指定: `?stage=` と `__qa.gotoStage(n)` の解釈は `shared/dev-stage` の単体テスト（有効値・1 未満・非数・小数・最大超え）。実ブラウザでは `scripts/qa/stage.mjs` で、`?stage=N` の START と `gotoStage(n)` を確かめる。
 
 ## 完了条件
 
