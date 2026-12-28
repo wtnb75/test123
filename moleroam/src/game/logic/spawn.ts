@@ -136,15 +136,19 @@ const comboHoles = (free: readonly number[], rand: () => number, layout: Layout)
     return holes;
 };
 
-/** The three combo shapes (docs/spec/combo-patterns.md). */
-export type ComboPattern = 'cluster' | 'line' | 'surround';
+/** The four combo shapes (docs/spec/combo-patterns.md). */
+export type ComboPattern = 'cluster' | 'line' | 'surround' | 'distant';
 
-/** The pattern for a random value in [0, 1): `r` times the weight total picks cluster, then line, then surround. */
+/** The pattern for a random value in [0, 1): `r` times the weight total picks cluster, line, surround, then distant. */
 export const pickComboPattern = (r: number): ComboPattern => {
-    const total = PARAMS.comboWeightCluster + PARAMS.comboWeightLine + PARAMS.comboWeightSurround;
+    const cluster = PARAMS.comboWeightCluster;
+    const line = cluster + PARAMS.comboWeightLine;
+    const surround = line + PARAMS.comboWeightSurround;
+    const total = surround + PARAMS.comboWeightDistant;
     const x = r * total;
-    if (x < PARAMS.comboWeightCluster) return 'cluster';
-    return x < PARAMS.comboWeightCluster + PARAMS.comboWeightLine ? 'line' : 'surround';
+    if (x < cluster) return 'cluster';
+    if (x < line) return 'line';
+    return x < surround ? 'surround' : 'distant';
 };
 
 /** Line directions as (column, row) steps: right, down, down-right, down-left. */
@@ -187,6 +191,35 @@ const linePlan = (free: readonly number[], rand: () => number, layout: Layout): 
     return runs[pick(runs.length, rand)].map((hole) => ({ hole, kind: 'mole' as const }));
 };
 
+/** Distance between two holes in grid cells (column and row differences), independent of the board size. */
+const cellDistance = (a: number, b: number, layout: Layout): number => {
+    const dc = (a % layout.cols) - (b % layout.cols);
+    const dr = Math.floor(a / layout.cols) - Math.floor(b / layout.cols);
+    return Math.hypot(dc, dr);
+};
+
+/**
+ * Every pair [a, b] (a < b) of free holes at least `comboDistantMinCells` apart on the grid, ordered by `a`
+ * and then by `b`.
+ */
+export const distantCandidates = (free: readonly number[], layout: Layout = LANDSCAPE): number[][] => {
+    const holes = [...free].sort((a, b) => a - b);
+    const pairs: number[][] = [];
+    for (let i = 0; i < holes.length; i++) {
+        for (let j = i + 1; j < holes.length; j++) {
+            if (cellDistance(holes[i], holes[j], layout) >= PARAMS.comboDistantMinCells) pairs.push([holes[i], holes[j]]);
+        }
+    }
+    return pairs;
+};
+
+/** Two moles at two free holes far enough apart: one draw picks the pair, no kind draws. Null when no pair exists. */
+const distantPlan = (free: readonly number[], rand: () => number, layout: Layout): SpawnPlan[] | null => {
+    const pairs = distantCandidates(free, layout);
+    if (pairs.length === 0) return null;
+    return pairs[pick(pairs.length, rand)].map((hole) => ({ hole, kind: 'mole' as const }));
+};
+
 /** A mole at a free anchor with cats on free neighbours (comboSize - 1 of them at most); no kind draws. */
 const surroundPlan = (free: readonly number[], rand: () => number, layout: Layout): SpawnPlan[] => {
     const holes = comboHoles(free, rand, layout);
@@ -197,11 +230,12 @@ const surroundPlan = (free: readonly number[], rand: () => number, layout: Layou
 const clusterPlan = (free: readonly number[], rand: () => number, layout: Layout, friendRate: number): SpawnPlan[] =>
     comboHoles(free, rand, layout).map((hole) => ({ hole, kind: toKind(rand, friendRate) }));
 
-/** A combo spawn: the pattern draw, then that pattern's draws; a line with no free run becomes a cluster. */
+/** A combo spawn: the pattern draw, then that pattern's draws; a line or distant with no candidate becomes a cluster. */
 const comboPlan = (free: readonly number[], rand: () => number, layout: Layout, friendRate: number): SpawnPlan[] => {
     const pattern = pickComboPattern(rand());
     if (pattern === 'line') return linePlan(free, rand, layout) ?? clusterPlan(free, rand, layout, friendRate);
     if (pattern === 'surround') return surroundPlan(free, rand, layout);
+    if (pattern === 'distant') return distantPlan(free, rand, layout) ?? clusterPlan(free, rand, layout, friendRate);
     return clusterPlan(free, rand, layout, friendRate);
 };
 

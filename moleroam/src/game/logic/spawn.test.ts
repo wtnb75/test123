@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PARAMS } from '../params';
 import { HOLE_COUNT, holeCenter } from './board';
 import { firstSpawnAt, isSpawnDue, neighborHoles, nextSpawnAt, planSpawn, stepSpawn } from './spawn';
 
@@ -221,6 +222,7 @@ describe('planSpawn: invariants over many random states (oracle: board geometry)
         const rand = seeded(12345);
         let combos = 0;
         let lineCombos = 0;
+        let distantCombos = 0;
         let singles = 0;
         let cats = 0;
         let moles = 0;
@@ -245,8 +247,14 @@ describe('planSpawn: invariants over many random states (oracle: board geometry)
                 if (room < 3) expect.fail('combo without room');
                 const a = holeCenter(holes[0]);
                 const straight = isStraightRun(holes);
+                const b = holes.length === 2 ? holeCenter(holes[1]) : null;
+                const farMoles =
+                    b !== null &&
+                    plan.every((p) => p.kind === 'mole') &&
+                    Math.hypot(b.x - a.x, b.y - a.y) >= PARAMS.comboDistantMinCells * PARAMS.holeSpacing - 1e-6;
                 if (straight && plan.every((p) => p.kind === 'mole')) lineCombos++;
-                if (!straight) {
+                if (farMoles) distantCombos++;
+                if (!straight && !farMoles) {
                     // a cluster or a surround: every other hole is next to the anchor
                     for (const h of holes.slice(1)) {
                         const c = holeCenter(h);
@@ -261,6 +269,7 @@ describe('planSpawn: invariants over many random states (oracle: board geometry)
         // guard against a vacuous run
         expect(combos).toBeGreaterThan(0);
         expect(lineCombos).toBeGreaterThan(0);
+        expect(distantCombos).toBeGreaterThan(0);
         expect(singles).toBeGreaterThan(0);
         expect(cats).toBeGreaterThan(0);
         expect(moles).toBeGreaterThan(0);
