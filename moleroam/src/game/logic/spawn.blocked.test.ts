@@ -25,9 +25,9 @@ describe('planSpawn with blocked holes (closed or still opening)', () => {
     });
 
     it('does not count blocked holes against the room: the combo roll is still made with room for a combo', () => {
-        // room = 4 - 0 = 4 >= comboSize, so the combo roll (0.1 < 0.2) happens; pattern draw 0.5 -> line;
+        // room = 4 - 0 = 4 >= comboSize, so the combo roll (0.1 < 0.2) happens; pattern draw 0.3 -> line;
         // the only free run is 5,6,7 (draw 0); a line draws no kinds
-        const plan = planSpawn([], seq([0.1, 0.5, 0]), LANDSCAPE, 4, allBut([5, 6, 7]));
+        const plan = planSpawn([], seq([0.1, 0.3, 0]), LANDSCAPE, 4, allBut([5, 6, 7]));
         expect(plan).toEqual([
             { hole: 5, kind: 'mole' },
             { hole: 6, kind: 'mole' },
@@ -43,7 +43,7 @@ describe('planSpawn with blocked holes (closed or still opening)', () => {
 
     it('does not choose a line that crosses a blocked hole', () => {
         // free: 5,6 and 8,9,10 (7 blocked); the only straight free runs of three are 8,9,10 (right)
-        const plan = planSpawn([], seq([0.1, 0.5, 0]), LANDSCAPE, 4, allBut([5, 6, 8, 9, 10]));
+        const plan = planSpawn([], seq([0.1, 0.3, 0]), LANDSCAPE, 4, allBut([5, 6, 8, 9, 10]));
         expect(plan.map((p) => p.hole)).toEqual([8, 9, 10]);
     });
 
@@ -74,8 +74,8 @@ describe('combo patterns with blocked holes', () => {
     });
 
     it('surround: fewer cats when the free neighbours run short', () => {
-        // free holes 0 and 1: pattern draw 0.9 -> surround, anchor 0 (mole), the only free neighbour 1 is a cat
-        const plan = planSpawn([], seq([0.1, 0.9, 0, 0]), LANDSCAPE, 4, allBut([0, 1]));
+        // free holes 0 and 1: pattern draw 0.6 -> surround, anchor 0 (mole), the only free neighbour 1 is a cat
+        const plan = planSpawn([], seq([0.1, 0.6, 0, 0]), LANDSCAPE, 4, allBut([0, 1]));
         expect(plan).toEqual([
             { hole: 0, kind: 'mole' },
             { hole: 1, kind: 'cat' },
@@ -83,13 +83,28 @@ describe('combo patterns with blocked holes', () => {
     });
 
     it('line with no free run falls back to a cluster without drawing the pattern again', () => {
-        // pattern draw 0.5 -> line, but 0, 1, 9 hold no straight run of three; the cluster uses the next draws
-        const plan = planSpawn([], seq([0.1, 0.5, 0, 0, 0, ...Array<number>(12).fill(0.9)]), LANDSCAPE, 4, allBut([0, 1, 9]));
+        // pattern draw 0.3 -> line, but 0, 1, 9 hold no straight run of three; the cluster uses the next draws
+        const plan = planSpawn([], seq([0.1, 0.3, 0, 0, 0, ...Array<number>(12).fill(0.9)]), LANDSCAPE, 4, allBut([0, 1, 9]));
         expect(plan).toEqual([
             { hole: 0, kind: 'mole' },
             { hole: 1, kind: 'mole' },
             { hole: 9, kind: 'mole' },
         ]);
+    });
+
+    it('distant: picks two moles from the free holes that are far enough apart, ignoring blocked ones', () => {
+        // free holes 0..4: only 0 and 4 are 4 apart (0-3 is 3); pattern draw 0.9 -> distant, pair draw 0 -> [0, 4]
+        const plan = planSpawn([], seq([0.1, 0.9, 0]), LANDSCAPE, 4, allBut([0, 1, 2, 3, 4]));
+        expect(plan).toEqual([
+            { hole: 0, kind: 'mole' },
+            { hole: 4, kind: 'mole' },
+        ]);
+    });
+
+    it('distant: a hole left out by blocking takes its pairs with it, so free 0, 8, 9 fall back to a cluster', () => {
+        // free holes 0, 8, 9: every pair is closer than 4; distant falls back to a cluster (anchor 0, neighbours 8 then 9)
+        const plan = planSpawn([], seq([0.1, 0.9, 0, 0, 0, ...Array<number>(12).fill(0.9)]), LANDSCAPE, 4, allBut([0, 8, 9]));
+        expect(plan.map((p) => p.hole)).toEqual([0, 8, 9]);
     });
 });
 
