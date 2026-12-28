@@ -4,6 +4,7 @@ import { hslToHex } from '../logic/color';
 import type { Diff, Dot, Shape, Stage } from '../logic/generate';
 import type { Side } from '../logic/motion';
 import { polygonPoints, rotatedOutline } from '../logic/shapeGeometry';
+import { stripeBands, stripeLight } from '../logic/stripe';
 
 export const UI_FONT = 'sans-serif';
 export const MENU_HUE = 215;
@@ -27,6 +28,13 @@ export interface PanelFrame {
     scale: number;
 }
 
+const fillPolygon = (g: GameObjects.Graphics, points: readonly { x: number; y: number }[], ox: number, oy: number, scale: number): void => {
+    g.beginPath();
+    points.forEach((p, i) => (i === 0 ? g.moveTo(ox + p.x * scale, oy + p.y * scale) : g.lineTo(ox + p.x * scale, oy + p.y * scale)));
+    g.closePath();
+    g.fillPath();
+};
+
 export const drawShape = (g: GameObjects.Graphics, s: Shape, f: PanelFrame): void => {
     const color = hslToHex(s.hue, s.sat, s.light);
     g.fillStyle(color, 1);
@@ -35,30 +43,27 @@ export const drawShape = (g: GameObjects.Graphics, s: Shape, f: PanelFrame): voi
     const r = s.size * f.scale;
     if (s.kind === 'circle') {
         g.fillCircle(x, y, r);
-        return;
-    }
-    if (s.kind === 'ring') {
+    } else if (s.kind === 'ring') {
         // a band from inner radius `size * (1 - ringThicknessRatio)` to outer radius `size`
         const thickness = r * PARAMS.ringThicknessRatio;
         g.lineStyle(thickness, color, 1);
         g.strokeCircle(x, y, r - thickness / 2);
-        return;
-    }
-    if (s.angle) {
+    } else if (s.angle) {
         // a rotation difference: turned and fitted inside the upright 2 * size bounding square (docs/spec/rotate.md)
-        g.beginPath();
-        rotatedOutline(s.kind, r, s.angle).forEach((p, i) => (i === 0 ? g.moveTo(x + p.x, y + p.y) : g.lineTo(x + p.x, y + p.y)));
-        g.closePath();
-        g.fillPath();
-        return;
+        fillPolygon(g, rotatedOutline(s.kind, r, s.angle), x, y, 1);
+    } else if (s.kind === 'rect') {
+        g.fillRect(x - r, y - r, r * 2, r * 2);
+    } else if (s.kind === 'triangle') {
+        g.fillTriangle(x, y - r, x - r, y + r, x + r, y + r);
+    } else {
+        fillPolygon(g, polygonPoints(s.kind, r), x, y, 1);
     }
-    if (s.kind === 'rect') g.fillRect(x - r, y - r, r * 2, r * 2);
-    else if (s.kind === 'triangle') g.fillTriangle(x, y - r, x - r, y + r, x + r, y + r);
-    else {
-        g.beginPath();
-        polygonPoints(s.kind, r).forEach((p, i) => (i === 0 ? g.moveTo(x + p.x, y + p.y) : g.lineTo(x + p.x, y + p.y)));
-        g.closePath();
-        g.fillPath();
+    if (s.stripe) {
+        // stripes (docs/spec/stripes.md): darker bands clipped to the shape, drawn over the base fill
+        g.fillStyle(hslToHex(s.hue, s.sat, stripeLight(s.light)), 1);
+        for (const band of stripeBands({ kind: s.kind, size: s.size, angle: s.angle, stripe: s.stripe })) {
+            fillPolygon(g, band, x, y, f.scale);
+        }
     }
 };
 
