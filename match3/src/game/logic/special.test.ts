@@ -5,11 +5,14 @@ import {
     type Board,
     type Kind,
     type Kinds,
+    type Pos,
     findMatches,
     findMove,
     hasMove,
+    isComboPair,
     normalKinds,
     shuffleBoard,
+    swapPartners,
 } from './board';
 import { applyFalls, findRuns, gemKey, planClear } from './special';
 import { pos, seeded, stamp, uniqueBoard } from './testing';
@@ -771,6 +774,148 @@ describe('board rules with colour stones', () => {
         kinds[5][5] = 'bomb';
         expect(shuffleBoard(board, 6, seeded(4), 3, kinds)).toBe(true);
         expect(kinds.flat().every((k) => k === 'normal')).toBe(true);
+    });
+});
+
+describe('planClear: combos of two special stones (docs/spec/special-gems.md "組み合わせ")', () => {
+    /** The cells `pred` picks on an 8 x 8 board, in board order. */
+    const cellsWhere = (pred: (r: number, c: number) => boolean): Pos[] => {
+        const out: Pos[] = [];
+        for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) if (pred(r, c)) out.push(pos(r, c));
+        return out;
+    };
+    const keys = (list: Pos[]) => list.map((p) => p.r * 8 + p.c);
+    const sorted = (list: Pos[]) => keys(list).sort((x, y) => x - y);
+
+    /** A fresh board with the pair at `a` and `b` (a before b in board order, so `b` is the center) and their kinds after the swap. */
+    const pair = (a: [number, number], b: [number, number], ka: Kind, kb: Kind) => {
+        const { board, kinds } = fresh();
+        kinds[a[0]][a[1]] = ka;
+        kinds[b[0]][b[1]] = kb;
+        return { board, kinds, swapped: cells(a, b) };
+    };
+
+    const PAIRS: [string, Kind, Kind, (cr: number, cc: number) => (r: number, c: number) => boolean][] = [
+        ['line + line', 'lineRow', 'lineCol', (cr, cc) => (r, c) => r === cr || c === cc],
+        ['line + cross', 'lineCol', 'cross', (cr, cc) => (r, c) => r === cr || c === cc],
+        ['cross + cross', 'cross', 'cross', (cr, cc) => (r, c) => r === cr || c === cc],
+        ['bomb + line', 'bomb', 'lineRow', (cr, cc) => (r, c) => Math.abs(r - cr) <= 1 || Math.abs(c - cc) <= 1],
+        ['bomb + cross', 'cross', 'bomb', (cr, cc) => (r, c) => Math.abs(r - cr) <= 1 || Math.abs(c - cc) <= 1],
+        ['bomb + bomb', 'bomb', 'bomb', (cr, cc) => (r, c) => Math.abs(r - cr) <= 2 && Math.abs(c - cc) <= 2],
+    ];
+
+    describe.each(PAIRS)('%s', (_name, ka, kb, area) => {
+        it('clears the row and column / 3 x 3 / 5 x 5 area around the second swapped cell', () => {
+            const { board, kinds, swapped } = pair([3, 3], [3, 4], ka, kb);
+            const plan = planClear(board, kinds, swapped);
+            const want = cellsWhere(area(3, 4));
+            expect(sorted(plan?.cleared ?? [])).toEqual(sorted(want));
+            expect(plan?.count).toBe(want.length);
+            expect(plan?.spawned).toEqual([]);
+        });
+
+        it('clips the area at the board edge', () => {
+            for (const [a, b] of [
+                [[0, 0], [0, 1]],
+                [[7, 6], [7, 7]],
+            ] as [[number, number], [number, number]][]) {
+                const { board, kinds, swapped } = pair(a, b, ka, kb);
+                const plan = planClear(board, kinds, swapped);
+                const want = cellsWhere(area(b[0], b[1]));
+                expect(sorted(plan?.cleared ?? [])).toEqual(sorted(want));
+                expect(plan?.count).toBe(want.length);
+            }
+        });
+    });
+
+    it('clears around the later swapped cell even when the two stones are diagonal or a knight apart', () => {
+        // Knight pair: (4,4) first, (6,5) second, so the center is (6,5).
+        const bombLine = pair([4, 4], [6, 5], 'bomb', 'lineRow');
+        const bombPlan = planClear(bombLine.board, bombLine.kinds, bombLine.swapped);
+        const bombWant = cellsWhere((r, c) => Math.abs(r - 6) <= 1 || Math.abs(c - 5) <= 1);
+        expect(sorted(bombPlan?.cleared ?? [])).toEqual(sorted(bombWant));
+        expect(bombPlan?.count).toBe(39); // (4,4) is in the 3 columns around (6,5)
+
+        // Line + line only reaches row 6 and column 5: the stone at (4,4) is outside the area and stays.
+        const lineLine = pair([4, 4], [6, 5], 'lineRow', 'lineCol');
+        const lineWant = cellsWhere((r, c) => r === 6 || c === 5);
+        const linePlan = planClear(lineLine.board, lineLine.kinds, lineLine.swapped);
+        expect(sorted(linePlan?.cleared ?? [])).toEqual(sorted(lineWant));
+        expect(linePlan?.count).toBe(15);
+    });
+
+    it('is centered on the same cell whichever order the two cells are given in', () => {
+        const { board, kinds } = pair([4, 4], [6, 5], 'bomb', 'lineRow');
+        const first = planClear(board, kinds, cells([4, 4], [6, 5]));
+        const back = planClear(board, kinds, cells([6, 5], [4, 4]));
+        expect(back?.cleared).toEqual(first?.cleared);
+        expect(back?.count).toBe(first?.count);
+    });
+
+    it('does not set off the two swapped stones on their own', () => {
+        // After swapping, (3,3) holds a row line stone and (4,3) a column line stone. A combo is centered on (4,3).
+        // The row line stone at (3,3) would clear row 3 if it fired; only the combo area (row 4 and column 3) goes.
+        const { board, kinds, swapped } = pair([3, 3], [4, 3], 'lineRow', 'lineCol');
+        const plan = planClear(board, kinds, swapped);
+        const want = cellsWhere((r, c) => r === 4 || c === 3);
+        expect(sorted(plan?.cleared ?? [])).toEqual(sorted(want));
+        expect(plan?.cleared.filter((p) => p.r === 3)).toEqual([pos(3, 3)]);
+    });
+
+    it('sets off another special stone caught in the combo area, in the same clear', () => {
+        const { board, kinds } = fresh();
+        kinds[3][3] = 'lineRow';
+        kinds[3][4] = 'lineCol'; // center (3,4): row 3 and column 4
+        kinds[3][6] = 'cross'; // row 3 -> adds column 6
+        kinds[6][4] = 'bomb'; // column 4 -> adds rows 5..7, columns 3..5
+        const plan = planClear(board, kinds, cells([3, 3], [3, 4]));
+        expect(plan?.count).toBe(28);
+        expect(plan?.cleared).toContainEqual(pos(0, 6));
+        expect(plan?.cleared).toContainEqual(pos(5, 3));
+        expect(plan?.cleared).toContainEqual(pos(7, 5));
+    });
+
+    it('leaves a single special stone with no match refused (not a combo)', () => {
+        const { board, kinds } = fresh();
+        kinds[3][3] = 'bomb';
+        expect(planClear(board, kinds, cells([3, 3], [3, 4]))).toBeNull();
+    });
+
+    it('still treats a swap with a colour stone as before', () => {
+        const { board, kinds } = fresh();
+        board[4][4] = 2;
+        kinds[4][4] = 'lineRow';
+        board[4][5] = RAINBOW;
+        kinds[4][5] = 'rainbow';
+        const plan = planClear(board, kinds, cells([4, 4], [4, 5]), () => 0);
+        // The colour stone sweeps colour 2 (the line stone) and the line stone clears its row: 8 stones.
+        expect(plan?.count).toBe(8);
+        expect(plan?.cleared.filter((p) => p.r === 4)).toHaveLength(8);
+    });
+});
+
+describe('board rules with special stone combos', () => {
+    it('findMove and hasMove count swapping two line / cross / bomb stones as a move, given the kinds', () => {
+        const board = uniqueBoard(8, 8);
+        const kinds = normalKinds(8, 8);
+        kinds[3][3] = 'lineRow';
+        kinds[3][4] = 'bomb';
+        expect(findMove(board, swapPartners)).toBeNull();
+        expect(hasMove(board, swapPartners, false)).toBe(false);
+        expect(findMove(board, swapPartners, kinds)).toEqual([pos(3, 3), pos(3, 4)]);
+        expect(hasMove(board, swapPartners, false, kinds)).toBe(true);
+    });
+
+    it('isComboPair needs two line / cross / bomb stones: not a colour stone or a normal stone', () => {
+        const kinds = normalKinds(8, 8);
+        kinds[3][3] = 'cross';
+        kinds[3][4] = 'bomb';
+        expect(isComboPair(kinds, pos(3, 3), pos(3, 4))).toBe(true);
+        kinds[3][4] = 'rainbow';
+        expect(isComboPair(kinds, pos(3, 3), pos(3, 4))).toBe(false);
+        kinds[3][4] = 'normal';
+        expect(isComboPair(kinds, pos(3, 3), pos(3, 4))).toBe(false);
+        expect(isComboPair(undefined, pos(3, 3), pos(3, 4))).toBe(false);
     });
 });
 

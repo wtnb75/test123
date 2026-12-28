@@ -151,7 +151,7 @@ function buildCarriedBoard(
             board[s.r][s.c] = s.color;
             kinds[s.r][s.c] = s.kind;
         }
-        if (settleCarried(board, kinds) && hasMove(board, partners, slide)) break;
+        if (settleCarried(board, kinds) && hasMove(board, partners, slide, kinds)) break;
     }
     return { board, kinds };
 }
@@ -261,7 +261,7 @@ export class Round {
         const end = afterTurn(this.stages, this.index, this.score, this.moves);
         if (end === 'fail') return 'ending';
         if (end !== 'continue') return end;
-        return hasMove(this.board, this.partners, this.isSlide) ? 'idle' : 'shuffle';
+        return hasMove(this.board, this.partners, this.isSlide, this.kinds) ? 'idle' : 'shuffle';
     }
 
     private resolve(first: ClearPlan): Step[] {
