@@ -3,11 +3,15 @@ const { Scene } = Phaser;
 import { BestStore } from 'best-store';
 import { GAME_WIDTH, GAME_HEIGHT } from '../core/constants';
 import { bestRowText, NEW_RECORD_TEXT, recordRun } from '../core/highScore';
+import { RotateGuard } from './rotateGuard';
 
 /** One store for the whole page, so the in-memory fallback survives Scene changes. */
 export const bestStore = new BestStore('shoot1');
 
 export class GameOver extends Scene {
+    private rotateGuard!: RotateGuard;
+    private leaving = false;
+
     constructor() {
         super('GameOver');
     }
@@ -54,11 +58,37 @@ export class GameOver extends Scene {
             color: '#aaaaaa'
         }).setOrigin(0.5);
 
+        // The rotate notice is above everything and takes input while it shows (docs/spec.md 画面の大きさと回転の案内).
+        this.rotateGuard = new RotateGuard(this);
+        this.leaving = false;
+        const retry = () => {
+            if (this.rotateGuard.active || this.leaving) return;
+            this.leaving = true;
+            this.scene.start('Game');
+        };
+
         // キーボード
         const keyR = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.R);
-        keyR.once('down', () => this.scene.start('Game'));
+        keyR.on('down', retry);
 
         // タッチ / クリック
-        this.input.once('pointerdown', () => this.scene.start('Game'));
+        this.input.on('pointerdown', retry);
+        this.events.once('shutdown', () => {
+            keyR.off('down', retry);
+            this.input.off('pointerdown', retry);
+        });
+
+        if (import.meta.env.DEV) {
+            // QA only (scripts/qa): whether the rotate notice is up and which Scene this is.
+            const qa = {};
+            Object.defineProperties(qa, {
+                scene: { get: () => this },
+                guard: { get: () => this.rotateGuard.active }
+            });
+            (window as unknown as { __qa: unknown }).__qa = qa;
+            this.events.once('shutdown', () => {
+                delete (window as unknown as Record<string, unknown>).__qa;
+            });
+        }
     }
 }

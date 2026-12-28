@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { bindPauseTriggers } from 'pause';
 import { JoystickInput, MoveKeys } from './input';
 import {
-    createPause, MINE_KEY_CODES, pauseKeyDown, RESUME_KEY_CODES
+    createPause, gameKeyDown, MINE_KEY_CODES, pauseKeyDown, pausePointerDown, RESUME_KEY_CODES,
+    rotatePromptChanged
 } from './pause';
 import { GAME_HEIGHT, GAME_WIDTH, MAX_DT, PLAYER_RADIUS, PLAYER_SPEED } from './constants';
 import {
@@ -456,5 +457,92 @@ describe('input while paused (docs/spec/pause.md)', () => {
         expect(keys.velocity(PLAYER_SPEED)).toEqual({ x: 0, y: 0 });
         inputKey('left', LEFT, false); // pressed again after resuming
         expect(keys.velocity(PLAYER_SPEED).x).toBe(-PLAYER_SPEED);
+    });
+});
+
+describe('rotate notice (docs/spec/pause.md 停止のきっかけ)', () => {
+    it('pauses the run when the notice appears', () => {
+        const pause = createPause();
+        rotatePromptChanged(pause, true);
+        expect(pause.frame(FRAME_MS)).toBe(0);
+        expect(pause.isPaused).toBe(true);
+        expect(pause.frame(FRAME_MS)).toBe(0);
+    });
+
+    it.each([
+        ['Space', SPACE],
+        ['Enter', ENTER]
+    ])('stays paused after rotating back and resumes on a fresh press of %s', (_name, code) => {
+        const pause = createPause();
+        rotatePromptChanged(pause, true);
+        expect(pause.frame(FRAME_MS)).toBe(0);
+        rotatePromptChanged(pause, false);
+        expect(pause.frame(FRAME_MS)).toBe(0);
+        expect(pause.isPaused).toBe(true);
+        expect(pauseKeyDown(pause, code, false)).toBe(false); // taken to resume, no mine
+        expect(pause.frame(FRAME_MS)).toBeCloseTo(0.016, 9);
+        expect(pause.isPaused).toBe(false);
+    });
+
+    it('stays paused after rotating back and resumes on a tap', () => {
+        const pause = createPause();
+        rotatePromptChanged(pause, true);
+        expect(pause.frame(FRAME_MS)).toBe(0);
+        rotatePromptChanged(pause, false);
+        expect(pause.frame(FRAME_MS)).toBe(0);
+        expect(pause.isPaused).toBe(true);
+        expect(pausePointerDown(pause, false)).toBe(true);
+        expect(pause.frame(FRAME_MS)).toBeCloseTo(0.016, 9);
+        expect(pause.isPaused).toBe(false);
+    });
+
+    it('takes every key and tap while the notice is shown, without resuming', () => {
+        const pause = createPause();
+        rotatePromptChanged(pause, true);
+        expect(pause.frame(FRAME_MS)).toBe(0);
+        expect(pauseKeyDown(pause, SPACE, false, true)).toBe(false);
+        expect(pauseKeyDown(pause, ENTER, false, true)).toBe(false);
+        expect(pauseKeyDown(pause, Z, false, true)).toBe(false);
+        expect(gameKeyDown(pause, LEFT, false, true)).toBe(false);
+        expect(pausePointerDown(pause, true)).toBe(true);
+        expect(pause.frame(FRAME_MS)).toBe(0);
+        expect(pause.frame(FRAME_MS)).toBe(0);
+        expect(pause.isPaused).toBe(true);
+    });
+
+    it('resumes on a tap only after the notice goes away', () => {
+        const pause = createPause();
+        rotatePromptChanged(pause, true);
+        expect(pause.frame(FRAME_MS)).toBe(0);
+        expect(pausePointerDown(pause, true)).toBe(true); // the notice takes the tap
+        expect(pause.frame(FRAME_MS)).toBe(0);
+        expect(pause.isPaused).toBe(true);
+        expect(pausePointerDown(pause, false)).toBe(true); // the resume tap
+        expect(pause.frame(FRAME_MS)).toBeCloseTo(0.016, 9);
+        expect(pause.isPaused).toBe(false);
+    });
+
+    it('does not let a key pressed under the notice resume it', () => {
+        const pause = createPause();
+        rotatePromptChanged(pause, true);
+        expect(pause.frame(FRAME_MS)).toBe(0);
+        expect(pauseKeyDown(pause, SPACE, false, true)).toBe(false); // ignored, not held for resume
+        rotatePromptChanged(pause, false);
+        expect(pause.frame(FRAME_MS)).toBe(0);
+        expect(pause.isPaused).toBe(true);
+        expect(pauseKeyDown(pause, SPACE, false, false)).toBe(false); // a fresh press now resumes
+        expect(pause.frame(FRAME_MS)).toBeCloseTo(0.016, 9);
+        expect(pause.isPaused).toBe(false);
+    });
+
+    it('leaves the game keys alone while playing and no notice is shown', () => {
+        const pause = createPause();
+        expect(gameKeyDown(pause, LEFT, false)).toBe(true);
+        expect(gameKeyDown(pause, LEFT, true)).toBe(false); // auto-repeat is not a fresh press
+        expect(pauseKeyDown(pause, SPACE, false)).toBe(true);
+        expect(pauseKeyDown(pause, Z, false)).toBe(true);
+        expect(pauseKeyDown(pause, ENTER, false)).toBe(false);
+        expect(pausePointerDown(pause, false)).toBe(false); // a play tap is not taken
+        expect(pause.isPaused).toBe(false);
     });
 });

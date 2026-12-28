@@ -33,6 +33,7 @@
   "dependencies": {
     "best-store": "workspace:*",
     "pause": "workspace:*",
+    "screen": "workspace:*",
     "phaser": "catalog:",
     "terser": "catalog:"
   },

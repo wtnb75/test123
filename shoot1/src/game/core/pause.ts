@@ -15,10 +15,39 @@ export function createPause(): PauseState {
 }
 
 /**
+ * A keydown while the game is running. Returns true when the game treats it as a normal press:
+ * false while the auto-pause takes input, and false while the rotate notice is shown (the notice
+ * takes every key, so it neither acts nor resumes; docs/spec/pause.md 停止のきっかけ).
+ */
+export function gameKeyDown(pause: PauseState, keyCode: number, repeat: boolean, rotateActive = false): boolean {
+    if (rotateActive) return false;
+    return pause.keyDown(keyCode, repeat);
+}
+
+/**
  * A keydown (Space, Enter, Z or another key). Returns true when the game acts on it as a mine key.
  * The pause takes a resume key, a repeat and any key while paused; so resuming neither places a
- * mine nor lets an auto-repeat of a held key place one.
+ * mine nor lets an auto-repeat of a held key place one. Under the rotate notice no key acts.
  */
-export function pauseKeyDown(pause: PauseState, keyCode: number, repeat: boolean): boolean {
-    return pause.keyDown(keyCode, repeat) && MINE_KEY_CODES.includes(keyCode);
+export function pauseKeyDown(
+    pause: PauseState, keyCode: number, repeat: boolean, rotateActive = false
+): boolean {
+    return gameKeyDown(pause, keyCode, repeat, rotateActive) && MINE_KEY_CODES.includes(keyCode);
+}
+
+/**
+ * A pointer down. Returns true when it is taken (no mine, no joystick drag): the pause takes it
+ * while paused (the tap resumes), and the rotate notice takes it without resuming.
+ */
+export function pausePointerDown(pause: PauseState, rotateActive = false): boolean {
+    if (rotateActive) return true;
+    return pause.pointerDown();
+}
+
+/**
+ * The rotate notice appearing pauses the run (docs/spec/pause.md 停止のきっかけ). Going away does
+ * not resume it: the player resumes with the same tap / Space / Enter as the auto-pause.
+ */
+export function rotatePromptChanged(pause: PauseState, active: boolean): void {
+    if (active) pause.trigger();
 }
