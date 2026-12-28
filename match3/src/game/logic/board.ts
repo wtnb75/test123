@@ -15,6 +15,14 @@ export type Kinds = Kind[][];
 export const normalKinds = (rows: number, cols: number): Kinds =>
     Array.from({ length: rows }, () => new Array<Kind>(cols).fill('normal'));
 
+/** The kinds that pair up for a combo when swapped (docs/spec/special-gems.md): line, cross and bomb stones. */
+export const isComboKind = (kind: Kind): boolean =>
+    kind === 'lineRow' || kind === 'lineCol' || kind === 'bomb' || kind === 'cross';
+
+/** Whether the stones at `a` and `b` make a combo when swapped: both are line, cross or bomb stones. */
+export const isComboPair = (kinds: Kinds | undefined, a: Pos, b: Pos): boolean =>
+    kinds !== undefined && isComboKind(kinds[a.r][a.c]) && isComboKind(kinds[b.r][b.c]);
+
 const isColor = (v: Cell): v is number => v !== null && v >= 0;
 export interface Pos {
     r: number;
@@ -242,9 +250,10 @@ export function findMatches(board: Board): Pos[] {
 /**
  * The first swap that makes a match, or null when stuck. Order: stones top row first, left to right; for each
  * stone the partners are tried in the order of the rule (right before below; diagonal: down-right before
- * down-left). A swap with a colour stone always counts (it needs no match). The board is left as it was.
+ * down-left). A swap with a colour stone always counts (it needs no match), and so does a swap of two line,
+ * cross or bomb stones (a combo; needs `kinds`). The board is left as it was.
  */
-export function findMove(board: Board, partners: Partners = swapPartners): [Pos, Pos] | null {
+export function findMove(board: Board, partners: Partners = swapPartners, kinds?: Kinds): [Pos, Pos] | null {
     const rows = board.length;
     const cols = rows > 0 ? board[0].length : 0;
     for (let r = 0; r < rows; r++) {
@@ -252,7 +261,7 @@ export function findMove(board: Board, partners: Partners = swapPartners): [Pos,
             const a = { r, c };
             for (const b of partners(a, rows, cols)) {
                 if (!inBoard(b, rows, cols) || b.r * cols + b.c < r * cols + c) continue; // each pair once, from its earlier stone
-                if (board[a.r][a.c] === RAINBOW || board[b.r][b.c] === RAINBOW) return [a, b];
+                if (board[a.r][a.c] === RAINBOW || board[b.r][b.c] === RAINBOW || isComboPair(kinds, a, b)) return [a, b];
                 swapCells(board, a, b);
                 const ok = findMatches(board).length > 0;
                 swapCells(board, a, b);
@@ -296,8 +305,12 @@ export function findSlideMove(board: Board): SlideMove | null {
 
 export const hasSlideMove = (board: Board): boolean => findSlideMove(board) !== null;
 
-export const hasMove = (board: Board, partners: Partners = swapPartners, slide = false): boolean =>
-    slide ? hasSlideMove(board) : findMove(board, partners) !== null;
+export const hasMove = (
+    board: Board,
+    partners: Partners = swapPartners,
+    slide = false,
+    kinds?: Kinds,
+): boolean => (slide ? hasSlideMove(board) : findMove(board, partners, kinds) !== null);
 
 /** A cell's colour is forbidden when it would complete a run with the already placed stones to its left / above. */
 function forbiddenColors(board: Board, r: number, c: number): Set<number> {
@@ -414,7 +427,7 @@ export function shuffleBoard(
                 if (kinds) kinds[r][c] = flatKinds[r * cols + c];
             }
         }
-        if (findMatches(board).length === 0 && hasMove(board, partners, slide)) return false;
+        if (findMatches(board).length === 0 && hasMove(board, partners, slide, kinds)) return false;
     }
     const fresh = createBoard(rows, cols, colors, rng, partners, slide);
     for (let r = 0; r < rows; r++) {

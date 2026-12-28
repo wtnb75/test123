@@ -15,6 +15,8 @@ export const LINE_MIN = 4;
 export const RAINBOW_MIN = 5;
 /** A bomb clears this many cells around itself in each direction (1 = the 3 x 3 around it). */
 export const BOMB_RADIUS = 1;
+/** Two bombs swapped clear a square of this radius around the swap cell (2 = 5 x 5; docs/spec/special-gems.md). */
+export const COMBO_BOMB_RADIUS = 2;
 export const SHUFFLE_MAX_TRIES = 100;
 /** Safety net for board generation (a constant rng can make every attempt fail to have a move). */
 export const BOARD_MAX_TRIES = 1000;

@@ -1,7 +1,17 @@
 // Special stones (docs/spec/special-gems.md): which stones one clear removes, and which special stones it leaves.
 // Pure: no Phaser, no time; the only randomness is the colour a caught colour stone sweeps (passed in as `rng`).
-import { BOMB_RADIUS, LINE_MIN, MATCH_MIN, RAINBOW_MIN } from '../params';
-import { RAINBOW, samePos, type Board, type Fall, type Kind, type Kinds, type Pos, type Rng } from './board';
+import { BOMB_RADIUS, COMBO_BOMB_RADIUS, LINE_MIN, MATCH_MIN, RAINBOW_MIN } from '../params';
+import {
+    RAINBOW,
+    isComboPair,
+    samePos,
+    type Board,
+    type Fall,
+    type Kind,
+    type Kinds,
+    type Pos,
+    type Rng,
+} from './board';
 
 /** A straight run of equal colours. `cells` are in board order (left to right, or top to bottom). */
 export interface Run {
@@ -183,10 +193,45 @@ function reach(kind: Kind, p: Pos, rows: number, cols: number): Pos[] {
 }
 
 /**
- * Decides one clear on `board` (already holding the swap, if any). `swapped` is the two cells of the swap in the
- * order the player gave them, for the first clear of a swap; it is empty for the later laps of a chain. `rng` is
- * used only when a colour stone is caught in a blast: it picks one remaining colour to sweep. Returns null when
- * nothing clears. The board and kinds are not changed.
+ * The cell a combo is centered on: the later of the two swapped cells in board order (lower row, or further right
+ * on the same row). The same for either order the swap is given in, so the combo does not depend on which stone
+ * the player touched first.
+ */
+function comboCenter(swapped: Pos[]): Pos {
+    const [a, b] = swapped;
+    return a.r > b.r || (a.r === b.r && a.c > b.c) ? a : b;
+}
+
+/**
+ * The cells a combo of two swapped special stones removes, around its center: without a bomb the row and column
+ * of the center; with one bomb three rows and three columns; with two bombs a square of radius COMBO_BOMB_RADIUS.
+ * Clipped to the board.
+ */
+function comboReach(kinds: Kinds, swapped: Pos[], rows: number, cols: number): Pos[] {
+    const center = comboCenter(swapped);
+    const bombs = [kinds[swapped[0].r][swapped[0].c], kinds[swapped[1].r][swapped[1].c]].filter((k) => k === 'bomb').length;
+    const out: Pos[] = [];
+    for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+            const dr = Math.abs(r - center.r);
+            const dc = Math.abs(c - center.c);
+            const hit =
+                bombs === 2
+                    ? dr <= COMBO_BOMB_RADIUS && dc <= COMBO_BOMB_RADIUS
+                    : bombs === 1
+                      ? dr <= BOMB_RADIUS || dc <= BOMB_RADIUS
+                      : dr === 0 || dc === 0;
+            if (hit) out.push({ r, c });
+        }
+    }
+    return out;
+}
+
+/**
+ * Decides one clear on `board` (already holding the swap, if any). `swapped` is the two cells of the swap, for
+ * the first clear of a swap (the order does not matter: a combo is centered on the later cell in board order); it
+ * is empty for the later laps of a chain. `rng` is used only when a colour stone is caught in a blast: it picks
+ * one remaining colour to sweep. Returns null when nothing clears. The board and kinds are not changed.
  */
 export function planClear(board: Board, kinds: Kinds, swapped: Pos[], rng: Rng = () => 0): ClearPlan | null {
     const rows = board.length;
@@ -205,6 +250,13 @@ export function planClear(board: Board, kinds: Kinds, swapped: Pos[], rng: Rng =
         const spawn = spawnFor(group, swapped, kinds);
         if (spawn) spawns.set(key(spawn), spawn);
     }
+    // Two line / cross / bomb stones swapped (docs/spec/special-gems.md "組み合わせ"): the combo clears its area
+    // around its center. The two swapped stones do not set off their own effects; other special stones in the area do.
+    let combo: Set<number> | null = null;
+    if (swapped.length === 2 && isComboPair(kinds, swapped[0], swapped[1])) {
+        combo = new Set([key(swapped[0]), key(swapped[1])]);
+        comboReach(kinds, swapped, rows, cols).forEach(add);
+    }
     rainbowSeeds(board, swapped).forEach(add);
     if (all.size === 0) return null;
 
@@ -220,7 +272,7 @@ export function planClear(board: Board, kinds: Kinds, swapped: Pos[], rng: Rng =
     const expand = (): void => {
         for (let p = todo.pop(); p; p = todo.pop()) {
             const k = key(p);
-            if (spawns.has(k)) continue;
+            if (spawns.has(k) || combo?.has(k)) continue;
             if (board[p.r][p.c] === RAINBOW) {
                 if (!swapRainbows.has(k)) caught.push(p);
                 continue;

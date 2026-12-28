@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { MOVES } from '../params';
-import { RAINBOW, findMatches, hasMove, type Kind } from './board';
+import { RAINBOW, findMatches, hasMove, type Kind, type Pos } from './board';
 import { Round } from './round';
+import { STAGES } from './stages';
 import { controlled, pos, setBoard, stamp, uniqueBoard } from './testing';
 
 /** A Round whose board is replaced by `rows` (all stones normal); refill colours come from the returned handle. */
@@ -288,6 +289,123 @@ describe('Round: points of whole clears worked out by hand (docs/spec/special-ge
         expect(round.kinds[0][1]).toBe('lineCol');
         expect(round.score).toBe(150);
         expect(ctl.pending()).toBe(0);
+    });
+});
+
+/** The cells `pred` picks on an 8 x 8 board, in board order. */
+const cellsWhere = (pred: (r: number, c: number) => boolean): Pos[] => {
+    const out: Pos[] = [];
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) if (pred(r, c)) out.push(pos(r, c));
+    return out;
+};
+const keysOf = (list: Pos[]) => list.map((p) => p.r * 8 + p.c).sort((x, y) => x - y);
+
+/** A refill colour value per empty cell, column by column, top to bottom, that lines no three up. */
+const refillValues = (cleared: Pos[]): number[] => {
+    const counts = new Array(8).fill(0);
+    for (const p of cleared) counts[p.c]++;
+    const values: number[] = [];
+    for (let c = 0; c < 8; c++) {
+        for (let r = 0; r < counts[c]; r++) values.push(colour((r * 2 + c) % 6));
+    }
+    return values;
+};
+
+describe('Round: special stone combos (docs/spec/special-gems.md "組み合わせ")', () => {
+    it('a line + line swap with no match is accepted, costs a move and clears row 3 and column 4: 15 stones, 390', () => {
+        const { round, ctl } = roundWith();
+        setKind(round, 'lineRow', 3, 3);
+        setKind(round, 'lineCol', 3, 4);
+        const want = cellsWhere((r, c) => r === 3 || c === 4);
+        ctl.next(...refillValues(want));
+        const out = round.swap(pos(3, 3), pos(3, 4));
+        expect(out.accepted).toBe(true);
+        if (!out.accepted) return;
+        expect(out.steps).toHaveLength(1);
+        expect(out.steps[0].count).toBe(15);
+        expect(out.steps[0].gain).toBe(390);
+        expect(out.steps[0].spawned).toEqual([]);
+        expect(keysOf(out.steps[0].cleared)).toEqual(keysOf(want));
+        expect(round.moves).toBe(MOVES - 1);
+        expect(round.score).toBe(390);
+        expect(round.kinds.flat().every((k) => k === 'normal')).toBe(true);
+        expect(ctl.pending()).toBe(0);
+    });
+
+    it('a bomb + line combo works on a diagonal stage (4-6): 39 stones, 1110', () => {
+        const { round, ctl } = roundWith();
+        const diagonal = new Round(ctl.rng, { stages: [{ ...STAGES[3], goal: Infinity }] });
+        setBoard(diagonal.board, round.board);
+        for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) diagonal.kinds[r][c] = 'normal';
+        setKind(diagonal, 'bomb', 4, 3);
+        setKind(diagonal, 'lineRow', 5, 4);
+        // Diagonal swap (4,3) <-> (5,4): the combo is centered on (5,4), its 3 rows and 3 columns, plus the pair.
+        const want = cellsWhere((r, c) => Math.abs(r - 5) <= 1 || Math.abs(c - 4) <= 1);
+        expect(want).toContainEqual(pos(4, 3));
+        ctl.next(...refillValues(want));
+        const out = diagonal.swap(pos(4, 3), pos(5, 4));
+        expect(out.accepted).toBe(true);
+        if (!out.accepted) return;
+        expect(out.steps[0].count).toBe(39);
+        expect(out.steps[0].gain).toBe(1110);
+        expect(keysOf(out.steps[0].cleared)).toEqual(keysOf(want));
+        expect(diagonal.moves).toBe(19);
+    });
+
+    it('a combo works on a knight stage (7-9): the 2 x 1 swap is accepted and clears row 6 and column 5', () => {
+        const { round, ctl } = roundWith();
+        const knight = new Round(ctl.rng, { stages: [{ ...STAGES[6], goal: Infinity }] });
+        setBoard(knight.board, round.board);
+        for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) knight.kinds[r][c] = 'normal';
+        setKind(knight, 'lineCol', 4, 4);
+        setKind(knight, 'lineRow', 6, 5);
+        // Knight swap (4,4) <-> (6,5): line + line, centered on (6,5). (4,4) is outside the area: that stone stays.
+        const want = cellsWhere((r, c) => r === 6 || c === 5);
+        ctl.next(...refillValues(want));
+        const out = knight.swap(pos(4, 4), pos(6, 5));
+        expect(out.accepted).toBe(true);
+        if (!out.accepted) return;
+        expect(out.steps[0].count).toBe(15);
+        expect(out.steps[0].gain).toBe(390);
+        expect(keysOf(out.steps[0].cleared)).toEqual(keysOf(want));
+        expect(knight.moves).toBe(19);
+        // The stone from (6,5) is outside the area: it stays a row line stone, falling one cell with column 4.
+        expect(knight.kinds.flat().filter((k) => k !== 'normal')).toEqual(['lineRow']);
+        expect(knight.kinds[5][4]).toBe('lineRow');
+    });
+
+    it('a special stone caught in a combo fires as usual (diagonal stage, cross at (5,0)): 22 stones, 600', () => {
+        const { round, ctl } = roundWith();
+        const diagonal = new Round(ctl.rng, { stages: [{ ...STAGES[3], goal: Infinity }] });
+        setBoard(diagonal.board, round.board);
+        for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) diagonal.kinds[r][c] = 'normal';
+        setKind(diagonal, 'lineRow', 4, 3);
+        setKind(diagonal, 'lineCol', 5, 4);
+        setKind(diagonal, 'cross', 5, 0);
+        // Centered on (5,4): row 5 and column 4; the cross at (5,0) adds column 0.
+        const want = cellsWhere((r, c) => r === 5 || c === 4 || c === 0);
+        ctl.next(...refillValues(want));
+        const out = diagonal.swap(pos(4, 3), pos(5, 4));
+        expect(out.accepted).toBe(true);
+        if (!out.accepted) return;
+        expect(out.steps[0].count).toBe(22);
+        expect(out.steps[0].gain).toBe(600);
+        expect(keysOf(out.steps[0].cleared)).toEqual(keysOf(want));
+        expect(ctl.pending()).toBe(0);
+    });
+
+    it('the combo pair does not set off its own line effects', () => {
+        const { round, ctl } = roundWith();
+        // After swapping (3,3) and (4,3): (3,3) holds the row line stone (from (4,3)); the combo is centered on (4,3).
+        setKind(round, 'lineRow', 4, 3);
+        setKind(round, 'lineCol', 3, 3);
+        const want = cellsWhere((r, c) => r === 4 || c === 3);
+        ctl.next(...refillValues(want));
+        const out = round.swap(pos(3, 3), pos(4, 3));
+        expect(out.accepted).toBe(true);
+        if (!out.accepted) return;
+        expect(out.steps[0].count).toBe(15);
+        expect(out.steps[0].cleared.filter((p) => p.r === 3)).toEqual([pos(3, 3)]);
     });
 });
 

@@ -8,6 +8,7 @@ import {
     RAINBOW,
     SLIDE_DIRS,
     hasMatch,
+    isComboPair,
     oppositeSlide,
     slideDest,
     slideLine,
@@ -45,7 +46,10 @@ export function findHint(board: Board, kinds: Kinds, partners: Partners = swapPa
                 swapIn(trialKinds, a, b);
                 const rainbow =
                     trial[a.r][a.c] === RAINBOW || trial[b.r][b.c] === RAINBOW;
-                const plan = rainbow || hasMatch(trial) ? planClear(trial, trialKinds, [a, b], measureRng) : null;
+                const plan =
+                    rainbow || isComboPair(trialKinds, a, b) || hasMatch(trial)
+                        ? planClear(trial, trialKinds, [a, b], measureRng)
+                        : null;
                 swapIn(trial, a, b);
                 swapIn(trialKinds, a, b);
                 if (!plan) continue;

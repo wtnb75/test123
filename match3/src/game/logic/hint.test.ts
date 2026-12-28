@@ -126,6 +126,25 @@ describe('findHint: which move the hint points at', () => {
     });
 });
 
+describe('findHint: combo moves (docs/spec/special-gems.md "組み合わせ")', () => {
+    it('points at the swap of two special stones when it clears more than a plain move on the same row', () => {
+        const { board, kinds } = empty();
+        verticalThree(board, 1, 6); // a plain 3-clear with lower row 7
+        kinds[7][3] = 'lineRow';
+        kinds[7][4] = 'lineCol'; // row 7 and column 4: 15 stones
+        expect(key(findHint(board, kinds))).toBe(key([pos(7, 3), pos(7, 4)]));
+    });
+
+    it('finds the combo when it is the only move and leaves the board and the kinds as they were', () => {
+        const { board, kinds } = empty();
+        kinds[3][3] = 'cross';
+        kinds[3][4] = 'bomb';
+        const before = JSON.stringify([board, kinds]);
+        expect(key(findHint(board, kinds))).toBe(key([pos(3, 3), pos(3, 4)]));
+        expect(JSON.stringify([board, kinds])).toBe(before);
+    });
+});
+
 /** The oracle's own playground: one Round whose position is overwritten with a copy of `from` before each trial. */
 const scratch = new Round(seeded(1));
 function cloneRound(from: Round): Round {
