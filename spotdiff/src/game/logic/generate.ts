@@ -88,9 +88,9 @@ export const diffKindsAt = (si: number, rotate = false): readonly DiffKind[] => 
     return kinds;
 };
 
-/** Stripe-enabled sets pick the other kinds with weights so tone and rotate keep their share next to stripeDir. */
+/** Stripe-enabled sets pick the other kinds with weights so every kind keeps an 8-25% share next to stripeDir. */
 const weightedKind = (si: number, rotate: boolean, rng: Rng): DiffKind => {
-    const entries: [DiffKind, number][] = BASE_DIFF_KINDS.map((k) => [k, 1]);
+    const entries: [DiffKind, number][] = BASE_DIFF_KINDS.map((k) => [k, k === 'move' ? PARAMS.stripeMoveWeight : 1]);
     if (si + 1 >= PARAMS.toneFromStage) entries.push(['tone', PARAMS.stripeToneWeight]);
     if (rotate) entries.push(['rotate', PARAMS.stripeRotateWeight]);
     const total = entries.reduce((sum, [, w]) => sum + w, 0);

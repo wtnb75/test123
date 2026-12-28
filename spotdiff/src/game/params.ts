@@ -28,14 +28,16 @@ export const PARAMS = {
     // Stripes (docs/spec/stripes.md): still sets dated on or after `stripeFromDate` (YYYYMMDD) make about `stripeRatio`
     // of the shapes of stages `stripeFromStage` and up striped, in direction 'h' or 'v' equally often. A striped candidate
     // takes the stripe-direction kind with probability `stripeDirChance`; otherwise the usual kinds are drawn with
-    // `stripeToneWeight` and `stripeRotateWeight` (the others weigh 1) so every kind keeps an 8-25% share. The stripe
-    // bands repeat every `stripePeriodRatio * size` (band = half a period) and are darker by `stripeLightDelta`.
+    // `stripeMoveWeight` (move is rejected more often: its hit circle is the largest), `stripeToneWeight` and
+    // `stripeRotateWeight` (the others weigh 1) so every kind keeps an 8-25% share. The stripe bands repeat every
+    // `stripePeriodRatio * size` (band = half a period) and are darker by `stripeLightDelta` (at least as dark as 0).
     stripeFromDate: 20261230,
     stripeFromStage: 3,
     stripeRatio: 1 / 3,
     stripeDirChance: 0.5,
-    stripeToneWeight: 2,
-    stripeRotateWeight: 2,
+    stripeMoveWeight: 1.3,
+    stripeToneWeight: 1.65,
+    stripeRotateWeight: 1.65,
     stripePeriodRatio: 0.7,
     stripeLightDelta: 0.25,
     starInnerRatio: 0.4,

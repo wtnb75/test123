@@ -194,33 +194,56 @@ describe('stripes: new still sets', () => {
         }
     });
 
-    it('shows every kind (stripeDir included) with shares between 8% and 25% over 300 sets', () => {
-        const counts: Record<string, number> = {};
-        let total = 0;
-        for (let setNo = 1; setNo <= SEEDS.length; setNo++) {
+    it('puts stripes on all seven shape kinds', () => {
+        const stripedKinds = new Set<string>();
+        for (let setNo = 1; setNo <= 120; setNo++) {
             const make = makeStageFor(STRIPE_DATE, setNo);
             for (const stage of STAGES) {
-                for (const d of make(stage).diffs) {
-                    counts[d.kind] = (counts[d.kind] ?? 0) + 1;
-                    total++;
+                for (const sh of make(stage).shapes) {
+                    if (sh.stripe !== undefined) stripedKinds.add(sh.kind);
                 }
             }
         }
-        expect(Object.keys(counts).sort()).toEqual([
-            'added',
-            'background',
-            'color',
-            'missing',
-            'move',
-            'rotate',
-            'shape',
-            'size',
-            'stripeDir',
-            'tone',
-        ]);
-        for (const [kind, n] of Object.entries(counts)) {
-            const share = n / total;
-            if (share < 0.08 || share > 0.25) expect.fail(`${kind} share ${(share * 100).toFixed(1)}%`);
+        expect([...stripedKinds].sort()).toEqual([...ALL_SHAPE_KINDS].sort());
+    });
+
+    it('shows every kind (stripeDir included) with shares between 8% and 25% over 300 sets of several dates and set ranges', () => {
+        const corpora: [number, number][] = [
+            [STRIPE_DATE, 1],
+            [STRIPE_DATE, 301],
+            [STRIPE_DATE + 1, 1],
+            [STRIPE_DATE + 1, 301],
+        ];
+        for (const [date, firstSet] of corpora) {
+            const counts: Record<string, number> = {};
+            let total = 0;
+            for (let setNo = firstSet; setNo < firstSet + SEEDS.length; setNo++) {
+                const make = makeStageFor(date, setNo);
+                for (const stage of STAGES) {
+                    for (const d of make(stage).diffs) {
+                        counts[d.kind] = (counts[d.kind] ?? 0) + 1;
+                        total++;
+                    }
+                }
+            }
+            expect(Object.keys(counts).sort(), `date ${date} sets from ${firstSet}`).toEqual([
+                'added',
+                'background',
+                'color',
+                'missing',
+                'move',
+                'rotate',
+                'shape',
+                'size',
+                'stripeDir',
+                'tone',
+            ]);
+            for (const [kind, n] of Object.entries(counts)) {
+                const share = n / total;
+                if (share < 0.08 || share > 0.25) {
+                    expect.fail(`${kind} share ${(share * 100).toFixed(1)}% (date ${date} sets from ${firstSet})`);
+                }
+            }
         }
     });
 
@@ -282,12 +305,13 @@ describe('stripe geometry and drawing', () => {
         }
     });
 
-    it('uses a darker stripe colour with at least 0.2 contrast from the shape lightness', () => {
-        for (const light of [PARAMS.shapeLight.min, 0.5, PARAMS.shapeLight.max]) {
+    it('uses a darker stripe colour with at least 0.2 contrast at tone and colour difference lightnesses, never below 0', () => {
+        for (const light of [0.2, 0.25, 0.3, PARAMS.shapeLight.min, 0.5, PARAMS.shapeLight.max, 0.7, 0.8]) {
             const s = stripeLight(light);
-            expect(s).toBeCloseTo(light - PARAMS.stripeLightDelta, 9);
+            expect(s).toBeCloseTo(Math.max(0, light - PARAMS.stripeLightDelta), 9);
             expect(Math.abs(light - s)).toBeGreaterThanOrEqual(0.2);
-            expect(s).toBeGreaterThan(0);
+            expect(s).toBeGreaterThanOrEqual(0);
+            expect(hslToHex(200, 0.7, s)).toBeGreaterThanOrEqual(0);
         }
     });
 

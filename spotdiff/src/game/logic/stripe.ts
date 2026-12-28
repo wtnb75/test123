@@ -19,8 +19,8 @@ const PIECE_SEGMENTS = 48;
 const RAD = Math.PI / 180;
 const AREA_EPS = 1e-6;
 
-/** Lightness of the stripe bands: darker than the shape's own lightness by `stripeLightDelta`. */
-export const stripeLight = (light: number): number => light - PARAMS.stripeLightDelta;
+/** Lightness of the stripe bands: darker than the shape's own lightness by `stripeLightDelta`, never below 0. */
+export const stripeLight = (light: number): number => Math.max(0, light - PARAMS.stripeLightDelta);
 
 const circlePolygon = (r: number): Point[] =>
     Array.from({ length: PIECE_SEGMENTS }, (_, i) => {
