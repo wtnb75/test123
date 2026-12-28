@@ -4,7 +4,7 @@ import {
     ENDING_DURATION, ENEMY_BULLET_RADIUS, FIELD_RADIUS, FIRST_RAMMER_AT, HIT_STOCK_BONUS,
     LEECH_FIRST_AT, LEECH_INTERVAL, LEECH_MAX,
     MAX_ENEMIES, MAX_RAMMERS, PLAYER_INVULNERABLE, PLAYER_LIVES, PLAYER_MIN_Y, PLAYER_RADIUS, PLAYER_SPEED,
-    PLAYER_START_Y_RATIO, READY_DURATION, RELEASE_LIFETIME, RELEASE_RADIUS, RELEASE_SPEED,
+    PLAYER_START_Y_RATIO, PLAYER_STOCK_SLOW, READY_DURATION, RELEASE_LIFETIME, RELEASE_RADIUS, RELEASE_SPEED,
     RELEASE_SPREAD, RELEASE_TURN_RATE, STOCK_MAX, type ActorKind, type DefeatKind, type EnemyKind
 } from './constants';
 import { emptyBreakdown, tallyKill, type ScoreBreakdown } from './breakdown';
@@ -114,6 +114,11 @@ export interface ReleaseBullet {
 }
 
 const isRemoved = (item: { removed: boolean }): boolean => item.removed;
+
+/** Top movement speed at the given stock: PLAYER_SPEED with an empty stock, slowing linearly to 85% at STOCK_MAX. */
+export function playerMaxSpeed(stock: number): number {
+    return PLAYER_SPEED * (1 - PLAYER_STOCK_SLOW * stock / STOCK_MAX);
+}
 
 function killScore(e: Enemy): number {
     return e.kind === 'boss' ? bossScore(e) : specOf(e.kind).score;
@@ -399,6 +404,7 @@ export class World {
      */
     movePlayer(dt: number, input: Input): void {
         const p = this.player;
+        const speed = playerMaxSpeed(this.stock);
         let { moveX, moveY } = input;
         if (moveX !== 0 || moveY !== 0) {
             this.hasDragTarget = false;
@@ -406,8 +412,8 @@ export class World {
                 moveX *= Math.SQRT1_2;
                 moveY *= Math.SQRT1_2;
             }
-            p.x = this.clampX(p.x + moveX * PLAYER_SPEED * dt);
-            p.y = this.clampY(p.y + moveY * PLAYER_SPEED * dt);
+            p.x = this.clampX(p.x + moveX * speed * dt);
+            p.y = this.clampY(p.y + moveY * speed * dt);
             return;
         }
         if (input.dragX !== 0 || input.dragY !== 0) {
@@ -421,7 +427,7 @@ export class World {
         const dx = this.dragTargetX - p.x;
         const dy = this.dragTargetY - p.y;
         const dist = Math.hypot(dx, dy);
-        const step = PLAYER_SPEED * dt;
+        const step = speed * dt;
         if (dist <= step) {
             p.x = this.dragTargetX;
             p.y = this.dragTargetY;

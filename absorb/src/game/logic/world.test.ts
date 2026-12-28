@@ -1306,6 +1306,40 @@ describe('movement', () => {
         expect(Math.hypot(w.player.x - x1, w.player.y - y)).toBeCloseTo(32);
     });
 
+    it('slows the keys with heavy stock: 320 at 0, 296 at 25 and 272 at 50 px/s', () => {
+        for (const [stock, speed] of [[0, 320], [25, 296], [50, 272]]) {
+            const w = playingWorld();
+            w.player.x = 100;
+            w.player.y = 400;
+            w.stock = stock;
+            w.step(0.1, input({ moveX: 1 }));
+            expect(w.player.x - 100).toBeCloseTo(speed * 0.1);
+        }
+    });
+
+    it('slows a drag chase by the same stock-based speed', () => {
+        for (const [stock, speed] of [[0, 320], [25, 296], [50, 272]]) {
+            const w = playingWorld();
+            w.player.x = 100;
+            w.player.y = 400;
+            w.stock = stock;
+            w.step(0.1, input({ dragX: 400 }));
+            expect(w.player.x - 100).toBeCloseTo(speed * 0.1);
+        }
+    });
+
+    it('returns to 320 px/s from the update after a release empties the stock', () => {
+        const w = playingWorld();
+        w.player.x = 100;
+        w.player.y = 400;
+        w.stock = 50;
+        w.step(0.1, input({ moveX: 1, release: true }));
+        expect(w.stock).toBe(0);
+        const x1 = w.player.x;
+        w.step(0.1, input({ moveX: 1 }));
+        expect(w.player.x - x1).toBeCloseTo(32);
+    });
+
     it('clamps to the screen below the 48 px HUD band', () => {
         const w = playingWorld();
         steps(w, 5, input({ moveX: -1, moveY: -1 }));
