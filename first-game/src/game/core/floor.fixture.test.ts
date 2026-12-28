@@ -2,6 +2,7 @@
 import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import floors from './__fixtures__/floors.json';
+import beforeRoomCount from './__fixtures__/floors.before-room-count.json';
 import beforeDownRoom from './__fixtures__/floors.before-down-room.json';
 import threeRooms from './__fixtures__/floors.three-rooms.json';
 import { enterableDoors } from './floorLoops';
@@ -19,10 +20,11 @@ import type { Position } from './types';
  * rooms A, B and C (rooms B and C now pick an aspect ratio, so an old board is only comparable when it is 1:1).
  * `floors.three-rooms.json` is the record of the three-room floors before that: room A of a floor whose room A was
  * not made again is the same room. `floors.json` was recorded again for the rectangle rooms (`rect-rooms`) and for
- * the room count by floor (`room-count`: 4, 5, 6 and 7 rooms at stages 1, 5, 10 and 20). The older records (five
- * rooms) keep their tree and their square rooms only where the room count is the same (stage 5); room A does not
- * depend on the room count. Write `floors.json` again only for an intended change of behavior (`WRITE_FIXTURE=1`,
- * from the implementation that is to be the reference).
+ * the room count by floor (`room-count`: 4, 5, 6 and 7 rooms at stages 1, 5, 10 and 20). `floors.before-room-count.json`
+ * is the record of the five-room floors at stage 5 before the room count by floor: every item of those floors is the
+ * same. The older records (five rooms) keep their tree and their square rooms only where the room count is the same
+ * (stage 5); room A does not depend on the room count. Write `floors.json` again only for an intended change of
+ * behavior (`WRITE_FIXTURE=1`, from the implementation that is to be the reference).
  */
 const NO_TIME_LIMIT = 10 * 60 * 1000;
 
@@ -117,6 +119,19 @@ describe('floor fixture (the rooms, corridors and loops of a seed and stage do n
 
   it.skipIf(!!process.env.WRITE_FIXTURE)('matches the recorded floors for every seed and stage', () => {
     const mismatched = recorded.filter(
+      (expected) =>
+        JSON.stringify(record(expected.seed, expected.stageNo, make(expected.stageNo, expected.seed))) !==
+        JSON.stringify(expected)
+    );
+    expect(mismatched.map((m) => `${m.seed}@${m.stageNo}`)).toEqual([]);
+  }, 20 * 60 * 1000);
+
+  it('matches every item of the five-room floors at stage 5 before the room count by floor (they keep five rooms)', () => {
+    const before = beforeRoomCount as LoopFloorRecord[];
+
+    expect(before).toHaveLength(50);
+    expect(before.every((floor) => floor.stageNo === 5 && floor.rooms.length === 5)).toBe(true);
+    const mismatched = before.filter(
       (expected) =>
         JSON.stringify(record(expected.seed, expected.stageNo, make(expected.stageNo, expected.seed))) !==
         JSON.stringify(expected)
