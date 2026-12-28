@@ -4,6 +4,7 @@ import { BG_COLOR, CANVAS_W, GRID_COLS, GRID_ROWS } from '../logic/config';
 import { MAPS, mapById, type MapDef, type MapId } from '../logic/maps';
 import { MAP_CARDS, TITLE_START, titleActionAt } from '../logic/menu';
 import { BOARD_COLOR } from './palette';
+import { RotateGuard } from './rotateGuard';
 
 const FONT = 'sans-serif';
 const NAME_Y = 150;
@@ -21,6 +22,7 @@ export class Title extends Scene {
     private started = false;
     private cardGfx!: GameObjects.Graphics;
     private cardLabels: GameObjects.Text[] = [];
+    private guard!: RotateGuard;
 
     constructor() {
         super('Title');
@@ -44,17 +46,22 @@ export class Title extends Scene {
         this.add.graphics().fillStyle(BOARD_COLOR.buttonSelected).fillRoundedRect(TITLE_START.x, TITLE_START.y, TITLE_START.w, TITLE_START.h, 12);
         this.addLabel(cx, TITLE_START.y + TITLE_START.h / 2, 'START', 40, '#ffffff');
 
+        this.guard = new RotateGuard(this);
         this.input.on('pointerdown', this.onPointerDown, this);
         this.events.once('shutdown', () => this.input.off('pointerdown', this.onPointerDown, this));
 
         // Dev-only QA hook (not in the production bundle).
         if (import.meta.env.DEV) {
             const selected = () => this.selected;
+            const guardActive = () => this.guard.active;
             (window as unknown as { __qa: unknown }).__qa = {
                 scene: 'Title',
                 demoVisible: false,
                 get selectedMap() {
                     return selected();
+                },
+                get guard() {
+                    return guardActive();
                 }
             };
         }
@@ -65,7 +72,7 @@ export class Title extends Scene {
     }
 
     private onPointerDown(pointer: Input.Pointer) {
-        if (this.started) return;
+        if (this.guard.active || this.started) return;
         const action = titleActionAt(pointer.x, pointer.y);
         if (action?.type === 'select') {
             this.selected = action.mapId;

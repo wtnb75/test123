@@ -1,6 +1,6 @@
 // The Title -> Game -> Result flow, driven through the real Scenes with Phaser replaced by a stand-in.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CELL, COINS_START, RESULT_INPUT_DELAY, START_INPUT_DELAY } from '../logic/config';
+import { CANVAS_H, CANVAS_W, CELL, COINS_START, RESULT_INPUT_DELAY, START_INPUT_DELAY } from '../logic/config';
 import { getCell, getTowerLevel, setCell } from '../logic/board';
 import { MAPS, createMapGame, DEFAULT_MAP_ID } from '../logic/maps';
 import { MAP_CARDS, RESULT_BUTTONS, TITLE_START } from '../logic/menu';
@@ -14,7 +14,7 @@ import { Title } from './Title';
 vi.mock('phaser', () => ({
     Scene: class {},
     AUTO: 0,
-    Scale: { FIT: 1, CENTER_BOTH: 1 },
+    Scale: { FIT: 1, CENTER_BOTH: 1, Events: { RESIZE: 'resize' } },
     Game: class {
         constructor(readonly config: unknown) {}
     }
@@ -44,6 +44,8 @@ interface Harness {
     start: ReturnType<typeof vi.fn>;
     tap: (rect: Rect) => void;
     advance: (ms: number) => void;
+    /** Changes the viewport size and fires the Scale RESIZE event, as the browser does. */
+    resize: (width: number, height: number) => void;
 }
 
 /** Gives a Scene the parts of Phaser it uses and returns handles to drive it. */
@@ -51,17 +53,28 @@ function mount(scene: object, texts?: string[]): Harness {
     type Listener = (p: { x: number; y: number }) => void;
     const listeners = new Map<Listener, Listener>();
     const timers: { ms: number; fn: () => void }[] = [];
+    const resizeListeners: { fn: () => void; context?: unknown }[] = [];
     const start = vi.fn();
+    const scale = {
+        gameSize: { width: CANVAS_W, height: CANVAS_H },
+        parentSize: { width: 390, height: 844 },
+        on: (_e: string, fn: () => void, context?: unknown) => resizeListeners.push({ fn, context }),
+        off: (_e: string, fn: () => void) => {
+            const i = resizeListeners.findIndex((l) => l.fn === fn);
+            if (i >= 0) resizeListeners.splice(i, 1);
+        }
+    };
     Object.assign(scene, {
         add: stub(texts),
         make: stub(),
         cameras: { main: stub() },
         events: { once: () => undefined },
+        scale,
         input: {
             on: (_e: string, fn: Listener, context?: unknown) => listeners.set(fn, fn.bind(context)),
             off: (_e: string, fn: Listener) => listeners.delete(fn)
         },
-        time: { delayedCall: (ms: number, fn: () => void) => timers.push({ ms, fn }) },
+        time: { paused: false, delayedCall: (ms: number, fn: () => void) => timers.push({ ms, fn }) },
         scene: { start }
     });
     return {
@@ -72,9 +85,16 @@ function mount(scene: object, texts?: string[]): Harness {
                 if (t.ms <= ms) t.fn();
                 else timers.push({ ms: t.ms - ms, fn: t.fn });
             }
+        },
+        resize: (width, height) => {
+            scale.parentSize.width = width;
+            scale.parentSize.height = height;
+            for (const l of [...resizeListeners]) l.fn.call(l.context);
         }
     };
 }
+
+const guardActive = (): boolean | undefined => (window as unknown as { __qa?: { guard?: boolean } }).__qa?.guard;
 
 function startGame(data: { mapId?: string }) {
     const game = new Game();
@@ -328,5 +348,76 @@ describe('Result', () => {
         scene.create({ ...result, mapId: MAPS[0].id, kills: 1 });
         expect(texts).toContain('BEST 20000');
         expect(texts).not.toContain('NEW BEST!');
+    });
+});
+
+describe('Rotate notice', () => {
+    it('shows in Title on a small landscape viewport and ignores taps until the viewport is portrait again', () => {
+        const title = new Title();
+        const harness = mount(title);
+        harness.resize(667, 310);
+        title.create({});
+        expect(guardActive()).toBe(true);
+        harness.tap(MAP_CARDS[1]);
+        harness.tap(TITLE_START);
+        expect(harness.start).not.toHaveBeenCalled();
+
+        harness.resize(375, 550);
+        expect(guardActive()).toBe(false);
+        harness.tap(MAP_CARDS[1]);
+        harness.tap(TITLE_START);
+        expect(harness.start).toHaveBeenCalledExactlyOnceWith('Game', { mapId: MAPS[1].id });
+    });
+
+    it('holds the Game clock, wave and taps under the notice and continues from where it stopped', () => {
+        const game = new Game();
+        const harness = mount(game);
+        harness.resize(667, 310);
+        game.create({});
+        const internals = game as unknown as { time: { paused: boolean }; state: GameState };
+        harness.advance(START_INPUT_DELAY * 1000);
+        expect(internals.time.paused).toBe(true);
+        harness.tap(BUTTONS.start);
+        expect(internals.state.phase).toBe('build');
+
+        // Back in portrait the notice goes away: the start button works and the wave begins.
+        harness.resize(375, 550);
+        expect(internals.time.paused).toBe(false);
+        harness.tap(BUTTONS.start);
+        expect(internals.state.phase).toBe('wave');
+        game.update(0, 100);
+        expect(internals.state.enemies).toHaveLength(1);
+
+        // The notice appearing again stops the wave where it is and swallows the speed button.
+        harness.resize(667, 310);
+        const before = internals.state.enemies.map((e) => e.traveled);
+        game.update(0, 5000);
+        expect(internals.state.enemies.map((e) => e.traveled)).toEqual(before);
+        harness.tap(BUTTONS.speed);
+        expect(internals.state.speed).toBe(1);
+
+        // Portrait again: the wave continues from the stopped position.
+        harness.resize(375, 550);
+        game.update(0, 100);
+        expect(internals.state.enemies[0].traveled).toBeGreaterThan(before[0]);
+        harness.tap(BUTTONS.speed);
+        expect(internals.state.speed).toBe(2);
+    });
+
+    it('ignores Result buttons under the notice and accepts them in portrait', () => {
+        const scene = new Result();
+        const harness = mount(scene);
+        harness.resize(667, 310);
+        scene.create(result);
+        expect(guardActive()).toBe(true);
+        harness.advance(RESULT_INPUT_DELAY * 1000);
+        harness.tap(RESULT_BUTTONS.retry);
+        harness.tap(RESULT_BUTTONS.title);
+        expect(harness.start).not.toHaveBeenCalled();
+
+        harness.resize(375, 550);
+        expect(guardActive()).toBe(false);
+        harness.tap(RESULT_BUTTONS.retry);
+        expect(harness.start).toHaveBeenCalledExactlyOnceWith('Game', { mapId: result.mapId });
     });
 });

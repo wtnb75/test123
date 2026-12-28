@@ -78,6 +78,7 @@ import {
     upgradeSelected
 } from '../logic/world';
 import { BOARD_COLOR } from './palette';
+import { RotateGuard } from './rotateGuard';
 
 export interface ResultData {
     cleared: boolean;
@@ -197,6 +198,7 @@ export class Game extends Scene {
     private buttonFlash!: Record<AnyButtonId, Countdown>;
     private rangePulse!: CellTimers;
     private popups!: PopupPool;
+    private guard!: RotateGuard;
     private ending = false;
     private inputBlocked = false;
     private actorsWereAnimated = false;
@@ -215,6 +217,7 @@ export class Game extends Scene {
         this.initEffects();
         // Ignore every tap for a short moment (spec: 操作仕様), so a burst of taps on Title's START can't reach the board.
         this.inputBlocked = true;
+        this.time.paused = false;
         this.time.delayedCall(START_INPUT_DELAY * 1000, () => {
             this.inputBlocked = false;
         });
@@ -249,6 +252,10 @@ export class Game extends Scene {
         }
         this.createEffectTexts();
 
+        // The rotate notice stops the wave and the timers (docs/spec.md "画面サイズ").
+        this.guard = new RotateGuard(this, (active) => {
+            this.time.paused = active;
+        });
         this.input.on('pointerdown', this.onPointerDown, this);
         this.events.once('shutdown', () => this.input.off('pointerdown', this.onPointerDown, this));
 
@@ -259,6 +266,7 @@ export class Game extends Scene {
             const state = this.state;
             const preview = this.previewHud;
             const mapId = this.mapId;
+            const guardActive = () => this.guard.active;
             const qa = {
                 scene: 'Game',
                 map: mapId,
@@ -279,6 +287,9 @@ export class Game extends Scene {
                 },
                 get preview() {
                     return { text: preview.text, width: preview.width, fontSize: preview.style.fontSize };
+                },
+                get guard() {
+                    return guardActive();
                 },
                 get enemyKinds() {
                     return state.enemies.map((e) => `${e.kind ?? 'normal'}:${e.hp}/${e.maxHp}`);
@@ -351,6 +362,7 @@ export class Game extends Scene {
     }
 
     update(_time: number, delta: number) {
+        if (this.guard.active) return; // the rotate notice holds the whole Scene
         // Same cap as the logic, so a slow frame can't swallow a whole effect.
         const dt = Math.min(delta / 1000, DT_MAX);
         // Age running effects first: ones started below get their full length from this frame on.
@@ -433,7 +445,7 @@ export class Game extends Scene {
     }
 
     private onPointerDown(pointer: Input.Pointer) {
-        if (this.ending || this.inputBlocked) return;
+        if (this.guard.active || this.ending || this.inputBlocked) return;
         const button = buttonAt(pointer.x, pointer.y, this.state.selected !== null);
         if (button === 'start') {
             if (!startWave(this.state)) return;
