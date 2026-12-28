@@ -7,6 +7,7 @@ import {
     H,
     LANE_BALL_X,
     LANE_FLOOR_Y,
+    MAX_SPEED,
     SCORE_BLOCK,
     STAGE_COUNT,
     STALL_SPEED,
@@ -186,6 +187,30 @@ describe('the stopper pin', () => {
             }
         }
         expect(runs).toBe(1290);
+        expect(bad).toEqual([]);
+    }, 60000);
+
+    it('with the flippers down, no fast ball aimed at the gaps beside the pin gets through', () => {
+        const bad: string[] = [];
+        let runs = 0;
+        // Both gaps (between a resting tip and the pin), from several angles, up to MAX_SPEED.
+        for (const gx of [152, 154, 156, 158, 172, 174, 176, 178]) {
+            for (let deg = -50; deg <= 50; deg += 5) {
+                for (const speed of [500, 700, 900, MAX_SPEED]) {
+                    runs++;
+                    const dx = Math.sin((deg * Math.PI) / 180);
+                    const dy = Math.cos((deg * Math.PI) / 180);
+                    const w = table(ball(gx - dx * 60, 593 - dy * 60, dx * speed, dy * speed), true);
+                    for (let i = 0; i < 240 * 8; i++) {
+                        if (stepWorld(w, false, false, DT).drained) {
+                            bad.push(`${gx},${deg},${speed}`);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        expect(runs).toBe(672);
         expect(bad).toEqual([]);
     }, 60000);
 });
