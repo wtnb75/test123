@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { indexOf, neighbors8, stairsMinDistance } from './board';
 import { CORRIDOR_LENGTH } from './corridor';
 import { HEADING_VECTOR, oppositeHeading, placementFitsApart } from './floorLayout';
-import { buildFloorTree, entryHeadingOf, roomLevels } from './floorTree';
+import { buildFloorTree, entryHeadingOf, roomCountFor, roomLevels } from './floorTree';
 import { MAX_CORRIDOR_EXTENSION, floorHeadings, generateFloor, generateStage, roomAspectFor, type Floor } from './generator';
 import { createRng } from './random';
 import { aspectDimensions } from './roomAspect';
@@ -47,7 +47,7 @@ describe('generateFloor, a tree of rooms', () => {
     const floor = makeFloor(3, 5);
 
     expect(floor.stageNo).toBe(3);
-    expect(floor.rooms).toHaveLength(5);
+    expect(floor.rooms).toHaveLength(4);
     // A room 2 or more tree steps from room A uses the side one cell bigger (11 instead of 10), shaped by its aspect;
     // room A is square (docs/spec/rooms-and-floors.md "部屋の難しさ").
     const levels = roomLevels(floor.tree.parent);
@@ -65,8 +65,8 @@ describe('generateFloor, a tree of rooms', () => {
       expect(room.startKind).toBe('door');
       expect(room.doors).toHaveLength(1 + children);
     });
-    expect(floor.layout.corridors).toHaveLength(4);
-    expect(floor.graph.corridors).toHaveLength(4);
+    expect(floor.layout.corridors).toHaveLength(3);
+    expect(floor.graph.corridors).toHaveLength(3);
   });
 
   it('puts the down-stairs in exactly one leaf (downRoom); the other leaves are dead ends with no stairs', () => {
@@ -242,7 +242,7 @@ describe('generateFloor, a tree of rooms', () => {
         continue;
       }
       rebuiltFloors += 1;
-      const fresh = buildFloorTree(createRng(seed + 30 * 9973 + 3), 5);
+      const fresh = buildFloorTree(createRng(seed + 30 * 9973 + 3), roomCountFor(30));
 
       expect(fresh.exitHeadings.flat().join()).not.toBe(floor.tree.exitHeadings.flat().join());
       expect(fitsApart(floor)).toBe(true);
@@ -273,7 +273,7 @@ describe('generateFloor, a tree of rooms', () => {
     for (let seed = 1; seed <= 20; seed += 1) {
       const floor = quickFloor(1, seed);
       if (floor.rebuilds === 0 && floor.rerolls === 0) {
-        const fresh = buildFloorTree(createRng(seed + 9973 + 3), 5);
+        const fresh = buildFloorTree(createRng(seed + 9973 + 3), roomCountFor(1));
         expect(floor.tree).toEqual(fresh);
         checked += 1;
       }
@@ -301,6 +301,37 @@ describe('generateFloor, a tree of rooms', () => {
         expect(cheb(down.start, down.goal)).toBeGreaterThanOrEqual(Math.min(min, 3));
         expect(a.start.x > 0 && a.start.y > 0 && a.start.x < a.width - 1 && a.start.y < a.height - 1).toBe(true);
         expect(down.goal.x > 0 && down.goal.y > 0 && down.goal.x < down.width - 1 && down.goal.y < down.height - 1).toBe(true);
+      }
+    }
+  });
+
+  it('makes 4-room and 8-room floors where every room connects, ▼ sits in one leaf, and every room is solvable by deduction', () => {
+    for (const [stageNo, roomCount] of [[1, 4], [25, 8]] as const) {
+      for (let seed = 1; seed <= 2; seed += 1) {
+        const floor = makeFloor(stageNo, seed);
+
+        expect(floor.rooms).toHaveLength(roomCount);
+        expect(floor.tree.roomCount).toBe(roomCount);
+        expect(floor.graph.corridors).toHaveLength(roomCount - 1);
+        const reach = new Set<number>([floor.graph.startRoom]);
+        let grew = true;
+        while (grew) {
+          grew = false;
+          for (const corridor of floor.graph.corridors) {
+            const ends = [corridor.from.room, corridor.to.room];
+            if (ends.some((room) => reach.has(room)) && ends.some((room) => !reach.has(room))) {
+              ends.forEach((room) => reach.add(room));
+              grew = true;
+            }
+          }
+        }
+        expect(reach.size).toBe(roomCount);
+        expect(floor.tree.children[floor.downRoom]).toEqual([]);
+        expect(floor.rooms.filter((room) => room.goalKind === 'down')).toHaveLength(1);
+        expect(floor.rooms[floor.downRoom].goalKind).toBe('down');
+        for (const room of floor.rooms) {
+          expect(analyzeSolvability(room).solvable).toBe(true);
+        }
       }
     }
   });

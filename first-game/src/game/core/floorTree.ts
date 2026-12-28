@@ -2,8 +2,24 @@ import { HEADINGS, headingPairFromDraw, oppositeHeading } from './floorLayout';
 import type { Rng } from './random';
 import type { Heading } from './types';
 
-/** How many rooms a floor has (docs/spec/rooms-and-floors.md "パラメータ表"). Room A and its two children B and C, then more. */
+/** Default room count when no stage number is known (docs/spec/rooms-and-floors.md "パラメータ表"). */
 export const ROOM_COUNT = 5;
+/** How many rooms a floor of stage `stageNo` has: 4 for B1-3, 5 for B4-8, 6 for B9-15, 7 for B16-24, 8 from B25 on. */
+export const roomCountFor = (stageNo: number): number => {
+  if (stageNo <= 3) {
+    return 4;
+  }
+  if (stageNo <= 8) {
+    return 5;
+  }
+  if (stageNo <= 15) {
+    return 6;
+  }
+  if (stageNo <= 24) {
+    return 7;
+  }
+  return 8;
+};
 /** A room other than A has at most this many exits (children). */
 const MAX_CHILDREN = 2;
 /** A room this many tree steps (or more) away from room A is a deep room: bigger and harder (docs/spec/rooms-and-floors.md "部屋の難しさ"). */

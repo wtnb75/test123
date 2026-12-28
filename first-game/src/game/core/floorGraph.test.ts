@@ -137,11 +137,12 @@ describe('a generated floor as data', () => {
   it('has RoomCount rooms, one corridor per room but room A, one entry door per room but room A, and starts in room A', () => {
     for (const floor of floors) {
       const exits = floor.tree.children.reduce((sum, children) => sum + children.length, 0);
+      const roomCount = floor.stageNo === 1 ? 4 : 5;
 
-      expect(floor.rooms).toHaveLength(5);
-      expect(floorDoors(floor.rooms)).toHaveLength(exits + 4);
-      expect(floor.graph.corridors).toHaveLength(4);
-      expect(floor.layout.corridors).toHaveLength(4);
+      expect(floor.rooms).toHaveLength(roomCount);
+      expect(floorDoors(floor.rooms)).toHaveLength(exits + roomCount - 1);
+      expect(floor.graph.corridors).toHaveLength(roomCount - 1);
+      expect(floor.layout.corridors).toHaveLength(roomCount - 1);
       expect(floor.graph.startRoom).toBe(0);
     }
   });
