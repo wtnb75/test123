@@ -98,6 +98,12 @@ export function applyScreenSize(scene: Scene): ScreenSize {
     return size;
 }
 
+/** Whether the "rotate to portrait" notice covers the screen now (the demo freezes without drawing its own). */
+export function rotateNoticeActive(scene: Scene): boolean {
+    const v = viewport(scene);
+    return rotatePromptScale(v.width, v.height, scene.scale.gameSize) !== null;
+}
+
 export const addLabel = (
     scene: Scene,
     x: number,

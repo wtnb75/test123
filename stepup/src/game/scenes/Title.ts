@@ -1,7 +1,9 @@
-import { Scale, Scene } from 'phaser';
+import { Scale, Scene, type GameObjects } from 'phaser';
+import { TitleDemoRunner } from 'title-demo';
 import { stageFromQuery } from 'dev-stage';
-import { FONT_HELP, FONT_SUB, FONT_TITLE, STAGES } from '../params';
+import { FONT_HELP, FONT_SUB, FONT_TITLE, STAGES, TITLE_VEIL_ALPHA } from '../params';
 import { titleBestText } from '../logic/best';
+import { DEMO_RUN_GAME, DEMO_RUN_OPTIONS } from '../logic/demoRun';
 import { HELP_LINES, titleLayout } from '../logic/layout';
 import { TITLE_START_STAGE } from '../logic/stages';
 import {
@@ -10,7 +12,6 @@ import {
     addLabel,
     type ButtonHandle,
     applyScreenSize,
-    BG_CSS,
     COLOR,
     onKeyDown,
     RotateGuard,
@@ -22,6 +23,8 @@ import { showGameListLink } from 'game-list-link';
 export class Title extends Scene {
     private guard!: RotateGuard;
     private exit!: SceneExit;
+    private runner: TitleDemoRunner<null, 0, null> | null = null;
+    private curtain!: GameObjects.Rectangle;
 
     constructor() {
         super('Title');
@@ -30,8 +33,11 @@ export class Title extends Scene {
     create() {
         showGameListLink(this);
         const { width, height } = applyScreenSize(this);
-        this.cameras.main.setBackgroundColor(BG_CSS);
         const cx = width / 2;
+        // The Demo Scene (the real game played by a bot) sits below this one. The veil keeps the title
+        // legible and the curtain hides the rebuilds; both go before the texts so the texts draw over them.
+        this.add.rectangle(cx, height / 2, width, height, 0x000000, TITLE_VEIL_ALPHA);
+        this.curtain = this.add.rectangle(cx, height / 2, width, height, 0x000000, 1).setAlpha(0);
         const layout = titleLayout(height);
         addLabel(this, cx, layout.nameY, '空中足場のぼり', FONT_TITLE);
         addLabel(this, cx, layout.subY, 'STEPUP', FONT_SUB, COLOR.sub);
@@ -49,17 +55,44 @@ export class Title extends Scene {
         });
         // Rotating the device on Title re-decides the logical size (the Scene is rebuilt at the new size).
         this.scale.on(Scale.Events.RESIZE, this.onResize, this);
-        this.events.once('shutdown', () => this.scale.off(Scale.Events.RESIZE, this.onResize, this));
+        this.events.once('shutdown', () => {
+            this.scale.off(Scale.Events.RESIZE, this.onResize, this);
+            // Whatever way the Title ends, the demo behind it does not outlive it.
+            this.scene.stop('Demo');
+        });
+
+        this.runner = new TitleDemoRunner(DEMO_RUN_GAME, DEMO_RUN_OPTIONS);
+        this.scene.launch('Demo');
+        // The Demo is registered after this Scene; keep the Title (veil, texts, START) in front of it.
+        this.scene.bringToTop();
 
         if (import.meta.env.DEV) {
             const qa = {};
             Object.defineProperties(qa, {
-                scene: { get: () => 'Title' },
-                size: { get: () => ({ w: this.scale.gameSize.width, h: this.scale.gameSize.height }) },
-                guard: { get: () => this.guard.active },
+                scene: { get: () => 'Title', enumerable: true },
+                size: { get: () => ({ w: this.scale.gameSize.width, h: this.scale.gameSize.height }), enumerable: true },
+                guard: { get: () => this.guard.active, enumerable: true },
+                demoVisible: { get: () => true, enumerable: true },
+                demoPhase: { get: () => this.runner?.director.phase, enumerable: true },
+                demoRounds: { get: () => this.runner?.director.rounds, enumerable: true },
+                clock: { get: () => this.runner?.clock, enumerable: true },
+                curtain: { get: () => this.curtain.alpha, enumerable: true },
             });
             (window as unknown as { __qa: unknown }).__qa = qa;
         }
+    }
+
+    update(_time: number, deltaMs: number) {
+        const runner = this.runner;
+        if (runner === null || runner.leaving) return;
+        if (this.guard.active) return; // the rotate notice holds the demo clock and the curtain
+        const event = runner.update(deltaMs);
+        if (event !== null && event.kind === 'fade-in') {
+            // The screen is black: a new demo run starts under the lifting curtain.
+            this.scene.stop('Demo');
+            this.scene.launch('Demo');
+        }
+        this.curtain.setAlpha(1 - runner.opacity());
     }
 
     private onResize() {
@@ -68,6 +101,7 @@ export class Title extends Scene {
 
     private start() {
         if (this.guard.active) return;
+        if (this.runner === null || !this.runner.requestStart()) return;
         if (import.meta.env.DEV) {
             // QA only: `?stage=3` starts that stage, clamped to the last one (stripped from the production bundle).
             const stage = stageFromQuery(window.location.search, STAGES.length);

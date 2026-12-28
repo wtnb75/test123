@@ -311,6 +311,21 @@ export const WARN_PULSE_SCALE = 0.25;
 export const PRIMARY_BUTTON = { normal: 0x2f6fd6, pressed: 0x2557ab, hover: 0x3770d8 } as const;
 export const SECONDARY_BUTTON = { normal: 0x3a4460, pressed: 0x2c3550, hover: 0x4a5678 } as const;
 
+// Title demo (docs/spec/title-demo.md): presentation only, no rule reads these.
+export const DEMO_RUN_SECONDS = 40;
+export const DEMO_FADE_SECONDS = 0.5;
+export const TITLE_VEIL_ALPHA = 0.35;
+export const DEMO_MOVE_LOOKAHEAD = 0.25;
+/** Distance (px) from a candidate x to a predicted bullet x that the bot treats as dangerous. */
+export const DEMO_DODGE_REACH = 40;
+export const DEMO_DODGE_WEIGHT = 4;
+export const DEMO_ROAM_X_RATIO = 0.25;
+export const DEMO_ROAM_X_PERIOD = 8;
+export const DEMO_ROAM_DEADZONE = 20;
+export const DEMO_ROAM_WEIGHT = 40;
+export const DEMO_EDGE_MARGIN = 24;
+export const DEMO_EDGE_WEIGHT = 1;
+
 // Layout details the spec fixes (docs/spec.md "Title" / "Result" / "Game")
 export const HUD_X = 8;
 export const HUD_Y = 6;
