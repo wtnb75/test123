@@ -1,29 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import type { PauseState } from 'pause';
 import type { Pt } from './board';
 import { LANDSCAPE } from './layout';
-import { createPause, MAX_DT, RESUME_KEY_CODES } from './pause';
-import { PointerTracker } from './pointers';
+import {
+    MAX_DT, RESUME_KEY_CODES, bindPauseTweens, createPause, resumeTweens, type PausableTweens, type PauseTweenScene,
+} from './pause';
 import { popState, type Pop } from './pop';
 import { remainingMs } from './run';
 import { combineScrollIn, keyDelta } from './scroll';
 
-// The game's auto-pause glue (docs/spec/pause.md). The state itself is the shared `PauseState`.
-// Game's handlers are modelled here the way the Scene uses them: the pause is offered the input first.
+// The pure auto-pause behaviour (docs/spec/pause.md). The state itself is the shared `PauseState`;
+// Game's handler wiring is tested separately in scenes/Game.pause.test.ts.
 const SPACE = 32;
 const ENTER = 13;
 const FRAME_MS = 16;
-
-/** Game.onPointerDown: the pause takes the press (resume or while paused), so it never reaches the tracker. */
-const press = (pause: PauseState, tracker: PointerTracker, id: number, x: number, y: number): void => {
-    if (!pause.pointerDown()) tracker.press(id, true, x, y);
-};
-/** Game.onPointerMove: nothing reaches the tracker while the pause takes input. */
-const move = (pause: PauseState, tracker: PointerTracker, id: number, x: number, y: number): Pt | null =>
-    pause.takesInput ? null : tracker.move(id, x, y);
-/** Game.onPointerUp: a lifting finger strikes only when the pause is not holding input. */
-const release = (pause: PauseState, tracker: PointerTracker, id: number, x: number, y: number): Pt | null =>
-    pause.takesInput ? null : tracker.release(id, x, y, true);
 
 describe('createPause (docs/spec/pause.md)', () => {
     it('gives no time while paused and caps a running frame at MAX_DT (0.05 s)', () => {
@@ -101,40 +90,7 @@ describe('pause with the remaining time and pops', () => {
     });
 });
 
-describe('pause and input in flight', () => {
-    it('takes the tap that resumes: it neither drags nor whacks on lifting', () => {
-        const pause = createPause();
-        pause.trigger();
-        pause.frame(FRAME_MS);
-        const tracker = new PointerTracker(() => true);
-        press(pause, tracker, 1, 200, 200);
-        expect(pause.frame(FRAME_MS)).toBeCloseTo(0.016, 9);
-        expect(pause.isPaused).toBe(false);
-        expect(move(pause, tracker, 1, 260, 200)).toBeNull();
-        expect(release(pause, tracker, 1, 260, 200)).toBeNull();
-
-        // A fresh tap after the resume whacks at the release position.
-        press(pause, tracker, 2, 200, 200);
-        expect(release(pause, tracker, 2, 200, 200)).toEqual({ x: 200, y: 200 });
-    });
-
-    it('drops a drag whose finger was down when the pause began; it neither scrolls nor whacks after', () => {
-        const pause = createPause();
-        const tracker = new PointerTracker(() => true);
-        press(pause, tracker, 1, 100, 100);
-        expect(pause.frame(FRAME_MS)).toBeCloseTo(0.016, 9);
-        expect(move(pause, tracker, 1, 160, 100)).toEqual({ x: -60, y: 0 }); // dragged 60 px: scrolls
-
-        pause.trigger();
-        expect(pause.frame(FRAME_MS)).toBe(0);
-        tracker.clear(); // Game forgets every pointer when the pause begins
-        press(pause, tracker, 2, 50, 50); // a tap while paused resumes and is ignored until lifted
-        expect(pause.frame(FRAME_MS)).toBeCloseTo(0.016, 9);
-        expect(move(pause, tracker, 1, 220, 100)).toBeNull();
-        expect(release(pause, tracker, 1, 220, 100)).toBeNull();
-        expect(release(pause, tracker, 2, 50, 50)).toBeNull();
-    });
-
+describe('pause and keys / scroll in flight', () => {
     it('takes a fresh Space as resume instead of a whack; a repeat never whacks', () => {
         const pause = createPause();
         pause.trigger();
@@ -191,5 +147,100 @@ describe('pause and input in flight', () => {
         scrollStep(FRAME_MS, true); // after the resume the arrow scrolls as usual
         expect(at.x).toBeCloseTo(500 + (700 * FRAME_MS) / 1000, 9); // scrollSpeed 700 px/s
         expect(at.y).toBe(500);
+    });
+});
+
+class Listeners {
+    private readonly fns = new Map<string, Set<() => void>>();
+
+    on(event: string, fn: () => void): void {
+        const set = this.fns.get(event) ?? new Set<() => void>();
+        this.fns.set(event, set.add(fn));
+    }
+
+    once(event: string, fn: () => void): void {
+        const wrapper = () => {
+            this.off(event, wrapper);
+            fn();
+        };
+        this.on(event, wrapper);
+    }
+
+    off(event: string, fn: () => void): void {
+        this.fns.get(event)?.delete(fn);
+    }
+
+    emit(event: string): void {
+        for (const fn of [...(this.fns.get(event) ?? [])]) fn();
+    }
+
+    count(event: string): number {
+        return this.fns.get(event)?.size ?? 0;
+    }
+}
+
+const fakeScene = () => {
+    const gameEvents = new Listeners();
+    const events = new Listeners();
+    return { scene: { events, game: { events: gameEvents } }, gameEvents, events };
+};
+
+const fakeTweens = (): PausableTweens => {
+    const tweens: PausableTweens = {
+        paused: false,
+        startTime: 1000,
+        prevTime: 2000,
+        pauseAll() {
+            tweens.paused = true;
+            return tweens;
+        },
+        resumeAll() {
+            tweens.paused = false;
+            return tweens;
+        },
+    };
+    return tweens;
+};
+
+describe('pause of the effect tweens', () => {
+    it('pauses the tweens the moment hidden or blur arrives', () => {
+        const { scene, gameEvents } = fakeScene();
+        const tweens = fakeTweens();
+        bindPauseTweens(scene as unknown as PauseTweenScene, tweens);
+
+        gameEvents.emit('hidden');
+        expect(tweens.paused).toBe(true);
+        tweens.paused = false;
+        gameEvents.emit('blur');
+        expect(tweens.paused).toBe(true);
+    });
+
+    it('removes its listeners when the scene shuts down', () => {
+        const { scene, gameEvents, events } = fakeScene();
+        const tweens = fakeTweens();
+        bindPauseTweens(scene as unknown as PauseTweenScene, tweens);
+        events.emit('shutdown');
+        gameEvents.emit('hidden');
+        gameEvents.emit('blur');
+        expect(tweens.paused).toBe(false);
+        expect(gameEvents.count('hidden') + gameEvents.count('blur')).toBe(0);
+    });
+
+    it('resumes the tweens without counting the paused wall time', () => {
+        const tweens = fakeTweens(); // Phaser's timeline is at 2000 - 1000 = 1000 ms
+        resumeTweens(tweens, 62_000); // paused for 60 s, well past Phaser's 500 ms max lag
+        expect(tweens.paused).toBe(false);
+        expect(tweens.prevTime).toBe(62_000);
+        expect(tweens.startTime).toBe(61_000);
+        expect(tweens.prevTime - tweens.startTime).toBe(1000); // the timeline did not jump
+    });
+
+    it('ignores a clock that is not ahead of the last tween step', () => {
+        const tweens = fakeTweens();
+        tweens.paused = true;
+        resumeTweens(tweens, 1500);
+        expect(tweens.paused).toBe(false);
+        expect(tweens.prevTime).toBe(2000);
+        expect(tweens.startTime).toBe(1000);
     });
 });

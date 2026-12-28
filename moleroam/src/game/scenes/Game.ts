@@ -8,7 +8,8 @@ import { blockedHoles, initHoles, nextShiftAt, stepHoles, type HoleShift, type H
 import { LANDSCAPE, arrowTopMargin, stageLayout, type Layout } from '../logic/layout';
 import {
     PAUSE_DIM_ALPHA, PAUSE_HINT, PAUSE_HINT_COLOR, PAUSE_HINT_OFFSET_Y, PAUSE_HINT_SIZE, PAUSE_LAYER_DEPTH,
-    PAUSE_TITLE, PAUSE_TITLE_COLOR, PAUSE_TITLE_OFFSET_Y, PAUSE_TITLE_SIZE, createPause,
+    PAUSE_TITLE, PAUSE_TITLE_COLOR, PAUSE_TITLE_OFFSET_Y, PAUSE_TITLE_SIZE, bindPauseTweens, createPause,
+    resumeTweens,
 } from '../logic/pause';
 import { YELLOW_ARROW_COLOR, arrowStyle, changeLabel, judgeStrike, popState, showsArrow, type Pop } from '../logic/pop';
 import { holeLook } from '../logic/popShape';
@@ -283,6 +284,7 @@ export class Game extends Scene {
             },
         });
         bindPauseTriggers(this, this.pause);
+        bindPauseTweens(this, this.tweens);
     }
 
     /** The game time to advance this frame in ms, or null while auto-paused (the last frame stays on screen). */
@@ -307,7 +309,7 @@ export class Game extends Scene {
             // Tweens are the effects' time: they stand still while paused.
             this.tweens.pauseAll();
         } else if (wasPaused && !paused) {
-            this.tweens.resumeAll();
+            resumeTweens(this.tweens);
         }
     }
 

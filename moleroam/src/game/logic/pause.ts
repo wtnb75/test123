@@ -27,3 +27,54 @@ export const PAUSE_HINT_COLOR = '#aaaaaa';
 export function createPause(): PauseState {
     return new PauseState({ maxDt: MAX_DT, resumeKeyCodes: RESUME_KEY_CODES });
 }
+
+/** The parts of Phaser's TweenManager the pause touches (only what the tests need to fake). */
+export interface PausableTweens {
+    paused: boolean;
+    startTime: number;
+    prevTime: number;
+    pauseAll(): unknown;
+    resumeAll(): unknown;
+}
+
+/** The parts of a Phaser Scene the tween pause needs. */
+export interface PauseTweenScene {
+    events: { once(event: 'shutdown', fn: () => void): unknown };
+    game: {
+        events: {
+            on(event: string, fn: () => void): unknown;
+            off(event: string, fn: () => void): unknown;
+        };
+    };
+}
+
+/** The two core events that pause the game (the values of Phaser's HIDDEN and BLUR). */
+const PAUSE_TRIGGER_EVENTS = ['hidden', 'blur'] as const;
+
+/**
+ * Freezes the effect tweens the moment a pause trigger arrives, before the next frame's tween step
+ * (Game.update runs after the TweenManager, so pausing there would let one step slip through).
+ */
+export function bindPauseTweens(scene: PauseTweenScene, tweens: PausableTweens): void {
+    const pauseTweens = () => {
+        tweens.pauseAll();
+    };
+    for (const event of PAUSE_TRIGGER_EVENTS) scene.game.events.on(event, pauseTweens);
+    scene.events.once('shutdown', () => {
+        for (const event of PAUSE_TRIGGER_EVENTS) scene.game.events.off(event, pauseTweens);
+    });
+}
+
+/**
+ * Resumes the tweens from where they stopped, dropping the paused wall time from Phaser's timeline:
+ * the TweenManager samples Date.now() in getDelta and skips it while paused, so without the shift the
+ * first step after resume would apply the whole pause (or Phaser's 33 ms lagSkip for a long pause).
+ */
+export function resumeTweens(tweens: PausableTweens, now = Date.now()): void {
+    const pauseMs = now - tweens.prevTime;
+    if (pauseMs > 0) {
+        tweens.prevTime += pauseMs;
+        tweens.startTime += pauseMs;
+    }
+    tweens.resumeAll();
+}
