@@ -31,6 +31,7 @@ import {
     LANE_X,
     LAUNCH_MAX,
     LAUNCH_MIN,
+    LONG_FLIPPER_SCALE,
     MAX_SPEED,
     MULTI_BALL_MAX,
     MULTI_SIDE_VX,
@@ -67,6 +68,8 @@ export interface Flipper {
     a: number;
     /** Angular velocity in rad/s (negative while rising). */
     omega: number;
+    /** Longer while the long-flipper block's effect runs (docs/spec/long-flipper.md). */
+    long?: boolean;
 }
 
 export interface Rect {
@@ -117,6 +120,11 @@ export interface StepSink {
 const DEG = Math.PI / 180;
 const REST_RAD = FLIPPER_REST_DEG * DEG;
 const UP_RAD = FLIPPER_UP_DEG * DEG;
+/** Length of a flipper while long, and how much of it extends behind the pivot (keeping the tip path unchanged). */
+export const FLIPPER_LONG_LEN = FLIPPER_LEN * LONG_FLIPPER_SCALE;
+export const FLIPPER_LONG_SHIFT = FLIPPER_LONG_LEN - FLIPPER_LEN;
+/** How close a ball must be to count as touching a flipper (collision leaves it exactly at the contact distance). */
+const FLIPPER_TOUCH_EPS = 1e-6;
 
 // The slant guides run flush with the top surface of a resting flipper (offset by its radius along the normal),
 // so a ball rolling down a slant meets no step at the flipper root.
@@ -155,10 +163,41 @@ export function flipperDir(f: Flipper): [number, number] {
     return [f.s * Math.cos(f.a), Math.sin(f.a)];
 }
 
+/** Length of the flipper's capsule. */
+export function flipperLength(f: Flipper): number {
+    return f.long ? FLIPPER_LONG_LEN : FLIPPER_LEN;
+}
+
+/**
+ * Centre of the flipper's root (the back end of its capsule). While long, the extra length extends behind the
+ * pivot along the flipper, so the tip path and the drain gap stay where they were and the slant join stays flush.
+ */
+export function flipperRoot(f: Flipper): [number, number] {
+    if (!f.long) return [f.px, f.py];
+    const [dx, dy] = flipperDir(f);
+    return [f.px - dx * FLIPPER_LONG_SHIFT, f.py - dy * FLIPPER_LONG_SHIFT];
+}
+
 /** Centre of the flipper's tip. */
 export function flipperTip(f: Flipper): [number, number] {
     const [dx, dy] = flipperDir(f);
-    return [f.px + dx * FLIPPER_LEN, f.py + dy * FLIPPER_LEN];
+    const [rx, ry] = flipperRoot(f);
+    const len = flipperLength(f);
+    return [rx + dx * len, ry + dy * len];
+}
+
+/** Whether a ball touches the flipper's capsule while it is long (true) or short (false). */
+export function ballOverlapsFlipper(ball: Ball, f: Flipper, long: boolean): boolean {
+    const dx = f.s * Math.cos(f.a);
+    const dy = Math.sin(f.a);
+    const len = long ? FLIPPER_LONG_LEN : FLIPPER_LEN;
+    const shift = long ? FLIPPER_LONG_SHIFT : 0;
+    const rx = f.px - dx * shift;
+    const ry = f.py - dy * shift;
+    const ex = dx * len;
+    const ey = dy * len;
+    const t = Math.max(0, Math.min(1, ((ball.x - rx) * ex + (ball.y - ry) * ey) / (len * len)));
+    return Math.hypot(ball.x - (rx + ex * t), ball.y - (ry + ey * t)) <= BALL_R + FLIPPER_R + FLIPPER_TOUCH_EPS;
 }
 
 /** Swing the flipper toward up (pressed) or down, at FLIPPER_SPEED, and record the angular velocity. */
@@ -234,8 +273,8 @@ export function collideSegment(
     ball.x = cx + dx * minD;
     ball.y = cy + dy * minD;
     if (flipper) {
-        // Surface velocity of the moving flipper at distance d from its root.
-        const d = t * FLIPPER_LEN;
+        // Surface velocity of the moving flipper at distance d from its pivot (negative behind the pivot).
+        const d = t * flipperLength(flipper) - (flipper.long ? FLIPPER_LONG_SHIFT : 0);
         reflect(ball, dx, dy, e, d * flipper.omega * -flipper.s * Math.sin(flipper.a), d * flipper.omega * Math.cos(flipper.a));
     } else {
         reflect(ball, dx, dy, e);
@@ -471,16 +510,10 @@ function stepBall(w: World, ball: Ball, dt: number, ev: StepEvents, sink?: StepS
         }
     }
     for (const f of w.flippers) {
-        const t = collideSegment(
-            ball,
-            f.px,
-            f.py,
-            f.px + f.s * Math.cos(f.a) * FLIPPER_LEN,
-            f.py + Math.sin(f.a) * FLIPPER_LEN,
-            FLIPPER_R,
-            FLIPPER_E,
-            f,
-        );
+        const [rx, ry] = flipperRoot(f);
+        const [dx, dy] = flipperDir(f);
+        const len = flipperLength(f);
+        const t = collideSegment(ball, rx, ry, rx + dx * len, ry + dy * len, FLIPPER_R, FLIPPER_E, f);
         // A flipper touch ends the chain and the bumper-hit streak (before this step's blocks are counted).
         if (t >= 0) {
             ball.chain = 0;

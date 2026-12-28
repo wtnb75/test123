@@ -80,6 +80,11 @@ export const MULTI_BALL_MAX = 3; // balls on the table at once
 export const MULTI_SIDE_VX = 120; // px/s: sideways speed of an added ball when the breaking ball has no vx
 export const SPECIAL_COLOR = 0x4df0ff;
 export const SPECIAL_STAR_R = 6; // outer radius of the star mark (px)
+// Long flipper special block (docs/spec/long-flipper.md)
+export const LONG_FLIPPER_SCALE = 1.3;
+export const LONG_FLIPPER_TIME = 8; // s
+export const LONG_BLOCK_COLOR = 0xff7ae0;
+export const LONG_BLOCK_MARK_COLOR = 0x4a0f3a;
 export const STALL_SPEED = 15; // px/s
 export const STALL_TIME = 5; // s
 

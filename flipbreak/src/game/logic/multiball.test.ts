@@ -63,7 +63,7 @@ describe('special blocks in the stage definitions', () => {
 
     it('leaves ordinary blocks without a special mark', () => {
         expect(loadBlocks(1)[1].special).toBeUndefined();
-        expect(STAGES[0].rows[0]).toBe('*######*');
+        expect(STAGES[0].rows[0]).toBe('*##L###*');
     });
 });
 
