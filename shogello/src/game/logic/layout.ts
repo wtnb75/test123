@@ -90,6 +90,8 @@ export interface TitleLayout {
     nameY: number;
     helpY: readonly number[];
     button: Rect;
+    /** The practice lessons button under START (full board width). */
+    lessons: Rect;
     /** The three strength buttons, side by side right above START. */
     weak: Rect;
     normal: Rect;
@@ -109,9 +111,95 @@ export function titleLayout(height: number): TitleLayout {
         nameY,
         helpY: [0, 1, 2, 3].map((i) => helpTop + i * 34),
         button,
+        lessons: { x: BOARD_MARGIN, y: height - BOARD_MARGIN - BUTTON_H, w: BUTTON_W, h: BUTTON_H },
         weak: { x: BOARD_MARGIN, y: levelY, w: third, h: BUTTON_H },
         normal: { x: BOARD_MARGIN + third, y: levelY, w: third, h: BUTTON_H },
         strong: { x: BOARD_MARGIN + third * 2, y: levelY, w: third, h: BUTTON_H },
+    };
+}
+
+/** Vertical distance between the top of one lesson item's button and the next (logical px). */
+export const LESSON_ITEM_PITCH = 112;
+/** Offset of an item's description line from its button top (logical px). */
+export const LESSON_BLURB_OFFSET = 84;
+/** Height of the block of three lessons, from the first button top to the last description bottom. */
+export const LESSON_LIST_HEIGHT = 318;
+
+export interface LessonItemLayout {
+    button: Rect;
+    /** Centre y of the one-line description under the button. */
+    blurbY: number;
+}
+
+export interface LessonsLayout {
+    headingY: number;
+    introY: number;
+    items: readonly LessonItemLayout[];
+    /** The back-to-Title button at the bottom. */
+    title: Rect;
+}
+
+/** Layout of the lesson menu: heading, intro, three items centred above the back button. */
+export function lessonsLayout(height: number): LessonsLayout {
+    const headingY = 74;
+    const introY = 124;
+    const title = { x: BOARD_MARGIN, y: height - BOARD_MARGIN - BUTTON_H, w: BUTTON_W, h: BUTTON_H };
+    const listMin = 170;
+    const top = listMin + Math.floor((title.y - 24 - listMin - LESSON_LIST_HEIGHT) / 2);
+    const items = [0, 1, 2].map((i) => {
+        const y = top + i * LESSON_ITEM_PITCH;
+        return { button: { x: BOARD_MARGIN, y, w: BUTTON_W, h: BUTTON_H }, blurbY: y + LESSON_BLURB_OFFSET };
+    });
+    return { headingY, introY, items, title };
+}
+
+/** Height of the lesson header: title, prompt and feedback, like the Game HUD. */
+export const LESSON_HEADER_HEIGHT = HUD_HEIGHT;
+/** Width of the "to Title" button sharing the action row with the stone button (logical px). */
+export const LESSON_TITLE_BUTTON_W = 168;
+
+export interface LessonLayout {
+    /** Centre y of the three header lines: title, prompt, feedback. */
+    headerY: readonly [number, number, number];
+    boardX: number;
+    boardY: number;
+    /** The whole action row (the full-width "to Title" button on a lesson without stones). */
+    action: Rect;
+    /** The stone button on the left of the action row (shown when the lesson has stones). */
+    stone: Rect;
+    /** The "to Title" button on the right of the action row. */
+    title: Rect;
+    promote: Rect;
+    keep: Rect;
+}
+
+/** Layout of the lesson screen: header on top, board centred between it and the action row. */
+export function lessonLayout(height: number): LessonLayout {
+    const actionY = height - ACTION_BOTTOM_MARGIN - BUTTON_H;
+    const boardY = LESSON_HEADER_HEIGHT + Math.max(0, Math.floor((actionY - LESSON_HEADER_HEIGHT - BOARD_PX) / 2));
+    const action = { x: BOARD_MARGIN, y: actionY, w: BUTTON_W, h: BUTTON_H };
+    const title = {
+        x: BOARD_MARGIN + BUTTON_W - LESSON_TITLE_BUTTON_W,
+        y: actionY,
+        w: LESSON_TITLE_BUTTON_W,
+        h: BUTTON_H,
+    };
+    const stone = {
+        x: BOARD_MARGIN,
+        y: actionY,
+        w: BUTTON_W - LESSON_TITLE_BUTTON_W - BUTTON_GAP,
+        h: BUTTON_H,
+    };
+    const half = (BUTTON_W - BUTTON_GAP) / 2;
+    return {
+        headerY: [20, 54, 88],
+        boardX: BOARD_MARGIN,
+        boardY,
+        action,
+        stone,
+        title,
+        promote: { x: BOARD_MARGIN, y: actionY, w: half, h: BUTTON_H },
+        keep: { x: BOARD_MARGIN + half + BUTTON_GAP, y: actionY, w: half, h: BUTTON_H },
     };
 }
 

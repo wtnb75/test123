@@ -30,6 +30,8 @@ export const COLOR = {
     hintFrame: 0xf0b0ff,
     hintMark: 0xc77dff,
     disabled: 0x555555,
+    feedbackRight: '#8be28b',
+    feedbackWrong: '#ff9a8a',
 } as const;
 
 /** The area Scale.FIT fits the canvas into (the parent element), so checks match the real scale. */

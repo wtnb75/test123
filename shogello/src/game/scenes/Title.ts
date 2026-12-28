@@ -45,6 +45,7 @@ export class Title extends Scene {
         };
         this.showLevel(parseLevel(this.registry.get(CPU_LEVEL_KEY)));
         addButton(this, layout.button, 'START', () => this.start(), accepting);
+        addButton(this, layout.lessons, '練習問題', () => this.openLessons(), accepting);
         onKeyDown(this, (key) => {
             if (key === ' ' || key === 'Enter') this.start();
             else if (this.accepting()) {
@@ -70,6 +71,7 @@ export class Title extends Scene {
                         normal: rectCenter(layout.normal),
                         strong: rectCenter(layout.strong),
                         start: rectCenter(layout.button),
+                        lessons: rectCenter(layout.lessons),
                     }),
                 },
             });
@@ -89,5 +91,9 @@ export class Title extends Scene {
 
     private start() {
         if (!this.guard.active) this.exit.to('Game');
+    }
+
+    private openLessons() {
+        if (!this.guard.active) this.exit.to('Lessons');
     }
 }
