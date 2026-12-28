@@ -883,6 +883,9 @@ importers:
 
   spotdiff:
     dependencies:
+      best-store:
+        specifier: workspace:*
+        version: link:../shared/best-store
       game-list-link:
         specifier: workspace:*
         version: link:../shared/game-list-link

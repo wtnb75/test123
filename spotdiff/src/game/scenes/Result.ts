@@ -1,4 +1,6 @@
+import { BestStore } from 'best-store';
 import { GameObjects, Input, Scene } from 'phaser';
+import { GAME_ID, recordScore } from '../logic/best';
 import { hslToHex } from '../logic/color';
 import { fadeAlpha, promptAlpha } from '../logic/effects';
 import type { Layout } from '../logic/layout';
@@ -20,6 +22,8 @@ export class Result extends Scene {
     private lines: GameObjects.Text[] = [];
     private titleBox!: GameObjects.Graphics;
     private titleLabel!: GameObjects.Text;
+    // A field, not created in create(): without storage the best lives in this instance across retries.
+    private readonly bestStore = new BestStore(GAME_ID);
 
     constructor() {
         super('Result');
@@ -37,13 +41,17 @@ export class Result extends Scene {
         const s = this.summary;
         const style = (size: number, color: string) => ({ fontFamily: UI_FONT, fontSize: `${size}px`, color });
         this.backdrop = this.add.graphics();
-        this.lines = [
+        const fixed = [
             this.add.text(0, 0, s.won ? 'ALL CLEAR!' : 'TIME UP', style(64, s.won ? '#ffd166' : '#ff8a8a')),
             this.add.text(0, 0, `SET ${s.setNo}`, style(34, '#dfe6f5')),
             this.add.text(0, 0, `STAGE ${s.stage}/${PARAMS.stageCount}`, style(34, '#ffffff')),
             this.add.text(0, 0, `TIME ${s.score}`, style(34, '#ffffff')),
-            this.add.text(0, 0, s.won ? 'TAP FOR NEXT SET' : 'TAP TO RETRY', style(36, '#ffffff')),
         ];
+        // The best row is still mode only (docs/spec.md "自己ベスト（記録）"); motion mode shows no row.
+        const best = recordScore(this.bestStore, s.mode, s.score);
+        if (best) fixed.push(this.add.text(0, 0, best.text, style(34, best.isNew ? '#ffd166' : '#dfe6f5')));
+        const prompt = this.add.text(0, 0, s.won ? 'TAP FOR NEXT SET' : 'TAP TO RETRY', style(36, '#ffffff'));
+        this.lines = [...fixed, prompt];
         this.titleBox = this.add.graphics();
         this.titleLabel = this.add.text(0, 0, RESULT_TITLE_LABEL, style(PARAMS.resultTitleButton.size, '#ffffff'));
         // start invisible so the first rendered frame never shows the texts before the fade-in begins
@@ -54,6 +62,18 @@ export class Result extends Scene {
         this.place(bindOrientation(this, (layout) => this.place(layout)));
         this.input.on('pointerdown', this.onPointerDown, this);
         this.events.once('shutdown', () => this.input.off('pointerdown', this.onPointerDown, this));
+        // Dev build only: a read-only snapshot for the browser QA scripts (scripts/qa); removed from production.
+        if (import.meta.env.DEV) {
+            Object.assign(window, {
+                __qa: {
+                    scene: 'Result',
+                    mode: s.mode,
+                    won: s.won,
+                    score: s.score,
+                    texts: this.lines.map((t) => t.text),
+                },
+            });
+        }
     }
 
     update(_time: number, delta: number) {
@@ -86,7 +106,8 @@ export class Result extends Scene {
         this.layout = layout;
         drawBackdrop(this.backdrop, layout.width, layout.height, MENU_HUE);
         const { x, y } = layout.center;
-        const offsets = [-170, -80, -30, 20, 130];
+        // The best row sits between TIME (20) and the prompt (130); it is absent in motion mode.
+        const offsets = [-170, -80, -30, 20, ...(this.lines.length > 5 ? [75] : []), 130];
         this.lines.forEach((t, i) => t.setPosition(x, y + offsets[i]));
         const b = resultTitleRect(layout.center);
         this.titleBox.clear();
