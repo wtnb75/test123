@@ -8,8 +8,8 @@ export function createMineState(initialCount: number): MineState {
     return { count: initialCount, maxCount: initialCount };
 }
 
-export function canPlaceMine(state: MineState): boolean {
-    return state.count > 0;
+export function canPlaceMine(state: MineState, gameOver: boolean): boolean {
+    return !gameOver && state.count > 0;
 }
 
 export function placeMine(state: MineState): MineState {
