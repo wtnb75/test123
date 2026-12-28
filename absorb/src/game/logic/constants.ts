@@ -6,6 +6,8 @@ export const ENDING_DURATION = 1;
 
 export const PLAYER_RADIUS = 10;
 export const PLAYER_SPEED = 320;
+/** Fraction of the top speed lost at full stock: speed = PLAYER_SPEED × (1 − PLAYER_STOCK_SLOW × stock / STOCK_MAX). */
+export const PLAYER_STOCK_SLOW = 0.15;
 export const PLAYER_LIVES = 3;
 export const PLAYER_INVULNERABLE = 1.5;
 /** Stock granted when an enemy rams the player. */
