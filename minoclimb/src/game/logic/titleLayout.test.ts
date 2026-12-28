@@ -24,10 +24,10 @@ describe('the hand-worked layout table of the spec', () => {
         w: number; h: number; name: number; best: number; windowW: number; windowH: number; cell: number;
         buttonW: number; buttonH: number;
     }[] = [
-        { w: 375, h: 550, name: 33.6, best: 19.9, windowW: 183.3, windowH: 366.7, cell: 18.3, buttonW: 152.8, buttonH: 48.9 },
-        { w: 667, h: 310, name: 18.9, best: 11.2, windowW: 103.3, windowH: 206.7, cell: 10.3, buttonW: 86.1, buttonH: 27.6 },
-        { w: 390, h: 844, name: 47.7, best: 28.2, windowW: 260.0, windowH: 520.0, cell: 26.0, buttonW: 216.7, buttonH: 69.3 },
-        { w: 1280, h: 720, name: 44.0, best: 26.0, windowW: 240, windowH: 480, cell: 24.0, buttonW: 200, buttonH: 64 },
+        { w: 375, h: 550, name: 25.2, best: 19.9, windowW: 183.3, windowH: 366.7, cell: 18.3, buttonW: 152.8, buttonH: 48.9 },
+        { w: 667, h: 310, name: 14.2, best: 11.2, windowW: 103.3, windowH: 206.7, cell: 10.3, buttonW: 86.1, buttonH: 27.6 },
+        { w: 390, h: 844, name: 35.8, best: 28.2, windowW: 260.0, windowH: 520.0, cell: 26.0, buttonW: 216.7, buttonH: 69.3 },
+        { w: 1280, h: 720, name: 33.0, best: 26.0, windowW: 240, windowH: 480, cell: 24.0, buttonW: 200, buttonH: 64 },
     ];
 
     it.each(rows)('matches $w x $h', ({ w, h, name, best, windowW, windowH, cell, buttonW, buttonH }) => {
@@ -43,6 +43,13 @@ describe('the hand-worked layout table of the spec', () => {
 
     it('keeps the START button at least 44 CSS px high on the smallest target screen (375 x 550)', () => {
         expect(buttonCss(375, 550).height).toBeGreaterThanOrEqual(44);
+    });
+
+    it('keeps the name at least 14 CSS px on every target screen', () => {
+        const sizes: [number, number][] = [[375, 550], [667, 310], [390, 844], [1280, 720]];
+        for (const [w, h] of sizes) {
+            expect(cssLength(TITLE_LAYOUT.nameSize, w, h)).toBeGreaterThanOrEqual(14);
+        }
     });
 
     it('keeps the best record line at least 11 CSS px on every target screen', () => {
@@ -64,7 +71,7 @@ describe('the Title layout', () => {
 
     it('stacks the name, the best line, the demo window and the button without overlap', () => {
         expect(nameTop).toBeGreaterThanOrEqual(0);
-        expect(nameBottom).toBe(70);
+        expect(nameBottom).toBe(64.5);
         expect(bestTop).toBe(78);
         expect(bestBottom).toBe(104);
         expect(nameBottom).toBeLessThan(bestTop);
