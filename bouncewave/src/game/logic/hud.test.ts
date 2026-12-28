@@ -31,6 +31,18 @@ describe('blinkCount', () => {
     it('two lives lost in one frame blink together', () => {
         expect(blinkCount(false, 0, 2)).toBe(2);
     });
+
+    it.each([
+        ['a gain during a blink of 1 stops the blink', true, 1, 0, 1, 0],
+        ['a gain during a blink of 2 leaves 1 blinking', true, 2, 0, 1, 1],
+        ['a gain and a loss in one frame take the gain off first', true, 1, 1, 1, 1],
+        ['a gain with no blink running blinks nothing', false, 1, 0, 1, 0],
+        ['a gain larger than the blink does not go below zero', true, 1, 0, 2, 0],
+        ['the loss is added after the gain is floored at zero', true, 1, 1, 2, 1],
+        ['no gain and a loss adds nothing extra', true, 0, 1, 0, 1],
+    ])('%s', (_name, blinking, blinkingNow, lost, gained, expected) => {
+        expect(blinkCount(blinking, blinkingNow, lost, gained)).toBe(expected);
+    });
 });
 
 describe('lifeText', () => {

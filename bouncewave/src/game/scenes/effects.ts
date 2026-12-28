@@ -70,6 +70,10 @@ export class GameFx {
     private paddleFlash?: Time.TimerEvent;
     private blink?: Time.TimerEvent;
     private blinking = 0;
+    /** Whether the blink is in its "on" half, showing the lost hearts. */
+    private lostShown = false;
+    /** The lives the LIFE row currently stands for. */
+    private remaining = LIVES;
     private bump?: Tweens.Tween;
 
     constructor(
@@ -212,25 +216,48 @@ export class GameFx {
         });
     }
 
-    /** `lost` lives were lost this frame, leaving `remaining`. */
-    livesLost(lost: number, remaining: number): void {
+    /**
+     * Keeps the LIFE row on `remaining`, the lives left after `lost` were taken this frame (call every frame). A gain
+     * shows at once, also during a blink; a loss flashes the screen and restarts the blink.
+     */
+    syncLives(remaining: number, lost: number): void {
+        const gained = remaining - this.remaining + lost;
+        if (lost === 0 && gained === 0) return;
+        this.remaining = remaining;
+        this.blinking = blinkCount(this.blink !== undefined, this.blinking, lost, gained);
+        if (lost > 0) {
+            this.startBlink();
+            return;
+        }
+        if (this.blinking === 0) {
+            this.blink?.remove();
+            this.blink = undefined;
+        }
+        this.drawLives();
+    }
+
+    private drawLives(): void {
+        this.life.setText(lifeText(this.remaining, this.lostShown ? this.blinking : 0));
+    }
+
+    private startBlink(): void {
         this.scene.tweens.killTweensOf(this.overlay);
         this.overlay.setAlpha(DAMAGE_FLASH_ALPHA);
         this.scene.tweens.add({ targets: this.overlay, alpha: 0, duration: DAMAGE_FLASH_DURATION * 1000 });
 
-        this.blinking = blinkCount(this.blink !== undefined, this.blinking, lost);
         this.blink?.remove();
         // The lost hearts start hidden at t = 0, then show, hide, show, and end hidden at LIFE_BLINK_DURATION.
         const ticks = Math.round(LIFE_BLINK_DURATION / LIFE_BLINK_INTERVAL);
         let tick = 0;
-        this.life.setText(lifeText(remaining, 0));
+        this.lostShown = false;
+        this.drawLives();
         this.blink = this.scene.time.addEvent({
             delay: LIFE_BLINK_INTERVAL * 1000,
             repeat: ticks - 1,
             callback: () => {
                 tick += 1;
-                const shown = tick % 2 === 1 && tick < ticks;
-                this.life.setText(lifeText(remaining, shown ? this.blinking : 0));
+                this.lostShown = tick % 2 === 1 && tick < ticks;
+                this.drawLives();
                 if (tick >= ticks) this.blink = undefined;
             },
         });

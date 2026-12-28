@@ -269,8 +269,8 @@ export class Game extends Scene {
         this.fx.catches(run.caught);
         if (run.livesLost > 0) {
             this.cameras.main.shake(SHAKE_DURATION, SHAKE_INTENSITY, true);
-            this.fx.livesLost(run.livesLost, run.lives);
         }
+        this.fx.syncLives(run.lives, run.livesLost);
         this.elapsed += dt;
         const moved = this.paddleX !== SCREEN_WIDTH / 2;
         if (!this.hintDone && (run.phase === 'ending' || shouldHideHint(this.elapsed, moved))) {
