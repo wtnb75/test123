@@ -8,6 +8,9 @@ import {
     PLAYER_H,
     PLAYER_W,
     SCREEN_WIDTH,
+    STOP_FROM_TOP,
+    STOP_SPEED_MULT,
+    STOP_TIME,
     type StageDef,
     WARN_BACK,
     WARN_HALF_W,
@@ -15,11 +18,29 @@ import {
     WARN_TIME,
     WARN_TIP,
     WARN_Y,
+    WOBBLE_AMPLITUDE,
+    WOBBLE_PERIOD,
 } from '../params';
 import { bulletSpeed, bulletsPerSpawn, homingChance, pickBulletVx, spawnInterval } from './difficulty';
 import type { Player } from './physics';
 import { FIRST_STAGE } from './stages';
 import { sweptCircleTouchesWalls, type Wall } from './walls';
+
+/** A wobbling bullet (docs/spec/bullet-motion.md): swings around `x0` by `age / WOBBLE_PERIOD` cycles. */
+export interface Wobble {
+    x0: number;
+    /** Seconds since it became a bullet. */
+    age: number;
+}
+
+export type StopPhase = 'to-stop' | 'stopped' | 'boosted';
+
+/** A speed-changing bullet (docs/spec/bullet-motion.md): stops at the stop line, then falls faster. */
+export interface StopState {
+    phase: StopPhase;
+    /** Seconds left at the stop (counted down while `stopped`). */
+    left: number;
+}
 
 export interface Bullet {
     x: number;
@@ -28,6 +49,10 @@ export interface Bullet {
     vy: number;
     /** Remaining seconds of homing (0 once spent); absent on straight (vertical / diagonal) bullets. */
     homingLeft?: number;
+    /** Present on a wobbling bullet. */
+    wobble?: Wobble;
+    /** Present on a speed-changing bullet. */
+    stop?: StopState;
 }
 
 /** A warning mark: becomes a bullet with the same vx / vy when `t` runs out. */
@@ -38,6 +63,10 @@ export interface Warn {
     t: number;
     /** Becomes a homing bullet (only drawn above HOMING_START_METERS). */
     homing?: boolean;
+    /** Becomes a wobbling bullet (only on stages with a wobble share). */
+    wobble?: boolean;
+    /** Becomes a speed-changing bullet (only on stages with a stop share). */
+    stop?: boolean;
 }
 
 export interface BulletField {
@@ -51,7 +80,11 @@ export function createBulletField(): BulletField {
     return { bullets: [], warns: [], spawnTimer: FIRST_SPAWN_DELAY };
 }
 
-/** One warning: x, kind, direction drawn from `rng` in that order; speed fixed by the height `m` now. */
+/**
+ * One warning: x, kind, direction drawn from `rng` in that order; speed fixed by the height `m` now.
+ * Above HOMING_START_METERS one more draw decides a homing bullet. On stages with a wobble or stop share
+ * one more draw (straight, non-homing warnings only) picks the bullet's motion kind.
+ */
 export function createWarn(m: number, rng: () => number, stage: StageDef = FIRST_STAGE): Warn {
     const x = BULLET_X_MARGIN + rng() * (SCREEN_WIDTH - 2 * BULLET_X_MARGIN);
     const kind = rng();
@@ -60,6 +93,17 @@ export function createWarn(m: number, rng: () => number, stage: StageDef = FIRST
     // Only above the start height: lower heights keep the same three draws (and never see a homing bullet).
     const chance = homingChance(m);
     if (chance > 0 && rng() < chance) warn.homing = true;
+    const wobbleShare = stage.wobbleChance;
+    const stopShare = stage.stopChance;
+    if (!warn.homing && warn.vx === 0 && wobbleShare + stopShare > 0) {
+        const r = rng();
+        if (r < wobbleShare) {
+            // Only where the whole swing stays on screen; otherwise it stays a straight bullet.
+            if (x >= WOBBLE_AMPLITUDE && x <= SCREEN_WIDTH - WOBBLE_AMPLITUDE) warn.wobble = true;
+        } else if (r < wobbleShare + stopShare) {
+            warn.stop = true;
+        }
+    }
     return warn;
 }
 
@@ -75,12 +119,53 @@ function steerHoming(b: Bullet, player: Pick<Player, 'x' | 'y'>, turn: number): 
     b.vy = speed * Math.cos(next);
 }
 
+/** One frame of a wobbling bullet: swing about x0 by age, falling straight down. */
+function stepWobble(b: Bullet, dt: number): void {
+    if (dt <= 0) return;
+    const w = b.wobble!;
+    w.age += dt;
+    b.x = w.x0 + WOBBLE_AMPLITUDE * Math.sin((2 * Math.PI * w.age) / WOBBLE_PERIOD);
+    b.y += b.vy * dt;
+}
+
+/**
+ * One frame of a speed-changing bullet: walk to the stop line (35% down the view), hold there for
+ * STOP_TIME at the original speed, then fall at STOP_SPEED_MULT times that speed.
+ */
+function stepStop(b: Bullet, dt: number, viewTop: number, viewHeight: number): void {
+    if (dt <= 0) return;
+    const stop = b.stop!;
+    if (stop.phase === 'to-stop') {
+        const stopY = viewTop + viewHeight * STOP_FROM_TOP;
+        const nextY = b.y + b.vy * dt;
+        if (nextY >= stopY) {
+            if (b.y < stopY) b.y = stopY;
+            stop.phase = 'stopped';
+            stop.left = STOP_TIME;
+            return;
+        }
+        b.y = nextY;
+        return;
+    }
+    if (stop.phase === 'stopped') {
+        const wait = Math.min(dt, stop.left);
+        stop.left -= wait;
+        if (stop.left > 0) return;
+        stop.phase = 'boosted';
+        b.vy *= STOP_SPEED_MULT;
+        b.y += b.vy * (dt - wait);
+        return;
+    }
+    b.y += b.vy * dt;
+}
+
 /**
  * One frame of bullets, in the spec's order: (a) move the bullets that exist (homing ones turn toward the
- * player first) and remove any that hit a wall (stages 2 and 3), (b) tick the warnings that exist and turn
- * the expired ones into bullets (not moved this frame), (c) tick the spawn timer and add warnings (not
- * ticked this frame). Then drop bullets that left the view or sit inside a wall. `m` is the current height;
- * `player` is needed to steer homing bullets (none turn without it).
+ * player first; wobbling ones swing; speed-changing ones stop then speed up) and remove any that hit a wall
+ * (stages 2 and 3), (b) tick the warnings that exist and turn the expired ones into bullets (not moved this
+ * frame), (c) tick the spawn timer and add warnings (not ticked this frame). Then drop bullets that left the
+ * view or sit inside a wall. `m` is the current height; `player` is needed to steer homing bullets (none
+ * turn without it).
  */
 export function stepBullets(
     field: BulletField,
@@ -93,19 +178,21 @@ export function stepBullets(
     player?: Pick<Player, 'x' | 'y'>,
     walls: readonly Wall[] = [],
 ): void {
-    for (const b of field.bullets) {
+    for (let i = field.bullets.length - 1; i >= 0; i--) {
+        const b = field.bullets[i];
+        const fromX = b.x;
+        const fromY = b.y;
         if (b.homingLeft !== undefined) {
             const turn = Math.min(dt, Math.max(0, b.homingLeft));
             if (turn > 0 && player) steerHoming(b, player, turn);
             b.homingLeft = Math.max(0, b.homingLeft - dt);
         }
-        b.x += b.vx * dt;
-        b.y += b.vy * dt;
-    }
-    for (let i = field.bullets.length - 1; i >= 0; i--) {
-        const b = field.bullets[i];
-        const fromX = b.x - b.vx * dt;
-        const fromY = b.y - b.vy * dt;
+        if (b.wobble) stepWobble(b, dt);
+        else if (b.stop) stepStop(b, dt, viewTop, viewHeight);
+        else {
+            b.x += b.vx * dt;
+            b.y += b.vy * dt;
+        }
         if (sweptCircleTouchesWalls(fromX, fromY, b.x, b.y, walls, BULLET_R)) field.bullets.splice(i, 1);
     }
     for (let i = field.warns.length - 1; i >= 0; i--) {
@@ -114,6 +201,8 @@ export function stepBullets(
         if (w.t <= 0) {
             const bullet: Bullet = { x: w.x, y: viewTop - BULLET_R, vx: w.vx, vy: w.vy };
             if (w.homing) bullet.homingLeft = HOMING_TURN_SEC;
+            if (w.wobble) bullet.wobble = { x0: w.x, age: 0 };
+            if (w.stop) bullet.stop = { phase: 'to-stop', left: 0 };
             field.bullets.push(bullet);
             field.warns.splice(i, 1);
         }

@@ -37,6 +37,8 @@ export const COLOR = {
     bullet: 0xff5566,
     homing: 0xc77dff,
     homingCore: 0xffffff,
+    wobble: 0x4cc9f0,
+    stop: 0xffc857,
     livesKept: '#ff5566',
     livesLost: '#4a5670',
     playerHit: 0xff4d5e,

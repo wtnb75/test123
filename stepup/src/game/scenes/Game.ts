@@ -36,6 +36,8 @@ import {
     SCREEN_WIDTH,
     SHAKE_INTENSITY,
     SHAKE_MS,
+    WARN_STOP_R,
+    WARN_WOBBLE_R,
 } from '../params';
 import { warnTilt } from '../logic/bullets';
 import { displayMeters } from '../logic/difficulty';
@@ -51,6 +53,7 @@ import {
     platformEffectAlpha,
     playerLook,
     pulsedWarnDiamond,
+    pulsedWarnMark,
     pulsedWarnTriangle,
     puffOffsets,
     puffParams,
@@ -238,20 +241,26 @@ export class Game extends Scene {
                     s.field.bullets.length = 0;
                     s.field.warns.length = 0;
                 },
-                // Straight, diagonal and homing warnings and bullets side by side (for the look comparison).
-                showHoming: () => {
+                // Straight, diagonal, homing, wobbling and speed-changing warnings and bullets side by side
+                // (for the look comparison; stages 2 and 3).
+                showKinds: () => {
                     const s = this.sim;
+                    const y = s.viewTop + 130;
                     s.field.warns.length = 0;
                     s.field.bullets.length = 0;
                     s.field.warns.push(
-                        { x: 70, vx: 0, vy: 200, t: 0.8 },
-                        { x: 180, vx: 110, vy: 200, t: 0.8 },
-                        { x: 290, vx: 0, vy: 200, t: 0.8, homing: true },
+                        { x: 50, vx: 0, vy: 200, t: 0.8 },
+                        { x: 120, vx: 110, vy: 200, t: 0.8 },
+                        { x: 185, vx: 0, vy: 200, t: 0.8, homing: true },
+                        { x: 245, vx: 0, vy: 200, t: 0.8, wobble: true },
+                        { x: 310, vx: 0, vy: 200, t: 0.8, stop: true },
                     );
                     s.field.bullets.push(
-                        { x: 70, y: s.viewTop + 130, vx: 0, vy: 200 },
-                        { x: 180, y: s.viewTop + 130, vx: 110, vy: 200 },
-                        { x: 290, y: s.viewTop + 130, vx: 0, vy: 200, homingLeft: HOMING_TURN_SEC },
+                        { x: 50, y, vx: 0, vy: 200 },
+                        { x: 120, y, vx: 110, vy: 200 },
+                        { x: 185, y, vx: 0, vy: 200, homingLeft: HOMING_TURN_SEC },
+                        { x: 245, y, vx: 0, vy: 200, wobble: { x0: 245, age: 0 } },
+                        { x: 310, y, vx: 0, vy: 200, stop: { phase: 'to-stop', left: 0 } },
                     );
                 },
             });
@@ -438,8 +447,11 @@ export class Game extends Scene {
             g.fillStyle(COLOR.puff, look.alpha);
             for (const dx of PUFF_X) g.fillCircle(this.puffs[i].x + dx, this.puffs[i].y, look.radius);
         }
-        g.fillStyle(COLOR.bullet, 1);
-        for (const b of s.field.bullets) if (b.homingLeft === undefined) g.fillCircle(b.x, b.y, BULLET_R);
+        for (const b of s.field.bullets) {
+            if (b.homingLeft !== undefined) continue;
+            g.fillStyle(b.wobble ? COLOR.wobble : b.stop ? COLOR.stop : COLOR.bullet, 1);
+            g.fillCircle(b.x, b.y, BULLET_R);
+        }
         for (const b of s.field.bullets) {
             if (b.homingLeft === undefined) continue;
             g.fillStyle(COLOR.homing, 1);
@@ -488,18 +500,26 @@ export class Game extends Scene {
 
         const w = this.warnLayer;
         w.clear();
-        w.fillStyle(COLOR.bullet, 0.75);
         for (const warn of s.field.warns) {
-            if (warn.homing) continue;
-            const [a, b, c] = pulsedWarnTriangle(warn.x, warnTilt(warn), warnPulseScale(warn.t));
-            w.fillTriangle(a[0], a[1], b[0], b[1], c[0], c[1]);
-        }
-        w.fillStyle(COLOR.homing, 0.85);
-        for (const warn of s.field.warns) {
-            if (!warn.homing) continue;
-            const [a, b, c, d] = pulsedWarnDiamond(warn.x, warnPulseScale(warn.t));
-            w.fillTriangle(a[0], a[1], b[0], b[1], c[0], c[1]);
-            w.fillTriangle(a[0], a[1], c[0], c[1], d[0], d[1]);
+            const scale = warnPulseScale(warn.t);
+            if (warn.homing) {
+                w.fillStyle(COLOR.homing, 0.85);
+                const [a, b, c, d] = pulsedWarnDiamond(warn.x, scale);
+                w.fillTriangle(a[0], a[1], b[0], b[1], c[0], c[1]);
+                w.fillTriangle(a[0], a[1], c[0], c[1], d[0], d[1]);
+            } else if (warn.wobble) {
+                const m = pulsedWarnMark(warn.x, WARN_WOBBLE_R, scale);
+                w.fillStyle(COLOR.wobble, 0.85);
+                w.fillCircle(m.x, m.y, m.half);
+            } else if (warn.stop) {
+                const m = pulsedWarnMark(warn.x, WARN_STOP_R, scale);
+                w.fillStyle(COLOR.stop, 0.85);
+                w.fillRect(m.x - m.half, m.y - m.half, m.half * 2, m.half * 2);
+            } else {
+                w.fillStyle(COLOR.bullet, 0.75);
+                const [a, b, c] = pulsedWarnTriangle(warn.x, warnTilt(warn), scale);
+                w.fillTriangle(a[0], a[1], b[0], b[1], c[0], c[1]);
+            }
         }
     }
 }

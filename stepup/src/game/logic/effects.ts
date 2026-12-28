@@ -182,3 +182,21 @@ export function pulsedWarnTriangle(x: number, tilt: number, scale: number): [num
 export function pulsedWarnDiamond(x: number, scale: number): [number, number][] {
     return pulseShape(homingDiamond(x), x, scale);
 }
+
+export interface WarnMark {
+    /** Centre x after the sideways shift. */
+    x: number;
+    /** Centre y (WARN_Y). */
+    y: number;
+    /** Scaled half size: the radius of a circle, or the centre-to-side distance of a square. */
+    half: number;
+}
+
+/** A circle / square warning scaled about (x, WARN_Y), shifted sideways to stay inside the screen. */
+export function pulsedWarnMark(x: number, half: number, scale: number): WarnMark {
+    const r = half * scale;
+    const lo = x - r;
+    const hi = x + r;
+    const shift = lo < 0 ? -lo : hi > SCREEN_WIDTH ? SCREEN_WIDTH - hi : 0;
+    return { x: x + shift, y: WARN_Y, half: r };
+}

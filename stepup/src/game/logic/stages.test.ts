@@ -35,6 +35,8 @@ describe('stage data', () => {
                 doubleSpawnMeters: 90,
                 diagonalChanceBase: 0.25,
                 diagonalChanceMax: 0.65,
+                wobbleChance: 0,
+                stopChance: 0,
             },
             {
                 number: 2,
@@ -44,6 +46,8 @@ describe('stage data', () => {
                 doubleSpawnMeters: 80,
                 diagonalChanceBase: 0.35,
                 diagonalChanceMax: 0.7,
+                wobbleChance: 0.2,
+                stopChance: 0,
             },
             {
                 number: 3,
@@ -53,6 +57,8 @@ describe('stage data', () => {
                 doubleSpawnMeters: 70,
                 diagonalChanceBase: 0.45,
                 diagonalChanceMax: 0.75,
+                wobbleChance: 0.2,
+                stopChance: 0.15,
             },
         ]);
     });

@@ -3,9 +3,15 @@ import {
     HOMING_TURN_RATE,
     HOMING_TURN_SEC,
     PLAYER_H,
+    SCREEN_WIDTH,
     STAGES,
+    STOP_FROM_TOP,
+    STOP_SPEED_MULT,
+    STOP_TIME,
     WARN_HOMING_R,
     WARN_Y,
+    WOBBLE_AMPLITUDE,
+    WOBBLE_PERIOD,
 } from '../params';
 import {
     bulletHitsPlayer,
@@ -25,7 +31,18 @@ const seq = (...values: number[]) => {
     let i = 0;
     return () => values[i++] ?? 0;
 };
+/** An rng like `seq` that also counts its calls. */
+const counted = (...values: number[]) => {
+    let calls = 0;
+    const rng = () => {
+        calls++;
+        return values[calls - 1] ?? 0;
+    };
+    return { rng, calls: () => calls };
+};
 const idle = () => 0;
+/** x draw that gives exactly `x` from the [14, 346] range. */
+const xDraw = (x: number) => (x - 14) / (SCREEN_WIDTH - 28);
 const bullet = (over: Partial<Bullet> = {}): Bullet => ({ x: 100, y: 0, vx: 0, vy: 200, ...over });
 const field = (over: Partial<BulletField> = {}): BulletField => ({ ...createBulletField(), spawnTimer: 99, ...over });
 const standing = (x: number, y: number): Player => ({ x, y, vy: 0, onGround: true, lock: 0 });
@@ -74,6 +91,106 @@ describe('createWarn', () => {
         expect(createWarn(141, seq(0, 0, 0, 0), STAGES[2]).homing).toBeUndefined();
         expect(createWarn(141.01, seq(0, 0, 0, 0), STAGES[1]).homing).toBe(true);
         expect(createWarn(141.01, seq(0, 0, 0, 0), STAGES[2]).homing).toBe(true);
+    });
+});
+
+describe('createWarn: wobbling and speed-changing bullets (docs/spec/bullet-motion.md)', () => {
+    const straight = (motion: number) => seq(0.5, 0.99, 0.5, motion);
+
+    it('never makes either kind on stage 1 and keeps the 3 (or 4 above 141 m) draws', () => {
+        const low = counted(0, 0, 0);
+        const w1 = createWarn(8, low.rng);
+        expect(low.calls()).toBe(3);
+        expect(w1.wobble).toBeUndefined();
+        expect(w1.stop).toBeUndefined();
+        const high = counted(0, 0, 0, 0);
+        const w2 = createWarn(141.01, high.rng);
+        expect(high.calls()).toBe(4);
+        expect(w2.wobble).toBeUndefined();
+        expect(w2.stop).toBeUndefined();
+    });
+
+    it('on stage 2 replaces a straight warning with a wobbling one at r < 0.20 and not at 0.20', () => {
+        const hit = createWarn(8, straight(0.199), STAGES[1]);
+        expect(hit).toMatchObject({ x: 180, vx: 0, wobble: true });
+        expect(hit.stop).toBeUndefined();
+        const miss = createWarn(8, straight(0.2), STAGES[1]);
+        expect(miss.wobble).toBeUndefined();
+        expect(miss.stop).toBeUndefined();
+    });
+
+    it('only wobbles at x with room for WOBBLE_AMPLITUDE on both sides (inclusive at 30 and 330)', () => {
+        const at30 = createWarn(8, seq(xDraw(WOBBLE_AMPLITUDE), 0.99, 0.5, 0.199), STAGES[1]);
+        expect(at30.wobble).toBe(true);
+        const at330 = createWarn(8, seq(xDraw(SCREEN_WIDTH - WOBBLE_AMPLITUDE), 0.99, 0.5, 0.199), STAGES[1]);
+        expect(at330.wobble).toBe(true);
+        const outsideLow = createWarn(8, seq(0, 0.99, 0.5, 0.199), STAGES[1]); // x = 14
+        expect(outsideLow.wobble).toBeUndefined();
+        expect(outsideLow.stop).toBeUndefined();
+        const justInsideLow = createWarn(8, seq(xDraw(29.99), 0.99, 0.5, 0.199), STAGES[1]);
+        expect(justInsideLow.wobble).toBeUndefined();
+        const outsideHigh = createWarn(8, seq(xDraw(330.01), 0.99, 0.5, 0.199), STAGES[1]);
+        expect(outsideHigh.wobble).toBeUndefined();
+    });
+
+    it('does not draw the motion value for a diagonal warning on stage 2 or 3', () => {
+        const two = counted(0.5, 0.1, 0.4);
+        const w2 = createWarn(8, two.rng, STAGES[1]);
+        expect(w2.vx).toBe(-110);
+        expect(w2.wobble).toBeUndefined();
+        expect(two.calls()).toBe(3);
+        const three = counted(0.5, 0.1, 0.4);
+        const w3 = createWarn(8, three.rng, STAGES[2]);
+        expect(w3.vx).toBe(-110);
+        expect(w3.wobble).toBeUndefined();
+        expect(w3.stop).toBeUndefined();
+        expect(three.calls()).toBe(3);
+    });
+
+    it('does not draw the motion value for a homing warning above 141 m on stages 2 and 3', () => {
+        const two = counted(0.5, 0.99, 0.5, 0.05);
+        const w2 = createWarn(141.01, two.rng, STAGES[1]);
+        expect(w2.homing).toBe(true);
+        expect(w2.wobble).toBeUndefined();
+        expect(two.calls()).toBe(4);
+        const three = counted(0.5, 0.99, 0.5, 0.05);
+        const w3 = createWarn(141.01, three.rng, STAGES[2]);
+        expect(w3.homing).toBe(true);
+        expect(w3.wobble).toBeUndefined();
+        expect(w3.stop).toBeUndefined();
+        expect(three.calls()).toBe(4);
+    });
+
+    it('on stage 3 picks wobble below 0.20, speed change from 0.20 to below 0.35, straight at 0.35', () => {
+        const wobble = createWarn(8, straight(0.199), STAGES[2]);
+        expect(wobble).toMatchObject({ wobble: true });
+        expect(wobble.stop).toBeUndefined();
+        const stopLow = createWarn(8, straight(0.2), STAGES[2]);
+        expect(stopLow.stop).toBe(true);
+        expect(stopLow.wobble).toBeUndefined();
+        const stopHigh = createWarn(8, straight(0.349), STAGES[2]);
+        expect(stopHigh.stop).toBe(true);
+        const straightAt = createWarn(8, straight(0.35), STAGES[2]);
+        expect(straightAt.wobble).toBeUndefined();
+        expect(straightAt.stop).toBeUndefined();
+    });
+
+    it('on stage 3 falls back to a straight bullet (not a speed change) when a wobble is out of range', () => {
+        const w = createWarn(8, seq(0, 0.99, 0.5, 0.199), STAGES[2]);
+        expect(w.wobble).toBeUndefined();
+        expect(w.stop).toBeUndefined();
+    });
+
+    it('keeps the draw order on stages 2 and 3: 3 draws, +1 homing above 141 m, +1 motion for straight non-homing', () => {
+        const two = counted(0.5, 0.99, 0.5, 0.199);
+        const w2 = createWarn(141, two.rng, STAGES[1]);
+        expect(w2.wobble).toBe(true);
+        expect(two.calls()).toBe(4);
+        const three = counted(0.5, 0.99, 0.5, 0.5, 0.2);
+        const w3 = createWarn(141.01, three.rng, STAGES[2]);
+        expect(w3.homing).toBeUndefined();
+        expect(w3.stop).toBe(true);
+        expect(three.calls()).toBe(5);
     });
 });
 
@@ -149,6 +266,177 @@ describe('stepBullets: warnings become bullets', () => {
         f.warns.push({ x: 120, vx: 0, vy: 200, t: 0.1, homing: true });
         stepBullets(f, 0.1, -50, 528, 0, idle);
         expect(f.bullets).toEqual([{ x: 120, y: -57, vx: 0, vy: 200, homingLeft: HOMING_TURN_SEC }]);
+    });
+});
+
+describe('stepBullets: wobbling bullets (docs/spec/bullet-motion.md)', () => {
+    const wobbling = (over: Partial<Bullet> = {}): Bullet => ({
+        x: 180,
+        y: 0,
+        vx: 0,
+        vy: 200,
+        wobble: { x0: 180, age: 0 },
+        ...over,
+    });
+
+    it('starts a wobbling bullet from its warning with age 0, unmoved on the frame it appears', () => {
+        const f = field();
+        f.warns.push({ x: 120, vx: 0, vy: 200, t: 0.1, wobble: true });
+        stepBullets(f, 0.1, -50, 528, 0, idle);
+        expect(f.bullets).toEqual([{ x: 120, y: -57, vx: 0, vy: 200, wobble: { x0: 120, age: 0 } }]);
+    });
+
+    it('swings around the spawn x by WOBBLE_AMPLITUDE with period WOBBLE_PERIOD and falls straight down', () => {
+        expect(WOBBLE_AMPLITUDE).toBe(30);
+        expect(WOBBLE_PERIOD).toBe(1.2);
+        const f = field({ bullets: [wobbling()] });
+        const expected = [
+            [210, 60],
+            [180, 120],
+            [150, 180],
+            [180, 240],
+        ];
+        for (const [x, y] of expected) {
+            stepBullets(f, 0.3, 0, 528, 0, idle);
+            const b = f.bullets[0];
+            expect(b.x).toBeCloseTo(x, 8);
+            expect(b.y).toBeCloseTo(y, 8);
+            expect(b.vx).toBe(0);
+        }
+        expect(f.bullets[0].wobble!.age).toBeCloseTo(1.2, 8);
+    });
+
+    it('never leaves the screen: x stays within x0 +- 30 at the edges and inside [0, 360] throughout', () => {
+        for (const x0 of [30, 180, 330]) {
+            const f = field({ bullets: [wobbling({ x: x0, wobble: { x0, age: 0 } })] });
+            let lo = Infinity;
+            let hi = -Infinity;
+            for (let i = 0; i < 120; i++) {
+                stepBullets(f, 0.01, 0, 528, 0, idle);
+                const b = f.bullets[0];
+                lo = Math.min(lo, b.x);
+                hi = Math.max(hi, b.x);
+                expect(b.x).toBeGreaterThanOrEqual(0);
+                expect(b.x).toBeLessThanOrEqual(SCREEN_WIDTH);
+            }
+            expect(lo).toBeGreaterThanOrEqual(x0 - WOBBLE_AMPLITUDE - 1e-6);
+            expect(hi).toBeLessThanOrEqual(x0 + WOBBLE_AMPLITUDE + 1e-6);
+        }
+    });
+
+    it('does not move or age on a paused frame (dt = 0)', () => {
+        const f = field({ bullets: [wobbling({ x: 210, y: 40, wobble: { x0: 180, age: 0.3 } })] });
+        stepBullets(f, 0, 0, 528, 0, idle);
+        const b = f.bullets[0];
+        expect(b.x).toBeCloseTo(210, 8);
+        expect(b.y).toBe(40);
+        expect(b.wobble!.age).toBeCloseTo(0.3, 8);
+    });
+});
+
+describe('stepBullets: speed-changing bullets (docs/spec/bullet-motion.md)', () => {
+    const stopping = (over: Partial<Bullet> = {}): Bullet => ({
+        x: 100,
+        y: 0,
+        vx: 0,
+        vy: 200,
+        stop: { phase: 'to-stop', left: 0 },
+        ...over,
+    });
+    const stopY = 528 * STOP_FROM_TOP; // 184.8 at H = 528, viewTop = 0
+
+    it('starts a speed-changing bullet from its warning, unmoved on the frame it appears', () => {
+        const f = field();
+        f.warns.push({ x: 120, vx: 0, vy: 200, t: 0.1, stop: true });
+        stepBullets(f, 0.1, -50, 528, 0, idle);
+        expect(f.bullets).toEqual([{ x: 120, y: -57, vx: 0, vy: 200, stop: { phase: 'to-stop', left: 0 } }]);
+    });
+
+    it('stops at 35% of the screen height for STOP_TIME, then falls at STOP_SPEED_MULT times the speed', () => {
+        expect(STOP_FROM_TOP).toBe(0.35);
+        expect(STOP_TIME).toBe(0.3);
+        expect(STOP_SPEED_MULT).toBe(1.5);
+        expect(stopY).toBeCloseTo(184.8, 10);
+        const f = field({ bullets: [stopping()] });
+        stepBullets(f, 0.5, 0, 528, 0, idle);
+        expect(f.bullets[0]).toMatchObject({ y: 100, vy: 200, stop: { phase: 'to-stop' } });
+        stepBullets(f, 0.5, 0, 528, 0, idle);
+        expect(f.bullets[0].y).toBeCloseTo(stopY, 8);
+        expect(f.bullets[0].vy).toBe(200);
+        expect(f.bullets[0].stop).toEqual({ phase: 'stopped', left: STOP_TIME });
+        stepBullets(f, 0.1, 0, 528, 0, idle);
+        expect(f.bullets[0].y).toBeCloseTo(stopY, 8);
+        expect(f.bullets[0].stop!.left).toBeCloseTo(0.2, 10);
+        stepBullets(f, 0.1, 0, 528, 0, idle);
+        expect(f.bullets[0].y).toBeCloseTo(stopY, 8);
+        expect(f.bullets[0].stop!.left).toBeCloseTo(0.1, 10);
+        stepBullets(f, 0.1, 0, 528, 0, idle);
+        expect(f.bullets[0].y).toBeCloseTo(stopY, 8);
+        expect(f.bullets[0].stop).toEqual({ phase: 'boosted', left: 0 });
+        expect(f.bullets[0].vy).toBeCloseTo(300, 10);
+        stepBullets(f, 0.1, 0, 528, 0, idle);
+        expect(f.bullets[0].y).toBeCloseTo(stopY + 30, 8);
+        expect(f.bullets[0].vy).toBeCloseTo(300, 10);
+    });
+
+    it('moves for the rest of the frame at the boosted speed when the stop ends mid-frame', () => {
+        const f = field({
+            bullets: [stopping({ y: stopY, stop: { phase: 'stopped', left: 0.1 } })],
+        });
+        stepBullets(f, 0.5, 0, 528, 0, idle);
+        const b = f.bullets[0];
+        expect(b.vy).toBeCloseTo(300, 10);
+        expect(b.y).toBeCloseTo(stopY + 300 * 0.4, 8);
+        expect(b.stop).toEqual({ phase: 'boosted', left: 0 });
+    });
+
+    it('measures the stop line from the current viewTop and keeps a bullet already below it in place', () => {
+        const f = field({ bullets: [stopping()] });
+        stepBullets(f, 0.5, -100, 528, 0, idle);
+        expect(f.bullets[0].y).toBeCloseTo(stopY - 100, 8);
+        expect(f.bullets[0].stop).toEqual({ phase: 'stopped', left: STOP_TIME });
+        const g = field({ bullets: [stopping({ y: 200 })] });
+        stepBullets(g, 0.1, 0, 528, 0, idle);
+        expect(g.bullets[0].y).toBe(200);
+        expect(g.bullets[0].stop).toEqual({ phase: 'stopped', left: STOP_TIME });
+    });
+
+    it('does not move or count the stop down on a paused frame (dt = 0)', () => {
+        const f = field({
+            bullets: [stopping({ y: stopY, stop: { phase: 'stopped', left: 0.1 } })],
+        });
+        stepBullets(f, 0, 0, 528, 0, idle);
+        expect(f.bullets[0].y).toBeCloseTo(stopY, 8);
+        expect(f.bullets[0].stop).toEqual({ phase: 'stopped', left: 0.1 });
+    });
+});
+
+describe('stepBullets: new kinds and walls', () => {
+    it('removes a wobbling bullet that touches a wall', () => {
+        const f = field({
+            bullets: [{ x: 100, y: 0, vx: 0, vy: 200, wobble: { x0: 100, age: 0 } }],
+        });
+        const walls = [{ x: 60, y: 80, w: 80, h: 20 }];
+        stepBullets(f, 0.5, 0, 528, 0, idle, undefined, undefined, walls);
+        expect(f.bullets).toHaveLength(0);
+    });
+
+    it('removes a stopped speed-changing bullet sitting in a wall', () => {
+        const stopY = 528 * STOP_FROM_TOP;
+        const f = field({
+            bullets: [
+                {
+                    x: 100,
+                    y: stopY,
+                    vx: 0,
+                    vy: 200,
+                    stop: { phase: 'stopped', left: 0.1 },
+                },
+            ],
+        });
+        const walls = [{ x: 80, y: 180, w: 40, h: 20 }];
+        stepBullets(f, 0.01, 0, 528, 0, idle, undefined, undefined, walls);
+        expect(f.bullets).toHaveLength(0);
     });
 });
 
