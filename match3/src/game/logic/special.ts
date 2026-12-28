@@ -101,6 +101,10 @@ function groupRuns(runs: Run[], cols: number): Run[][] {
 
 const has = (cells: Pos[], p: Pos): boolean => cells.some((q) => samePos(q, p));
 
+/** Whether `run` has a stone on both sides of `p` (i.e. `p` is in the run and is not one of its ends). */
+const isInner = (run: Run, p: Pos): boolean =>
+    has(run.cells, p) && !samePos(run.cells[0], p) && !samePos(run.cells[run.cells.length - 1], p);
+
 /** The middle cell of a run, left/top-leaning for an even length: index `floor((length - 1) / 2)`. */
 const middleOf = (cells: Pos[]): Pos => cells[Math.floor((cells.length - 1) / 2)];
 
@@ -113,6 +117,10 @@ function spawnFor(group: Run[], swapped: Pos[], kinds: Kinds): Spawn | null {
         .flatMap((run) => run.cells)
         .filter((p) => vertical.some((run) => has(run.cells, p)))
         .sort((x, y) => x.r - y.r || x.c - y.c);
+    // A plus crossing is inner to both the horizontal run and the vertical run that cross there.
+    const plus = crossing.filter(
+        (p) => horizontal.some((run) => isInner(run, p)) && vertical.some((run) => isInner(run, p)),
+    );
 
     let kind: Kind;
     let targets: Pos[];
@@ -121,6 +129,10 @@ function spawnFor(group: Run[], swapped: Pos[], kinds: Kinds): Spawn | null {
         kind = 'rainbow';
         targets = longest.cells;
         fallback = middleOf(longest.cells);
+    } else if (plus.length > 0) {
+        kind = 'cross';
+        targets = plus;
+        fallback = plus[0];
     } else if (crossing.length > 0) {
         kind = 'bomb';
         targets = crossing;
@@ -157,7 +169,10 @@ function reach(kind: Kind, p: Pos, rows: number, cols: number): Pos[] {
     const out: Pos[] = [];
     if (kind === 'lineRow') for (let c = 0; c < cols; c++) out.push({ r: p.r, c });
     else if (kind === 'lineCol') for (let r = 0; r < rows; r++) out.push({ r, c: p.c });
-    else if (kind === 'bomb') {
+    else if (kind === 'cross') {
+        for (let c = 0; c < cols; c++) out.push({ r: p.r, c });
+        for (let r = 0; r < rows; r++) if (r !== p.r) out.push({ r, c: p.c });
+    } else if (kind === 'bomb') {
         for (let r = p.r - BOMB_RADIUS; r <= p.r + BOMB_RADIUS; r++) {
             for (let c = p.c - BOMB_RADIUS; c <= p.c + BOMB_RADIUS; c++) {
                 if (r >= 0 && r < rows && c >= 0 && c < cols) out.push({ r, c });

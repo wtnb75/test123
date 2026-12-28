@@ -32,7 +32,9 @@ describe('clear rates of the hint bot', () => {
     it('the stages after stage 3 are harder than the first three and each is still clearable most of the time', () => {
         const reached = STAGES.map(() => 0);
         const cleared = STAGES.map(() => 0);
-        for (let seed = 1; seed <= 400; seed++) {
+        // 800 seeds: with the cross stone (docs/spec/special-gems.md) the 400-seed sample is too noisy at the
+        // edges of the 60-85% guard; the goal table and measurement are re-measured in B-200.
+        for (let seed = 1; seed <= 800; seed++) {
             const rng = seeded(seed);
             let score = 0;
             for (const [i, stage] of STAGES.entries()) {

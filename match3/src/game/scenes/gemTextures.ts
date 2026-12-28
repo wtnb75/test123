@@ -8,12 +8,13 @@ import { gemKey } from '../logic/special';
 import { COLOR, STYLE } from './ui';
 
 /** The kinds that keep their colour; the colour stone has its own texture. */
-const COLOURED_KINDS: Kind[] = ['normal', 'lineRow', 'lineCol', 'bomb'];
+const COLOURED_KINDS: Kind[] = ['normal', 'lineRow', 'lineCol', 'bomb', 'cross'];
 
 /**
  * One texture per (colour, kind): the colour's silhouette (circle, square, triangle, diamond, hexagon or star;
  * docs/spec.md "石の形") with a highlight, plus the mark of a special stone (a bar for a line, a ring for a
- * bomb) inside it, and one colour wheel for the colour stone. Made once and kept for the whole page.
+ * bomb, a cross for a cross stone) inside it, and one colour wheel for the colour stone. Made once and kept for
+ * the whole page.
  */
 export function makeGemTextures(scene: Scene): void {
     const make = (key: string, draw: (g: GameObjects.Graphics) => void) => {
@@ -51,13 +52,22 @@ function fillOutline(g: GameObjects.Graphics, color: number, outline: readonly P
     g.fillStyle(color, 1).fillPoints(outline as unknown as Parameters<GameObjects.Graphics['fillPoints']>[0], true);
 }
 
-/** The white mark (with a dark outline, so it reads on every colour) of a line or bomb stone; null for none. */
+/** The white mark (with a dark outline, so it reads on every colour) of a line, bomb or cross stone; null for none. */
 function drawMark(g: GameObjects.Graphics, mark: Mark | null) {
     if (mark === null) return;
+    const out = MARK_OUTLINE;
     if (mark.type === 'bar') {
-        const out = MARK_OUTLINE;
         g.fillStyle(COLOR.markOutline, 1).fillRect(mark.x - out, mark.y - out, mark.w + 2 * out, mark.h + 2 * out);
         g.fillStyle(COLOR.mark, 1).fillRect(mark.x, mark.y, mark.w, mark.h);
+    } else if (mark.type === 'cross') {
+        const half = mark.len / 2;
+        const ht = mark.t / 2;
+        g.fillStyle(COLOR.markOutline, 1);
+        g.fillRect(mark.x - half - out, mark.y - ht - out, mark.len + 2 * out, mark.t + 2 * out);
+        g.fillRect(mark.x - ht - out, mark.y - half - out, mark.t + 2 * out, mark.len + 2 * out);
+        g.fillStyle(COLOR.mark, 1);
+        g.fillRect(mark.x - half, mark.y - ht, mark.len, mark.t);
+        g.fillRect(mark.x - ht, mark.y - half, mark.t, mark.len);
     } else {
         g.lineStyle(MARK_THICKNESS + 2 * MARK_OUTLINE, COLOR.markOutline, 1).strokeCircle(mark.x, mark.y, mark.r);
         g.lineStyle(MARK_THICKNESS, COLOR.mark, 1).strokeCircle(mark.x, mark.y, mark.r);

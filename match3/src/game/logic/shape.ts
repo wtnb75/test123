@@ -1,5 +1,5 @@
 // Stone silhouettes (docs/spec.md "石の形"): which shape a colour has, its outline, and where the marks of a
-// line / bomb stone and the highlight go so that they stay inside it. Pure: no Phaser, no randomness, no time.
+// line / bomb / cross stone and the highlight go so that they stay inside it. Pure: no Phaser, no randomness, no time.
 // Coordinates are texture pixels: a CELL x CELL square, x to the right, y down.
 import {
     CELL,
@@ -21,10 +21,14 @@ export interface Pt {
     x: number;
     y: number;
 }
-/** A line stone's bar (the rectangle without its dark outline) or a bomb stone's ring (without its outline). */
+/**
+ * A line stone's bar (the rectangle without its dark outline), a bomb stone's ring (without its outline), or a
+ * cross stone's two bars (arm length `len` and thickness `t`, without their outline).
+ */
 export type Mark =
     | { type: 'bar'; x: number; y: number; w: number; h: number }
-    | { type: 'ring'; x: number; y: number; r: number };
+    | { type: 'ring'; x: number; y: number; r: number }
+    | { type: 'cross'; x: number; y: number; len: number; t: number };
 export interface Shine {
     x: number;
     y: number;
@@ -139,16 +143,31 @@ export function insidePolygon(p: Pt, pts: readonly Pt[]): boolean {
 const RING_SAMPLES = 32;
 const EDGE_SAMPLES = 8;
 
-/** The points to test for "a mark with its dark outline is inside the shape": a rectangle's edges, or a ring's rim. */
+/** The points to test for "a mark with its dark outline is inside the shape": rectangle edges, or a ring's rim. */
 function markPoints(mark: Mark): Pt[] {
     if (mark.type === 'ring') {
         const outer = mark.r + MARK_THICKNESS / 2 + MARK_OUTLINE;
         return Array.from({ length: RING_SAMPLES }, (_, i) => polar(mark.x, mark.y, outer, (360 * i) / RING_SAMPLES));
     }
-    const x0 = mark.x - MARK_OUTLINE;
-    const y0 = mark.y - MARK_OUTLINE;
-    const x1 = mark.x + mark.w + MARK_OUTLINE;
-    const y1 = mark.y + mark.h + MARK_OUTLINE;
+    if (mark.type === 'cross') {
+        const half = mark.len / 2;
+        const ht = mark.t / 2;
+        const out = MARK_OUTLINE;
+        return [
+            ...rectPoints(mark.x - half - out, mark.y - ht - out, mark.x + half + out, mark.y + ht + out),
+            ...rectPoints(mark.x - ht - out, mark.y - half - out, mark.x + ht + out, mark.y + half + out),
+        ];
+    }
+    return rectPoints(
+        mark.x - MARK_OUTLINE,
+        mark.y - MARK_OUTLINE,
+        mark.x + mark.w + MARK_OUTLINE,
+        mark.y + mark.h + MARK_OUTLINE,
+    );
+}
+
+/** Points along the four edges of an axis-aligned rectangle. */
+function rectPoints(x0: number, y0: number, x1: number, y1: number): Pt[] {
     const pts: Pt[] = [];
     for (let i = 0; i <= EDGE_SAMPLES; i++) {
         const t = i / EDGE_SAMPLES;
@@ -170,18 +189,26 @@ export function shapeAnchor(shape: Shape): Pt {
 }
 
 /**
- * The mark of a line / bomb stone on a shape, centred on the shape's anchor and as large as fits inside it
- * (the base size of a round stone first, then smaller down to MARK_BAR_MIN / MARK_RING_MIN). A normal or colour
- * stone has none.
+ * The mark of a line / bomb / cross stone on a shape, centred on the shape's anchor and as large as fits inside
+ * it (the base size of a round stone first, then smaller down to MARK_BAR_MIN / MARK_RING_MIN). A normal or
+ * colour stone has none.
  */
 export function markSpec(shape: Shape, kind: Kind): Mark | null {
-    if (kind !== 'lineRow' && kind !== 'lineCol' && kind !== 'bomb') return null;
+    if (kind !== 'lineRow' && kind !== 'lineCol' && kind !== 'bomb' && kind !== 'cross') return null;
     const outline = shapeOutline(shape);
     const { x, y } = shapeAnchor(shape);
     if (kind === 'bomb') {
         let mark: Mark = { type: 'ring', x, y, r: MARK_RING_RADIUS };
         for (let r = MARK_RING_RADIUS; r >= MARK_RING_MIN; r--) {
             mark = { type: 'ring', x, y, r };
+            if (markFits(mark, outline)) break;
+        }
+        return mark;
+    }
+    if (kind === 'cross') {
+        let mark: Mark = { type: 'cross', x, y, len: MARK_LENGTH, t: MARK_THICKNESS };
+        for (let len = MARK_LENGTH; len >= MARK_BAR_MIN; len--) {
+            mark = { type: 'cross', x, y, len, t: MARK_THICKNESS };
             if (markFits(mark, outline)) break;
         }
         return mark;
