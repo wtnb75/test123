@@ -1,6 +1,6 @@
 import {
     ENEMY_RADIUS, ENEMY_SPEED, FORMATION_SPACING, FORMATION_START_Y, GAME_HEIGHT, GAME_WIDTH,
-    SPIRAL_ANGLE_STEP, SPIRAL_SHOT_COUNT, SPIRAL_SHOT_INTERVAL_SEC
+    SPIRAL_ANGLE_STEP, SPIRAL_SHOT_COUNT, SPIRAL_SHOT_INTERVAL_SEC, TOUGH_ENEMY_HP
 } from './constants';
 import { getDifficultyParams, type BulletType, type DifficultyParams } from './difficulty';
 import {
@@ -10,14 +10,14 @@ import {
 import { angleTo, angleToVec, calcNWayAngles } from './physics';
 import {
     advanceStopper, isRushGone, isStopperGone, rushVelocity,
-    soloKindOf, soloSpawnDue, soloSpawnX, type SoloKind, type StopPhase
+    soloKindOf, soloSpawnDue, soloSpawnX, toughSpawnDue, type SoloKind, type StopPhase
 } from './soloEnemy';
 
 // Enemies and enemy bullets, without any drawing: the Scene creates, moves and destroys its game
 // objects by id from what a step reports. Randomness is injected, and the order and count of its
 // calls are the same as when this lived in the Scene (docs/spec.md, 技術要件).
 
-export type EnemyKind = 'formation' | SoloKind;
+export type EnemyKind = 'formation' | SoloKind | 'tough';
 
 export type EnemyState = {
     id: number;
@@ -30,6 +30,8 @@ export type EnemyState = {
     holdLeft: number;     // seconds left of the stop (stoppers only)
     fireTimer: number;
     bulletType: BulletType;
+    /** Tough enemies only: blasts it can still take before it goes down (every other enemy has 1). */
+    hp?: number;
     /** Wave-formation ships only: x follows baseX plus a sine of the seconds since the ship appeared. */
     wave?: { baseX: number; phase: number; age: number };
     /** A running spiral burst (only while it has shots left): shots left, seconds to the next one, its angle. */
@@ -63,6 +65,8 @@ export type FieldState = {
     /** Starts past any interval, so the first formation spawns on the first step. */
     formationTimer: number;
     soloSpawnedCount: number;
+    /** Tough enemy checks made so far (a check while one is alive is skipped, the count still goes up). */
+    toughAttempts: number;
     events: FieldEvents;
 };
 
@@ -101,6 +105,7 @@ export function createFieldState(): FieldState {
         nextId: 0,
         formationTimer: Infinity,
         soloSpawnedCount: 0,
+        toughAttempts: 0,
         events: { spawnedEnemies: [], spawnedBullets: [], removedEnemyIds: [], removedBulletIds: [] }
     };
 }
@@ -181,6 +186,14 @@ function spawnSolo(state: FieldState, kind: SoloKind, input: StepInput): void {
     const y = -ENEMY_RADIUS;
     const v = kind === 'rush' ? rushVelocity(x, y, input.playerX, input.playerY) : { vx: 0, vy: 0 };
     addEnemy(state, { kind, x, y, vx: v.vx, vy: v.vy, phase: 'descend', holdLeft: 0, fireTimer: 0, bulletType: 'straight' });
+}
+
+/** Spawns a tough enemy above the top edge: it descends straight down and takes two blasts; one random call. */
+function spawnTough(state: FieldState, input: StepInput): void {
+    addEnemy(state, {
+        kind: 'tough', x: soloSpawnX(input.rand()), y: -ENEMY_RADIUS, vx: 0, vy: ENEMY_SPEED,
+        phase: 'descend', holdLeft: 0, fireTimer: 0, bulletType: 'straight', hp: TOUGH_ENEMY_HP
+    });
 }
 
 /** The velocity of each bullet one shot of this kind makes (all start at the shooter). No random calls. */
@@ -264,6 +277,11 @@ export function stepField(state: FieldState, input: StepInput, onEnemyMoved?: En
     if (soloSpawnDue(elapsedSec, state.soloSpawnedCount)) {
         spawnSolo(state, soloKindOf(state.soloSpawnedCount), input);
         state.soloSpawnedCount += 1;
+    }
+
+    if (toughSpawnDue(elapsedSec, state.toughAttempts)) {
+        state.toughAttempts += 1;
+        if (!state.enemies.some((e) => e.kind === 'tough')) spawnTough(state, input);
     }
 
     for (const enemy of state.enemies) {

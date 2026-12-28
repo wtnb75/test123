@@ -2,7 +2,7 @@ import {
     ENEMY_RADIUS, MINE_CHAIN_RADIUS_MULTIPLIER, MINE_EXPLODE_RADIUS, MINE_PLACE_GRACE_SEC,
     MINE_RADIUS, MINE_TIMEOUT_SEC, PLAYER_RADIUS
 } from './constants';
-import { removeBulletsAt, removeEnemiesAt, type FieldState } from './field';
+import { removeBulletsAt, removeEnemiesAt, type EnemyKind, type FieldState } from './field';
 import { calcChainExplosionRadius, circlesOverlap, getTargetsInExplosion } from './physics';
 
 // The mines on the field and how their explosions are resolved, without any drawing: the Scene keeps the
@@ -22,7 +22,7 @@ export type Minefield = {
     nextId: number;
 };
 
-export type RemovedEnemy = { id: number; x: number; y: number };
+export type RemovedEnemy = { id: number; x: number; y: number; kind: EnemyKind };
 
 /** One mine going off: what it swept away and whether its blast reaches the player. */
 export type Explosion = {
@@ -103,9 +103,21 @@ function explode(
         if (dx * dx + dy * dy <= radius * radius) chained.push(other);
     }
 
-    const hitEnemies = getTargetsInExplosion(mine.x, mine.y, radius, field.enemies);
-    const removedEnemies = hitEnemies.map((i) => ({ id: field.enemies[i].id, x: field.enemies[i].x, y: field.enemies[i].y }));
-    removeEnemiesAt(field, hitEnemies);
+    // A tough enemy takes one point per explosion (never twice from the same blast) and stays in the
+    // list until its last point is gone; only the enemies removed here are reported.
+    const removedEnemies: RemovedEnemy[] = [];
+    const removedIndices: number[] = [];
+    for (const i of getTargetsInExplosion(mine.x, mine.y, radius, field.enemies)) {
+        const enemy = field.enemies[i];
+        const hp = enemy.hp ?? 1;
+        if (hp > 1) {
+            enemy.hp = hp - 1;
+        } else {
+            removedIndices.push(i);
+            removedEnemies.push({ id: enemy.id, x: enemy.x, y: enemy.y, kind: enemy.kind });
+        }
+    }
+    removeEnemiesAt(field, removedIndices);
     const removedBulletIds = removeBulletsAt(field, getTargetsInExplosion(mine.x, mine.y, radius, field.bullets));
 
     const hitsPlayer = circlesOverlap(mine.x, mine.y, radius, input.playerX, input.playerY, PLAYER_RADIUS);

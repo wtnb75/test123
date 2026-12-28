@@ -18,8 +18,8 @@ import { bindPauseTriggers, createPauseOverlay } from 'pause';
 import { createPause, gameKeyDown, pauseKeyDown, pausePointerDown, rotatePromptChanged } from '../core/pause';
 import { RotateGuard } from './rotateGuard';
 import { MoveKeys, TouchControls, type Direction } from '../core/input';
-import { advanceStar, backdropColorOf, ENEMY_SHAPE, PLAYER_SHAPE } from '../core/look';
-import { bulletRotation, countdownRingRadius, isInBlastWarning, rippleState } from '../core/visuals';
+import { advanceStar, backdropColorOf, ENEMY_SHAPE, PLAYER_SHAPE, TOUGH_SHAPE } from '../core/look';
+import { bulletRotation, countdownRingRadius, isInBlastWarning, rippleState, toughEnemyLook } from '../core/visuals';
 import { bulletTextureKey } from './bulletTextures';
 import {
     circlesOverlap,
@@ -83,6 +83,18 @@ function drawPolygon(g: Phaser.GameObjects.Graphics, shape: ReadonlyArray<readon
     g.fillStyle(color, 1);
     for (let i = 1; i < shape.length - 1; i += 1) {
         g.fillTriangle(shape[0][0], shape[0][1], shape[i][0], shape[i][1], shape[i + 1][0], shape[i + 1][1]);
+    }
+}
+
+// Outlines a closed polygon given as offsets from the origin, one line per edge.
+function strokePolygon(
+    g: Phaser.GameObjects.Graphics, shape: ReadonlyArray<readonly [number, number]>, color: number, width: number
+): void {
+    g.lineStyle(width, color, 1);
+    for (let i = 0; i < shape.length; i += 1) {
+        const a = shape[i];
+        const b = shape[(i + 1) % shape.length];
+        g.lineBetween(a[0], a[1], b[0], b[1]);
     }
 }
 
@@ -482,10 +494,29 @@ export class Game extends Scene {
         view.warning?.setVisible(inBlast);
     }
 
-    /** Draws a newly spawned enemy: a diamond (formation, rusher) or a dot-in-circle (stopper). Hit areas stay circles. */
+    /** Draws a tough enemy's hexagon for its remaining health (full or hurt); hit area stays the 14 px circle. */
+    private drawToughGfx(gfx: Phaser.GameObjects.Graphics, hp: number) {
+        const look = toughEnemyLook(hp);
+        gfx.clear();
+        drawPolygon(gfx, TOUGH_SHAPE, look.fill);
+        strokePolygon(gfx, TOUGH_SHAPE, look.outline, look.outlineWidth);
+    }
+
+    /** Redraws the tough enemies still on the field, after an explosion may have taken a point from one. */
+    private refreshToughEnemies() {
+        for (const enemy of this.field.enemies) {
+            if (enemy.kind !== 'tough') continue;
+            const gfx = this.enemyGfx.get(enemy.id);
+            if (gfx) this.drawToughGfx(gfx, enemy.hp ?? 1);
+        }
+    }
+
+    /** Draws a newly spawned enemy: a diamond (formation, rusher), a dot-in-circle (stopper) or a hexagon (tough). */
     private createEnemyGfx(enemy: EnemyState) {
         const gfx = this.add.graphics({ x: enemy.x, y: enemy.y }).setDepth(4);
-        if (enemy.kind === 'stop') {
+        if (enemy.kind === 'tough') {
+            this.drawToughGfx(gfx, enemy.hp ?? 1);
+        } else if (enemy.kind === 'stop') {
             // 停止して撃つ敵: 赤い円に白い点（当たり判定は ENEMY_RADIUS の円）
             gfx.fillStyle(0xff4444, 1).fillCircle(0, 0, ENEMY_RADIUS);
             gfx.fillStyle(0xffffff, 1).fillCircle(0, 0, 2);
@@ -528,6 +559,7 @@ export class Game extends Scene {
 
     /** Draws what the mine core reports, in its order: the mines are gone, their stock comes back, the swept enemies and bullets go. */
     private applyExplosions(explosions: readonly Explosion[]) {
+        if (explosions.length === 0) return; // called every update: nothing to draw and no health changed
         for (const ex of explosions) {
             const view = this.mineViews.get(ex.mineId);
             if (view) {
@@ -565,6 +597,7 @@ export class Game extends Scene {
                 if (popup) this.showKillPopup(popup, points);
             });
         }
+        this.refreshToughEnemies();
     }
 
     /** Shows the points of one explosion; a tween, so it also plays during the game-over animation. */

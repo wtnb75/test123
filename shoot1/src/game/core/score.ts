@@ -1,6 +1,6 @@
 import {
     GAME_HEIGHT, GAME_WIDTH, KILL_POPUP_HALF_WIDTH, KILL_POPUP_LINE, KILL_POPUP_MARGIN_BOTTOM, KILL_POPUP_MIN_Y,
-    KILL_POPUP_OFFSET_Y, KILL_SCORE_BULLET, KILL_SCORE_ENEMY, SCORE_MULTIPLIER
+    KILL_POPUP_OFFSET_Y, KILL_SCORE_BULLET, KILL_SCORE_ENEMY, KILL_SCORE_TOUGH, SCORE_MULTIPLIER
 } from './constants';
 import type { Explosion } from './minefield';
 import { calcScore } from './physics';
@@ -17,9 +17,13 @@ export function createScoreState(): ScoreState {
     return { blastPoints: 0 };
 }
 
-/** Points of one explosion: enemies and bullets it removed, times (1 + chain count). */
+/** Points of one explosion: enemies and bullets it removed, times (1 + chain count). A tough enemy is worth more. */
 export function explosionPoints(ex: ScoredExplosion): number {
-    const base = ex.removedEnemies.length * KILL_SCORE_ENEMY + ex.removedBulletIds.length * KILL_SCORE_BULLET;
+    let enemyPoints = 0;
+    for (const enemy of ex.removedEnemies) {
+        enemyPoints += enemy.kind === 'tough' ? KILL_SCORE_TOUGH : KILL_SCORE_ENEMY;
+    }
+    const base = enemyPoints + ex.removedBulletIds.length * KILL_SCORE_BULLET;
     return base * (1 + ex.chainCount);
 }
 

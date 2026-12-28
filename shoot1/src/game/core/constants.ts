@@ -85,6 +85,12 @@ export const RUSH_SPEED = 160;
 export const SOLO_STOP_Y = GAME_HEIGHT / 4;
 export const SOLO_STOP_SEC = 3;
 
+// Tough enemy (docs/spec/enemy-kinds.md): durability 2, appears from 60 s at most once at a time
+export const TOUGH_ENEMY_START_SEC = 60;
+export const TOUGH_ENEMY_INTERVAL_SEC = 20;
+export const TOUGH_ENEMY_HP = 2;
+export const KILL_SCORE_TOUGH = 150;
+
 // Items (docs/spec/power-ups.md): dropped by enemies a mine explosion removes; a mine +1 and a barrier
 export const ITEM_DROP_RATE = 0.3;
 export const ITEM_BARRIER_RATE = 0.4;

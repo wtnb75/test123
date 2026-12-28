@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { BULLET_TYPES, bulletVisual, bulletRotation, countdownRingRadius, isInBlastWarning, rippleState } from './visuals';
+import { BULLET_TYPES, bulletVisual, bulletRotation, countdownRingRadius, isInBlastWarning, rippleState, toughEnemyLook } from './visuals';
 import type { BulletType } from './difficulty';
 
 const ALL_TYPES: BulletType[] = ['straight', 'aimed', 'nway3', 'nway5', 'spread8', 'spiral', 'fast'];
@@ -41,6 +41,18 @@ describe('bulletVisual', () => {
         for (const t of ALL_TYPES) {
             expect(reserved).not.toContain(bulletVisual(t).color);
         }
+    });
+});
+
+describe('toughEnemyLook', () => {
+    it('耐久 2 は赤の塗りに白い輪郭、耐久 1 は淡い橙の塗りに黒い輪郭', () => {
+        expect(toughEnemyLook(2)).toEqual({ fill: 0xff4444, outline: 0xffffff, outlineWidth: 2 });
+        expect(toughEnemyLook(1)).toEqual({ fill: 0xffbb88, outline: 0x111111, outlineWidth: 2 });
+    });
+
+    it('耐久 2 と 1 は塗りと輪郭の両方で見分けられる', () => {
+        expect(toughEnemyLook(2).fill).not.toBe(toughEnemyLook(1).fill);
+        expect(toughEnemyLook(2).outline).not.toBe(toughEnemyLook(1).outline);
     });
 });
 
