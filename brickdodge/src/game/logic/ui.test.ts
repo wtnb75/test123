@@ -1,6 +1,7 @@
 import { BestStore, type KeyValueStorage } from 'best-store';
 import { fitScale } from 'screen';
 import { describe, expect, it } from 'vitest';
+import { PADDLE_HEIGHT, PADDLE_Y } from '../params';
 import { loadBest, saveBest, settle } from './best';
 import { Controls, isControlKey, isForPage, releaseWasLost } from './controls';
 import { clampCenter, computeScreenSize, HUD, inBox, MAIN_FONT, RESULT_TITLE_BUTTON, SUB_FONT } from './layout';
@@ -25,10 +26,13 @@ describe('best score', () => {
         expect(storage.getItem('brickdodge.best')).toContain('"label":"500 点"');
     });
 
-    it.each(['hit', 'clear'] as const)('saves the total of a run that ended in %s', (result) => {
+    it.each([
+        ['hit', 0, 70],
+        ['hit', 1, 1070],
+        ['clear', 3, 3070],
+    ] as const)('saves the total of a run that ended in %s with %s stages cleared', (result, escapes, total) => {
         const store = new BestStore('brickdodge', () => memory());
-        const state = Object.assign(createState(), { steps: 240, stomps: 1, result });
-        const total = result === 'clear' ? 1070 : 70;
+        const state = Object.assign(createState(), { steps: 240, stomps: 1, escapes, result });
         expect(settle(state, store)).toMatchObject({ points: { total }, isNew: true });
         expect(loadBest(store)).toBe(total);
     });
@@ -294,5 +298,10 @@ describe('layout', () => {
         expect(clampCenter(5, 100)).toBe(50);
         expect(clampCenter(538, 100)).toBe(490);
         expect(clampCenter(270, 100)).toBe(270);
+    });
+
+    it('keeps the stage row between the score row and the paddle', () => {
+        expect(HUD.stageY - SUB_FONT / 2).toBeGreaterThanOrEqual(HUD.y + MAIN_FONT / 2);
+        expect(HUD.stageY + SUB_FONT / 2).toBeLessThan(PADDLE_Y - PADDLE_HEIGHT / 2);
     });
 });

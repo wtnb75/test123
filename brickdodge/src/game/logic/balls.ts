@@ -10,9 +10,7 @@ import {
     BALL_START,
     BLOCK_BOTTOM,
     BLOCK_H,
-    BLOCK_TOP,
     BLOCK_W,
-    COLS,
     LAUNCH_OFFSET,
     MAX_BOUNCE_ANGLE,
     MIN_HORIZONTAL_RATIO,
@@ -20,9 +18,9 @@ import {
     PADDLE_HEIGHT,
     PADDLE_WIDTH,
     PADDLE_Y,
-    ROWS,
     SCREEN_WIDTH,
 } from '../params';
+import { blocksTop } from './stages';
 import { waitingBall, type Ball, type Rng, type State } from './state';
 
 export function ballSpeed(time: number): number {
@@ -67,9 +65,9 @@ function returnFromPaddle(ball: Ball, state: State, speed: number, rng: Rng): vo
     sendDown(ball, angle, speed);
 }
 
-function distanceToBlock(ball: Ball, row: number, col: number): number {
+function distanceToBlock(ball: Ball, row: number, col: number, gridTop: number): number {
     const left = col * BLOCK_W;
-    const top = BLOCK_TOP + row * BLOCK_H;
+    const top = gridTop + row * BLOCK_H;
     return Math.hypot(
         ball.x - Math.max(left, Math.min(ball.x, left + BLOCK_W)),
         ball.y - Math.max(top, Math.min(ball.y, top + BLOCK_H)),
@@ -81,10 +79,11 @@ export function breakBlock(ball: Ball, blocks: boolean[][]): void {
     let bestRow = -1;
     let bestCol = -1;
     let best = BALL_RADIUS;
-    for (let row = 0; row < ROWS; row++) {
-        for (let col = 0; col < COLS; col++) {
+    const gridTop = blocksTop(blocks);
+    for (let row = 0; row < blocks.length; row++) {
+        for (let col = 0; col < blocks[row].length; col++) {
             if (!blocks[row][col]) continue;
-            const distance = distanceToBlock(ball, row, col);
+            const distance = distanceToBlock(ball, row, col, gridTop);
             if (distance < best) {
                 best = distance;
                 bestRow = row;
@@ -95,7 +94,7 @@ export function breakBlock(ball: Ball, blocks: boolean[][]): void {
     if (bestRow < 0) return;
     blocks[bestRow][bestCol] = false;
     const dx = ball.x - (bestCol + 0.5) * BLOCK_W;
-    const dy = ball.y - (BLOCK_TOP + (bestRow + 0.5) * BLOCK_H);
+    const dy = ball.y - (gridTop + (bestRow + 0.5) * BLOCK_H);
     if (Math.abs(dx) / BLOCK_W > Math.abs(dy) / BLOCK_H) ball.vx = Math.abs(ball.vx) * Math.sign(dx);
     else ball.vy = Math.abs(ball.vy) * (dy > 0 ? 1 : -1);
 }

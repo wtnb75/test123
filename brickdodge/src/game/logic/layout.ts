@@ -30,8 +30,9 @@ export function titleOffset(height: number): number {
 /** Font sizes in logical px: main information and supporting text. */
 export const MAIN_FONT = 44;
 export const SUB_FONT = 36;
-export const HUD = { margin: 10, y: 36 };
+export const HUD = { margin: 10, y: 26, stageY: 68 };
 export const HINT_Y = 922;
+export const STAGE_BANNER_Y = 420;
 export const RESULT_PANEL = { y: 480, w: 500, h: 640, textY: 355, retryY: 570 };
 /** The "to title" button on the result panel. */
 export const RESULT_TITLE_BUTTON: Box = { x: 120, y: 630, w: 300, h: 140 };
