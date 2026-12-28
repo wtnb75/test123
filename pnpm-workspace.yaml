@@ -1,4 +1,5 @@
 packages:
+- 'brickdodge'
 - 'shogello'
 - 'moleroll'
 - 'flipbreak'
