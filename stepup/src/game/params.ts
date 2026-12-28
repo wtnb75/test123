@@ -315,6 +315,8 @@ export const SECONDARY_BUTTON = { normal: 0x3a4460, pressed: 0x2c3550, hover: 0x
 export const DEMO_RUN_SECONDS = 40;
 export const DEMO_FADE_SECONDS = 0.5;
 export const TITLE_VEIL_ALPHA = 0.35;
+/** The demo bot builds mid-air platforms only once its feet are this far down the screen (0 = top). */
+export const DEMO_BUILD_Y_RATIO = 0.65;
 export const DEMO_MOVE_LOOKAHEAD = 0.25;
 /** Distance (px) from a candidate x to a predicted bullet x that the bot treats as dangerous. */
 export const DEMO_DODGE_REACH = 40;

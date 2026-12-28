@@ -22,6 +22,11 @@ interface RunStats {
     minX: number;
     maxX: number;
     restarts: number;
+    frames: number;
+    /** Frames with the feet between 45% and 85% of the screen height. */
+    bandFrames: number;
+    /** Smallest feet position seen, as a ratio of the screen height (0 = top). */
+    highest: number;
 }
 
 function runDemo(seed: number, seconds: number, height: number): RunStats {
@@ -33,6 +38,9 @@ function runDemo(seed: number, seconds: number, height: number): RunStats {
         minX: run.sim.player.x,
         maxX: run.sim.player.x,
         restarts: 0,
+        frames: 0,
+        bandFrames: 0,
+        highest: 1,
     };
     for (let i = 0; i < Math.round(seconds * 60); i++) {
         const prevSim = run.sim;
@@ -42,6 +50,10 @@ function runDemo(seed: number, seconds: number, height: number): RunStats {
             stats.restarts++;
             continue;
         }
+        const feet = (run.sim.player.y - run.sim.viewTop) / height;
+        stats.frames++;
+        if (feet >= 0.45 && feet <= 0.85) stats.bandFrames++;
+        stats.highest = Math.min(stats.highest, feet);
         for (const p of run.sim.platforms) {
             if (p.kind === 'built' && !before.has(p)) stats.builds++;
         }
@@ -105,27 +117,34 @@ describe('advanceDemoRun: the bot plays stage 1', () => {
         expect(run.sim.platforms.map((p) => p.kind)).toEqual(['ground', 'goal']);
     });
 
-    it('seed 1 climbs over 150 m in 40 s, building platforms and moving across the screen', () => {
+    it('seed 1 stays in the middle-to-lower screen for 40 s, building platforms and moving across it', () => {
         const stats = runDemo(1, 40, 528);
         expect(stats.restarts).toBe(0);
-        expect(stats.maxMeters).toBeGreaterThan(150);
-        expect(stats.maxMeters).toBeCloseTo(169.46, 1);
-        expect(stats.builds).toBeGreaterThanOrEqual(100);
+        expect(stats.maxMeters).toBeGreaterThanOrEqual(120);
+        expect(stats.maxMeters).toBeCloseTo(140.4, 1);
+        expect(stats.builds).toBeGreaterThanOrEqual(40);
         expect(stats.maxX - stats.minX).toBeGreaterThanOrEqual(SCREEN_WIDTH * 0.4);
+        expect(stats.bandFrames / stats.frames).toBeGreaterThanOrEqual(0.9);
     });
 
-    it('quality: 40 s runs mostly survive and every surviving one builds often and moves widely', () => {
+    it('quality: 40 s runs mostly survive, stay low on the screen, and keep building and moving', () => {
         for (const height of [528, 779]) {
             let alive = 0;
+            let frames = 0;
+            let bandFrames = 0;
             for (let seed = 1; seed <= 60; seed++) {
                 const stats = runDemo(seed, 40, height);
+                frames += stats.frames;
+                bandFrames += stats.bandFrames;
+                expect(stats.highest).toBeGreaterThanOrEqual(0.25);
                 if (stats.restarts > 0) continue;
                 alive++;
-                expect(stats.maxMeters).toBeGreaterThan(140);
-                expect(stats.builds).toBeGreaterThanOrEqual(100);
-                expect(stats.maxX - stats.minX).toBeGreaterThanOrEqual(SCREEN_WIDTH * 0.4);
+                expect(stats.maxMeters).toBeGreaterThanOrEqual(120);
+                expect(stats.builds).toBeGreaterThanOrEqual(40);
+                expect(stats.maxX - stats.minX).toBeGreaterThanOrEqual(SCREEN_WIDTH / 3);
             }
             expect(alive / 60).toBeGreaterThanOrEqual(0.9);
+            expect(bandFrames / frames).toBeGreaterThanOrEqual(0.9);
         }
     });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEMO_DODGE_REACH, SCREEN_WIDTH } from '../params';
+import { DEMO_BUILD_Y_RATIO, DEMO_DODGE_REACH, SCREEN_WIDTH } from '../params';
 import { decideDemoInput } from './demoBot';
 import { createSim, stepSim, type Sim } from './sim';
 
@@ -38,17 +38,43 @@ describe('decideDemoInput: the button press', () => {
         expect(decideDemoInput(s, 0).actions).toBe(0);
     });
 
-    it('builds a platform at the top of the jump: vy >= 0 and the lock is over', () => {
+    it('does not build at the top of a jump that is high on the screen', () => {
         const s = quietSim();
         stepSim(s, 0, 1, 1 / 60, idle);
         for (let i = 0; i < 60 && s.player.vy < 0; i++) stepSim(s, 0, 0, 1 / 60, idle);
         expect(s.player.vy).toBeGreaterThanOrEqual(0);
         expect(s.player.lock).toBeLessThanOrEqual(0);
+        expect(decideDemoInput(s, 0).actions).toBe(0);
+    });
+
+    it('builds once the feet are at the build line, not one pixel above it (boundary)', () => {
+        expect(DEMO_BUILD_Y_RATIO).toBe(0.65);
+        const s = airSim();
+        s.player.y = 528 * DEMO_BUILD_Y_RATIO;
         expect(decideDemoInput(s, 0).actions).toBe(1);
+        s.player.y -= 1;
+        expect(decideDemoInput(s, 0).actions).toBe(0);
+    });
+
+    it('does not build while still rising, even below the build line', () => {
+        const s = airSim();
+        s.player.y = 400;
+        s.player.vy = -10;
+        expect(decideDemoInput(s, 0).actions).toBe(0);
+    });
+
+    it('measures the build line from the view top, not from the world origin', () => {
+        const s = airSim();
+        s.viewTop = -1000;
+        s.player.y = -1000 + 528 * DEMO_BUILD_Y_RATIO + 1;
+        expect(decideDemoInput(s, 0).actions).toBe(1);
+        s.player.y -= 2;
+        expect(decideDemoInput(s, 0).actions).toBe(0);
     });
 
     it('does not build while the jump lock still runs, even when vy >= 0 (boundary at 0)', () => {
         const s = airSim();
+        s.player.y = 400; // below the build line
         s.player.vy = 10;
         s.player.lock = 0.1;
         expect(decideDemoInput(s, 0).actions).toBe(0);
@@ -58,6 +84,7 @@ describe('decideDemoInput: the button press', () => {
 
     it('a press in the air builds a platform and lands on it, then the next press jumps', () => {
         const s = airSim();
+        s.player.y = 400; // below the build line
         const input = decideDemoInput(s, 0);
         expect(input).toEqual({ dir: 0, actions: 1 });
         stepSim(s, input.dir, input.actions, 1 / 60, idle);

@@ -1,7 +1,9 @@
 // The Title demo's bot (docs/spec/title-demo.md "ボット"): a pure function of the sim and the demo clock.
-// It jumps on the ground, builds a platform at the top of each jump, dodges the bullets and wanders sideways.
+// It jumps on the ground, builds a platform only once it has fallen low enough on the screen (so it stays in
+// the middle of the view instead of climbing to the top), dodges the bullets and wanders sideways.
 import {
     BULLET_R,
+    DEMO_BUILD_Y_RATIO,
     DEMO_DODGE_REACH,
     DEMO_DODGE_WEIGHT,
     DEMO_EDGE_MARGIN,
@@ -75,11 +77,12 @@ function scoreCandidate(s: Sim, candX: number, elapsed: number): number {
     return score;
 }
 
-/** The button press: jump on the ground, build a platform at the top of the jump (vy >= 0, lock over). */
+/** The button press: jump on the ground; in the air, build once falling (lock over) below the build line. */
 function demoAction(s: Sim): number {
     const p = s.player;
     if (p.onGround) return 1;
-    return p.vy >= 0 && p.lock <= 0 ? 1 : 0;
+    const low = p.y - s.viewTop >= s.height * DEMO_BUILD_Y_RATIO;
+    return low && p.vy >= 0 && p.lock <= 0 ? 1 : 0;
 }
 
 /** This frame's input from the current sim and the demo clock `elapsed` (seconds; read only). */
