@@ -100,6 +100,7 @@ Result は Game が渡す `{ stage, outcome, progress, timeLeft }` で決まる�
 
 - ステージの表（`STAGES`）と、ステージ番号の正規化・Result の種類の決定・主ボタンの行き先は、Phaser に依存しない純粋ロジック（`src/game/logic/stage.ts`）にする。出現判定・勝敗判定は、ステージのパラメータを引数で受け取る（グローバルな定数から読まない）。
 - Game・Result は、ステージを Scene の開始データ（`init(data)`）で受け取る。Scene の接着部分（ボタンの置き方、HUD の描画）はブラウザ QA で確認する。
+- 開発ビルドだけ、Title の START 時に URL の `?stage=N` を読み、Game の `__qa.gotoStage(n)` でステージを移れる（[shared/dev-stage](../../../shared/dev-stage/README.md)）。解釈は共通部品 `dev-stage` のとおり（1 未満・数値でない値・整数でない値は無視し、最大 3 を超える値は 3）。`?stage=` は START のたびに読み、Result の主ボタンでは読まない。本番ビルドは `?stage=` を無視し、`__qa` / `gotoStage` を残さない。既存の `__qa` の読み取り値は変えない。
 
 ## テスト観点
 
@@ -109,6 +110,7 @@ Result は Game が渡す `{ stage, outcome, progress, timeLeft }` で決まる�
 - Result の遷移: ステージ 1 のクリア → 次のステージ（行き先 2）、時間切れ → もう一度（同じステージ）、ステージ 2 のクリア → 次のステージ（行き先 3）、ステージ 3 のクリア → 全クリア（行き先 1）、ステージ 3 の時間切れ → もう一度（行き先 3）。START は常にステージ 1（Title は引数なしで Game を始める）。
 - ステージごとの値が使われる: `createRun(2)`・`createRun(3)` の残り時間がそのステージの `timeLimitSec`、クリアがそのステージの `norma` で起きる（`norma` − 1 では起きない）、同時数が `maxActive` を超えない、`catRatio` ちょうどはモグラ、`decoyRatio` 0・1 の極端な値。
 - ボット: 速い人ほどクリアしやすく、ステージ 2 とステージ 3 は average の半数を超えてはクリアされず、quick の大半はクリアできる（回帰。値の見直しで崩れたら、この節の到達率と合わせて直す）。
+- 開発用のステージ指定: `?stage=` と `__qa.gotoStage(n)` の解釈は `shared/dev-stage` の単体テスト（有効値・1 未満・非数・小数・最大超え）。実ブラウザでは `scripts/qa/stage.mjs` で、`?stage=N` の START と `gotoStage(n)` を確かめる。
 
 ## 完了条件
 

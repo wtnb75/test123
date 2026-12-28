@@ -1,8 +1,10 @@
 import { Scale, Scene } from 'phaser';
+import { stageFromQuery } from 'dev-stage';
 import { TitleDemoRunner } from 'title-demo';
 import { FONT_HELP, FONT_RESULT, FONT_TITLE, FONT_TITLE_SUB, MOVES } from '../params';
 import { createDemoGame, DEMO_OPTIONS, type DemoDetail, type DemoState, type Move } from '../logic/demo';
 import { titleLayout } from '../logic/layout';
+import { STAGES } from '../logic/stages';
 import { formatBest } from '../logic/score';
 import {
     addButton,
@@ -113,6 +115,14 @@ export class Title extends Scene {
         // The first start request wins; from then on the demo's clock and its replay stop.
         if (this.runner && !this.runner.requestStart()) return;
         this.view?.cancel();
+        if (import.meta.env.DEV) {
+            // QA only: `?stage=3` starts that stage, clamped to the last one (stripped from the production bundle).
+            const stage = stageFromQuery(window.location.search, STAGES.length);
+            if (stage !== null) {
+                this.exit.to('Game', { stage });
+                return;
+            }
+        }
         this.exit.to('Game');
     }
 }

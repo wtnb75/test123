@@ -1,4 +1,5 @@
 import { Scene, type Input, type Types } from 'phaser';
+import { resolveStage } from 'dev-stage';
 import {
     BANNER_FONT_PX,
     CAT_PENALTY,
@@ -23,7 +24,7 @@ import {
     type Outcome,
     type Run,
 } from '../logic/run';
-import { stageShape, normalizeStage } from '../logic/stage';
+import { STAGE_COUNT, stageShape, normalizeStage } from '../logic/stage';
 import { arrowFor, hasArrow } from '../logic/arrow';
 import { popScreen } from '../logic/hit';
 import { dragRotation, isFacing, type Point } from '../logic/math';
@@ -112,6 +113,10 @@ export class Game extends Scene {
                 get: () => ({
                     scene: 'Game',
                     stage: this.run.stage,
+                    gotoStage: (n: unknown) => {
+                        const stage = resolveStage(n, STAGE_COUNT);
+                        if (stage !== null) this.scene.restart({ stage });
+                    },
                     phase: this.run.phase,
                     outcome: this.run.outcome,
                     progress: this.run.progress,

@@ -32,6 +32,7 @@
   },
   "dependencies": {
     "best-store": "workspace:*",
+    "dev-stage": "workspace:*",
     "game-list-link": "workspace:*",
     "screen": "workspace:*",
     "phaser": "catalog:",
