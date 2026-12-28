@@ -1,8 +1,17 @@
 // Post-game review Scene (docs/spec/review.md): replay a finished game and try other moves as a branch.
 import { type GameObjects, type Input as PhaserInput, Scale, Scene } from 'phaser';
+import {
+    advanceBlunderAnalysis,
+    analysisDone,
+    type BlunderAnalysis,
+    type BlunderMark,
+    createBlunderAnalysis,
+    visibleBlunder,
+} from '../logic/blunder';
 import type { Cell } from '../logic/board';
 import { IDLE, type Input, type Interaction, step, stoneEnabled, type View } from '../logic/interaction';
 import {
+    BOARD_PX,
     cellAt,
     cellOrigin,
     type Rect,
@@ -12,6 +21,7 @@ import {
     reviewLayout,
 } from '../logic/layout';
 import { reviewLines, stoneButtonLabel, winnerText } from '../logic/messages';
+import { hasPromoteChoice } from '../logic/moveHint';
 import { dropsOf, type Move, movesOf } from '../logic/moves';
 import {
     canStepBack,
@@ -26,7 +36,7 @@ import {
     stepForward,
 } from '../logic/review';
 import { type GameState, newGame } from '../logic/rules';
-import { BOARD_SIZE, CELL, FONT_BUTTON, FONT_MAIN, FONT_PIECE, STONE_STOCK } from '../params';
+import { BOARD_SIZE, CELL, FONT_BUTTON, FONT_MAIN, FONT_PIECE, FONT_SUB, STONE_STOCK } from '../params';
 import { paintPiece } from './pieceView';
 import { addLabel, applyScreenSize, COLOR, RotateGuard, SceneExit, screenSizeChanged, UI_FONT } from './ui';
 
@@ -42,20 +52,25 @@ export interface ReviewData {
 interface ReviewSnapshot {
     review: ReviewState;
     ix: Interaction;
+    analysis: BlunderAnalysis;
 }
 
-const DEPTH = { board: 0, kanji: 1, frames: 2, top: 4, hud: 5 } as const;
+const DEPTH = { board: 0, kanji: 1, frames: 2, top: 4, blunder: 4.25, blunderBadge: 4.3, hud: 5 } as const;
 
 export class Review extends Scene {
     private data0!: ReviewData;
     private review!: ReviewState;
     private ix: Interaction = IDLE;
+    private analysis!: BlunderAnalysis;
     private layout!: ReviewLayout;
     private guard!: RotateGuard;
     private exit!: SceneExit;
     private board!: GameObjects.Graphics;
     private frames!: GameObjects.Graphics;
     private top!: GameObjects.Graphics;
+    private blunderLayer!: GameObjects.Graphics;
+    private blunderBadge!: GameObjects.Text;
+    private blunderLabel!: GameObjects.Text;
     private actions!: GameObjects.Graphics;
     private kanji: GameObjects.Text[][] = [];
     private progressLabel!: GameObjects.Text;
@@ -79,6 +94,8 @@ export class Review extends Scene {
             data.resume?.review ??
             createReview(data.record, newGame(STONE_STOCK, data.finalState.moveLimit));
         this.ix = data.resume?.ix ?? IDLE;
+        this.analysis =
+            data.resume?.analysis ?? createBlunderAnalysis(this.review.record, this.review.initial);
     }
 
     create() {
@@ -118,6 +135,15 @@ export class Review extends Scene {
                         exit: rectCenter(this.layout.exit),
                     }),
                 },
+                blunder: { get: () => visibleBlunder(this.analysis, this.review) },
+                blunders: {
+                    get: () =>
+                        this.analysis.judgments
+                            .filter((j) => j.blunder && j.recommended !== null)
+                            .map((j) => ({ index: j.index, actual: j.move, recommended: j.recommended })),
+                },
+                analyzed: { get: () => this.analysis.judgments.length },
+                analysisDone: { get: () => analysisDone(this.analysis) },
                 cellCenter: {
                     value: (x: number, y: number) => {
                         const o = cellOrigin(this.layout, { x, y });
@@ -152,6 +178,8 @@ export class Review extends Scene {
         this.board = this.add.graphics().setDepth(DEPTH.board);
         this.frames = this.add.graphics().setDepth(DEPTH.frames);
         this.top = this.add.graphics().setDepth(DEPTH.top);
+        this.blunderLayer = this.add.graphics().setDepth(DEPTH.blunder);
+        this.blunderBadge = addLabel(this, 0, 0, '', FONT_SUB).setDepth(DEPTH.blunderBadge).setVisible(false);
         this.actions = this.add.graphics().setDepth(DEPTH.hud);
         this.kanji = [];
         for (let y = 0; y < BOARD_SIZE; y++) {
@@ -170,6 +198,10 @@ export class Review extends Scene {
         }
         this.progressLabel = addLabel(this, cx, l.hudY[0], '', FONT_MAIN).setDepth(DEPTH.hud);
         this.statusLabel = addLabel(this, cx, l.hudY[1], '', FONT_MAIN).setDepth(DEPTH.hud);
+        this.blunderLabel = addLabel(this, l.boardX + BOARD_PX, l.hudY[0], '悪手', FONT_MAIN, COLOR.blunderText)
+            .setOrigin(1, 0.5)
+            .setDepth(DEPTH.hud)
+            .setVisible(false);
         const labelAt = (r: Rect, text: string): GameObjects.Text => {
             const c = rectCenter(r);
             return addLabel(this, c.x, c.y, text, FONT_BUTTON).setDepth(DEPTH.hud);
@@ -262,26 +294,39 @@ export class Review extends Scene {
     }
 
     private onResize() {
-        // Rebuild at the new logical size, keeping the position, the branch and the selection.
+        // Rebuild at the new logical size, keeping the position, the branch, the selection and the analysis.
         if (screenSizeChanged(this)) {
             this.exit.to('Review', {
                 finalState: this.data0.finalState,
                 record: this.data0.record,
-                resume: { review: this.review, ix: this.ix },
+                resume: { review: this.review, ix: this.ix, analysis: this.analysis },
             });
+        }
+    }
+
+    /** One analysis step per frame keeps the controls responsive while a long record is judged. */
+    update() {
+        if (analysisDone(this.analysis)) return;
+        const count = this.analysis.judgments.length;
+        this.analysis = advanceBlunderAnalysis(this.analysis);
+        const judged = this.analysis.judgments[count];
+        if (judged?.blunder && judged.index === this.review.cursor && this.review.branch.length === 0) {
+            this.render();
         }
     }
 
     // --- drawing -------------------------------------------------------------------------------------------
 
     private render() {
-        this.drawBoard();
+        const mark = visibleBlunder(this.analysis, this.review);
+        this.drawBoard(mark);
         this.drawFrames();
-        this.drawInfo();
+        this.drawBlunder(mark);
+        this.drawInfo(mark);
         this.drawActions();
     }
 
-    private drawBoard() {
+    private drawBoard(mark: BlunderMark | null) {
         const g = this.board;
         g.clear();
         const state = this.review.state;
@@ -292,11 +337,22 @@ export class Review extends Scene {
             for (const m of ix.targets) highlights.add(m.to.y * BOARD_SIZE + m.to.x);
             if (ix.phase === 'promote') highlights.add(ix.pending[0].to.y * BOARD_SIZE + ix.pending[0].to.x);
         }
+        const actual = mark?.actual ?? null;
         for (let y = 0; y < BOARD_SIZE; y++) {
             for (let x = 0; x < BOARD_SIZE; x++) {
                 const o = cellOrigin(this.layout, { x, y });
                 const isFrom = !ended && ix.from !== null && ix.from.x === x && ix.from.y === y;
-                const color = isFrom ? COLOR.selected : highlights.has(y * BOARD_SIZE + x) ? COLOR.target : COLOR.board;
+                const isBlunder =
+                    actual !== null &&
+                    ((actual.from !== null && actual.from.x === x && actual.from.y === y) ||
+                        (actual.to.x === x && actual.to.y === y));
+                const color = isFrom
+                    ? COLOR.selected
+                    : highlights.has(y * BOARD_SIZE + x)
+                      ? COLOR.target
+                      : isBlunder
+                        ? COLOR.blunderCell
+                        : COLOR.board;
                 g.fillStyle(color, 1);
                 g.fillRect(o.x, o.y, CELL - 1, CELL - 1);
                 const piece = state.board[y][x];
@@ -324,12 +380,51 @@ export class Review extends Scene {
         if (king) this.frameCell(this.top, king, COLOR.kingFrame, 4);
     }
 
-    private drawInfo() {
+    /** The blunder mark: the actual move's red × and the recommended move in the hint's purple style. */
+    private drawBlunder(mark: BlunderMark | null) {
+        const g = this.blunderLayer;
+        g.clear();
+        this.blunderBadge.setVisible(false);
+        if (!mark) return;
+        const actualTo = cellOrigin(this.layout, mark.actual.to);
+        const cx = actualTo.x + CELL - 13;
+        const cy = actualTo.y + CELL - 13;
+        const r = 6;
+        g.lineStyle(6, 0xffffff, 1);
+        g.lineBetween(cx - r, cy - r, cx + r, cy + r);
+        g.lineBetween(cx - r, cy + r, cx + r, cy - r);
+        g.lineStyle(3, COLOR.blunderMark, 1);
+        g.lineBetween(cx - r, cy - r, cx + r, cy + r);
+        g.lineBetween(cx - r, cy + r, cx + r, cy - r);
+        if (mark.recommended.from) this.blunderFrame(mark.recommended.from);
+        this.blunderFrame(mark.recommended.to);
+        if (!hasPromoteChoice(this.review.state, mark.recommended)) return;
+        const o = cellOrigin(this.layout, mark.recommended.to);
+        const w = mark.recommended.promote ? 24 : 42;
+        const h = 24;
+        g.fillStyle(COLOR.hintButton, 1);
+        g.fillRoundedRect(o.x + 4, o.y + 4, w, h, 5);
+        g.lineStyle(2, COLOR.hintFrame, 1);
+        g.strokeRoundedRect(o.x + 4, o.y + 4, w, h, 5);
+        this.blunderBadge
+            .setText(mark.recommended.promote ? '成' : '不成')
+            .setPosition(o.x + 4 + w / 2, o.y + 4 + h / 2)
+            .setVisible(true);
+    }
+
+    private blunderFrame(c: Cell) {
+        const o = cellOrigin(this.layout, c);
+        this.blunderLayer.lineStyle(4, COLOR.hintMark, 1);
+        this.blunderLayer.strokeRect(o.x + 2, o.y + 2, CELL - 5, CELL - 5);
+    }
+
+    private drawInfo(mark: BlunderMark | null) {
         const lines = reviewLines(this.review);
         this.progressLabel
             .setText(lines.progress)
             .setColor(lines.progressHighlight ? COLOR.accent : COLOR.text);
         this.statusLabel.setText(lines.status).setColor(lines.statusHighlight ? COLOR.accent : COLOR.sub);
+        this.blunderLabel.setVisible(mark !== null);
     }
 
     private drawActions() {

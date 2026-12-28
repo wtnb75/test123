@@ -1,5 +1,5 @@
 // Post-game review (docs/spec/review.md): replay a finished game's record, and try other moves from any position.
-import { allMoves, type Move } from './moves';
+import { allMoves, type Move, sameMove } from './moves';
 import { applyMove, type GameState, newGame } from './rules';
 
 /** A review of a game: the main-line record and the position shown (the main line at `cursor`, then `branch`). */
@@ -58,14 +58,6 @@ export function returnToMain(r: Review): Review {
     if (r.branch.length === 0) return r;
     return { ...r, branch: [], state: mainState(r) };
 }
-
-const sameCell = (a: { x: number; y: number }, b: { x: number; y: number } | null): boolean =>
-    b !== null && a.x === b.x && a.y === b.y;
-
-const sameMove = (a: Move, b: Move): boolean =>
-    a.promote === b.promote &&
-    sameCell(a.to, b.to) &&
-    (a.from === null ? b.from === null : sameCell(a.from, b.from));
 
 /**
  * Plays `move` as a branch move by the side to move (a legal move of the position shown). Does nothing when the

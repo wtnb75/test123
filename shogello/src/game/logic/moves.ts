@@ -8,6 +8,13 @@ export interface Move {
     promote: boolean;
 }
 
+/** Whether two moves are the same (same origin, destination and promotion). */
+export const sameMove = (a: Move, b: Move): boolean =>
+    a.promote === b.promote &&
+    a.to.x === b.to.x &&
+    a.to.y === b.to.y &&
+    (a.from === null ? b.from === null : b.from !== null && a.from.x === b.from.x && a.from.y === b.from.y);
+
 type Step = readonly [number, number];
 interface Reach {
     steps: readonly Step[];

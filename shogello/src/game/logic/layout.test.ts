@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOARD_MARGIN, BOARD_SIZE, BUTTON_H, CELL, FONT_BUTTON, SCREEN_HEIGHT_MAX, SCREEN_HEIGHT_MIN, SCREEN_WIDTH } from '../params';
+import { BOARD_MARGIN, BOARD_SIZE, BUTTON_H, CELL, FONT_BUTTON, FONT_MAIN, SCREEN_HEIGHT_MAX, SCREEN_HEIGHT_MIN, SCREEN_WIDTH } from '../params';
 import { STONE_MODE_LABEL, stoneButtonLabel } from './messages';
 import {
     BOARD_PX,
@@ -379,6 +379,18 @@ describe('reviewLayout', () => {
         expect(widthOf(STONE_MODE_LABEL)).toBeLessThanOrEqual(l.stone.w - 8);
         expect(widthOf('成る')).toBeLessThanOrEqual(l.promote.w - 8);
         expect(widthOf('成らない')).toBeLessThanOrEqual(l.keep.w - 8);
+    });
+
+    it('leaves room at the right of the first info line for the 悪手 mark without overlapping it', () => {
+        const widthOf = (text: string, size: number) =>
+            [...text].reduce((sum, ch) => sum + (/[0-9 ]/.test(ch) ? 0.55 : 1) * size, 0);
+        const l = reviewLayout(792);
+        const markW = widthOf('悪手', FONT_MAIN);
+        const markLeft = l.boardX + BOARD_PX - markW;
+        const progressRight = SCREEN_WIDTH / 2 + widthOf('100 手目 / 本譜 100 手（分岐）', FONT_MAIN) / 2;
+        expect(progressRight + 8).toBeLessThanOrEqual(markLeft);
+        expect(l.hudY[0] + FONT_MAIN / 2).toBeLessThanOrEqual(l.boardY);
+        expect(markLeft).toBeGreaterThanOrEqual(BOARD_MARGIN);
     });
 
     it('shares cellAt and cellOrigin with the review board placement', () => {
