@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BG_COLORS, ENEMY_RADIUS, GAME_HEIGHT, PLAYER_RADIUS } from './constants';
-import { advanceStar, backdropColorOf, backdropStageIndex, ENEMY_SHAPE, PLAYER_SHAPE } from './look';
+import { advanceStar, backdropColorOf, backdropStageIndex, ENEMY_SHAPE, PLAYER_SHAPE, TOUGH_SHAPE } from './look';
 
 describe('backdropStageIndex', () => {
     it('is stage 0 just before 10 seconds', () => {
@@ -64,5 +64,12 @@ describe('ship and enemy shapes', () => {
     it('draws the triangle ship with three vertices and the enemy diamond with four', () => {
         expect(PLAYER_SHAPE).toHaveLength(3);
         expect(ENEMY_SHAPE).toHaveLength(4);
+    });
+
+    it('draws the tough enemy as a hexagon whose vertices stay within the enemy hit radius', () => {
+        expect(TOUGH_SHAPE).toHaveLength(6);
+        for (const vertex of TOUGH_SHAPE) {
+            expect(distance(vertex)).toBeLessThanOrEqual(ENEMY_RADIUS);
+        }
     });
 });

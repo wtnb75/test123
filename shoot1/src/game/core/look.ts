@@ -28,3 +28,7 @@ export function advanceStar(y: number, speed: number, dt: number, height: number
 // Every vertex lies within its hit radius (PLAYER_RADIUS 12, ENEMY_RADIUS 14).
 export const PLAYER_SHAPE: ReadonlyArray<readonly [number, number]> = [[0, -12], [9, 7.5], [-9, 7.5]];
 export const ENEMY_SHAPE: ReadonlyArray<readonly [number, number]> = [[0, -14], [14, 0], [0, 14], [-14, 0]];
+// Tough enemy: hexagon (every vertex within ENEMY_RADIUS 14 too)
+export const TOUGH_SHAPE: ReadonlyArray<readonly [number, number]> = [
+    [0, -13], [11.25, -6.5], [11.25, 6.5], [0, 13], [-11.25, 6.5], [-11.25, -6.5]
+];

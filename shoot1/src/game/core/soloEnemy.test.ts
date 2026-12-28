@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
     advanceStopper, isRushGone, isStopperGone, rushTouchesPlayer, rushVelocity,
-    soloKindOf, soloSpawnDue, soloSpawnX, type StopState
+    soloKindOf, soloSpawnDue, soloSpawnX, toughSpawnDue, type StopState
 } from './soloEnemy';
 import { GAME_HEIGHT, GAME_WIDTH, RUSH_SPEED, SOLO_STOP_SEC, SOLO_STOP_Y } from './constants';
 
@@ -27,6 +27,26 @@ describe('soloSpawnDue', () => {
 
     it('一度出した分より前の時刻では、次の 1 体は出ない', () => {
         expect(soloSpawnDue(30, 1)).toBe(false);
+    });
+});
+
+describe('toughSpawnDue', () => {
+    it('60 秒より前は、硬い敵は出ない（59.99 秒）', () => {
+        expect(toughSpawnDue(59.99, 0)).toBe(false);
+    });
+
+    it('60 秒ちょうどで最初の硬い敵の判定が来る', () => {
+        expect(toughSpawnDue(60, 0)).toBe(true);
+    });
+
+    it('次の判定は 20 秒後の 80 秒（79.99 秒では来ない）', () => {
+        expect(toughSpawnDue(79.99, 1)).toBe(false);
+        expect(toughSpawnDue(80, 1)).toBe(true);
+    });
+
+    it('一度判定した分より前の時刻では、次の判定は来ない', () => {
+        expect(toughSpawnDue(60, 1)).toBe(false);
+        expect(toughSpawnDue(100, 2)).toBe(true);
     });
 });
 

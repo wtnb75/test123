@@ -12,8 +12,15 @@ import { calcChainExplosionRadius, circlesOverlap, getTargetsInExplosion } from 
 
 const FAR = { playerX: 20, playerY: 700 };
 
-function enemy(id: number, x: number, y: number): EnemyState {
-    return { id, kind: 'formation', x, y, vx: 0, vy: 0, phase: 'descend', holdLeft: 0, fireTimer: 0, bulletType: 'straight' };
+function enemy(id: number, x: number, y: number, over: Partial<EnemyState> = {}): EnemyState {
+    return {
+        id, kind: 'formation', x, y, vx: 0, vy: 0, phase: 'descend', holdLeft: 0, fireTimer: 0, bulletType: 'straight',
+        ...over
+    };
+}
+
+function toughEnemy(id: number, x: number, y: number, hp = 2): EnemyState {
+    return enemy(id, x, y, { kind: 'tough', hp });
 }
 
 function bullet(id: number, x: number, y: number): BulletState {
@@ -118,7 +125,7 @@ describe('stepMinefield: when a mine is due', () => {
         const hit = minefieldOf([200, 300, 1]);
         const r = stepMinefield(hit, fieldOf([enemy(7, 225.99, 300)]), { dt: 0, ...FAR }, hooks());
         expect(r.explosions).toHaveLength(1);
-        expect(r.explosions[0].removedEnemies).toEqual([{ id: 7, x: 225.99, y: 300 }]);
+        expect(r.explosions[0].removedEnemies).toEqual([{ id: 7, x: 225.99, y: 300, kind: 'formation' }]);
 
         const miss = minefieldOf([200, 300, 1]);
         const r2 = stepMinefield(miss, fieldOf([enemy(7, 226, 300)]), { dt: 0, ...FAR }, hooks());
@@ -224,7 +231,7 @@ describe('stepMinefield: the player touches a mine', () => {
         const m = minefieldOf([200, 300, 1], [200, 439, 1]);
         const h = hooks();
         const r = stepMinefield(m, fieldOf([enemy(5, 200, 419)]), { dt: 0, playerX: 200, playerY: 300 }, h);
-        expect(h.bursts[0][0].removedEnemies).toEqual([{ id: 5, x: 200, y: 419 }]);
+        expect(h.bursts[0][0].removedEnemies).toEqual([{ id: 5, x: 200, y: 419, kind: 'formation' }]);
         expect(r.explosions).toEqual([]);
         expect(m.mines.map((x) => x.id)).toEqual([2]);
     });
@@ -247,7 +254,7 @@ describe('stepMinefield: the player touches a mine', () => {
         const h = hooks();
         const r = stepMinefield(m, fieldOf([enemy(9, 210, 300)]), { dt: 0, playerX: 260, playerY: 300 }, h);
         expect(h.bursts.map((b) => b.map(summary))).toEqual([[[2, 0, 120], [1, 1, 180]]]);
-        expect(h.bursts[0][0].removedEnemies).toEqual([{ id: 9, x: 210, y: 300 }]);
+        expect(h.bursts[0][0].removedEnemies).toEqual([{ id: 9, x: 210, y: 300, kind: 'formation' }]);
         expect(r.explosions).toEqual([]);
         expect(m.mines).toEqual([]);
     });
@@ -317,7 +324,10 @@ describe('stepMinefield: what a blast sweeps', () => {
         );
         const m = minefieldOf([200, 300, 10]);
         const r = stepMinefield(m, f, { dt: 0, ...FAR }, hooks());
-        expect(r.explosions[0].removedEnemies).toEqual([{ id: 1, x: 200, y: 420 }, { id: 3, x: 90, y: 300 }]);
+        expect(r.explosions[0].removedEnemies).toEqual([
+            { id: 1, x: 200, y: 420, kind: 'formation' },
+            { id: 3, x: 90, y: 300, kind: 'formation' }
+        ]);
         expect(r.explosions[0].removedBulletIds).toEqual([10, 12]);
         expect(f.enemies.map((e) => e.id)).toEqual([2, 4]);
         expect(f.bullets.map((b) => b.id)).toEqual([11]);
@@ -361,10 +371,88 @@ describe('stepMinefield: the blast on the player', () => {
     });
 });
 
+describe('stepMinefield: tough enemies', () => {
+    it('kills a formation, rush and stop enemy in one blast as before', () => {
+        const f = fieldOf([
+            enemy(1, 200, 300),
+            enemy(2, 200, 300, { kind: 'rush' }),
+            enemy(3, 200, 300, { kind: 'stop' })
+        ]);
+        const m = minefieldOf([200, 300, 10]);
+        const r = stepMinefield(m, f, { dt: 0, ...FAR }, hooks());
+        expect(r.explosions[0].removedEnemies).toEqual([
+            { id: 1, x: 200, y: 300, kind: 'formation' },
+            { id: 2, x: 200, y: 300, kind: 'rush' },
+            { id: 3, x: 200, y: 300, kind: 'stop' }
+        ]);
+        expect(f.enemies).toEqual([]);
+    });
+
+    it('takes one point from a 2 hp tough enemy, keeps it in place and its neighbour order, and does not count it as removed', () => {
+        const f = fieldOf([enemy(1, 100, 100), toughEnemy(2, 200, 300), enemy(3, 400, 500)]);
+        const m = minefieldOf([200, 300, 10]);
+        const r = stepMinefield(m, f, { dt: 0, ...FAR }, hooks());
+        expect(r.explosions[0].removedEnemies).toEqual([]);
+        expect(f.enemies.map((e) => e.id)).toEqual([1, 2, 3]);
+        expect(f.enemies[1].hp).toBe(1);
+        expect([f.enemies[1].x, f.enemies[1].y]).toEqual([200, 300]);
+
+        // the blast is over: it is not hurt again by the same explosion on later or overlapping checks
+        const again = stepMinefield(m, f, { dt: 0.1, ...FAR }, hooks());
+        expect(again.explosions).toEqual([]);
+        expect(f.enemies[1].hp).toBe(1);
+    });
+
+    it('kills a hurt tough enemy with a second separate explosion (two due mines, no chain)', () => {
+        const f = fieldOf([toughEnemy(7, 200, 400)]);
+        const m = minefieldOf([200, 300, 10], [200, 500, 10]); // 200 apart: not chained
+        const r = stepMinefield(m, f, { dt: 0, ...FAR }, hooks());
+        expect(r.explosions.map(summary)).toEqual([[1, 0, 120], [2, 0, 120]]);
+        expect(r.explosions[0].removedEnemies).toEqual([]);
+        expect(r.explosions[1].removedEnemies).toEqual([{ id: 7, x: 200, y: 400, kind: 'tough' }]);
+        expect(f.enemies).toEqual([]);
+    });
+
+    it('kills a tough enemy with the two blasts of a chain: the first hurts it, the chained blast kills it', () => {
+        const f = fieldOf([toughEnemy(7, 200, 350)]);
+        const m = minefieldOf([200, 300, 10], [200, 400, 0]); // B is 100 from A and chained
+        const r = stepMinefield(m, f, { dt: 0, ...FAR }, hooks());
+        expect(r.explosions.map(summary)).toEqual([[1, 0, 120], [2, 1, 180]]);
+        expect(r.explosions[0].removedEnemies).toEqual([]);
+        expect(r.explosions[1].removedEnemies).toEqual([{ id: 7, x: 200, y: 350, kind: 'tough' }]);
+        expect(f.enemies).toEqual([]);
+    });
+
+    it('leaves a tough enemy 0.01 px outside the blast untouched', () => {
+        const f = fieldOf([toughEnemy(7, 200, 420.01)]);
+        const m = minefieldOf([200, 300, 10]);
+        const r = stepMinefield(m, f, { dt: 0, ...FAR }, hooks());
+        expect(r.explosions[0].removedEnemies).toEqual([]);
+        expect(f.enemies).toHaveLength(1);
+        expect(f.enemies[0].hp).toBe(2);
+    });
+
+    it('explodes a mine a tough enemy touches; it survives at 1 with 2 hp and dies in that blast when already at 1', () => {
+        const full = minefieldOf([200, 300, 1]);
+        const f1 = fieldOf([toughEnemy(7, 225.99, 300)]);
+        const r1 = stepMinefield(full, f1, { dt: 0, ...FAR }, hooks());
+        expect(r1.explosions).toHaveLength(1);
+        expect(r1.explosions[0].removedEnemies).toEqual([]);
+        expect(full.mines).toEqual([]);
+        expect(f1.enemies[0].hp).toBe(1);
+
+        const hurt = minefieldOf([200, 300, 1]);
+        const f2 = fieldOf([toughEnemy(7, 225.99, 300, 1)]);
+        const r2 = stepMinefield(hurt, f2, { dt: 0, ...FAR }, hooks());
+        expect(r2.explosions[0].removedEnemies).toEqual([{ id: 7, x: 225.99, y: 300, kind: 'tough' }]);
+        expect(f2.enemies).toEqual([]);
+    });
+});
+
 // ---------------------------------------------------------------------------------------------------------------
 // Reference: the update as the Scene did it before it moved (triggerExplosion and the mine loop), kept on plain data.
 
-type RPoint = { id: number; x: number; y: number };
+type RPoint = { id: number; x: number; y: number; kind?: 'formation' };
 type RWorld = { mines: MineBody[]; enemies: RPoint[]; bullets: RPoint[] };
 
 function refTrigger(
@@ -387,7 +475,9 @@ function refTrigger(
     }
 
     const hitEnemies = getTargetsInExplosion(mine.x, mine.y, radius, w.enemies.map((e) => ({ x: e.x, y: e.y })));
-    const removedEnemies = hitEnemies.map((i) => ({ ...w.enemies[i] }));
+    const removedEnemies = hitEnemies.map((i) => ({
+        id: w.enemies[i].id, x: w.enemies[i].x, y: w.enemies[i].y, kind: w.enemies[i].kind ?? 'formation'
+    }));
     const dropE = new Set(hitEnemies);
     w.enemies = w.enemies.filter((_, i) => !dropE.has(i));
 
@@ -529,7 +619,7 @@ describe('stepMinefield against the code it replaced', () => {
 
             const ref: RWorld = {
                 mines: c.mines.map(([x, y, age], i) => ({ id: i + 1, x, y, age })),
-                enemies: c.enemies.map(([x, y], i) => ({ id: i + 1, x, y })),
+                enemies: c.enemies.map(([x, y], i) => ({ id: i + 1, x, y, kind: 'formation' as const })),
                 bullets: c.bullets.map(([x, y], i) => ({ id: 1000 + i, x, y }))
             };
             const rh = policyHooks(policy);

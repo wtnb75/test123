@@ -24,11 +24,13 @@ function input(over: Partial<StepInput> & { rand?: () => number } = {}): StepInp
     };
 }
 
-// A state with no spawn due: the formation timer is far from its interval, the next solo enemy is far off.
+// A state with no spawn due: the formation timer is far from its interval, the next solo enemy is far off,
+// and no tough enemy check is due.
 function quietState(): FieldState {
     const s = createFieldState();
     s.formationTimer = 0;
     s.soloSpawnedCount = 99;
+    s.toughAttempts = 999;
     return s;
 }
 
@@ -50,6 +52,7 @@ describe('createFieldState', () => {
         expect(s.bullets).toEqual([]);
         expect(s.formationTimer).toBe(Infinity);
         expect(s.soloSpawnedCount).toBe(0);
+        expect(s.toughAttempts).toBe(0);
         expect(s.nextId).toBe(0);
     });
 });
@@ -175,6 +178,95 @@ describe('stepField: solo enemies', () => {
         s.soloSpawnedCount = 0;
         stepField(s, input({ dt: 0.1, elapsedSec: 29.99 })); // rand would throw
         expect(s.enemies).toHaveLength(0);
+    });
+});
+
+describe('stepField: tough enemies', () => {
+    function toughState(): FieldState {
+        const s = quietState();
+        s.toughAttempts = 0;
+        return s;
+    }
+
+    function tough(over: Partial<EnemyState> = {}): EnemyState {
+        return enemy({ kind: 'tough', vx: 0, vy: 80, hp: 2, ...over });
+    }
+
+    it('spawns a tough enemy at exactly 60 s (not 59.99 s) with 2 hp, descending at 80 and one random call for x', () => {
+        const early = toughState();
+        stepField(early, input({ dt: 0.1, elapsedSec: 59.99 })); // rand would throw
+        expect(early.enemies).toHaveLength(0);
+        expect(early.toughAttempts).toBe(0);
+
+        const s = toughState();
+        const rand = scripted(0.5);
+        const { events } = stepField(s, input({ dt: 0.1, elapsedSec: 60, playerX: 240, playerY: 700, rand }));
+        expect(rand.used()).toBe(1);
+        expect(events.spawnedEnemies).toHaveLength(1);
+        const t = s.enemies[0];
+        expect(t.kind).toBe('tough');
+        expect(t.x).toBe(240);
+        expect(t.y).toBeCloseTo(-14 + 8, 9);
+        expect(t.vx).toBe(0);
+        expect(t.vy).toBe(80);
+        expect(t.hp).toBe(2);
+        expect(s.toughAttempts).toBe(1);
+    });
+
+    it('keeps the whole body on screen at both ends of the spawn roll', () => {
+        const left = toughState();
+        stepField(left, input({ dt: 0, elapsedSec: 60, rand: scripted(0) }));
+        expect(left.enemies[0].x).toBe(14);
+        const right = toughState();
+        stepField(right, input({ dt: 0, elapsedSec: 60, rand: scripted(0.999999) }));
+        expect(right.enemies[0].x).toBeCloseTo(466, 3);
+    });
+
+    it('descends straight down and never shoots, even with a zero fire timer', () => {
+        const s = quietState();
+        s.enemies.push(tough({ y: 100, fireTimer: 0 }));
+        stepField(s, input({ dt: 0.1, elapsedSec: 70 })); // rand would throw
+        expect(s.enemies[0].y).toBeCloseTo(108, 9);
+        expect(s.enemies[0].hp).toBe(2);
+        expect(s.bullets).toHaveLength(0);
+    });
+
+    it('skips the check while a tough enemy is alive and spawns one 20 s later once it is gone', () => {
+        const s = toughState();
+        s.enemies.push(tough({ id: 100, y: 300, vy: 0 }));
+        stepField(s, input({ dt: 0.1, elapsedSec: 60 })); // rand would throw
+        expect(s.toughAttempts).toBe(1);
+        expect(s.enemies.map((e) => e.id)).toEqual([100]);
+        stepField(s, input({ dt: 0.1, elapsedSec: 80 })); // rand would throw
+        expect(s.toughAttempts).toBe(2);
+        expect(s.enemies.map((e) => e.id)).toEqual([100]);
+
+        s.enemies = [];
+        const rand = scripted(0.25);
+        stepField(s, input({ dt: 0.1, elapsedSec: 100, rand }));
+        expect(rand.used()).toBe(1);
+        expect(s.toughAttempts).toBe(3);
+        expect(s.enemies.map((e) => e.kind)).toEqual(['tough']);
+        expect(s.enemies[0].x).toBeCloseTo(14 + 0.25 * 452, 9);
+    });
+
+    it('leaves the field below 760 and is removed once it is below the bottom + 40', () => {
+        const s = quietState();
+        s.enemies.push(tough({ id: 1, y: 760, vy: 0 }), tough({ id: 2, y: 760.001, vy: 0 }));
+        const { events } = stepField(s, input({ dt: 0.01, elapsedSec: 70 }));
+        expect(s.enemies.map((e) => e.id)).toEqual([1]);
+        expect(events.removedEnemyIds).toEqual([2]);
+    });
+
+    it('draws the solo x first and then the tough x when both are due in the same step', () => {
+        const s = toughState();
+        s.soloSpawnedCount = 0;
+        const rand = scripted(0.1, 0.9);
+        const { events } = stepField(s, input({ dt: 0, elapsedSec: 60, rand }));
+        expect(rand.used()).toBe(2);
+        expect(events.spawnedEnemies.map((e) => e.kind)).toEqual(['rush', 'tough']);
+        expect(events.spawnedEnemies[0].x).toBeCloseTo(14 + 0.1 * 452, 9);
+        expect(events.spawnedEnemies[1].x).toBeCloseTo(14 + 0.9 * 452, 9);
     });
 });
 

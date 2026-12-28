@@ -29,6 +29,7 @@ function input(over: Partial<StepInput> = {}): StepInput {
 function firstFormationState(): FieldState {
     const s = createFieldState();
     s.soloSpawnedCount = 99;
+    s.toughAttempts = 999;
     return s;
 }
 

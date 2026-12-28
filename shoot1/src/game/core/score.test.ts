@@ -2,7 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { addExplosionScore, createScoreState, explosionPoints, placeKillPopup, totalScore } from './score';
 
 const blast = (enemies: number, bullets: number, chainCount: number) => ({
-    removedEnemies: Array.from({ length: enemies }, (_, i) => ({ id: i, x: 0, y: 0 })),
+    removedEnemies: Array.from({ length: enemies }, (_, i) => ({ id: i, x: 0, y: 0, kind: 'formation' as const })),
+    removedBulletIds: Array.from({ length: bullets }, (_, i) => i),
+    chainCount
+});
+
+const toughBlast = (tough: number, normal: number, bullets: number, chainCount: number) => ({
+    removedEnemies: [
+        ...Array.from({ length: normal }, (_, i) => ({ id: i, x: 0, y: 0, kind: 'formation' as const })),
+        ...Array.from({ length: tough }, (_, i) => ({ id: 100 + i, x: 0, y: 0, kind: 'tough' as const }))
+    ],
     removedBulletIds: Array.from({ length: bullets }, (_, i) => i),
     chainCount
 });
@@ -21,6 +30,12 @@ describe('explosionPoints', () => {
 
     it('gives nothing when the blast removed nothing', () => {
         expect(explosionPoints(blast(0, 0, 3))).toBe(0);
+    });
+
+    it('gives 150 for a tough enemy and multiplies it with the chain count like the others', () => {
+        expect(explosionPoints(toughBlast(1, 0, 0, 0))).toBe(150);
+        expect(explosionPoints(toughBlast(1, 1, 0, 1))).toBe(400);
+        expect(explosionPoints(toughBlast(1, 0, 1, 2))).toBe(465);
     });
 });
 

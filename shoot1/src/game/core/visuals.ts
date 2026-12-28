@@ -22,6 +22,16 @@ const BULLET_VISUALS: Record<BulletType, BulletVisual> = {
 
 export const BULLET_TYPES = Object.keys(BULLET_VISUALS) as BulletType[];
 
+export type EnemyLook = { fill: number; outline: number; outlineWidth: number };
+
+const TOUGH_LOOK_FULL: EnemyLook = { fill: 0xff4444, outline: 0xffffff, outlineWidth: 2 };
+const TOUGH_LOOK_HURT: EnemyLook = { fill: 0xffbb88, outline: 0x111111, outlineWidth: 2 };
+
+/** How a tough enemy is drawn: full (2 points left) and hurt (1 point left) change both fill and outline. */
+export function toughEnemyLook(hp: number): EnemyLook {
+    return hp >= 2 ? TOUGH_LOOK_FULL : TOUGH_LOOK_HURT;
+}
+
 /** Shape and color used to draw a bullet of the given type */
 export function bulletVisual(type: BulletType): BulletVisual {
     return BULLET_VISUALS[type];

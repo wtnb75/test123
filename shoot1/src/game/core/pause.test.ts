@@ -318,6 +318,21 @@ describe('time while paused', () => {
         expect(run.minefield.mines).toHaveLength(0); // the timeout still comes, just later
     });
 
+    it('keeps the 60 s tough-enemy check frozen while paused and runs it once 60 s of play is reached', () => {
+        const run = createRun(7);
+        run.elapsedMs = 59990; // 0.01 s before the first tough-enemy check
+        run.pause.trigger();
+        for (let i = 0; i < 600; i += 1) expect(stepFrame(run)).toBe(0);
+        expect(run.elapsedMs).toBe(59990);
+        expect(run.field.toughAttempts).toBe(0);
+        expect(run.field.enemies.some((e) => e.kind === 'tough')).toBe(false);
+
+        run.pause.pointerDown();
+        expect(stepFrame(run)).toBeCloseTo(0.016, 9); // 60.006 s of play
+        expect(run.field.toughAttempts).toBe(1);
+        expect(run.field.enemies.filter((e) => e.kind === 'tough')).toHaveLength(1);
+    });
+
     it('plays the same run as without a pause, only later (same random numbers, same input)', () => {
         const frames = 400;
         const plain = createRun(7);

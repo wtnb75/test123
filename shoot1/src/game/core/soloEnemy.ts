@@ -1,6 +1,7 @@
 import {
     ENEMY_RADIUS, ENEMY_SPEED, GAME_HEIGHT, GAME_WIDTH, PLAYER_RADIUS,
-    RUSH_SPEED, SOLO_ENEMY_INTERVAL_SEC, SOLO_ENEMY_START_SEC, SOLO_STOP_SEC, SOLO_STOP_Y
+    RUSH_SPEED, SOLO_ENEMY_INTERVAL_SEC, SOLO_ENEMY_START_SEC, SOLO_STOP_SEC, SOLO_STOP_Y,
+    TOUGH_ENEMY_INTERVAL_SEC, TOUGH_ENEMY_START_SEC
 } from './constants';
 import { circlesOverlap } from './physics';
 
@@ -22,6 +23,11 @@ export function soloKindOf(index: number): SoloKind {
 /** True once the next solo enemy is due (elapsed reached its start time). */
 export function soloSpawnDue(elapsedSec: number, spawnedCount: number): boolean {
     return elapsedSec >= SOLO_ENEMY_START_SEC + spawnedCount * SOLO_ENEMY_INTERVAL_SEC;
+}
+
+/** True once a tough enemy check is due (at 60 s, then every 20 s; skipped checks still count). */
+export function toughSpawnDue(elapsedSec: number, attempts: number): boolean {
+    return elapsedSec >= TOUGH_ENEMY_START_SEC + attempts * TOUGH_ENEMY_INTERVAL_SEC;
 }
 
 /** Spawn x for a solo enemy, from a random value in [0, 1). Keeps the whole body on screen. */
