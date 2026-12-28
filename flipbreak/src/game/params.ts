@@ -127,6 +127,17 @@ export const PAUSE_TITLE_FONT_SIZE = 40;
 export const PAUSE_HINT_FONT_SIZE = 18;
 export const PAUSE_TITLE_Y = 470;
 export const PAUSE_HINT_Y = 514;
+// Title demo (docs/spec/title-demo.md)
+export const DEMO_RUN_SECONDS = 40; // s: one demo run before the Title rebuilds it
+export const DEMO_FADE_SECONDS = 0.5; // s: the curtain closing / opening at a rebuild (each)
+export const TITLE_VEIL_ALPHA = 0.35; // dark veil between the demo and the Title texts
+/** The bot's aim for each run (run number mod 4): the plunger charge 0..1 and the ball height (y) it flips at. */
+export const DEMO_VARIANTS = [
+    { charge: 0.85, strikeHeight: 545 },
+    { charge: 0.9, strikeHeight: 515 },
+    { charge: 0.95, strikeHeight: 530 },
+    { charge: 1, strikeHeight: 515 },
+] as const;
 export const TITLE_FONT_SIZE = 40;
 export const BEST_FONT_SIZE = 22;
 export const RESULT_TITLE_FONT_SIZE = 36;

@@ -48,13 +48,15 @@ export function addButton(
     label: string,
     onPress: () => void,
     width = BUTTON_W,
+    depth = 0,
 ): GameObjects.Rectangle {
     const box = scene.add
         .rectangle(x, y, width, BUTTON_H, 0x2f6fd6)
         .setStrokeStyle(3, 0xffffff)
+        .setDepth(depth)
         .setInteractive({ useHandCursor: true });
     // The label is kept on the box, so an effect can move both together (the START pulse).
-    box.setData('label', addLabel(scene, x, y, label, RESULT_FONT_SIZE));
+    box.setData('label', addLabel(scene, x, y, label, RESULT_FONT_SIZE).setDepth(depth));
     // The pointer (finger or mouse) that pressed this button; -1 when none.
     let armedBy = -1;
     box.on('pointerdown', (p: Input.Pointer) => (armedBy = p.id));
