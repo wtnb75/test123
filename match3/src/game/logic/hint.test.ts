@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COLS, ROWS } from '../params';
-import { findMove, normalKinds, RAINBOW, type Board, type Kinds, type Pos } from './board';
+import { findMove, normalKinds, RAINBOW, swapPartners, type Board, type Kinds, type Pos } from './board';
 import { findHint } from './hint';
 import { Round } from './round';
 import { pos, seeded, setBoard, stamp, uniqueBoard } from './testing';
@@ -193,10 +193,11 @@ describe('findHint against a brute-force oracle on boards reached by real play',
                 const want = oracle(round);
                 states++;
                 if (key(hint) !== key(want)) expect.fail(`seed ${seed} turn ${turn}: ${key(hint)} != ${key(want)}`);
-                if ((hint === null) !== (findMove(round.board) === null)) expect.fail(`seed ${seed} turn ${turn}: move existence differs`);
+                const first = findMove(round.board, swapPartners, round.kinds);
+                if ((hint === null) !== (first === null)) expect.fail(`seed ${seed} turn ${turn}: move existence differs`);
                 if (!hint) break;
                 if (round.kinds.some((row) => row.some((k) => k !== 'normal'))) withSpecials++;
-                if (key(hint) !== key(findMove(round.board))) differsFromFirstMove++;
+                if (key(hint) !== key(first)) differsFromFirstMove++;
                 const out = round.swap(hint[0], hint[1]);
                 if (!out.accepted) expect.fail(`seed ${seed} turn ${turn}: the hint's move was refused`);
                 if (out.next === 'ending') break;
@@ -211,7 +212,9 @@ describe('findHint against a brute-force oracle on boards reached by real play',
     it('finds a move exactly when findMove does (the existence of a move is unchanged)', () => {
         for (let seed = 1; seed <= 30; seed++) {
             const round = new Round(seeded(seed));
-            expect(findHint(round.board, round.kinds) === null).toBe(findMove(round.board) === null);
+            expect(findHint(round.board, round.kinds) === null).toBe(
+                findMove(round.board, swapPartners, round.kinds) === null,
+            );
         }
     });
 });

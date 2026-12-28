@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MOVES } from '../params';
-import { RAINBOW, findMatches, hasMove, type Kind, type Pos } from './board';
+import { RAINBOW, findMatches, findMove, hasMove, swapPartners, type Kind, type Pos } from './board';
 import { Round } from './round';
 import { STAGES } from './stages';
 import { controlled, pos, setBoard, stamp, uniqueBoard } from './testing';
@@ -430,6 +430,34 @@ describe('Round: moves, ending and shuffling with special stones', () => {
         const out = round.swap(pos(6, 2), pos(7, 2));
         expect(out.accepted && out.next).toBe('idle');
         expect(hasMove(round.board)).toBe(true);
+    });
+
+    it('counts a combo pair as the only move, so the round stays idle instead of shuffling', () => {
+        const { round, ctl } = roundWith(four());
+        setKind(round, 'lineRow', 0, 0);
+        setKind(round, 'bomb', 0, 1);
+        ctl.next(0, 0.2, 0.4); // refills at (7,0), (7,1), (7,3): colours 0, 1, 2 (no match, no normal move)
+        const out = round.swap(pos(6, 2), pos(7, 2));
+        expect(out.accepted && out.next).toBe('idle');
+        expect(hasMove(round.board)).toBe(false);
+        expect(hasMove(round.board, swapPartners, false, round.kinds)).toBe(true);
+        // The cleared cells are in the bottom row, so the stones above fall one row down: the pair is now on row 1.
+        expect(findMove(round.board, swapPartners, round.kinds)).toEqual([pos(1, 0), pos(1, 1)]);
+    });
+
+    it('reshuffle accepts a board whose only move is a combo pair, keeping each kind with its stone', () => {
+        const stuck = Array.from({ length: 8 }, (_, r) => Array.from({ length: 8 }, (_, c) => (r + 2 * c) % 6));
+        const { round, ctl } = roundWith(stuck);
+        setKind(round, 'lineRow', 3, 3);
+        setKind(round, 'bomb', 3, 4);
+        // Values near 1 keep every stone in place, so every arrangement tried is the current one.
+        ctl.next(...Array.from({ length: 63 * 100 }, () => 0.999));
+        const pairs = () => round.board.flat().map((v, i) => `${v}:${round.kinds.flat()[i]}`).sort();
+        const before = pairs();
+        expect(round.reshuffle()).toBe(false);
+        expect(pairs()).toEqual(before);
+        expect(findMatches(round.board)).toEqual([]);
+        expect(findMove(round.board, swapPartners, round.kinds)).toEqual([pos(3, 3), pos(3, 4)]);
     });
 
     it('reshuffle keeps every stone with its kind', () => {
