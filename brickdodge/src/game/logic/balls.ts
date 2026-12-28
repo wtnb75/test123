@@ -1,6 +1,5 @@
 // Ball speed, direction, walls, paddle returns and block breaking (pure; no Phaser).
 import {
-    AIM_RATE,
     BALL_ADD_EVERY,
     BALL_MAX,
     BALL_RADIUS,
@@ -20,7 +19,7 @@ import {
     PADDLE_Y,
     SCREEN_WIDTH,
 } from '../params';
-import { blocksTop } from './stages';
+import { blocksTop, stageAimRate } from './stages';
 import { waitingBall, type Ball, type Rng, type State } from './state';
 
 export function ballSpeed(time: number): number {
@@ -59,7 +58,7 @@ function returnFromPaddle(ball: Ball, state: State, speed: number, rng: Rng): vo
     if (Math.abs(ball.x - state.paddleX) >= PADDLE_WIDTH / 2 + BALL_RADIUS) return;
     const offset = Math.max(-1, Math.min(1, (ball.x - state.paddleX) / (PADDLE_WIDTH / 2)));
     const angle =
-        rng() < AIM_RATE
+        rng() < stageAimRate(state.stage)
             ? clampAngle(Math.atan2(state.player.x - ball.x, state.player.y - ball.y))
             : offset * MAX_BOUNCE_ANGLE;
     sendDown(ball, angle, speed);

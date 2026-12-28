@@ -28,6 +28,20 @@ const STAGE_PATTERNS: readonly (readonly string[])[] = [
 
 export const STAGE_COUNT = STAGE_PATTERNS.length;
 
+/** Chance that the paddle aims at the player, by stage. */
+const STAGE_AIM_RATES = [0.15, 0.3, 0.55];
+
+/** Paddle colour by stage, distinct from the ball, the player and the background. */
+const STAGE_PADDLE_COLORS = [0xffffff, 0x00e676, 0xff4081];
+
+export function stageAimRate(stage: number): number {
+    return STAGE_AIM_RATES[stage - 1];
+}
+
+export function stagePaddleColor(stage: number): number {
+    return STAGE_PADDLE_COLORS[stage - 1];
+}
+
 export function stageRows(stage: number): number {
     return STAGE_PATTERNS[stage - 1].length;
 }

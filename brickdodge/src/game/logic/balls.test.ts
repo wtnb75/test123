@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AIM_RATE, BALL_RADIUS, BLOCK_BOTTOM, BLOCK_H, BLOCK_TOP, BLOCK_W, COLS, PADDLE_Y, ROWS } from '../params';
+import { BALL_RADIUS, BLOCK_BOTTOM, BLOCK_H, BLOCK_TOP, BLOCK_W, COLS, PADDLE_Y, ROWS } from '../params';
 import { ballCount, ballSpeed, breakBlock, moveBall, steer } from './balls';
 import { createState, waitingBall, type Ball } from './state';
 
@@ -120,8 +120,9 @@ describe('a ball in flight', () => {
 
 describe('paddle returns', () => {
     const near = (over: Partial<Ball>) => ball({ x: 270, y: PADDLE_Y, vx: 30, vy: -200, ...over });
-    const returned = (b: Ball, rng = noAim, playerX = 270) => {
+    const returned = (b: Ball, rng = noAim, playerX = 270, stage = 1) => {
         const state = emptyState();
+        state.stage = stage;
         state.player.x = playerX;
         moveBall(b, state, 1e-6, rng);
         return b;
@@ -145,11 +146,22 @@ describe('paddle returns', () => {
     });
 
     it('aims at the player when the roll is under the aim rate, clamped to 60 degrees', () => {
-        const aimed = returned(near({ x: 270 }), () => AIM_RATE - 0.01, 270 + 542);
+        const aimed = returned(near({ x: 270 }), () => 0.14, 270 + 542);
         expect(downAngle(aimed)).toBeCloseTo(45, 0);
         const clamped = returned(near({ x: 270 }), () => 0, 270 - 5000);
         expect(downAngle(clamped)).toBeCloseTo(-60);
-        expect(downAngle(returned(near({ x: 294 }), () => AIM_RATE, 800))).toBeCloseTo(30, 0);
+        expect(downAngle(returned(near({ x: 294 }), () => 0.15, 800))).toBeCloseTo(30, 0);
+    });
+
+    it.each([
+        [1, 0.15],
+        [2, 0.3],
+        [3, 0.55],
+    ])('stage %s aims only when the roll is under its rate %s', (stage, rate) => {
+        const aimed = returned(near({ x: 294 }), () => rate - 0.0001, 812, stage);
+        expect(downAngle(aimed)).toBeCloseTo(44, 0);
+        const plain = returned(near({ x: 294 }), () => rate, 812, stage);
+        expect(downAngle(plain)).toBeCloseTo(30, 0);
     });
 
     it('leaves a ball that is moving down on its own course', () => {

@@ -15,7 +15,7 @@ import {
     SUB_FONT,
 } from '../logic/layout';
 import { keyAction, pressAction } from '../logic/result';
-import { blocksTop, STAGE_COUNT } from '../logic/stages';
+import { blocksTop, stagePaddleColor, STAGE_COUNT } from '../logic/stages';
 import { createState, type GameEvent, type State } from '../logic/state';
 import { score, step } from '../logic/step';
 import {
@@ -355,7 +355,7 @@ export class Game extends Scene {
                 board.fillRect(col * BLOCK_W + 1, top + row * BLOCK_H + 1, BLOCK_W - 2, BLOCK_H - 2);
             }
         }
-        board.fillStyle(0xffffff);
+        board.fillStyle(stagePaddleColor(state.stage));
         board.fillRect(state.paddleX - PADDLE_WIDTH / 2, PADDLE_Y - PADDLE_HEIGHT / 2, PADDLE_WIDTH, PADDLE_HEIGHT);
         for (const ball of state.balls) {
             if (ball.wait <= 0) board.fillStyle(0xffeb3b).fillCircle(ball.x, ball.y, BALL_RADIUS);

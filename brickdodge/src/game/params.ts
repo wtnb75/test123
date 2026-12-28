@@ -32,7 +32,6 @@ export const PADDLE_WIDTH = 96;
 export const PADDLE_HEIGHT = 14;
 export const PADDLE_SPEED = 360;
 export const MAX_BOUNCE_ANGLE = Math.PI / 3;
-export const AIM_RATE = 0.3;
 export const LAUNCH_OFFSET = 14;
 
 export const STOMP_TOLERANCE = 6;
