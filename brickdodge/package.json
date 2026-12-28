@@ -1,6 +1,6 @@
 {
   "name": "brickdodge",
-  "description": "崩れていくブロックの足場の上で、AI のパドルが打ち下ろす球を移動とジャンプでよけて生き残るアクションゲーム",
+  "description": "AI のパドルが打ち下ろす球をよけ、踏み返して穴を開け、ブロックの足場の下へ脱出するアクションゲーム",
   "version": "0.1.0",
   "type": "module",
   "repository": {
@@ -33,6 +33,19 @@
   "dependencies": {
     "phaser": "catalog:",
     "terser": "catalog:",
-    "game-list-link": "workspace:*"
+    "game-list-link": "workspace:*",
+    "best-store": "workspace:*",
+    "screen": "workspace:*"
+  },
+  "index": {
+    "name": "BRICK DODGE",
+    "title": "球「踏めるもんなら踏んでみな」",
+    "summary": "降ってくる球をよけて、踏んで、足元のブロックに穴を開けろ！ 崩される側なんだから、最後は床をぶち抜いて逃げるしかない",
+    "tags": [
+      "アクション",
+      "タッチ",
+      "マウス",
+      "キーボード"
+    ]
   }
 }

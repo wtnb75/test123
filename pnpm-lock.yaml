@@ -132,12 +132,18 @@ importers:
 
   brickdodge:
     dependencies:
+      best-store:
+        specifier: workspace:*
+        version: link:../shared/best-store
       game-list-link:
         specifier: workspace:*
         version: link:../shared/game-list-link
       phaser:
         specifier: 'catalog:'
         version: 4.2.1
+      screen:
+        specifier: workspace:*
+        version: link:../shared/screen
       terser:
         specifier: 'catalog:'
         version: 5.51.4
