@@ -11,6 +11,19 @@ const DT = 1 / 240;
 const ball = (x: number, y: number, vx = 0, vy = 0): Ball => ({ x, y, vx, vy });
 const idle: FrameInput = { left: false, right: false, charge: false };
 
+/**
+ * The mechanics tests put their special blocks where the ball is easy to aim at (the top row), whatever the stage
+ * layout says: stage 1 gets both top corners, stage 4 the top row's column 3.
+ */
+function blocksWithTopSpecials(stage: number): World['blocks'] {
+    const top: Record<number, number[]> = { 1: [0, 7], 4: [3] };
+    return loadBlocks(stage).map((b) => ({
+        ...b,
+        stopper: undefined,
+        special: b.row === 0 && top[stage]?.includes(b.col) ? true : undefined,
+    }));
+}
+
 /** A table of the given stage (no bumpers unless asked) with the given balls; the first is the world's `ball`. */
 function table(stage: number, balls: Ball[], bumpers = false): World {
     const [first, ...rest] = balls;
@@ -20,7 +33,7 @@ function table(stage: number, balls: Ball[], bumpers = false): World {
         flippers: makeFlippers(),
         bumpers: bumpers ? loadBumpers(stage) : [],
         slings: loadSlings(stage),
-        blocks: loadBlocks(stage),
+        blocks: blocksWithTopSpecials(stage),
     };
 }
 
@@ -37,16 +50,16 @@ const idleBall = (x = 165, y = 200) => ball(x, y);
 
 describe('special blocks in the stage definitions', () => {
     const SPECIALS: Array<Array<[number, number]>> = [
-        [[0, 0], [0, 7]],
-        [[0, 0], [1, 7]],
-        [[0, 0], [0, 7]],
-        [[0, 3], [1, 5]],
-        [[0, 0], [0, 7]],
-        [[0, 0], [0, 7]],
-        [[0, 2], [0, 5]],
-        [[0, 1], [0, 6]],
-        [[0, 3], [0, 4]],
-        [[0, 0], [0, 7]],
+        [[2, 2], [2, 5]],
+        [[3, 3], [3, 5]],
+        [[4, 2], [4, 5]],
+        [[3, 2], [3, 5]],
+        [[4, 2], [4, 5]],
+        [[3, 2], [3, 5]],
+        [[4, 2], [4, 5]],
+        [[4, 2], [4, 5]],
+        [[4, 1], [4, 6]],
+        [[4, 2], [4, 5]],
     ];
     const ALL_STAGES = Array.from({ length: STAGE_COUNT }, (_, i) => i + 1);
 
@@ -63,7 +76,7 @@ describe('special blocks in the stage definitions', () => {
 
     it('leaves ordinary blocks without a special mark', () => {
         expect(loadBlocks(1)[1].special).toBeUndefined();
-        expect(STAGES[0].rows[0]).toBe('*##L###*');
+        expect(STAGES[0].rows[2]).toBe('##*#S*##');
     });
 });
 
@@ -166,6 +179,16 @@ describe('adding a ball when a special block breaks', () => {
         const ev = stepWorld(w, false, false, DT);
         expect(ev.blocks).toBe(1);
         expect(w.extras).toHaveLength(0);
+    });
+});
+
+describe('the special blocks of the real stage 1 layout', () => {
+    it('adds the ball at the cell centre of the block at row 2, column 2 (111, 105) with the x speed reversed', () => {
+        const w: World = { ...table(1, [ball(111, 119.9, 100, -300)]), blocks: loadBlocks(1) };
+        keepOnly(w, 18, 23);
+        stepWorld(w, false, false, DT);
+        expect(w.extras[0]).toMatchObject({ x: 111, y: 105 });
+        expect(w.extras[0].vx).toBeCloseTo(-100, 9);
     });
 });
 
@@ -362,6 +385,7 @@ describe('the session with several balls', () => {
     it('breaks a special block through frames: +100, one more ball, and the lives stay', () => {
         const s = new GameSession();
         s.world.blocks.forEach((b, i) => (b.alive = i === 0 || i === 23));
+        s.world.blocks[0].special = true;
         s.world.ball.x = 40;
         s.world.ball.y = 83.9;
         s.world.ball.vx = 100;
@@ -386,6 +410,7 @@ describe('the session with several balls', () => {
     it('keeps the balls frozen while the stage clear message shows, then starts the next stage with one ball in the lane', () => {
         const s = new GameSession();
         s.world.blocks.forEach((b, i) => (b.alive = i === 0));
+        s.world.blocks[0].special = true;
         s.world.ball.x = 40;
         s.world.ball.y = 83.9;
         s.world.ball.vx = 100;
@@ -604,6 +629,7 @@ describe('the session when a ball is added and another falls out in the same fra
     it('keeps the lives, reports no loss and keeps playing', () => {
         const s = new GameSession();
         s.world.blocks.forEach((b, i) => (b.alive = i === 0 || i === 23));
+        s.world.blocks[0].special = true;
         Object.assign(s.world.ball, { x: 40, y: 83.9, vx: 100, vy: -300 });
         addBall(s, 165, 700);
         const ev = s.frame(idle, 5);

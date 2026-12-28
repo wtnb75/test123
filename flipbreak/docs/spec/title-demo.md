@@ -119,7 +119,7 @@
 | `DEMO_STRIKES` | 5 通り（`dy` px / `delay` s / `hold` s）: 3 / 0.08 / 0.43、−14 / 0.05 / 0.49、−13 / 0.04 / 0.39、6 / 0 / 0.42、−14 / 0.03 / 0.46 | 打つたびに順に使う打ち方。`dy` は打つ高さのずれ（負は早め）、`delay` は押すまでの遅れ、`hold` は押している長さ |
 | `DEMO_REFLIP_SECONDS` | 0.15 s | 離してから次に打てるようになるまでの時間 |
 | `TITLE_VEIL_ALPHA` | 0.35 | デモの上の暗幕（黒）の不透明度 |
-| `DEMO_VARIANTS` | 4 通り: `charge` 0.85 / 0.9 / 0.95 / 1.0、`strikeHeight` 545 / 515 / 530 / 515 | 周ごとのボットの狙い（周の番号 mod 4）。溜めの量（0〜1）と、フリッパーを押す玉の高さ y |
+| `DEMO_VARIANTS` | 4 通り: `charge` 0.9 / 0.93 / 0.88 / 0.95、`strikeHeight` 540 / 515 / 545 / 520 | 周ごとのボットの狙い（周の番号 mod 4）。溜めの量（0〜1）と、フリッパーを押す玉の高さ y |
 | Title の位置・文字の大きさ・縁取り | 「Title のレイアウト」の表 | 既存の `TITLE_FONT_SIZE`・`BEST_FONT_SIZE`・`BUTTON_W` / `BUTTON_H`・`HELP_FONT_SIZE` と、表の y |
 
 ## テスト観点

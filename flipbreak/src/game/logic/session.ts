@@ -6,17 +6,16 @@ import {
     CLEAR_PAUSE,
     FRAME_DT_MAX,
     LIVES,
-    LONG_FLIPPER_TIME,
     PHYSICS_DT,
     RESULT_DELAY,
     STAGE_COUNT,
     STALL_SPEED,
     STALL_TIME,
+    STOPPER_TIME,
 } from '../params';
 import {
     ballAt,
     ballCount,
-    ballOverlapsFlipper,
     ballSpeed,
     isReady,
     launchSpeed,
@@ -77,8 +76,8 @@ export class GameSession {
     phase: Phase = 'playing';
     /** Plunger charge, 0..1. */
     charge = 0;
-    /** Seconds left on the long-flipper effect (0 when it is not counting down). */
-    longTimer = 0;
+    /** Seconds left on the stopper (0 while it is away). */
+    stopperTimer = 0;
     /** Bumped whenever the blocks drawn change (a block broke, a hard block took a hit, a stage started). */
     blocksVersion = 0;
     world!: World;
@@ -86,8 +85,8 @@ export class GameSession {
     private charging = false;
     private phaseTimer = 0;
     private acc = 0;
-    /** A long block broke in this step: apply its effect at the step's end. */
-    private pendingLong = false;
+    /** A stopper block broke in this step: put the pin out at the step's end. */
+    private pendingStopper = false;
     /** Seconds each ball has sat still (docs/spec/multiball.md "詰まりの救済"); a ball not in the map counts 0. */
     private readonly stalls = new Map<Ball, number>();
     private readonly events: FrameEvents = {
@@ -105,7 +104,7 @@ export class GameSession {
             this.events.brokenBlocks.push(i);
             this.events.blockPoints.push(points);
             this.events.blockChain.push(multiplier);
-            if (this.world.blocks[i].long) this.pendingLong = true;
+            if (this.world.blocks[i].stopper) this.pendingStopper = true;
         },
         bumper: (i) => {
             if (!this.events.hitBumpers.includes(i)) this.events.hitBumpers.push(i);
@@ -193,23 +192,23 @@ export class GameSession {
         this.acc += dt;
         while (this.acc >= PHYSICS_DT) {
             this.acc -= PHYSICS_DT;
-            this.tickLongFlipper();
+            this.tickStopper();
             const ev = stepWorld(this.world, input.left, input.right, PHYSICS_DT, this.sink);
             this.score += ev.blockPoints + ev.bumpers * BUMPER_SCORE + ev.slings * SLING_SCORE;
             if (ev.blocks > 0 || ev.blockHits > 0) this.blocksVersion += 1;
             if (ev.drained) {
-                this.pendingLong = false;
+                this.pendingStopper = false;
                 this.loseBall();
                 return;
             }
             if (stageCleared(this.world.blocks)) {
-                this.pendingLong = false;
+                this.pendingStopper = false;
                 this.enterPhase('stageClear', CLEAR_PAUSE);
                 return;
             }
-            if (this.pendingLong) {
-                this.pendingLong = false;
-                this.extendLongFlipper();
+            if (this.pendingStopper) {
+                this.pendingStopper = false;
+                this.putOutStopper();
             }
         }
     }
@@ -220,7 +219,7 @@ export class GameSession {
         this.acc = 0;
         this.stalls.clear();
         this.cancelCharge();
-        this.setLongFlipper(false);
+        this.removeStopper();
         if (this.lives <= 0) {
             this.enterPhase('ending', RESULT_DELAY);
             return;
@@ -236,39 +235,22 @@ export class GameSession {
         this.cancelCharge();
     }
 
-    /** Start (or restart) the 8 s long-flipper effect: the remaining time never goes past LONG_FLIPPER_TIME. */
-    private extendLongFlipper(): void {
-        this.longTimer = LONG_FLIPPER_TIME;
-        for (const f of this.world.flippers) f.long = true;
+    /** Put the stopper pin out (or restart its time: it never goes past STOPPER_TIME). */
+    private putOutStopper(): void {
+        this.stopperTimer = STOPPER_TIME;
+        this.world.stopper = true;
     }
 
-    private setLongFlipper(long: boolean): void {
-        this.longTimer = 0;
-        for (const f of this.world.flippers) f.long = long;
+    private removeStopper(): void {
+        this.stopperTimer = 0;
+        this.world.stopper = false;
     }
 
-    /** Count the long-flipper effect down one physics step and retract it once no ball is in its way. */
-    private tickLongFlipper(): void {
-        if (!this.world.flippers[0].long) {
-            this.longTimer = 0;
-            return;
-        }
-        if (this.longTimer > 0) this.longTimer = Math.max(0, this.longTimer - PHYSICS_DT);
-        if (this.longTimer > 1e-9) return;
-        this.longTimer = 0;
-        if (!this.canRetractLongFlipper()) return;
-        this.setLongFlipper(false);
-    }
-
-    /** A ball touching the flipper (long or restored) holds the length until it leaves. */
-    private canRetractLongFlipper(): boolean {
-        for (let i = 0; i < ballCount(this.world); i++) {
-            const ball = ballAt(this.world, i);
-            for (const f of this.world.flippers) {
-                if (ballOverlapsFlipper(ball, f, true) || ballOverlapsFlipper(ball, f, false)) return false;
-            }
-        }
-        return true;
+    /** Count the stopper down one physics step; it goes away as soon as its time is up. */
+    private tickStopper(): void {
+        if (!this.world.stopper) return;
+        this.stopperTimer -= PHYSICS_DT;
+        if (this.stopperTimer <= 1e-9) this.removeStopper();
     }
 
     /**
@@ -304,8 +286,8 @@ export class GameSession {
         this.acc = 0;
         this.stalls.clear();
         this.cancelCharge();
-        this.longTimer = 0;
-        this.pendingLong = false;
+        this.stopperTimer = 0;
+        this.pendingStopper = false;
         this.blocksVersion += 1;
         this.world = {
             ball: makeBall(),

@@ -180,13 +180,7 @@ describe('stages', () => {
         [[2, 3, 4, 5], [1, 2, 3, 4, 5, 6], [0, 1, 3, 4, 6, 7], [1, 2, 3, 4, 5, 6], [2, 3, 4, 5]],
         [[0, 1, 2, 5, 6, 7], [0, 2, 5, 7], [0, 7], [1, 2, 3, 4, 5, 6], [2, 3, 4, 5]],
         [[3, 4], [2, 3, 4, 5], [1, 2, 5, 6], [0, 1, 6, 7], [1, 6]],
-        [
-            [0, 1, 2, 3, 4, 5, 6, 7],
-            [0, 1, 3, 4, 6, 7],
-            [0, 1, 2, 3, 4, 5, 6, 7],
-            [1, 2, 5, 6],
-            [2, 3, 4, 5],
-        ],
+        [[0, 1, 2, 3, 4, 5, 6, 7], [0, 1, 3, 4, 6, 7], [0, 1, 2, 3, 4, 5, 6, 7], [1, 2, 5, 6], [2, 3, 4, 5]],
     ];
 
     it.each(ALL_STAGES)('puts the bumpers of stage %i at the positions in the spec table', (stage) => {
@@ -243,7 +237,7 @@ describe('stages', () => {
 
     it('reads stage 1 as 3 full rows, the top-left block at column 0, row 0', () => {
         const blocks = loadBlocks(1);
-        expect(blocks[0]).toEqual({ col: 0, row: 0, alive: true, special: true });
+        expect(blocks[0]).toEqual({ col: 0, row: 0, alive: true });
         expect(blocks[blocks.length - 1]).toEqual({ col: 7, row: 2, alive: true });
     });
 

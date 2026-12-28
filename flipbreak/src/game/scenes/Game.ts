@@ -24,8 +24,6 @@ import {
     LANE_FLOOR_Y,
     LANE_X,
     LIVES,
-    LONG_BLOCK_COLOR,
-    LONG_BLOCK_MARK_COLOR,
     MULTI_BALL_MAX,
     PAUSE_DIM_ALPHA,
     PAUSE_HINT_FONT_SIZE,
@@ -33,6 +31,12 @@ import {
     PAUSE_TITLE_FONT_SIZE,
     PAUSE_TITLE_Y,
     SPECIAL_COLOR,
+    STOPPER_COLOR,
+    STOPPER_MARK_COLOR,
+    STOPPER_MARK_R,
+    STOPPER_R,
+    STOPPER_X,
+    STOPPER_Y,
     SPECIAL_STAR_R,
     W,
 } from '../params';
@@ -40,7 +44,7 @@ import { bindPauseTriggers, createPauseOverlay, type PauseState } from 'pause';
 import { InputRouter, type PointerState } from '../logic/input';
 import { applyPause, createPause, type PauseGate } from '../logic/pause';
 import { ballText, chargeColor, scoreText, stageText } from '../logic/hud';
-import { ballAt, ballCount, blockRect, flipperRoot, flipperTip, WALLS } from '../logic/physics';
+import { ballAt, ballCount, blockRect, flipperTip, WALLS } from '../logic/physics';
 import { GameSession, type FrameInput, type ResultData } from '../logic/session';
 import { GameEffects } from './effects';
 import { addLabel, BG_COLOR, DEPTH, fadeInScene, RotateGuard, SceneExit, UI_FONT } from './ui';
@@ -131,8 +135,8 @@ export class Game extends Scene {
                         score: s.score,
                         ready: s.ready,
                         charge: s.charge,
-                        longTimer: s.longTimer,
-                        flipperLong: s.world.flippers[0].long === true,
+                        stopperTimer: s.stopperTimer,
+                        stopper: s.world.stopper === true,
                         ball: { ...s.world.ball },
                         balls: ballCount(s.world),
                         blocksLeft: s.world.blocks.filter((b) => b.alive).length,
@@ -392,11 +396,14 @@ export class Game extends Scene {
         g.lineStyle(FLIPPER_R * 2, FLIPPER_COLOR, 1);
         g.fillStyle(FLIPPER_COLOR, 1);
         for (const f of world.flippers) {
-            const [rx, ry] = flipperRoot(f);
             const [tx, ty] = flipperTip(f);
-            g.lineBetween(rx, ry, tx, ty);
-            g.fillCircle(rx, ry, FLIPPER_R);
+            g.lineBetween(f.px, f.py, tx, ty);
+            g.fillCircle(f.px, f.py, FLIPPER_R);
             g.fillCircle(tx, ty, FLIPPER_R);
+        }
+        if (world.stopper) {
+            g.fillStyle(STOPPER_COLOR, 1);
+            g.fillCircle(STOPPER_X, STOPPER_Y, STOPPER_R);
         }
 
         // The bar and its mark are touched only while charging, and once more to hide them.
@@ -415,7 +422,7 @@ export class Game extends Scene {
     /** Redraws the HUD from the session; the demo draws no HUD. */
     protected drawHud(): void {
         const s = this.session;
-        this.hint.setVisible(s.phase === 'playing' && s.ready);
+        this.hint.setVisible(s.phase === 'playing' && s.ready && !s.world.stopper);
         this.setText(this.scoreLabel, scoreText(s.score));
         this.scoreLabel.setScale(this.effects.scoreScale);
         this.setText(this.ballLabel, ballText(s.lives, this.effects.ghost));
@@ -451,27 +458,21 @@ export class Game extends Scene {
             const r = blockRect(block);
             let color = ROW_COLORS[block.row % ROW_COLORS.length];
             if (block.special) color = SPECIAL_COLOR;
-            else if (block.long) color = LONG_BLOCK_COLOR;
+            else if (block.stopper) color = STOPPER_COLOR;
             else if (block.hard) {
                 color = (block.hitsLeft ?? 1) < HARD_BLOCK_HITS ? HARD_DAMAGED_COLOR : HARD_COLOR;
             }
             b.fillStyle(color, 1);
             b.fillRect(r.x, r.y, r.w, r.h);
             if (block.special) this.drawStar(r.x + r.w / 2, r.y + r.h / 2);
-            else if (block.long) this.drawLongMark(r.x + r.w / 2, r.y + r.h / 2);
+            else if (block.stopper) this.drawStopperMark(r.x + r.w / 2, r.y + r.h / 2);
         }
     }
 
-    /** The "↔" mark of a long-flipper block: a dark double-headed horizontal arrow. */
-    private drawLongMark(cx: number, cy: number) {
-        const g = this.blocksGfx;
-        const half = 7;
-        const head = 4;
-        const wing = 3;
-        g.fillStyle(LONG_BLOCK_MARK_COLOR, 1);
-        g.fillRect(cx - half, cy - 1, half * 2, 2);
-        g.fillTriangle(cx - half, cy, cx - half + head, cy - wing, cx - half + head, cy + wing);
-        g.fillTriangle(cx + half, cy, cx + half - head, cy - wing, cx + half - head, cy + wing);
+    /** The "●" mark of a stopper block: a dark dot. */
+    private drawStopperMark(cx: number, cy: number) {
+        this.blocksGfx.fillStyle(STOPPER_MARK_COLOR, 1);
+        this.blocksGfx.fillCircle(cx, cy, STOPPER_MARK_R);
     }
 
     /** The "★" mark of a special block: a five-pointed star of outer radius SPECIAL_STAR_R, in a dark colour. */
