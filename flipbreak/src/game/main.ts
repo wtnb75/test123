@@ -1,5 +1,6 @@
 import { AUTO, Game, Scale, Types } from 'phaser';
 import { H, W } from './params';
+import { DemoGame } from './scenes/DemoGame';
 import { Game as GameScene } from './scenes/Game';
 import { Result } from './scenes/Result';
 import { Title } from './scenes/Title';
@@ -16,7 +17,8 @@ const StartGame = (parent: string) => {
             mode: Scale.FIT,
             autoCenter: Scale.CENTER_BOTH,
         },
-        scene: [Title, GameScene, Result],
+        // Title is first and launches Demo (the real game played by a bot) behind itself.
+        scene: [Title, GameScene, Result, DemoGame],
     };
     return new Game(config);
 };

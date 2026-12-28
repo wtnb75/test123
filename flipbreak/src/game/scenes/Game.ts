@@ -39,7 +39,7 @@ import { InputRouter, type PointerState } from '../logic/input';
 import { applyPause, createPause, type PauseGate } from '../logic/pause';
 import { ballText, chargeColor, scoreText, stageText } from '../logic/hud';
 import { ballAt, ballCount, blockRect, flipperTip, WALLS } from '../logic/physics';
-import { GameSession } from '../logic/session';
+import { GameSession, type FrameInput, type ResultData } from '../logic/session';
 import { GameEffects } from './effects';
 import { addLabel, BG_COLOR, DEPTH, fadeInScene, RotateGuard, SceneExit, UI_FONT } from './ui';
 
@@ -60,7 +60,7 @@ const MARK_THICKNESS = 2;
 const MARK_ALPHA = 0.8;
 
 export class Game extends Scene {
-    private session!: GameSession;
+    protected session!: GameSession;
     private router!: InputRouter;
     private effects!: GameEffects;
     private guard!: RotateGuard;
@@ -87,8 +87,9 @@ export class Game extends Scene {
     private drawnStage = 0;
     private lastScore = 0;
 
-    constructor() {
-        super('Game');
+    /** `key` lets the Title's demo scene (a subclass) register under its own name. */
+    constructor(key = 'Game') {
+        super(key);
     }
 
     create() {
@@ -101,51 +102,108 @@ export class Game extends Scene {
         this.lastScore = 0;
 
         this.cameras.main.setBackgroundColor(BG_COLOR);
-        fadeInScene(this);
+        this.beginScene();
         this.buildTable();
         this.effects = new GameEffects(this);
-        this.buildHud();
-        this.registerInput();
+        this.createMessage();
+        this.createHud();
+        this.setupControls();
 
-        this.buildPauseLayer();
-        this.registerPause();
-        this.guard = new RotateGuard(this);
+        this.setupPause();
+        this.createGuard();
         this.exit = new SceneExit(this);
         if (import.meta.env.DEV) {
-            // QA only, written inline so none of it reaches the production bundle.
-            Object.defineProperty(window, '__qa', {
+            // QA only, written inline so none of it reaches the production bundle. The demo (key 'Demo') exposes a
+            // read-only snapshot under its own name, so it never replaces the Title's or the game's `__qa`.
+            const isDemo = this.sys.settings.key === 'Demo';
+            const key = isDemo ? '__qaDemo' : '__qa';
+            Object.defineProperty(window, key, {
                 configurable: true,
-                get: () => ({
-                    scene: 'Game',
-                    phase: this.session.phase,
-                    stage: this.session.stage,
-                    lives: this.session.lives,
-                    score: this.session.score,
-                    ready: this.session.ready,
-                    charge: this.session.charge,
-                    ball: { ...this.session.world.ball },
-                    balls: ballCount(this.session.world),
-                    blocksLeft: this.session.world.blocks.filter((b) => b.alive).length,
-                    blocksVersion: this.session.blocksVersion,
-                    // Drops every ball out of the table (loses one life on the next frame).
-                    dropBall: () => {
-                        for (let i = 0; i < ballCount(this.session.world); i++) ballAt(this.session.world, i).y = H + 100;
-                    },
-                    // Puts the first ball at (x, y) moving (vx, vy) with the given chain (to reach a chain popup quickly).
-                    setBall: (x: number, y: number, vx: number, vy: number, chain: number) =>
-                        Object.assign(this.session.world.ball, { x, y, vx, vy, chain }),
-                    // Breaks every block but the first `keep` (reaches a stage clear without minutes of play).
-                    breakBlocks: (keep: number) => {
-                        this.session.world.blocks.forEach((b, i) => (b.alive = i < keep));
-                        this.session.blocksVersion += 1;
-                    },
-                }),
+                get: () => {
+                    const s = this.session;
+                    const snapshot = {
+                        scene: isDemo ? 'Demo' : 'Game',
+                        phase: s.phase,
+                        stage: s.stage,
+                        lives: s.lives,
+                        score: s.score,
+                        ready: s.ready,
+                        charge: s.charge,
+                        ball: { ...s.world.ball },
+                        balls: ballCount(s.world),
+                        blocksLeft: s.world.blocks.filter((b) => b.alive).length,
+                        blocksVersion: s.blocksVersion,
+                    };
+                    if (isDemo) return snapshot;
+                    return {
+                        ...snapshot,
+                        // Drops every ball out of the table (loses one life on the next frame).
+                        dropBall: () => {
+                            for (let i = 0; i < ballCount(s.world); i++) ballAt(s.world, i).y = H + 100;
+                        },
+                        // Puts the first ball at (x, y) moving (vx, vy) with the given chain (to reach a chain popup quickly).
+                        setBall: (x: number, y: number, vx: number, vy: number, chain: number) =>
+                            Object.assign(s.world.ball, { x, y, vx, vy, chain }),
+                        // Breaks every block but the first `keep` (reaches a stage clear without minutes of play).
+                        breakBlocks: (keep: number) => {
+                            s.world.blocks.forEach((b, i) => (b.alive = i < keep));
+                            s.blocksVersion += 1;
+                        },
+                    };
+                },
             });
-            this.events.once('shutdown', () => Reflect.deleteProperty(window, '__qa'));
+            this.events.once('shutdown', () => Reflect.deleteProperty(window, key));
         }
     }
 
-    update(_time: number, deltaMs: number) {
+    // --- hooks the Title's demo (a subclass) replaces; the game itself keeps these as they are ---
+
+    /** A new Scene fades in from black; the demo does not (the Title in front fades in over it). */
+    protected beginScene(): void {
+        fadeInScene(this);
+    }
+
+    /** Keyboard, pointers and their cleanup; the demo listens to nothing. */
+    protected setupControls(): void {
+        this.registerInput();
+    }
+
+    /** The pause layer and its triggers; the demo does not pause. */
+    protected setupPause(): void {
+        this.buildPauseLayer();
+        this.registerPause();
+    }
+
+    /** The "rotate to portrait" notice; the demo leaves it to the Title in front of it. */
+    protected createGuard(): void {
+        this.guard = new RotateGuard(this);
+    }
+
+    /** The HUD (score, balls, stage and the charge hint); the demo draws none of it. */
+    protected createHud(): void {
+        const style = { fontFamily: UI_FONT, fontSize: `${HUD_FONT_SIZE}px`, color: '#ffffff' };
+        // SCORE grows around its left-middle; the BALL label is fixed at the left edge it has with LIVES dots.
+        this.scoreLabel = this.add
+            .text(HUD_X, HUD_Y + HUD_ROW_H / 2, '', style)
+            .setOrigin(0, 0.5)
+            .setDepth(DEPTH.hud);
+        this.ballLabel = this.add.text(0, HUD_Y, ballText(LIVES), style).setDepth(DEPTH.hud);
+        this.ballLabel.setX(DEFLECTOR_X - 4 - this.ballLabel.width);
+        this.stageLabel = this.add.text(HUD_X, HUD_Y + HUD_ROW_H, '', style).setDepth(DEPTH.hud);
+        this.hint = addLabel(this, FIELD_W / 2, HINT_Y, '押し続けて溜め、離して発射', HELP_FONT_SIZE, '#aab4cc').setDepth(
+            DEPTH.hint,
+        );
+    }
+
+    /** The centre message ("STAGE n CLEAR" / "ALL CLEAR"); both the game and the demo show it. */
+    private createMessage(): void {
+        this.message = addLabel(this, W / 2, H / 2, '', CLEAR_FONT_SIZE)
+            .setStroke('#000000', 5)
+            .setDepth(DEPTH.center);
+    }
+
+    /** The input of this frame and the time it advances; null when the game stands still. */
+    protected frameInput(deltaMs: number): { input: FrameInput; dt: number } | null {
         this.collectPointers();
         // Before the router, so the fingers the pause ignores are already out of this frame's routing.
         const gate = applyPause(
@@ -157,17 +215,28 @@ export class Game extends Scene {
         );
         const routed = this.router.route({ pointers: this.pointerStates, keys: this.keys, ready: this.session.ready });
         this.syncPause(gate);
-        if (gate.paused) return; // time stands still; the last frame stays under the veil
+        if (gate.paused) return null; // time stands still; the last frame stays under the veil
         // The "rotate" notice covers the screen: nothing moves, and a charge in progress is dropped. The router
         // still runs, so a finger lifted and pressed again under the notice counts as a fresh press afterwards.
         if (this.guard.active) {
             this.session.cancelCharge();
-            return;
+            return null;
         }
-        const ev = this.session.frame(routed, gate.dt * 1000);
-        this.playEffects(ev, gate.dt);
+        return { input: routed, dt: gate.dt };
+    }
+
+    /** The session ended: show the result. The demo stays on its last picture instead. */
+    protected onResult(result: ResultData): void {
+        this.exit.to('Result', result);
+    }
+
+    update(_time: number, deltaMs: number) {
+        const frame = this.frameInput(deltaMs);
+        if (frame === null) return;
+        const ev = this.session.frame(frame.input, frame.dt * 1000);
+        this.playEffects(ev, frame.dt);
         this.render();
-        if (ev.result) this.exit.to('Result', ev.result);
+        if (ev.result) this.onResult(ev.result);
     }
 
     /** Turn what happened this frame into effects (they hang off the frame's result, never the rules). */
@@ -214,24 +283,6 @@ export class Game extends Scene {
             )
             .setDepth(DEPTH.hint)
             .setVisible(false);
-    }
-
-    private buildHud() {
-        const style = { fontFamily: UI_FONT, fontSize: `${HUD_FONT_SIZE}px`, color: '#ffffff' };
-        // SCORE grows around its left-middle; the BALL label is fixed at the left edge it has with LIVES dots.
-        this.scoreLabel = this.add
-            .text(HUD_X, HUD_Y + HUD_ROW_H / 2, '', style)
-            .setOrigin(0, 0.5)
-            .setDepth(DEPTH.hud);
-        this.ballLabel = this.add.text(0, HUD_Y, ballText(LIVES), style).setDepth(DEPTH.hud);
-        this.ballLabel.setX(DEFLECTOR_X - 4 - this.ballLabel.width);
-        this.stageLabel = this.add.text(HUD_X, HUD_Y + HUD_ROW_H, '', style).setDepth(DEPTH.hud);
-        this.hint = addLabel(this, FIELD_W / 2, HINT_Y, '押し続けて溜め、離して発射', HELP_FONT_SIZE, '#aab4cc').setDepth(
-            DEPTH.hint,
-        );
-        this.message = addLabel(this, W / 2, H / 2, '', CLEAR_FONT_SIZE)
-            .setStroke('#000000', 5)
-            .setDepth(DEPTH.center);
     }
 
     /** Key tracking, the fingers already down, and their removal on shutdown. */
@@ -352,12 +403,18 @@ export class Game extends Scene {
             this.chargeBar.setVisible(charging);
             this.chargeMark.setVisible(charging);
         }
+        this.drawHud();
+        this.updateMessage(s.message ?? '');
+    }
+
+    /** Redraws the HUD from the session; the demo draws no HUD. */
+    protected drawHud(): void {
+        const s = this.session;
         this.hint.setVisible(s.phase === 'playing' && s.ready);
         this.setText(this.scoreLabel, scoreText(s.score));
         this.scoreLabel.setScale(this.effects.scoreScale);
         this.setText(this.ballLabel, ballText(s.lives, this.effects.ghost));
         this.setText(this.stageLabel, stageText(s.stage));
-        this.updateMessage(s.message ?? '');
     }
 
     /** The centre message; a new one shrinks in from CLEAR_POP_FROM times its size while fading in. */
