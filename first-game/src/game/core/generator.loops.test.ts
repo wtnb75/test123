@@ -156,6 +156,49 @@ describe('generateFloor with loops', () => {
     expect(checked).toBeGreaterThan(20);
   });
 
+  it('makes 4-room and 8-room floors (B1 and B25) connected, with ▼ in one leaf, solvable from every enterable door (loops included)', () => {
+    let loopedEight = 0;
+    let otherDoors = 0;
+    for (const [stageNo, roomCount] of [[1, 4], [25, 8]] as const) {
+      for (const seed of [1, 2]) {
+        const floor = makeFloor(stageNo, seed);
+
+        expect(floor.rooms).toHaveLength(roomCount);
+        expect(floor.graph.corridors).toHaveLength(roomCount - 1 + floor.loops.length);
+        const reach = new Set<number>([floor.graph.startRoom]);
+        let grew = true;
+        while (grew) {
+          grew = false;
+          for (const corridor of floor.graph.corridors) {
+            const ends = [corridor.from.room, corridor.to.room];
+            if (ends.some((room) => reach.has(room)) && ends.some((room) => !reach.has(room))) {
+              ends.forEach((room) => reach.add(room));
+              grew = true;
+            }
+          }
+        }
+        expect(reach.size).toBe(roomCount);
+        expect(floor.tree.children[floor.downRoom]).toEqual([]);
+        expect(floor.rooms.filter((room) => room.goalKind === 'down')).toHaveLength(1);
+        expect(floor.rooms[floor.downRoom].goalKind).toBe('down');
+        floor.rooms.forEach((room, index) => {
+          for (const door of enterableDoors(floor.graph, index)) {
+            expect(analyzeSolvability({ ...room, start: room.doors![door].cell }).solvable).toBe(true);
+            if (door > 0) {
+              otherDoors += 1;
+            }
+          }
+        });
+        if (stageNo === 25 && floor.loops.length > 0) {
+          loopedEight += 1;
+        }
+      }
+    }
+    // A loop door and an exit door were tried (the guard against a run that proves nothing).
+    expect(otherDoors).toBeGreaterThan(0);
+    expect(loopedEight).toBeGreaterThan(0);
+  });
+
   it('leaves the tree, the tree corridors and room A as they are without loops (a loop adds, it does not move)', () => {
     for (const { floor, plain } of floors) {
       expect(floor.tree).toEqual(plain.tree);

@@ -2,10 +2,11 @@
 import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import floors from './__fixtures__/floors.json';
+import beforeRoomCount from './__fixtures__/floors.before-room-count.json';
 import beforeDownRoom from './__fixtures__/floors.before-down-room.json';
 import threeRooms from './__fixtures__/floors.three-rooms.json';
 import { enterableDoors } from './floorLoops';
-import { buildFloorTree, roomLevels } from './floorTree';
+import { buildFloorTree, roomCountFor, roomLevels } from './floorTree';
 import { floorHeadings, generateFloor, type Floor } from './generator';
 import { createRng } from './random';
 import { ROOM_ASPECTS, aspectDimensions } from './roomAspect';
@@ -18,9 +19,12 @@ import type { Position } from './types';
  * room became bigger: the tree (when the floor was not drawn again) and room A are the same, and so are the square
  * rooms A, B and C (rooms B and C now pick an aspect ratio, so an old board is only comparable when it is 1:1).
  * `floors.three-rooms.json` is the record of the three-room floors before that: room A of a floor whose room A was
- * not made again is the same room. `floors.json` was recorded again for the rectangle rooms (`rect-rooms`). Write
- * `floors.json` again only for an intended change of behavior (`WRITE_FIXTURE=1`, from the implementation that is to
- * be the reference).
+ * not made again is the same room. `floors.json` was recorded again for the rectangle rooms (`rect-rooms`) and for
+ * the room count by floor (`room-count`: 4, 5, 6 and 7 rooms at stages 1, 5, 10 and 20). `floors.before-room-count.json`
+ * is the record of the five-room floors at stage 5 before the room count by floor: every item of those floors is the
+ * same. The older records (five rooms) keep their tree and their square rooms only where the room count is the same
+ * (stage 5); room A does not depend on the room count. Write `floors.json` again only for an intended change of
+ * behavior (`WRITE_FIXTURE=1`, from the implementation that is to be the reference).
  */
 const NO_TIME_LIMIT = 10 * 60 * 1000;
 
@@ -89,12 +93,22 @@ const recorded = floors as LoopFloorRecord[];
 const make = (stageNo: number, seed: number): Floor => generateFloor(stageNo, { seed, maxGenerationMs: NO_TIME_LIMIT });
 
 describe('floor fixture (the rooms, corridors and loops of a seed and stage do not change)', () => {
-  it('has the floors of seeds 1-50 at stages 1, 5, 10 and 20, five rooms each, a corridor per tree edge and per loop', () => {
+  it('has the floors of seeds 1-50 at stages 1, 5, 10 and 20, 4-7 rooms by stage, a corridor per tree edge and per loop', () => {
     expect(recorded).toHaveLength(200);
     expect(new Set(recorded.map((floor) => floor.stageNo))).toEqual(new Set([1, 5, 10, 20]));
     expect(
-      recorded.every((floor) => floor.rooms.length === 5 && floor.corridors.length === 4 + floor.loops.length)
+      recorded.every(
+        (floor) =>
+          floor.rooms.length === roomCountFor(floor.stageNo) &&
+          floor.corridors.length === floor.rooms.length - 1 + floor.loops.length
+      )
     ).toBe(true);
+    expect([...new Set(recorded.map((floor) => `${floor.stageNo}:${floor.rooms.length}`))].sort()).toEqual([
+      '10:6',
+      '1:4',
+      '20:7',
+      '5:5'
+    ]);
   });
 
   // Only with WRITE_FIXTURE=1 (an intended change of behavior): records floors.json again; the comparison is skipped then.
@@ -112,20 +126,33 @@ describe('floor fixture (the rooms, corridors and loops of a seed and stage do n
     expect(mismatched.map((m) => `${m.seed}@${m.stageNo}`)).toEqual([]);
   }, 20 * 60 * 1000);
 
+  it('matches every item of the five-room floors at stage 5 before the room count by floor (they keep five rooms)', () => {
+    const before = beforeRoomCount as LoopFloorRecord[];
+
+    expect(before).toHaveLength(50);
+    expect(before.every((floor) => floor.stageNo === 5 && floor.rooms.length === 5)).toBe(true);
+    const mismatched = before.filter(
+      (expected) =>
+        JSON.stringify(record(expected.seed, expected.stageNo, make(expected.stageNo, expected.seed))) !==
+        JSON.stringify(expected)
+    );
+    expect(mismatched.map((m) => `${m.seed}@${m.stageNo}`)).toEqual([]);
+  }, 20 * 60 * 1000);
+
   it('covers floors with no loop, one loop and two loops, and loops of every heading kind (across and down)', () => {
     const counts = recorded.map((floor) => floor.loops.length);
     expect(counts.filter((n) => n === 0).length).toBeGreaterThan(20);
     expect(counts.filter((n) => n === 1).length).toBeGreaterThan(20);
     expect(counts.filter((n) => n === 2).length).toBeGreaterThan(0);
-    // The spec's range (測定: 40 / 36 / 48 / 30% have a loop, 2 / 0 / 6 / 0% have two; stages 1 / 5 / 10 / 20).
+    // The spec's range (測定: 22 / 36 / 52 / 62% have a loop, 2 / 0 / 14 / 12% have two; stages 1 / 5 / 10 / 20 with 4-7 rooms).
     for (const stageNo of [1, 5, 10, 20]) {
       const own = recorded.filter((floor) => floor.stageNo === stageNo);
       const some = own.filter((floor) => floor.loops.length >= 1).length / own.length;
       const two = own.filter((floor) => floor.loops.length === 2).length / own.length;
 
-      expect(some).toBeGreaterThanOrEqual(0.25);
-      expect(some).toBeLessThanOrEqual(0.6);
-      expect(two).toBeLessThanOrEqual(0.15);
+      expect(some).toBeGreaterThanOrEqual(0.15);
+      expect(some).toBeLessThanOrEqual(0.7);
+      expect(two).toBeLessThanOrEqual(0.2);
     }
     const headings = new Set(recorded.flatMap((floor) => floor.loops.map((loop) => loop.heading)));
     expect(headings.has('E') || headings.has('W')).toBe(true);
@@ -136,37 +163,44 @@ describe('floor fixture (the rooms, corridors and loops of a seed and stage do n
     expect(recorded.some((floor) => floor.extensions.some((x) => x > 0))).toBe(true);
     // The exit walls of an untouched floor are the first draw: rebuilt ones differ from a fresh tree.
     const rebuilt = recorded.filter((floor) => {
-      const fresh = buildFloorTree(createRng(floor.seed + floor.stageNo * 9973 + 3), 5);
+      const fresh = buildFloorTree(createRng(floor.seed + floor.stageNo * 9973 + 3), roomCountFor(floor.stageNo));
       return fresh.exitHeadings.flat().join() !== floor.exitHeadings.flat().join();
     });
     expect(rebuilt.length).toBeGreaterThan(0);
   });
 
-  it('keeps the tree and the down-stairs room of every floor that was not drawn again, and room A where it was not made again', () => {
+  it('keeps the tree and the down-stairs room where the room count is the same, and room A where it was not made again', () => {
     let compared = 0;
     let roomA = 0;
     for (const now of recorded.filter((floor) => floor.rerolls === 0)) {
       const before = (beforeDownRoom as LoopFloorRecord[]).find((old) => old.seed === now.seed && old.stageNo === now.stageNo);
 
       expect(before).toBeDefined();
-      expect(now.parent).toEqual((before as LoopFloorRecord).parent);
-      expect(now.downRoom).toBe((before as LoopFloorRecord).downRoom);
-      compared += 1;
+      if (now.rooms.length === (before as LoopFloorRecord).rooms.length) {
+        expect(now.parent).toEqual((before as LoopFloorRecord).parent);
+        expect(now.downRoom).toBe((before as LoopFloorRecord).downRoom);
+        compared += 1;
+      }
       const drawn = floorHeadings(now.seed, now.stageNo).headings.join();
       if (now.exitHeadings[0].join() === drawn && (before as LoopFloorRecord).exitHeadings[0].join() === drawn) {
         expect(now.rooms[0]).toEqual((before as LoopFloorRecord).rooms[0]);
         roomA += 1;
       }
     }
-    expect(compared).toBeGreaterThan(150);
+    expect(compared).toBeGreaterThan(40);
     expect(roomA).toBeGreaterThan(150);
   });
 
-  it('keeps the board of the square rooms A, B and C (a down-stairs room at level 1 included: it is the baseline again) where nothing was made again (no loop, same exit walls)', () => {
+  it('keeps the board of the square rooms A, B and C (a down-stairs room at level 1 included: it is the baseline again) where the room count is the same and nothing was made again (no loop, same exit walls)', () => {
     let compared = 0;
     for (const now of recorded.filter((floor) => floor.rerolls === 0 && floor.loops.length === 0)) {
       const before = (beforeDownRoom as LoopFloorRecord[]).find((old) => old.seed === now.seed && old.stageNo === now.stageNo);
-      if (!before || before.loops.length > 0 || before.exitHeadings.flat().join() !== now.exitHeadings.flat().join()) {
+      if (
+        !before ||
+        before.rooms.length !== now.rooms.length ||
+        before.loops.length > 0 ||
+        before.exitHeadings.flat().join() !== now.exitHeadings.flat().join()
+      ) {
         continue;
       }
       [0, 1, 2].forEach((index) => {
@@ -178,7 +212,7 @@ describe('floor fixture (the rooms, corridors and loops of a seed and stage do n
         compared += 1;
       });
     }
-    expect(compared).toBeGreaterThan(100);
+    expect(compared).toBeGreaterThan(20);
   });
 
   it('gives a room 2 or more tree steps from room A one more cell on the baseline side, with room A square and an aspect ratio for the others', () => {
@@ -200,7 +234,7 @@ describe('floor fixture (the rooms, corridors and loops of a seed and stage do n
       downAtLevelOne += levels[floor.downRoom] === 1 ? 1 : 0;
       downDeep += levels[floor.downRoom] >= 2 ? 1 : 0;
     }
-    // Both kinds of floors are in the record (the guard against a loop that checks one kind only): spec 5/18 have a down-stairs room at level 1.
+    // Both kinds of floors are in the record (the guard against a loop that checks one kind only): B1-3 (4 rooms) can put ▼ at level 1.
     expect(downAtLevelOne).toBeGreaterThan(20);
     expect(downDeep).toBeGreaterThan(100);
   });

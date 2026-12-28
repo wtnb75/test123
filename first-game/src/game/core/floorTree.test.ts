@@ -3,7 +3,7 @@ import { chooseRoomAnchors } from './board';
 import { FloorState } from './floor';
 import { corridorFrom, type FloorGraph } from './floorGraph';
 import { exitMarkers, extendShape, layoutTree, placeFloor, placementFitsApart, type PlacedRoom } from './floorLayout';
-import { DEEP_ROOM_MIN_LEVEL, buildFloorTree, entryHeadingOf, exitWalls, roomLevels } from './floorTree';
+import { DEEP_ROOM_MIN_LEVEL, buildFloorTree, entryHeadingOf, exitWalls, roomCountFor, roomLevels } from './floorTree';
 import { generateFloor } from './generator';
 import type { Position, Stage } from './types';
 
@@ -36,6 +36,20 @@ describe('exitWalls (docs/spec/rooms-and-floors.md "フロアの生成" 手順 4
       pairs.add(`${a}${b}`);
     }
     expect(pairs.size).toBe(6);
+  });
+});
+
+describe('roomCountFor (docs/spec/rooms-and-floors.md "パラメータ表" RoomCount)', () => {
+  it('gives 4 rooms for B1-3, 5 for B4-8, 6 for B9-15, 7 for B16-24 and 8 from B25 on', () => {
+    expect(roomCountFor(3)).toBe(4);
+    expect(roomCountFor(4)).toBe(5);
+    expect(roomCountFor(8)).toBe(5);
+    expect(roomCountFor(9)).toBe(6);
+    expect(roomCountFor(15)).toBe(6);
+    expect(roomCountFor(16)).toBe(7);
+    expect(roomCountFor(24)).toBe(7);
+    expect(roomCountFor(25)).toBe(8);
+    expect(roomCountFor(100)).toBe(8);
   });
 });
 
@@ -306,7 +320,7 @@ describe('generateFloor safety valve', () => {
         layoutRebuilds: 0,
         rerollLimit: 0
       });
-      expect(floor.rooms).toHaveLength(5);
+      expect(floor.rooms).toHaveLength(8);
       beyondCap += floor.layout.corridors.some((cells) => cells.length > 26) ? 1 : 0;
     }
     expect(beyondCap).toBeGreaterThan(0);

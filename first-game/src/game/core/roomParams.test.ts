@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeSolvability } from './solver';
-import { roomLevels } from './floorTree';
+import { roomCountFor, roomLevels } from './floorTree';
 import { generateFloor, generateStage, roomAspectFor, roomParams, stageParams } from './generator';
 import { aspectDimensions } from './roomAspect';
 
@@ -80,8 +80,8 @@ describe('the rooms a floor makes', () => {
           expect(bombs).toBe(roomParams(stageNo, deep, roomAspectFor(seed, stageNo, index)).bombCount);
           deepRooms += deep ? 1 : 0;
         });
-        // RoomCount - 3 = 2 deep rooms in a floor of five.
-        expect(levels.filter((level) => level >= 2)).toHaveLength(2);
+        // RoomCount - 3 deep rooms in a floor (1 at B1-3, 2 at B4-8, 3 at B9-15).
+        expect(levels.filter((level) => level >= 2)).toHaveLength(roomCountFor(stageNo) - 3);
       }
     }
     expect(deepRooms).toBe(36);

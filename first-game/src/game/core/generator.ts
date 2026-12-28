@@ -3,7 +3,7 @@ import { MAX_CORRIDOR_EXTENSION, corridorShape } from './corridor';
 import type { FloorGraph } from './floorGraph';
 import { HEADINGS, headingPairFromDraw, layoutTree, oppositeHeading, type FloorMap } from './floorLayout';
 import { enterableDoors, placeLoops, type PlacedLoop } from './floorLoops';
-import { DEEP_ROOM_MIN_LEVEL, ROOM_COUNT, buildFloorTree, entryHeadingOf, roomLevels, type FloorTree } from './floorTree';
+import { DEEP_ROOM_MIN_LEVEL, buildFloorTree, entryHeadingOf, roomCountFor, roomLevels, type FloorTree } from './floorTree';
 import { createRng } from './random';
 import { aspectDimensions, aspectFromDraw, type RoomAspect } from './roomAspect';
 import { analyzeSolvability } from './solver';
@@ -260,7 +260,7 @@ export type FloorOptions = Omit<
 > & {
   /** How many times a parent and child may be made again when a corridor cannot be placed (default `LAYOUT_REBUILDS`). */
   layoutRebuilds?: number;
-  /** Number of rooms (default `ROOM_COUNT`). */
+  /** Number of rooms (default `roomCountFor(stageNo)`: 4-8 by floor). */
   roomCount?: number;
   /** The most straight cells a corridor may be lengthened by (default `MAX_CORRIDOR_EXTENSION`). */
   maxExtension?: number;
@@ -280,7 +280,7 @@ type FloorTry = Floor | null;
  * child again with the exit on another wall (at most `LayoutRebuilds` times). `null`: the floor has to be drawn again.
  */
 const tryFloor = (stageNo: number, seed: number, options: FloorOptions | undefined): FloorTry => {
-  const roomCount = options?.roomCount ?? ROOM_COUNT;
+  const roomCount = options?.roomCount ?? roomCountFor(stageNo);
   const maxExtension = options?.maxExtension ?? MAX_CORRIDOR_EXTENSION;
   const layoutRetries = options?.layoutRetries ?? LAYOUT_RETRIES;
   const tree = buildFloorTree(createRng(seed + stageNo * STAGE_SEED_STRIDE + HEADING_SEED_OFFSET), roomCount);
