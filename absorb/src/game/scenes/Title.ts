@@ -112,6 +112,7 @@ export class Title extends Scene {
 
         this.addHint(x, layout.hint1Y, '移動: 矢印 / WASD　解放: Space / X / Enter', size.width);
         this.addHint(x, layout.hint2Y, 'タッチ: ドラッグで移動 / ボタンか 2 本目の指で解放', size.width);
+        this.addHint(x, layout.hint3Y, '半分解放: Z キー / ½ ボタン', size.width);
     }
 
     /** A one-line hint, shrunk to fit if the font renders it wider than the screen allows. */
