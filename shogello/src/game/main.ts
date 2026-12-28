@@ -1,6 +1,8 @@
 import { AUTO, Game, Scale, Types } from 'phaser';
 import { computeScreenSize } from './logic/screen';
 import { Game as GameScene } from './scenes/Game';
+import { Lesson } from './scenes/Lesson';
+import { Lessons } from './scenes/Lessons';
 import { Result } from './scenes/Result';
 import { Review } from './scenes/Review';
 import { Title } from './scenes/Title';
@@ -20,7 +22,7 @@ const StartGame = (parent: string) => {
             mode: Scale.FIT,
             autoCenter: Scale.CENTER_BOTH,
         },
-        scene: [Title, GameScene, Result, Review],
+        scene: [Title, Lessons, Lesson, GameScene, Result, Review],
     };
     return new Game(config);
 };

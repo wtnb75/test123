@@ -8,6 +8,11 @@ import {
     DANGER_BUTTON_W,
     gameLayout,
     HINT_BUTTON_W,
+    LESSON_BLURB_OFFSET,
+    LESSON_ITEM_PITCH,
+    LESSON_LIST_HEIGHT,
+    lessonLayout,
+    lessonsLayout,
     rectCenter,
     rectContains,
     resultLayout,
@@ -225,6 +230,24 @@ describe('titleLayout', () => {
         expect(t.nameY).toBeGreaterThan(60); // the "back to the list" link occupies the top-left corner
         expect(t.helpY[3]).toBeLessThan(t.button.y);
     });
+
+    it('puts the practice button right under START, full board width, inside the screen and the bottom third', () => {
+        for (const h of HEIGHTS) {
+            const t = titleLayout(h);
+            expect(t.lessons.x).toBe(BOARD_MARGIN);
+            expect(t.lessons.w).toBe(t.button.w);
+            expect(t.lessons.h).toBe(BUTTON_H);
+            expect(t.lessons.y).toBe(t.button.y + t.button.h + 16);
+            expect(t.lessons.y).toBe(h - 82);
+            expect(t.lessons.y + t.lessons.h).toBe(h - 18);
+            expect(t.lessons.y + t.lessons.h).toBeLessThanOrEqual(h);
+            expect(t.lessons.y).toBeGreaterThanOrEqual((h * 2) / 3);
+            expect(t.lessons.y).toBeGreaterThan(t.strong.y + t.strong.h);
+        }
+        const scale = 375 / SCREEN_WIDTH;
+        expect(titleLayout(792).lessons.w * scale).toBeGreaterThanOrEqual(44);
+        expect(titleLayout(792).lessons.h * scale).toBeGreaterThanOrEqual(44);
+    });
 });
 
 describe('resultLayout', () => {
@@ -365,5 +388,126 @@ describe('reviewLayout', () => {
         expect(cellAt(l, l.boardX + 56, l.boardY)).toEqual({ x: 1, y: 0 });
         expect(cellAt(l, l.boardX - 1, l.boardY)).toBeNull();
         expect(cellOrigin(l, { x: 2, y: 3 })).toEqual({ x: l.boardX + 2 * CELL, y: l.boardY + 3 * CELL });
+    });
+});
+
+describe('lessonsLayout', () => {
+    const widthOf = (text: string, size: number) =>
+        [...text].reduce((sum, ch) => sum + (/[0-9 ]/.test(ch) ? 0.55 : 1) * size, 0);
+
+    it('keeps the heading, intro, three items and the back button in order and inside the screen', () => {
+        for (const h of HEIGHTS) {
+            const l = lessonsLayout(h);
+            expect(l.headingY).toBeLessThan(l.introY);
+            expect(l.introY + 14).toBeLessThan(l.items[0].button.y);
+            expect(l.items).toHaveLength(3);
+            for (let i = 0; i < 3; i++) {
+                const item = l.items[i];
+                expect(item.button.x).toBe(BOARD_MARGIN);
+                expect(item.button.w).toBe(BOARD_PX);
+                expect(item.button.h).toBe(BUTTON_H);
+                expect(item.blurbY).toBe(item.button.y + LESSON_BLURB_OFFSET);
+                expect(item.blurbY).toBeGreaterThan(item.button.y + item.button.h);
+                if (i > 0) expect(item.button.y - l.items[i - 1].button.y).toBe(LESSON_ITEM_PITCH);
+            }
+            const last = l.items[2];
+            expect(last.blurbY + 14).toBeLessThanOrEqual(l.title.y - 24);
+            expect(l.title.x).toBe(BOARD_MARGIN);
+            expect(l.title.w).toBe(BOARD_PX);
+            expect(l.title.h).toBe(BUTTON_H);
+            expect(l.title.y).toBe(h - 82);
+            expect(l.title.y + l.title.h).toBeLessThanOrEqual(h);
+            expect(h - (l.title.y + l.title.h)).toBe(BOARD_MARGIN);
+            expect(l.title.y).toBeGreaterThan(last.blurbY);
+            expect(last.button.y - l.items[0].button.y + BUTTON_H + 30).toBe(LESSON_LIST_HEIGHT);
+        }
+        expect(lessonsLayout(740).items[0].button.y).toBe(243);
+    });
+
+    it('puts every button at least 44px on screen at 375px and keeps the labels on one line', () => {
+        const scale = 375 / SCREEN_WIDTH;
+        const l = lessonsLayout(792);
+        const buttons = [...l.items.map((i) => i.button), l.title];
+        for (const b of buttons) {
+            expect(b.w * scale).toBeGreaterThanOrEqual(44);
+            expect(b.h * scale).toBeGreaterThanOrEqual(44);
+        }
+        for (const title of ['寝返りの作り方', '石の打ちどころ', '王の守り', 'タイトルへ']) {
+            expect(widthOf(title, FONT_BUTTON)).toBeLessThanOrEqual(l.title.w - 8);
+        }
+        for (const blurb of [
+            '挟んで相手の駒を寝返らせよう',
+            '石を打ってまとめて寝返らせよう',
+            '相手の狙いから王を守ろう',
+        ]) {
+            expect(widthOf(blurb, 17)).toBeLessThanOrEqual(l.title.w - 8);
+        }
+    });
+});
+
+describe('lessonLayout', () => {
+    const widthOf = (text: string, size: number) =>
+        [...text].reduce((sum, ch) => sum + (/[0-9 ]/.test(ch) ? 0.55 : 1) * size, 0);
+
+    it('keeps three header lines above the board and the board between the header and the action row', () => {
+        for (const h of HEIGHTS) {
+            const l = lessonLayout(h);
+            expect(l.headerY).toEqual([20, 54, 88]);
+            expect(l.boardX).toBe(BOARD_MARGIN);
+            expect(l.boardY).toBeGreaterThanOrEqual(110);
+            expect(l.headerY[2] + 13).toBeLessThan(l.boardY);
+            expect(l.boardY + BOARD_PX).toBeLessThanOrEqual(l.action.y);
+            expect(l.action.y).toBe(h - 20 - BUTTON_H);
+            expect(l.action.x).toBe(BOARD_MARGIN);
+            expect(l.action.w).toBe(BOARD_PX);
+            expect(l.action.h).toBe(BUTTON_H);
+            expect(l.action.y + l.action.h).toBeLessThanOrEqual(h);
+            expect(l.action.y).toBeGreaterThanOrEqual((h * 2) / 3);
+        }
+        expect(lessonLayout(740).boardY).toBe(131);
+    });
+
+    it('shares the action row between the stone button (left, 328) and the Title button (right, 168), 8px apart', () => {
+        for (const h of HEIGHTS) {
+            const l = lessonLayout(h);
+            expect(l.title.y).toBe(l.action.y);
+            expect(l.stone.y).toBe(l.action.y);
+            expect(l.title.h).toBe(BUTTON_H);
+            expect(l.stone.h).toBe(BUTTON_H);
+            expect(l.title.w).toBe(168);
+            expect(l.stone.w).toBe(328);
+            expect(l.stone.x).toBe(BOARD_MARGIN);
+            expect(l.stone.x + l.stone.w + 8).toBe(l.title.x);
+            expect(l.title.x + l.title.w).toBe(BOARD_MARGIN + BOARD_PX);
+            expect(l.promote.y).toBe(l.action.y);
+            expect(l.promote.x).toBe(BOARD_MARGIN);
+            expect(l.promote.w).toBe((BOARD_PX - 8) / 2);
+            expect(l.keep.x).toBe(l.promote.x + l.promote.w + 8);
+            expect(l.keep.w).toBe(l.promote.w);
+            expect(l.keep.x + l.keep.w).toBe(BOARD_MARGIN + BOARD_PX);
+        }
+    });
+
+    it('makes the action buttons at least 44px on screen at 375px and keeps every label inside', () => {
+        const scale = 375 / SCREEN_WIDTH;
+        const l = lessonLayout(792);
+        for (const r of [l.action, l.stone, l.title, l.promote, l.keep]) {
+            expect(r.w * scale).toBeGreaterThanOrEqual(44);
+            expect(r.h * scale).toBeGreaterThanOrEqual(44);
+        }
+        expect(widthOf('タイトルへ', FONT_BUTTON)).toBeLessThanOrEqual(l.title.w - 8);
+        expect(widthOf(stoneButtonLabel(1, false), FONT_BUTTON)).toBeLessThanOrEqual(l.stone.w - 8);
+        expect(widthOf(STONE_MODE_LABEL, FONT_BUTTON)).toBeLessThanOrEqual(l.stone.w - 8);
+        expect(widthOf('成る', FONT_BUTTON)).toBeLessThanOrEqual(l.promote.w - 8);
+        expect(widthOf('成らない', FONT_BUTTON)).toBeLessThanOrEqual(l.keep.w - 8);
+        for (const line of [
+            '相手の駒を挟んで寝返らせよう',
+            '石を打って相手の駒を寝返らせよう',
+            '飛車の狙いから王を守ろう',
+            '不正解。もう一度やってみよう',
+            '正解！',
+        ]) {
+            expect(widthOf(line, 22)).toBeLessThanOrEqual(BOARD_PX);
+        }
     });
 });
