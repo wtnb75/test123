@@ -187,6 +187,8 @@ export function createDemoState(seed: number): DemoState {
 export function stepDemo(demo: DemoState, dt: number): void {
     demo.paddleX = stepDemoPaddle(demo.paddleX, demoBot(demo.run), dt, paddleWidth(demo.run.wideTimer));
     stepRun(demo.run, dt, demo.paddleX, demo.rng);
+    // A wide item picked up in this step widens the paddle now; keep its center inside the narrower range too.
+    demo.paddleX = clampPaddle(demo.paddleX, paddleWidth(demo.run.wideTimer));
 }
 
 /** Milliseconds the demo clock and Run advance in one frame: long frames (a hidden tab) are cut like the game's. */

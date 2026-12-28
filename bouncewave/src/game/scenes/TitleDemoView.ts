@@ -1,7 +1,5 @@
 import type { GameObjects, Scene } from 'phaser';
 import {
-    BALL_RADIUS,
-    DEMO_BEST_GAP,
     DEMO_BORDER,
     DEMO_CROP_TOP,
     DEMO_FIELD_HEIGHT,
@@ -10,6 +8,7 @@ import {
     FIELD_RIGHT,
     FIELD_TOP,
     FRAME_WIDTH,
+    ITEM_SIZE,
     PADDLE_HEIGHT,
     PADDLE_WIDTH,
     SCREEN_WIDTH,
@@ -26,6 +25,8 @@ const WINDOW_BG = 0x0a101c; // a shade darker than the Scene background, so the 
 const DEPTH_PICTURE = 1;
 const DEPTH_BOTTOM_STRIP = 2;
 const DEPTH_FRAME = 3;
+/** Draw order for the Title's texts, above the demo view's strip and frame. */
+export const DEPTH_TITLE_TEXT = 4;
 const DANGER_THICKNESS = 4; // Run px (the game's 2 would be under 1 on-screen px in the window)
 
 /**
@@ -77,9 +78,10 @@ export class TitleDemoView {
         this.items = new ItemView(scene, (s) => this.itemLayer.add(s));
 
         // Hides what overshoots the window's bottom edge: a ball is drawn until its centre is a radius below the
-        // field, so up to 2 radii stick out. Capped at the gap above the best-score text (at most ~0.7 px of a ball's
-        // tip can show on the widest window).
-        const overshoot = Math.min(2 * BALL_RADIUS * layout.scale, DEMO_BEST_GAP);
+        // field (2 radii stick out); an item until its centre is half ITEM_SIZE below it (ITEM_SIZE sticks out),
+        // so an item reaches further than a ball. The strip may cover the top of the best-score row on tight
+        // heights, so Title draws its texts above it.
+        const overshoot = ITEM_SIZE * layout.scale;
         scene.add
             .rectangle(layout.x + layout.width / 2, layout.y + layout.height + overshoot / 2, layout.width, overshoot, BG_COLOR)
             .setDepth(DEPTH_BOTTOM_STRIP);

@@ -14,7 +14,7 @@ import {
     type DemoState,
 } from '../logic/titleDemo';
 import { fadeInScene } from './effects';
-import { TitleDemoView } from './TitleDemoView';
+import { DEPTH_TITLE_TEXT, TitleDemoView } from './TitleDemoView';
 import {
     addButton,
     addLabel,
@@ -57,8 +57,8 @@ export class Title extends Scene {
         makeTextures(this);
         const cx = width / 2;
         this.layout = demoLayout(height);
-        addLabel(this, cx, this.layout.nameY, '打ち返しインベーダー', TITLE_FONT_SIZE);
-        addLabel(this, cx, this.layout.bestY, formatBest(bestStore.load()), HUD_FONT_SIZE, '#ffe680');
+        addLabel(this, cx, this.layout.nameY, '打ち返しインベーダー', TITLE_FONT_SIZE).setDepth(DEPTH_TITLE_TEXT);
+        addLabel(this, cx, this.layout.bestY, formatBest(bestStore.load()), HUD_FONT_SIZE, '#ffe680').setDepth(DEPTH_TITLE_TEXT);
         addButton(this, cx, this.layout.startY, 'START', () => this.start());
         onKeyPress(this, ['ENTER', 'SPACE'], () => this.start());
 

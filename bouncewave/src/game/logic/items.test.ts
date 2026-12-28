@@ -492,4 +492,19 @@ describe('Title demo with items', () => {
         stepDemo(d, 0.05); // bot only drifts (150 px/s x 0.05 = 7.5), the clamp keeps it at 447
         expect(d.paddleX).toBe(447);
     });
+
+    it('stepDemo clamps the paddle right away when it picks up a wide item at an edge', () => {
+        for (const [x, want] of [
+            [470, 447],
+            [70, 93],
+        ] as const) {
+            const d = createDemoState(1);
+            d.run.balls = [];
+            d.paddleX = x;
+            d.run.items.push({ id: d.run.nextId++, x, y: d.run.paddleY, kind: 'wide' });
+            stepDemo(d, 0.001);
+            expect(d.run.wideTimer).toBe(ITEM_WIDE_DURATION);
+            expect(d.paddleX).toBe(want);
+        }
+    });
 });
