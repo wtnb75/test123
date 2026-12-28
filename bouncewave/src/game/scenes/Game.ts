@@ -7,6 +7,8 @@ import {
     FRAME_WIDTH,
     HUD_FONT_SIZE,
     PADDLE_BOTTOM_MARGIN,
+    PADDLE_HEIGHT,
+    PADDLE_WIDTH,
     PAUSE_DIM_ALPHA,
     PAUSE_HINT_FONT_SIZE,
     PAUSE_HINT_OFFSET_Y,
@@ -17,12 +19,14 @@ import {
     SHAKE_INTENSITY,
 } from '../params';
 import { shouldHideHint } from '../logic/hud';
-import { nextPaddleX } from '../logic/paddle';
+import { paddleWidth } from '../logic/items';
+import { clampPaddle, nextPaddleX } from '../logic/paddle';
 import { createPause, TouchGate } from '../logic/pause';
 import { createRun, stepRun, type Run } from '../logic/run';
 import { AimView } from './aimView';
 import { fadeInScene, GameFx } from './effects';
 import { FormationView } from './formationView';
+import { ItemView } from './itemView';
 import { ObstacleView } from './obstacleView';
 import type { ResultData } from './Result';
 import {
@@ -53,6 +57,9 @@ export class Game extends Scene {
     private keys!: Types.Input.Keyboard.CursorKeys;
     private formationView!: FormationView;
     private obstacleView!: ObstacleView;
+    private itemView!: ItemView;
+    /** Width the paddle sprite was last sized to (the wide item changes it). */
+    private shownPaddleWidth = PADDLE_WIDTH;
     private ballSprites = new Map<number, GameObjects.Image>();
     private waveText!: GameObjects.Text;
     private scoreText!: GameObjects.Text;
@@ -95,7 +102,10 @@ export class Game extends Scene {
         this.aimView = new AimView(this);
         this.obstacleView = new ObstacleView(this, (s) => s.setDepth(DEPTH.obstacle));
         this.obstacleView.reset(this.run);
+        this.itemView = new ItemView(this, (s) => s.setDepth(DEPTH.item));
+        this.itemView.reset(this.run);
         this.paddle = this.add.image(this.paddleX, this.run.paddleY, TEX.paddle).setDepth(DEPTH.paddle);
+        this.shownPaddleWidth = PADDLE_WIDTH;
         this.fx = new GameFx(this, this.paddle, HUD_Y);
         this.hideHint = this.fx.hint(height - PADDLE_BOTTOM_MARGIN / 2);
         this.createHud();
@@ -223,14 +233,22 @@ export class Game extends Scene {
         }
         const run = this.run;
         if (run.phase !== 'ending') {
-            this.paddleX = nextPaddleX(this.paddleX, this.pointerX, this.keys.left.isDown, this.keys.right.isDown, dt);
-            this.paddle.x = this.paddleX;
+            this.paddleX = nextPaddleX(
+                this.paddleX,
+                this.pointerX,
+                this.keys.left.isDown,
+                this.keys.right.isDown,
+                dt,
+                paddleWidth(run.wideTimer),
+            );
         }
         this.pointerX = null;
 
         stepRun(run, dt, this.paddleX, Math.random);
+        this.syncPaddle();
         this.playEffects(dt);
         this.obstacleView.sync(run);
+        this.itemView.sync(run);
         this.formationView.sync(run);
         this.syncBalls();
         this.aimView.update(run, this.paddleX);
@@ -251,13 +269,27 @@ export class Game extends Scene {
         this.fx.catches(run.caught);
         if (run.livesLost > 0) {
             this.cameras.main.shake(SHAKE_DURATION, SHAKE_INTENSITY, true);
-            this.fx.livesLost(run.livesLost, run.lives);
         }
+        this.fx.syncLives(run.lives, run.livesLost);
         this.elapsed += dt;
         const moved = this.paddleX !== SCREEN_WIDTH / 2;
         if (!this.hintDone && (run.phase === 'ending' || shouldHideHint(this.elapsed, moved))) {
             this.hintDone = true;
             this.hideHint();
+        }
+    }
+
+    /**
+     * Keeps the paddle sprite on its centre and its current width: the wide item widens the paddle, and its
+     * centre is pulled inside the narrower range [93, 447] as soon as the effect starts.
+     */
+    private syncPaddle() {
+        const width = paddleWidth(this.run.wideTimer);
+        this.paddleX = clampPaddle(this.paddleX, width);
+        this.paddle.x = this.paddleX;
+        if (width !== this.shownPaddleWidth) {
+            this.shownPaddleWidth = width;
+            this.paddle.setDisplaySize(width, PADDLE_HEIGHT);
         }
     }
 

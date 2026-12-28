@@ -25,6 +25,7 @@ import {
     TITLE_NAME_Y,
 } from '../params';
 import type { Enemy } from './formation';
+import { paddleWidth } from './items';
 import { clampPaddle } from './paddle';
 import { createRun, frameDt, type Rng, type Run, stepRun } from './run';
 
@@ -118,6 +119,7 @@ function botTarget(enemies: readonly Enemy[], id: number): Enemy {
 /** Where the demo paddle wants to be (pure function of the Run; same state, same answer). Allocates only its result. */
 export function demoBot(run: Run): BotCommand {
     const enemies = run.formation.enemies;
+    const width = paddleWidth(run.wideTimer);
     let found = false;
     let pickT = 0;
     let pickX = 0;
@@ -135,7 +137,7 @@ export function demoBot(run: Run): BotCommand {
     if (!found) {
         let sum = 0;
         for (const e of enemies) sum += e.rect.x;
-        return { targetX: clampPaddle(enemies.length > 0 ? sum / enemies.length : SCREEN_WIDTH / 2), urgent: false };
+        return { targetX: clampPaddle(enemies.length > 0 ? sum / enemies.length : SCREEN_WIDTH / 2, width), urgent: false };
     }
     let aimX = SCREEN_WIDTH / 2;
     let aimY = 300;
@@ -146,13 +148,13 @@ export function demoBot(run: Run): BotCommand {
     }
     const angle = Math.atan((aimX - pickX) / Math.max(1, run.paddleY - aimY));
     const offset = Math.max(-1, Math.min(1, angle / (PADDLE_MAX_ANGLE * DEG)));
-    return { targetX: clampPaddle(pickX - offset * (PADDLE_WIDTH / 2)), urgent: true };
+    return { targetX: clampPaddle(pickX - offset * (width / 2), width), urgent: true };
 }
 
 /** Moves the paddle toward the bot's target by at most its speed (never past it), inside the walls. */
-export function stepDemoPaddle(x: number, cmd: BotCommand, dt: number): number {
+export function stepDemoPaddle(x: number, cmd: BotCommand, dt: number, width = PADDLE_WIDTH): number {
     const reach = (cmd.urgent ? DEMO_PADDLE_SPEED : DEMO_IDLE_SPEED) * dt;
-    return clampPaddle(x + Math.max(-reach, Math.min(reach, cmd.targetX - x)));
+    return clampPaddle(x + Math.max(-reach, Math.min(reach, cmd.targetX - x)), width);
 }
 
 /** A small seeded generator (mulberry32), for the demo's shots. */
@@ -183,8 +185,10 @@ export function createDemoState(seed: number): DemoState {
 
 /** Advances the demo by one frame (`dt` seconds; stepRun caps it like the game does). */
 export function stepDemo(demo: DemoState, dt: number): void {
-    demo.paddleX = stepDemoPaddle(demo.paddleX, demoBot(demo.run), dt);
+    demo.paddleX = stepDemoPaddle(demo.paddleX, demoBot(demo.run), dt, paddleWidth(demo.run.wideTimer));
     stepRun(demo.run, dt, demo.paddleX, demo.rng);
+    // A wide item picked up in this step widens the paddle now; keep its center inside the narrower range too.
+    demo.paddleX = clampPaddle(demo.paddleX, paddleWidth(demo.run.wideTimer));
 }
 
 /** Milliseconds the demo clock and Run advance in one frame: long frames (a hidden tab) are cut like the game's. */

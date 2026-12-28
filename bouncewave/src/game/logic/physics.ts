@@ -98,11 +98,13 @@ export function bounceOffRect(b: Ball, rc: Rect): boolean {
     return true;
 }
 
-/** The paddle catches a downward-moving ball whose circle touches or overlaps it. */
-export function hitsPaddle(b: Ball, paddleX: number, paddleY: number): boolean {
+/** The paddle catches a downward-moving ball whose circle touches or overlaps it (width is the paddle's current width). */
+export function hitsPaddle(b: Ball, paddleX: number, paddleY: number, paddleWidth = PADDLE_WIDTH): boolean {
     if (b.vy <= 0) return false;
     const r = BALL_RADIUS;
-    return Math.abs(b.x - paddleX) <= PADDLE_WIDTH / 2 + r && Math.abs(b.y - paddleY) <= PADDLE_HEIGHT / 2 + r;
+    return (
+        Math.abs(b.x - paddleX) <= paddleWidth / 2 + r && Math.abs(b.y - paddleY) <= PADDLE_HEIGHT / 2 + r
+    );
 }
 
 /** Velocity after the paddle; offset is (ball x − paddle x) / half width, clamped to [−1, 1]. */
@@ -113,9 +115,9 @@ export function paddleBounce(offset: number): { vx: number; vy: number } {
 }
 
 /** Applies a paddle catch: new velocity, sits on the paddle, becomes the player's ball (own balls go up a tier). */
-export function catchBall(b: Ball, paddleX: number, paddleY: number): void {
+export function catchBall(b: Ball, paddleX: number, paddleY: number, paddleWidth = PADDLE_WIDTH): void {
     b.tier = tierAfterCatch(b.owner === 'mine', b.tier);
-    const v = paddleBounce((b.x - paddleX) / (PADDLE_WIDTH / 2));
+    const v = paddleBounce((b.x - paddleX) / (paddleWidth / 2));
     b.vx = v.vx;
     b.vy = v.vy;
     b.y = paddleY - PADDLE_HEIGHT / 2 - BALL_RADIUS;

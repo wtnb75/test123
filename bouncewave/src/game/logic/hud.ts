@@ -9,9 +9,10 @@ export function shouldHideHint(elapsed: number, paddleMoved: boolean): boolean {
 /**
  * How many lost hearts the blink shows: the ones lost since the current blink started. A loss while
  * blinking adds to the hearts already blinking; a loss after the blink ended starts counting again.
+ * Lives gained back are taken off the blinking hearts first, so the row never exceeds LIVES.
  */
-export function blinkCount(blinking: boolean, blinkingNow: number, newlyLost: number): number {
-    return blinking ? blinkingNow + newlyLost : newlyLost;
+export function blinkCount(blinking: boolean, blinkingNow: number, newlyLost: number, gained = 0): number {
+    return (blinking ? Math.max(0, blinkingNow - gained) : 0) + newlyLost;
 }
 
 /** The LIFE row: remaining hearts plus `shownLost` lost ones during the "on" half of a blink. */

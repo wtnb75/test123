@@ -40,6 +40,14 @@ export const OBSTACLE_WIDTH = 56; // px
 export const OBSTACLE_HEIGHT = 14; // px
 export const OBSTACLE_OFFSET_X = 90; // each block's centre is this far left/right of the screen centre (x 180 and 360)
 
+// Items (docs/spec/items.md).
+export const ITEM_DROP_CHANCE = 0.1; // share of defeated enemies that drop an item
+export const ITEM_LIFE_SHARE = 0.5; // share of drops that are life +1 (the rest widen the paddle)
+export const ITEM_FALL_SPEED = 160; // px/s
+export const ITEM_SIZE = 24; // px, the square badge (the catch box is half of this each way)
+export const ITEM_WIDE_DURATION = 8; // s the paddle stays wide
+export const ITEM_WIDE_EXTRA = 60; // px added to the paddle width while wide
+
 export const FIRE_INTERVAL_BASE = 1.2; // s
 export const FIRE_INTERVAL_DECAY = 0.85;
 export const FIRE_INTERVAL_MIN = 0.45; // s

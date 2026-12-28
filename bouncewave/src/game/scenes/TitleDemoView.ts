@@ -1,7 +1,5 @@
 import type { GameObjects, Scene } from 'phaser';
 import {
-    BALL_RADIUS,
-    DEMO_BEST_GAP,
     DEMO_BORDER,
     DEMO_CROP_TOP,
     DEMO_FIELD_HEIGHT,
@@ -10,10 +8,15 @@ import {
     FIELD_RIGHT,
     FIELD_TOP,
     FRAME_WIDTH,
+    ITEM_SIZE,
+    PADDLE_HEIGHT,
+    PADDLE_WIDTH,
     SCREEN_WIDTH,
 } from '../params';
+import { paddleWidth } from '../logic/items';
 import type { DemoLayout, DemoState } from '../logic/titleDemo';
 import { FormationView } from './formationView';
+import { ItemView } from './itemView';
 import { ObstacleView } from './obstacleView';
 import { BG_COLOR, ENEMY_RED, FRAME_COLOR, myBallTexture, TEX } from './ui';
 
@@ -22,6 +25,8 @@ const WINDOW_BG = 0x0a101c; // a shade darker than the Scene background, so the 
 const DEPTH_PICTURE = 1;
 const DEPTH_BOTTOM_STRIP = 2;
 const DEPTH_FRAME = 3;
+/** Draw order for the Title's texts, above the demo view's strip and frame. */
+export const DEPTH_TITLE_TEXT = 4;
 const DANGER_THICKNESS = 4; // Run px (the game's 2 would be under 1 on-screen px in the window)
 
 /**
@@ -35,10 +40,14 @@ export class TitleDemoView {
     private readonly enemyLayer: GameObjects.Container;
     private readonly enemyBallLayer: GameObjects.Container;
     private readonly myBallLayer: GameObjects.Container;
+    private readonly itemLayer: GameObjects.Container;
     private readonly paddle: GameObjects.Image;
     private readonly formation: FormationView;
     private readonly obstacles: ObstacleView;
+    private readonly items: ItemView;
     private readonly balls = new Map<number, GameObjects.Image>();
+    /** Width the paddle sprite was last sized to (the wide item changes it). */
+    private shownPaddleWidth = PADDLE_WIDTH;
 
     constructor(
         private readonly scene: Scene,
@@ -55,14 +64,24 @@ export class TitleDemoView {
         this.paddle = scene.add.image(SCREEN_WIDTH / 2, 0, TEX.paddle);
         this.enemyBallLayer = scene.add.container(0, 0);
         this.myBallLayer = scene.add.container(0, 0);
-        this.content.add([this.obstacleLayer, this.enemyLayer, this.paddle, this.enemyBallLayer, this.myBallLayer]);
+        this.itemLayer = scene.add.container(0, 0);
+        this.content.add([
+            this.obstacleLayer,
+            this.enemyLayer,
+            this.paddle,
+            this.enemyBallLayer,
+            this.myBallLayer,
+            this.itemLayer,
+        ]);
         this.formation = new FormationView(scene, (s) => this.enemyLayer.add(s), false);
         this.obstacles = new ObstacleView(scene, (s) => this.obstacleLayer.add(s));
+        this.items = new ItemView(scene, (s) => this.itemLayer.add(s));
 
         // Hides what overshoots the window's bottom edge: a ball is drawn until its centre is a radius below the
-        // field, so up to 2 radii stick out. Capped at the gap above the best-score text (at most ~0.7 px of a ball's
-        // tip can show on the widest window).
-        const overshoot = Math.min(2 * BALL_RADIUS * layout.scale, DEMO_BEST_GAP);
+        // field (2 radii stick out); an item until its centre is half ITEM_SIZE below it (ITEM_SIZE sticks out),
+        // so an item reaches further than a ball. The strip may cover the top of the best-score row on tight
+        // heights, so Title draws its texts above it.
+        const overshoot = ITEM_SIZE * layout.scale;
         scene.add
             .rectangle(layout.x + layout.width / 2, layout.y + layout.height + overshoot / 2, layout.width, overshoot, BG_COLOR)
             .setDepth(DEPTH_BOTTOM_STRIP);
@@ -104,8 +123,10 @@ export class TitleDemoView {
         for (const s of this.balls.values()) s.destroy();
         this.balls.clear();
         this.paddle.setPosition(demo.paddleX, demo.run.paddleY);
+        this.syncPaddleWidth(demo.run.wideTimer);
         this.formation.reset(demo.run);
         this.obstacles.reset(demo.run);
+        this.items.reset(demo.run);
     }
 
     /** Draws the state after a `stepDemo` (reads that step's outputs: killed enemies, removed balls, new wave). */
@@ -113,7 +134,9 @@ export class TitleDemoView {
         const run = demo.run;
         this.formation.sync(run);
         this.obstacles.sync(run);
+        this.items.sync(run);
         this.paddle.x = demo.paddleX;
+        this.syncPaddleWidth(run.wideTimer);
 
         for (const id of run.removedBallIds) {
             this.balls.get(id)?.destroy();
@@ -133,5 +156,13 @@ export class TitleDemoView {
             }
             s.setPosition(b.x, b.y);
         }
+    }
+
+    /** Resizes the paddle sprite when the wide item changes its width. */
+    private syncPaddleWidth(wideTimer: number): void {
+        const width = paddleWidth(wideTimer);
+        if (width === this.shownPaddleWidth) return;
+        this.shownPaddleWidth = width;
+        this.paddle.setDisplaySize(width, PADDLE_HEIGHT);
     }
 }

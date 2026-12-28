@@ -39,6 +39,7 @@ import {
     type Rect,
 } from './physics';
 import { bounceOffObstacles, crushObstacles, obstaclesForWave } from './obstacles';
+import { paddleWidth, rollItemDrop, stepItems, tickWide, type Item } from './items';
 
 export type Phase = 'playing' | 'waveClear' | 'ending';
 
@@ -76,6 +77,10 @@ export interface Run {
     /** The field's blocks for this wave (docs/spec/obstacles.md); replaced when a new wave starts or they are crushed. */
     obstacles: Rect[];
     balls: Ball[];
+    /** Items falling from defeated enemies (docs/spec/items.md). */
+    items: Item[];
+    /** Seconds left on the wide-paddle item; 0 means the normal paddle width. */
+    wideTimer: number;
     fireTimer: number;
     /** Seconds left in waveClear or ending. */
     phaseTimer: number;
@@ -86,6 +91,8 @@ export interface Run {
     /** Lives actually lost this step (enemy balls that left, capped by the lives there were). */
     livesLost: number;
     removedBallIds: number[];
+    /** Items taken off the field this step (picked up, lost past the bottom, or cleared by a new wave). */
+    removedItemIds: number[];
     killedEnemyIds: number[];
     /** The formation reached the danger line in this step (only on that frame: the run ends in it). */
     invaded: boolean;
@@ -132,12 +139,15 @@ export function createRun(height: number, rng: Rng = Math.random): Run {
         formation: { enemies: [], fallen: [], offsetX: 0, dir: 1, total: 0, drop: 0 }, // replaced by startWave below
         obstacles: [],
         balls: [],
+        items: [],
+        wideTimer: 0,
         fireTimer: 0,
         phaseTimer: 0,
         resultReady: false,
         nextId: 1,
         livesLost: 0,
         removedBallIds: [],
+        removedItemIds: [],
         killedEnemyIds: [],
         invaded: false,
         kills: [],
@@ -160,6 +170,8 @@ export function startWave(run: Run, rng: Rng = Math.random): void {
         run.removedBallIds.push(b.id);
         return false;
     });
+    for (const it of run.items) run.removedItemIds.push(it.id);
+    run.items.length = 0;
     run.formation = createFormation(run.wave, run.nextId, run.dangerY, bossColumn(rng()), rng);
     run.nextId += run.formation.enemies.length;
     run.obstacles = obstaclesForWave(run.wave, run.dangerY);
@@ -198,7 +210,7 @@ function releaseContact(run: Run, b: Ball): void {
     if (!enemy || !overlapsRect(b.x, b.y, enemy.rect)) b.touching = undefined;
 }
 
-function hitEnemy(run: Run, b: Ball): void {
+function hitEnemy(run: Run, b: Ball, rng: Rng): void {
     const enemies = run.formation.enemies;
     releaseContact(run, b);
     for (let i = 0; i < enemies.length; i++) {
@@ -222,6 +234,9 @@ function hitEnemy(run: Run, b: Ball): void {
         run.score += score;
         if (boss) run.bossDown = true;
         else run.formation.fallen.push({ enemy, timer: RESPAWN_DELAY });
+        // The drop roll is drawn here, in the order the enemies fell (docs/spec/items.md).
+        const kind = rollItemDrop(rng);
+        if (kind) run.items.push({ id: run.nextId++, x: rect.x, y: rect.y, kind });
         return;
     }
 }
@@ -262,18 +277,19 @@ function clearWave(run: Run): void {
 }
 
 /** Moves every ball; returns how many enemy balls left the bottom this frame. */
-function moveBalls(run: Run, dt: number, paddleX: number): number {
+function moveBalls(run: Run, dt: number, paddleX: number, rng: Rng): number {
+    const width = paddleWidth(run.wideTimer);
     let escaped = 0;
     let kept = 0;
     for (const b of run.balls) {
         stepBall(b, dt);
-        if (hitsPaddle(b, paddleX, run.paddleY)) {
-            catchBall(b, paddleX, run.paddleY);
+        if (hitsPaddle(b, paddleX, run.paddleY, width)) {
+            catchBall(b, paddleX, run.paddleY, width);
             run.caught.push({ id: b.id, x: b.x, y: b.y, tier: b.tier });
         }
         bounceOffObstacles(b, run.obstacles); // own balls only; enemy shots pass through
         if (b.owner === 'mine') {
-            hitEnemy(run, b);
+            hitEnemy(run, b, rng);
             keepInsideWalls(b);
         }
         if (isOut(b, run.height)) {
@@ -291,6 +307,7 @@ function moveBalls(run: Run, dt: number, paddleX: number): number {
 export function stepRun(run: Run, rawDt: number, paddleX: number, rng: Rng): void {
     run.livesLost = 0;
     run.removedBallIds.length = 0;
+    run.removedItemIds.length = 0;
     run.killedEnemyIds.length = 0;
     run.invaded = false;
     run.kills.length = 0;
@@ -307,6 +324,7 @@ export function stepRun(run: Run, rawDt: number, paddleX: number, rng: Rng): voi
         if (run.phaseTimer <= 0) run.resultReady = true;
         return;
     }
+    tickWide(run, dt);
     if (run.phase === 'playing') {
         moveFormation(run.formation, dt);
         run.obstacles = crushObstacles(run.obstacles, run.formation);
@@ -315,7 +333,8 @@ export function stepRun(run: Run, rawDt: number, paddleX: number, rng: Rng): voi
         run.invaded = reachedDanger(run.formation, run.dangerY);
         if (!run.invaded) fire(run, dt, paddleX, rng);
     }
-    const escaped = moveBalls(run, dt, paddleX);
+    const escaped = moveBalls(run, dt, paddleX, rng);
+    stepItems(run, dt, paddleX);
 
     // One life per escaped enemy ball, never below 0; the formation reaching the danger line takes them all.
     // livesLost is what was actually lost.
