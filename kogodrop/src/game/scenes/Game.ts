@@ -484,7 +484,9 @@ export class Game extends Scene {
             this.updateHighlight();
         });
 
-        this.input.keyboard?.on('keydown-SPACE', () => {
+        // Auto-repeat is ignored: holding Space/Enter to resume must not drop a tile once it is ready.
+        this.input.keyboard?.on('keydown-SPACE', (event: KeyboardEvent) => {
+            if (event.repeat) return;
             if (this.rotateGuard.active) return;
             if (this.paused) {
                 this.resume();
@@ -494,7 +496,8 @@ export class Game extends Scene {
             this.confirmDrop();
         });
 
-        this.input.keyboard?.on('keydown-ENTER', () => {
+        this.input.keyboard?.on('keydown-ENTER', (event: KeyboardEvent) => {
+            if (event.repeat) return;
             if (this.rotateGuard.active) return;
             if (this.paused) {
                 this.resume();

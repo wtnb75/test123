@@ -199,7 +199,18 @@ export class Review extends Scene {
         const parent = this.scale.parentSize;
         const size = this.scale.gameSize;
         const scale = parent && size ? rotatePromptScale(parent.width, parent.height, size) : null;
-        notice.style.display = scale === null ? 'none' : 'flex';
+        const blocked = scale !== null;
+        notice.style.display = blocked ? 'flex' : 'none';
+        // An inert overlay cannot be focused or activated from the keyboard; drop focus too, so a
+        // control focused before the notice appeared cannot be triggered with Enter/Space.
+        const overlay = this.overlayEl;
+        if (overlay) {
+            if (blocked) {
+                const active = document.activeElement as HTMLElement | null;
+                if (active && typeof overlay.contains === 'function' && overlay.contains(active)) active.blur();
+            }
+            overlay.inert = blocked;
+        }
     }
 
     private buildRetryRoundButton(missedEntries: KogoEntry[], compact: boolean): HTMLButtonElement {

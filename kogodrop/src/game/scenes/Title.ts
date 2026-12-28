@@ -145,7 +145,13 @@ export class Title extends Scene {
         this.startButton.on('pointerdown', startGame);
         this.startLabel.on('pointerdown', startGame);
         this.input.keyboard?.on('keydown-ENTER', startGame);
-        this.rotateGuard = new RotateGuard(this);
+        // The production "back to the game list" link is a fixed HTML overlay above the canvas:
+        // hide it while the rotate notice is up so it neither shows over the notice nor stays clickable.
+        const listLink = typeof document === 'undefined' ? null : document.getElementById('game-list-link');
+        const setListLinkVisible = (visible: boolean) => {
+            listLink?.setAttribute('data-visible', visible ? 'true' : 'false');
+        };
+        this.rotateGuard = new RotateGuard(this, (active) => setListLinkVisible(!active));
         if (import.meta.env.DEV) {
             const qa = {};
             Object.defineProperties(qa, {

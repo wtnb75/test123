@@ -27,10 +27,15 @@ export class RotateGuard {
         private readonly onChange?: (active: boolean) => void,
     ) {
         const { width, height } = scene.scale.gameSize;
+        // The notice is drawn in world coordinates: follow the camera scroll of a Scene that centres
+        // a 540 x 960 layout on a taller screen (Title, Result), so the notice covers the whole view.
+        const camera = scene.cameras.main;
+        const centerX = camera.scrollX + width / 2;
+        const centerY = camera.scrollY + height / 2;
         const bg = scene.add
-            .rectangle(width / 2, height / 2, width + 2 * PROMPT_BLEED, height + 2 * PROMPT_BLEED, 0x000000, PROMPT_DIM_ALPHA);
+            .rectangle(centerX, centerY, width + 2 * PROMPT_BLEED, height + 2 * PROMPT_BLEED, 0x000000, PROMPT_DIM_ALPHA);
         this.text = scene.add
-            .text(width / 2, height / 2, ROTATE_PROMPT_TEXT, {
+            .text(centerX, centerY, ROTATE_PROMPT_TEXT, {
                 fontFamily: 'sans-serif',
                 fontSize: PROMPT_FONT_PX,
                 color: '#ffffff',
