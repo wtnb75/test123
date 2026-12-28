@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { boardFrom, rowsWith, stateFrom } from './fixtures';
-import { endMessage, hudLines, reasonText, resultTexts, stoneButtonLabel, winnerText } from './messages';
+import { endMessage, hudLines, reasonText, resultTexts, reviewLines, stoneButtonLabel, winnerText } from './messages';
+import { createReview, playInReview, stepBack } from './review';
 import { newGame, type Outcome } from './rules';
 
 const outcome = (winner: Outcome['winner'], reason: Outcome['reason']): Outcome => ({ winner, reason, kingCell: null });
@@ -88,6 +89,57 @@ describe('reasonText', () => {
         expect(reasonText(outcome(0, 'limit'), 24, 20)).toBe('手数制限（24 対 20）');
         expect(reasonText(outcome(1, 'limit'), 18, 22)).toBe('手数制限（18 対 22）');
         expect(reasonText(outcome('draw', 'limit'), 21, 21)).toBe('手数制限（21 対 21）');
+    });
+});
+
+describe('reviewLines', () => {
+    const opening = { from: { x: 2, y: 6 }, to: { x: 2, y: 5 }, promote: false };
+
+    it('shows the opening position and the player turn with both stone stocks', () => {
+        expect(reviewLines(createReview([]))).toEqual({
+            progress: '0 手目 / 本譜 0 手',
+            progressHighlight: false,
+            status: 'あなたの番\u3000持ち石 あなた 10 / CPU 10',
+            statusHighlight: true,
+        });
+    });
+
+    it('shows the main-line ply, the CPU turn (not highlighted) and the stocks at each position', () => {
+        const atEnd = createReview([opening]);
+        expect(reviewLines(atEnd)).toEqual({
+            progress: '1 手目 / 本譜 1 手',
+            progressHighlight: false,
+            status: 'CPU の番\u3000持ち石 あなた 10 / CPU 10',
+            statusHighlight: false,
+        });
+        expect(reviewLines(stepBack(atEnd))).toEqual({
+            progress: '0 手目 / 本譜 1 手',
+            progressHighlight: false,
+            status: 'あなたの番\u3000持ち石 あなた 10 / CPU 10',
+            statusHighlight: true,
+        });
+    });
+
+    it('marks a branch position and keeps the main record length in the progress line', () => {
+        const branched = playInReview(stepBack(createReview([opening])), opening);
+        expect(reviewLines(branched)).toEqual({
+            progress: '1 手目 / 本譜 1 手（分岐）',
+            progressHighlight: true,
+            status: 'CPU の番\u3000持ち石 あなた 10 / CPU 10',
+            statusHighlight: false,
+        });
+    });
+
+    it('shows the winner (highlighted) after a branch move ends the game', () => {
+        const board = boardFrom(rowsWith({ '4,0': 'k', '4,1': 'R', '8,8': 'K' }));
+        const initial = stateFrom(board, { turn: 0, stock: [1, 1], plies: 10 });
+        const decided = playInReview(createReview([], initial), { from: { x: 4, y: 1 }, to: { x: 4, y: 0 }, promote: false });
+        expect(reviewLines(decided)).toEqual({
+            progress: '11 手目 / 本譜 0 手（分岐）',
+            progressHighlight: true,
+            status: 'あなたの勝ち\u3000持ち石 あなた 2 / CPU 1',
+            statusHighlight: true,
+        });
     });
 });
 

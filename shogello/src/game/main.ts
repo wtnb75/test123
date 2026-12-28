@@ -2,6 +2,7 @@ import { AUTO, Game, Scale, Types } from 'phaser';
 import { computeScreenSize } from './logic/screen';
 import { Game as GameScene } from './scenes/Game';
 import { Result } from './scenes/Result';
+import { Review } from './scenes/Review';
 import { Title } from './scenes/Title';
 import { BG_COLOR } from './scenes/ui';
 
@@ -19,7 +20,7 @@ const StartGame = (parent: string) => {
             mode: Scale.FIT,
             autoCenter: Scale.CENTER_BOTH,
         },
-        scene: [Title, GameScene, Result],
+        scene: [Title, GameScene, Result, Review],
     };
     return new Game(config);
 };

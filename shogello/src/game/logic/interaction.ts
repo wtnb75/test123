@@ -1,4 +1,4 @@
-import { type Board, type Cell } from './board';
+import { type Board, type Cell, type Owner } from './board';
 import { dropsOf, type Move, movesOf } from './moves';
 
 /** The player's input phases within their own turn (docs/spec.md "Game の状態"). */
@@ -34,27 +34,31 @@ export interface Step {
     commit: Move | null;
 }
 
-/** What the player's side sees when deciding. */
+/** What the side to move sees when deciding. */
 export interface View {
     board: Board;
-    /** Stones in the player's hand. */
+    /** Stones in that side's hand. */
     stock: number;
+    /** Whose turn it is; defaults to the player (0). Review passes the side to move. */
+    owner?: Owner;
 }
 
 const same = (a: Cell, b: Cell): boolean => a.x === b.x && a.y === b.y;
 
+const sideOf = (view: View): Owner => view.owner ?? 0;
+
 /** Whether the stone button can be pressed: a stone is left and there is a cell where it would flip something. */
-export const stoneEnabled = (view: View): boolean => view.stock > 0 && dropsOf(view.board, 0).length > 0;
+export const stoneEnabled = (view: View): boolean => view.stock > 0 && dropsOf(view.board, sideOf(view)).length > 0;
 
 function selectPiece(view: View, cell: Cell): Interaction | null {
     const p = view.board[cell.y][cell.x];
-    if (!p || p.owner !== 0) return null;
+    if (!p || p.owner !== sideOf(view)) return null;
     const targets = movesOf(view.board, cell.x, cell.y);
     return targets.length > 0 ? { phase: 'selected', from: cell, targets, pending: [] } : null;
 }
 
 function enterStone(view: View): Interaction {
-    return { phase: 'stone', from: null, targets: dropsOf(view.board, 0), pending: [] };
+    return { phase: 'stone', from: null, targets: dropsOf(view.board, sideOf(view)), pending: [] };
 }
 
 function tapDestination(cur: Interaction, cell: Cell): Step {

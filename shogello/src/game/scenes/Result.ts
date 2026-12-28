@@ -1,7 +1,7 @@
 import { type GameObjects, Scale, Scene } from 'phaser';
 import { copyText } from '../logic/clipboard';
 import { formatKifu } from '../logic/kifu';
-import { resultLayout } from '../logic/layout';
+import { rectCenter, resultLayout } from '../logic/layout';
 import { CPU_LEVEL_KEY, parseLevel } from '../logic/level';
 import { resultTexts } from '../logic/messages';
 import type { Move } from '../logic/moves';
@@ -53,6 +53,7 @@ export class Result extends Scene {
         this.kifu = formatKifu(this.data0.record);
         this.copyStatus = addLabel(this, cx, layout.copyStatusY, '', FONT_BUTTON, COLOR.accent);
         const accepting = () => !this.guard.active && !isKifuOverlayOpen();
+        addButton(this, layout.review, '感想戦', () => this.review(), accepting);
         addButton(this, layout.copy, '棋譜をコピー', () => void this.copy(), accepting);
         addButton(this, layout.again, 'もう一度', () => this.again(), accepting);
         addButton(this, layout.title, 'タイトルへ', () => this.toTitle(), accepting);
@@ -78,6 +79,14 @@ export class Result extends Scene {
                 guard: { get: () => this.guard.active },
                 kifu: { get: () => this.kifu },
                 size: { get: () => ({ w: this.scale.gameSize.width, h: this.scale.gameSize.height }) },
+                buttons: {
+                    get: () => ({
+                        review: rectCenter(layout.review),
+                        copy: rectCenter(layout.copy),
+                        again: rectCenter(layout.again),
+                        title: rectCenter(layout.title),
+                    }),
+                },
             });
             (window as unknown as { __qa: unknown }).__qa = qa;
         }
@@ -99,6 +108,12 @@ export class Result extends Scene {
         } else {
             this.copyStatus.setText('');
             showKifuOverlay(this.kifu);
+        }
+    }
+
+    private review() {
+        if (!this.guard.active) {
+            this.exit.to('Review', { finalState: this.data0.state, record: this.data0.record });
         }
     }
 
