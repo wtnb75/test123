@@ -39,7 +39,7 @@ export const STOMP_TOLERANCE = 6;
 export const STOMP_BOUNCE = 400;
 export const STEP_OVER_RANGE = 90;
 
-/** Points for every whole second survived, each step-over, each stomped ball and the escape. */
+/** Points for every whole second survived, each step-over, each stomped ball and each stage escaped. */
 export const SURVIVAL_POINTS = 10;
 export const STEP_OVER_POINTS = 100;
 export const STOMP_POINTS = 50;
@@ -76,3 +76,4 @@ export const SHARD_MS = 400;
 export const SHARD_COUNT = 6;
 export const SHARD_MAX = 60;
 export const SHARD_SIZE = 6;
+export const STAGE_BANNER_MS = 1200;

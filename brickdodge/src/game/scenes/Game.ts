@@ -11,16 +11,17 @@ import {
     MAIN_FONT,
     RESULT_PANEL,
     RESULT_TITLE_BUTTON,
+    STAGE_BANNER_Y,
     SUB_FONT,
 } from '../logic/layout';
 import { keyAction, pressAction } from '../logic/result';
+import { blocksTop, STAGE_COUNT } from '../logic/stages';
 import { createState, type GameEvent, type State } from '../logic/state';
 import { score, step } from '../logic/step';
 import {
     BALL_RADIUS,
     BLOCK_BOTTOM,
     BLOCK_H,
-    BLOCK_TOP,
     BLOCK_W,
     FIXED_STEP,
     MAX_FRAME,
@@ -39,6 +40,7 @@ import {
     SHAKE_MARGIN,
     SHARD_COUNT,
     SHARD_SIZE,
+    STAGE_BANNER_MS,
     STEP_OVER_POINTS,
     STOMP_RING_MS,
     STOMP_RING_RADIUS,
@@ -49,7 +51,7 @@ import {
 } from '../params';
 import { addLabel, applyScreenSize, listen } from './ui';
 
-const ROW_COLORS = [0xe57373, 0xffb74d, 0xfff176, 0x81c784, 0x4fc3f7, 0x7986cb, 0xba68c8, 0x90a4ae];
+const ROW_COLORS = [0xe57373, 0xffb74d, 0xfff176, 0x81c784, 0x4fc3f7, 0x7986cb, 0xba68c8, 0x90a4ae, 0xf48fb1, 0x80cbc4];
 const POPUPS: Partial<Record<GameEvent, { text: string; color: string }>> = {
     stomp: { text: `踏み +${STOMP_POINTS}`, color: '#ffffff' },
     stepOver: { text: `またぎ +${STEP_OVER_POINTS}`, color: '#ffeb3b' },
@@ -61,6 +63,8 @@ export class Game extends Scene {
     private board!: GameObjects.Graphics;
     private scoreText!: GameObjects.Text;
     private bestText!: GameObjects.Text;
+    private stageText!: GameObjects.Text;
+    private stageBanner!: GameObjects.Text;
     private hintText!: GameObjects.Text;
     private ring!: GameObjects.Arc;
     private shards!: GameObjects.Particles.ParticleEmitter;
@@ -87,6 +91,10 @@ export class Game extends Scene {
         this.board = this.add.graphics();
         this.scoreText = addLabel(this, HUD.margin, HUD.y, '', MAIN_FONT).setOrigin(0, 0.5);
         this.bestText = addLabel(this, SCREEN_WIDTH - HUD.margin, HUD.y, '', MAIN_FONT).setOrigin(1, 0.5);
+        this.stageText = addLabel(this, SCREEN_WIDTH / 2, HUD.stageY, '', SUB_FONT, '#cccccc');
+        this.stageBanner = addLabel(this, SCREEN_WIDTH / 2, STAGE_BANNER_Y, '', MAIN_FONT, '#ffeb3b')
+            .setDepth(1)
+            .setVisible(false);
         this.hintText = addLabel(this, SCREEN_WIDTH / 2, HINT_Y, 'ドラッグで移動・タップで跳ぶ', SUB_FONT, '#cccccc');
         this.createEffects();
         this.listenToInput();
@@ -154,14 +162,27 @@ export class Game extends Scene {
 
     private readonly burst = (row: number, col: number) => {
         this.shards.setEmitterFrame(row);
-        this.shards.explode(SHARD_COUNT, (col + 0.5) * BLOCK_W, BLOCK_TOP + (row + 0.5) * BLOCK_H);
+        const top = blocksTop(this.state.blocks);
+        this.shards.explode(SHARD_COUNT, (col + 0.5) * BLOCK_W, top + (row + 0.5) * BLOCK_H);
     };
 
     private revealResult() {
         for (const object of this.resultObjects) object.setVisible(true);
     }
 
+    private showStageBanner() {
+        this.tweens.killTweensOf(this.stageBanner);
+        this.stageBanner.setText(`面 ${this.state.stage}/${STAGE_COUNT}`).setAlpha(1).setVisible(true);
+        this.tweens.add({
+            targets: this.stageBanner,
+            alpha: 0,
+            duration: STAGE_BANNER_MS,
+            onComplete: () => this.stageBanner.setVisible(false),
+        });
+    }
+
     private simulate() {
+        const stage = this.state.stage;
         const events = step(this.state, this.controls.read(), FIXED_STEP, Math.random);
         this.controls.tick(FIXED_STEP);
         for (const event of events) {
@@ -170,6 +191,10 @@ export class Game extends Scene {
             if (popup) this.showPopup(popup.text, popup.color, this.popupsThisFrame++);
         }
         if (events.includes('stomp')) this.stompEffect();
+        if (this.state.stage !== stage) {
+            this.seen = this.state.blocks.map((line) => [...line]);
+            this.showStageBanner();
+        }
         takeBroken(this.seen, this.state.blocks, this.burst);
         if (this.state.result === 'hit') this.shake(MISS_SHAKE_MS, MISS_SHAKE_INTENSITY);
         if (this.state.result) this.showResult();
@@ -249,6 +274,8 @@ export class Game extends Scene {
         this.shards.killAll();
         this.tweens.killTweensOf(this.ring);
         this.ring.setVisible(false);
+        this.tweens.killTweensOf(this.stageBanner);
+        this.stageBanner.setVisible(false);
         this.cameras.main.shakeEffect.reset();
         this.controls.reset();
         this.pending = 0;
@@ -288,11 +315,11 @@ export class Game extends Scene {
         const { points, isNew } = settle(this.state);
         const cleared = this.state.result === 'clear';
         const lines = [
-            cleared ? '脱出成功！' : '球に当たった',
+            cleared ? '全クリア！' : '球に当たった',
             `生存 ${points.survival} 点`,
             `またぎ ${points.stepOver} 点`,
             `踏み ${points.stomp} 点`,
-            ...(cleared ? [`脱出 ${points.escape} 点`] : []),
+            ...(points.escape > 0 ? [`脱出 ${points.escape} 点`] : []),
             `合計 ${points.total} 点`,
         ];
         if (isNew) {
@@ -320,11 +347,12 @@ export class Game extends Scene {
         board
             .fillStyle(0x3b0d0d)
             .fillRect(-SHAKE_MARGIN, BLOCK_BOTTOM, SCREEN_WIDTH + 2 * SHAKE_MARGIN, this.scale.height - BLOCK_BOTTOM + SHAKE_MARGIN);
+        const top = blocksTop(state.blocks);
         for (let row = 0; row < state.blocks.length; row++) {
             board.fillStyle(ROW_COLORS[row]);
             for (let col = 0; col < state.blocks[row].length; col++) {
                 if (!state.blocks[row][col]) continue;
-                board.fillRect(col * BLOCK_W + 1, BLOCK_TOP + row * BLOCK_H + 1, BLOCK_W - 2, BLOCK_H - 2);
+                board.fillRect(col * BLOCK_W + 1, top + row * BLOCK_H + 1, BLOCK_W - 2, BLOCK_H - 2);
             }
         }
         board.fillStyle(0xffffff);
@@ -337,5 +365,6 @@ export class Game extends Scene {
         board.fillStyle(state.result === 'hit' ? 0xff5252 : 0x00e5ff).fillRect(x - PLAYER_W / 2, y - PLAYER_H / 2, PLAYER_W, PLAYER_H);
         this.hintText.setVisible(!state.result);
         this.scoreText.setText(`得点 ${score(state).total}`);
+        this.stageText.setText(`面 ${state.stage}/${STAGE_COUNT}`);
     }
 }

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { BALL_RADIUS, BLOCK_BOTTOM, BLOCK_TOP, FIXED_STEP, GRAVITY, PADDLE_Y, PLAYER_H } from '../params';
+import { moveBall } from './balls';
 import { isStomp, resolveContacts, steppedOver, touches } from './contacts';
 import { movePaddle, paddleTarget } from './paddle';
 import { movePlayer } from './player';
+import { STAGE_COUNT, stageBlocks, stageTop } from './stages';
 import { createState, waitingBall, type Ball, type GameEvent, type State } from './state';
 import { score, step } from './step';
 
@@ -291,34 +293,34 @@ describe('a whole step', () => {
         expect(state.paddleX).toBeCloseTo(273);
     });
 
-    it('clears only once the top of the player is below the last row', () => {
+    it('escapes once the top of the player is below the last row', () => {
         const state = emptied();
         state.player.y = BLOCK_BOTTOM + PLAYER_H / 2 - 1;
         state.player.onGround = false;
         step(state, IDLE, FIXED_STEP, rng);
-        expect(state.result).toBeNull();
-        for (let i = 0; i < 20 && !state.result; i++) step(state, IDLE, FIXED_STEP, rng);
-        expect(state.result).toBe('clear');
+        expect([state.stage, state.result]).toEqual([1, null]);
+        for (let i = 0; i < 20 && state.stage === 1; i++) step(state, IDLE, FIXED_STEP, rng);
+        expect([state.stage, state.result]).toEqual([2, null]);
     });
 
-    it('is not a clear while the top of the player is level with the bottom of the last row', () => {
+    it('is not an escape while the top of the player is level with the bottom of the last row', () => {
         const at = (y: number) => {
             const state = emptied();
             // The upward speed cancels this step's gravity, so the player does not move.
             state.player = { x: 270, y, vy: -GRAVITY * FIXED_STEP, onGround: false, jumping: false };
             step(state, IDLE, FIXED_STEP, rng);
-            return state.result;
+            return state.stage;
         };
-        expect(at(BLOCK_BOTTOM + PLAYER_H / 2)).toBeNull();
-        expect(at(BLOCK_BOTTOM + PLAYER_H / 2 + 0.01)).toBe('clear');
+        expect(at(BLOCK_BOTTOM + PLAYER_H / 2)).toBe(1);
+        expect(at(BLOCK_BOTTOM + PLAYER_H / 2 + 0.01)).toBe(2);
     });
 
-    it('takes a miss over a clear in the same step', () => {
+    it('takes a miss over an escape in the same step', () => {
         const state = emptied();
         state.player = { x: 270, y: BLOCK_BOTTOM + PLAYER_H / 2 + 1, vy: 100, onGround: false, jumping: false };
         state.balls = [ball({ x: 270, y: BLOCK_BOTTOM - 1, vy: 300 })];
         step(state, IDLE, FIXED_STEP, rng);
-        expect(state.result).toBe('hit');
+        expect([state.result, state.stage, state.escapes]).toEqual(['hit', 1, 0]);
     });
 
     it('does nothing after the run has ended', () => {
@@ -326,6 +328,91 @@ describe('a whole step', () => {
         state.result = 'hit';
         expect(step(state, { left: true, right: false, jump: true }, FIXED_STEP, rng)).toEqual([]);
         expect([state.time, state.steps, state.player.x]).toEqual([0, 0, 270]);
+    });
+});
+
+describe('stages', () => {
+    it('starts on stage 1 with the original board', () => {
+        const state = createState();
+        expect([state.stage, state.escapes, state.result]).toEqual([1, 0, null]);
+        expect(state.blocks).toEqual(stageBlocks(1));
+    });
+
+    it('advances to 2 and 3 on escape, and ends with clear on escaping 3', () => {
+        const state = createState();
+        const escape = () => {
+            state.player.y = BLOCK_BOTTOM + PLAYER_H / 2 + 1;
+            state.player.onGround = false;
+            return step(state, IDLE, FIXED_STEP, rng);
+        };
+        expect(escape()).toContain('stageClear');
+        expect([state.stage, state.result, state.escapes]).toEqual([2, null, 1]);
+        expect(state.blocks).toEqual(stageBlocks(2));
+        expect(state.player).toEqual({ x: 270, y: stageTop(2) - PLAYER_H / 2, vy: 0, onGround: true, jumping: false });
+        expect(state.paddleX).toBe(270);
+        expect(state.balls.every((b) => b.wait > 0)).toBe(true);
+        expect(escape()).toContain('stageClear');
+        expect([state.stage, state.result, state.escapes]).toEqual([3, null, 2]);
+        expect(state.blocks).toEqual(stageBlocks(3));
+        expect(escape()).not.toContain('stageClear');
+        expect([state.stage, state.result, state.escapes]).toEqual([3, 'clear', 3]);
+    });
+
+    it('keeps time and score across stages, also on a miss', () => {
+        const state = createState();
+        Object.assign(state, { steps: 240, stepOvers: 2, stomps: 3 });
+        const before = score(state);
+        state.player.y = BLOCK_BOTTOM + PLAYER_H / 2 + 1;
+        state.player.onGround = false;
+        step(state, IDLE, FIXED_STEP, rng);
+        expect(state.stage).toBe(2);
+        expect(state.steps).toBe(241);
+        expect(score(state)).toEqual({
+            survival: before.survival,
+            stepOver: before.stepOver,
+            stomp: before.stomp,
+            escape: 1000,
+            total: before.total + 1000,
+        });
+        state.result = 'hit';
+        expect(score(state).escape).toBe(1000);
+        expect(score(state).total).toBe(before.total + 1000);
+    });
+
+    it('starts a retry from stage 1 with no points', () => {
+        const lost = createState();
+        Object.assign(lost, { stage: 2, escapes: 1, steps: 600, stepOvers: 2, stomps: 3, result: 'hit' });
+        expect(score(lost).total).toBeGreaterThan(0);
+        const retry = createState();
+        expect([retry.stage, retry.escapes, retry.result, score(retry).total]).toEqual([1, 0, null, 0]);
+        expect(retry.blocks).toEqual(stageBlocks(1));
+        expect(retry.steps).toBe(0);
+    });
+
+    it('lets the player escape every stage by stomping through its platform', () => {
+        const state = createState();
+        const holdBall = () => ({ ...waitingBall(), wait: 1e9 });
+        let guard = 0;
+        while (!state.result && guard++ < 5000) {
+            if (!state.player.onGround) {
+                step(state, IDLE, FIXED_STEP, rng);
+                state.balls = [holdBall()];
+                continue;
+            }
+            // Two stomps cover the two columns the player at x = 270 stands on.
+            for (let i = 0; i < 2; i++) {
+                const p = state.player;
+                Object.assign(p, { onGround: false, jumping: true, vy: 100 });
+                const stomped = ball({ x: p.x, y: p.y + PLAYER_H / 2 + 2, vy: -80 });
+                state.balls = [stomped];
+                resolveContacts(state, []);
+                expect(stomped.vy).toBeGreaterThan(0);
+                moveBall(stomped, state, FIXED_STEP, rng);
+                state.balls = [holdBall()];
+            }
+        }
+        expect(guard).toBeLessThan(5000);
+        expect([state.stage, state.result, state.escapes]).toEqual([STAGE_COUNT, 'clear', STAGE_COUNT]);
     });
 });
 
@@ -338,11 +425,11 @@ describe('score', () => {
         expect(score(state).survival).toBe(10);
     });
 
-    it('adds step-overs and stomps, and the escape only when cleared', () => {
+    it('adds step-overs and stomps, and escape points for each stage cleared', () => {
         const state = createState();
-        Object.assign(state, { steps: 45 * 120, stepOvers: 3, stomps: 4, result: 'hit' });
-        expect(score(state)).toEqual({ survival: 450, stepOver: 300, stomp: 200, escape: 0, total: 950 });
-        state.result = 'clear';
-        expect(score(state)).toMatchObject({ escape: 1000, total: 1950 });
+        Object.assign(state, { steps: 45 * 120, stepOvers: 3, stomps: 4, escapes: 1, result: 'hit' });
+        expect(score(state)).toEqual({ survival: 450, stepOver: 300, stomp: 200, escape: 1000, total: 1950 });
+        Object.assign(state, { escapes: 3, result: 'clear' });
+        expect(score(state)).toMatchObject({ escape: 3000, total: 3950 });
     });
 });

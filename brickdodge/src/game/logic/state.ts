@@ -1,5 +1,6 @@
 // State of one run (pure; no Phaser).
-import { BALL_START, BLOCK_TOP, COLS, PLAYER_H, RESPAWN_DELAY, ROWS, SCREEN_WIDTH } from '../params';
+import { BALL_START, PLAYER_H, RESPAWN_DELAY, SCREEN_WIDTH } from '../params';
+import { stageBlocks, stageTop } from './stages';
 
 export interface Ball {
     x: number;
@@ -26,6 +27,8 @@ export interface Player {
 }
 
 export interface State {
+    /** Current stage, 1..STAGE_COUNT. */
+    stage: number;
     blocks: boolean[][];
     player: Player;
     balls: Ball[];
@@ -35,6 +38,8 @@ export interface State {
     steps: number;
     stepOvers: number;
     stomps: number;
+    /** Stages escaped so far, 0..STAGE_COUNT (kept across stages). */
+    escapes: number;
     result: 'hit' | 'clear' | null;
 }
 
@@ -44,7 +49,7 @@ export interface Input {
     jump: boolean;
 }
 
-export type GameEvent = 'jump' | 'stomp' | 'stepOver';
+export type GameEvent = 'jump' | 'stomp' | 'stepOver' | 'stageClear';
 
 /** A number in [0, 1). */
 export type Rng = () => number;
@@ -55,14 +60,16 @@ export function waitingBall(): Ball {
 
 export function createState(): State {
     return {
-        blocks: Array.from({ length: ROWS }, () => Array.from({ length: COLS }, () => true)),
-        player: { x: SCREEN_WIDTH / 2, y: BLOCK_TOP - PLAYER_H / 2, vy: 0, onGround: true, jumping: false },
+        stage: 1,
+        blocks: stageBlocks(1),
+        player: { x: SCREEN_WIDTH / 2, y: stageTop(1) - PLAYER_H / 2, vy: 0, onGround: true, jumping: false },
         balls: Array.from({ length: BALL_START }, waitingBall),
         paddleX: SCREEN_WIDTH / 2,
         time: 0,
         steps: 0,
         stepOvers: 0,
         stomps: 0,
+        escapes: 0,
         result: null,
     };
 }
