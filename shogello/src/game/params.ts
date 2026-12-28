@@ -38,6 +38,8 @@ export const CPU_CAPTURE_STONE = 5;
 export const CPU_KING_DANGER_SCORE = 800;
 export const CPU_JITTER = 0.1;
 export const CPU_THINK_MS = 400;
+/** In the review, a player move this much worse than the best (strongValue) is a blunder. */
+export const BLUNDER_THRESHOLD = 20;
 
 export const FLIP_FLASH_MS = 300;
 /** The pop of the moved piece and of every flipped piece: out and back over POP_MS. */

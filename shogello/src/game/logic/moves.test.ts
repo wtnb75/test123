@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type Board, createBoard, type Owner } from './board';
 import { boardFrom, rowsWith } from './fixtures';
-import { allMoves, dropsOf, flippedBy, inPromotionZone, type Move, movesOf } from './moves';
+import { allMoves, dropsOf, flippedBy, inPromotionZone, type Move, movesOf, sameMove } from './moves';
 
 const key = (m: Move) => `${m.to.x},${m.to.y}${m.promote ? '+' : ''}`;
 const dests = (board: Board, x: number, y: number) => movesOf(board, x, y).map(key).sort();
@@ -287,5 +287,23 @@ describe('dropsOf', () => {
         expect(dropsOf(b, 1).map(key)).toEqual(['4,4']);
         // The player's own placement closes the run from the other side: a stone at (4,1) flips k at (4,2).
         expect(dropsOf(b, 0).map(key)).toEqual(['4,1']);
+    });
+});
+
+describe('sameMove', () => {
+    const move = { from: { x: 1, y: 2 }, to: { x: 1, y: 1 }, promote: false };
+
+    it('matches the same origin, destination and promotion', () => {
+        expect(sameMove(move, { ...move, from: { ...move.from }, to: { ...move.to } })).toBe(true);
+        expect(sameMove(move, { ...move, promote: true })).toBe(false);
+        expect(sameMove(move, { ...move, from: { x: 1, y: 3 } })).toBe(false);
+        expect(sameMove(move, { ...move, to: { x: 2, y: 1 } })).toBe(false);
+    });
+
+    it('matches a stone placement only with another placement on the same cell', () => {
+        const drop = { from: null, to: { x: 4, y: 4 }, promote: false };
+        expect(sameMove(drop, { from: null, to: { x: 4, y: 4 }, promote: false })).toBe(true);
+        expect(sameMove(drop, { ...move, to: drop.to })).toBe(false);
+        expect(sameMove({ ...move, from: drop.from }, drop)).toBe(false);
     });
 });

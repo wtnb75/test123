@@ -265,6 +265,7 @@ status_publish: done
 | `popMovedScale` | 1.15 | 動かした駒（打った石）のふくらみのピークの倍率 |
 | `popFlipScale` | 1.25 | 寝返った駒のふくらみのピークの倍率。`pieceSize` 44px × 1.25 = 55px で、マス 56px に収まる |
 | `resultDelayMs` | 900 | 局が決してから Result へ移るまでの間（ミリ秒） |
+| `blunderThreshold` | 20 | 感想戦の悪手の判定: 最善手（ヒントと同じ 2 手読みの値）との差がこれ以上なら悪手（[感想戦](spec/review.md)） |
 
 文字の大きさ（スマホ縦 375 幅の縮小率は約 0.69 なので、実寸 14px = 論理 21px 以上）:
 
