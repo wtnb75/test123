@@ -435,7 +435,7 @@ export class Game extends Scene {
     }
 
     private tryPlaceMine() {
-        if (!canPlaceMine(this.mineState)) return;
+        if (!canPlaceMine(this.mineState, this.gameOver)) return;
 
         // a mine is not placed where it would overlap one already there
         const mine = addMineAt(this.minefield, this.px, this.py);
