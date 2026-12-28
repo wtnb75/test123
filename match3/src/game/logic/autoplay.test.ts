@@ -97,16 +97,16 @@ describe('plays by simple bots, 60 seeds x 30 moves', () => {
             expect(t.scores.every((s) => s > 0)).toBe(true);
             expect(t.effects).toBeGreaterThan(0);
             // Every kind of special stone is made by every bot (60 plays), not just by the bots together.
-            for (const kind of ['lineRow', 'lineCol', 'bomb', 'rainbow']) {
+            for (const kind of ['lineRow', 'lineCol', 'bomb', 'cross', 'rainbow']) {
                 if (!(t.made[kind] >= 1)) expect.fail(`bot ${bot} never made a ${kind} stone: ${JSON.stringify(t.made)}`);
             }
         });
     }
 
-    it('all four special stone kinds get made across the bots', () => {
+    it('all five special stone kinds get made across the bots', () => {
         const kinds = new Set<string>();
         for (const bot of ['first', 'max', 'bottom'] as const) Object.keys(tally(bot).made).forEach((k) => kinds.add(k));
-        expect([...kinds].sort()).toEqual(['bomb', 'lineCol', 'lineRow', 'rainbow']);
+        expect([...kinds].sort()).toEqual(['bomb', 'cross', 'lineCol', 'lineRow', 'rainbow']);
     });
 
     it('a play uses exactly MOVES accepted swaps', () => {

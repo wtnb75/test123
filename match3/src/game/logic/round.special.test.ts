@@ -101,6 +101,41 @@ describe('Round.swap setting off special stones', () => {
         expect(ctl.pending()).toBe(0);
     });
 
+    it('a cross stone in a row of 3 clears its row and its column: 15 stones, 390 points', () => {
+        const rows = stamp(uniqueBoard(8, 8), 9, [[3, 3], [2, 4], [2, 5]]);
+        const { round } = roundWith(rows);
+        setKind(round, 'cross', 3, 3);
+        const out = round.swap(pos(3, 3), pos(2, 3));
+        expect(out.accepted).toBe(true);
+        if (!out.accepted) return;
+        expect(out.steps[0].count).toBe(15);
+        expect(out.steps[0].gain).toBe(390);
+        expect(out.steps[0].spawned).toEqual([]);
+        expect(out.steps[0].cleared.filter((p) => p.r === 2)).toHaveLength(8);
+        expect(out.steps[0].cleared.filter((p) => p.c === 3)).toHaveLength(8);
+    });
+
+    it('a colour stone swapped with a cross stone colour sweeps it, and the cross clears its row and column', () => {
+        const rows = uniqueBoard(8, 8);
+        rows[4][4] = RAINBOW;
+        rows[4][5] = 2;
+        rows[0][0] = 2;
+        const { round } = roundWith(rows);
+        setKind(round, 'rainbow', 4, 4);
+        setKind(round, 'cross', 0, 0);
+        const out = round.swap(pos(4, 4), pos(4, 5));
+        expect(out.accepted).toBe(true);
+        if (!out.accepted) return;
+        const step = out.steps[0];
+        // The colour stone and the two colour-2 stones, then the cross at (0,0) clears row 0 and column 0.
+        expect(step.count).toBe(17);
+        expect(step.gain).toBe(450);
+        expect(step.cleared.filter((p) => p.r === 0)).toHaveLength(8);
+        expect(step.cleared.filter((p) => p.c === 0)).toHaveLength(8);
+        expect(step.cleared).toContainEqual(pos(4, 4));
+        expect(step.cleared).toContainEqual(pos(4, 5));
+    });
+
     it('a special stone made in a chain lap goes off like any other', () => {
         // Step 1 clears 4 and leaves a line stone; its refills line up a 3-run with the line stone inside.
         const rows = stamp(uniqueBoard(8, 8), 9, [[7, 0], [7, 1], [7, 3], [6, 2]]);

@@ -121,12 +121,35 @@ describe('planClear: which special stone a group leaves (docs/spec/special-gems.
         ]);
     });
 
-    it('leaves a bomb for a plus, at its centre', () => {
+    it('leaves a cross stone for a plus, at its centre', () => {
         const { board, kinds } = fresh();
         stamp(board, 7, [[3, 3], [3, 2], [3, 4], [2, 3], [4, 3]]);
         const plan = planClear(board, kinds, []);
-        expect(plan?.spawned).toEqual([{ r: 3, c: 3, color: 7, kind: 'bomb' }]);
+        expect(plan?.spawned).toEqual([{ r: 3, c: 3, color: 7, kind: 'cross' }]);
         expect(plan?.count).toBe(5);
+    });
+
+    it('lets the swapped stone pick the plus crossing, not the L crossing of the same group', () => {
+        const { board, kinds } = fresh();
+        // Row 1 cols 1..3, column 3 rows 1..4 and row 3 cols 2..4: crossings at (1,3) (an L) and (3,3) (a plus).
+        stamp(board, 7, [[1, 1], [1, 2], [1, 3], [2, 3], [3, 3], [4, 3], [3, 2], [3, 4]]);
+        // The swapped cell is the L crossing, which is not a candidate for the cross stone.
+        expect(planClear(board, kinds, cells([1, 3], [0, 3]))?.spawned).toEqual([
+            { r: 3, c: 3, color: 7, kind: 'cross' },
+        ]);
+        expect(planClear(board, kinds, [])?.spawned).toEqual([{ r: 3, c: 3, color: 7, kind: 'cross' }]);
+    });
+
+    it('prefers a cross stone over a line stone when a run of 4 crosses a run of 3 at an inner cell', () => {
+        const { board, kinds } = fresh();
+        stamp(board, 7, [[3, 1], [3, 2], [3, 3], [3, 4], [2, 2], [4, 2]]);
+        expect(planClear(board, kinds, [])?.spawned).toEqual([{ r: 3, c: 2, color: 7, kind: 'cross' }]);
+    });
+
+    it('keeps a T shape a bomb: its crossing is an end of the vertical run', () => {
+        const { board, kinds } = fresh();
+        stamp(board, 7, [[3, 2], [3, 3], [3, 4], [4, 3], [5, 3]]);
+        expect(planClear(board, kinds, [])?.spawned).toEqual([{ r: 3, c: 3, color: 7, kind: 'bomb' }]);
     });
 
     it('chooses the upper-left crossing when two runs cross twice', () => {
@@ -139,6 +162,15 @@ describe('planClear: which special stone a group leaves (docs/spec/special-gems.
     it('prefers a colour stone over a bomb when a run of 5 crosses a run of 3', () => {
         const { board, kinds } = fresh();
         stamp(board, 7, [[3, 1], [3, 2], [3, 3], [3, 4], [3, 5], [4, 3], [5, 3]]);
+        const plan = planClear(board, kinds, []);
+        expect(plan?.spawned).toEqual([{ r: 3, c: 3, color: RAINBOW, kind: 'rainbow' }]);
+        expect(plan?.count).toBe(7);
+    });
+
+    it('prefers a colour stone over a cross stone when a run of 5 crosses a run of 3 at an inner cell', () => {
+        const { board, kinds } = fresh();
+        // Row 3 cols 1..5 crosses column 3 rows 2..4 at (3,3), which is inner to both: a plus, yet the 5 wins.
+        stamp(board, 7, [[3, 1], [3, 2], [3, 3], [3, 4], [3, 5], [2, 3], [4, 3]]);
         const plan = planClear(board, kinds, []);
         expect(plan?.spawned).toEqual([{ r: 3, c: 3, color: RAINBOW, kind: 'rainbow' }]);
         expect(plan?.count).toBe(7);
@@ -260,6 +292,63 @@ describe('planClear: effects of special stones (docs/spec/special-gems.md "åŠ¹æž
         expect(plan?.count).toBe(16);
         expect(plan?.cleared.filter((p) => p.c === 2).map((p) => p.r)).toEqual([5, 6, 7]);
         expect(plan?.cleared.filter((p) => p.c === 4).map((p) => p.r)).toEqual([2, 5, 6, 7]);
+    });
+
+    it('a cross stone in a row of 3 clears its row and its column: 15 stones, worth (150 + 240) = 390', () => {
+        const { board, kinds } = fresh();
+        stamp(board, 9, [[3, 2], [3, 3], [3, 4]]);
+        kinds[3][3] = 'cross';
+        const plan = planClear(board, kinds, []);
+        expect(plan?.count).toBe(15);
+        expect(plan?.cleared).toHaveLength(15);
+        expect(plan?.cleared.filter((p) => p.r === 3)).toHaveLength(8);
+        expect(plan?.cleared.filter((p) => p.c === 3)).toHaveLength(8);
+        expect(plan?.spawned).toEqual([]);
+    });
+
+    it('sets off a bomb reached by a cross stone in the same clear: 21 stones', () => {
+        const { board, kinds } = fresh();
+        stamp(board, 9, [[2, 3], [2, 4], [2, 5]]);
+        kinds[2][3] = 'cross';
+        kinds[6][3] = 'bomb';
+        const plan = planClear(board, kinds, []);
+        expect(plan?.count).toBe(21);
+        expect(plan?.cleared).toHaveLength(21);
+        expect(plan?.cleared.filter((p) => p.r === 2)).toHaveLength(8);
+        for (const [r, c] of [[5, 2], [6, 2], [7, 2], [5, 4], [6, 4], [7, 4]]) {
+            expect(plan?.cleared).toContainEqual(pos(r, c));
+        }
+    });
+
+    it('a colour stone caught by a cross stone sweeps a remaining colour in the same clear', () => {
+        const { board, kinds } = fresh();
+        stamp(board, 9, [[3, 2], [3, 3], [3, 4]]);
+        kinds[3][3] = 'cross';
+        board[3][6] = RAINBOW;
+        kinds[3][6] = 'rainbow';
+        const plan = planClear(board, kinds, [], () => 0);
+        // Row 3 (8) + column 3 (8) - the shared (3,3) = 15. The smallest colour left is the unique 10 at (0,0).
+        expect(plan?.count).toBe(16);
+        expect(plan?.cleared).toContainEqual(pos(3, 6));
+        expect(plan?.cleared).toContainEqual(pos(0, 0));
+    });
+
+    it('sets off a cross stone of the colour a colour stone sweeps, in the same clear', () => {
+        const { board, kinds } = fresh();
+        stamp(board, 9, [[3, 2], [3, 3], [3, 4]]);
+        kinds[3][3] = 'cross';
+        board[3][6] = RAINBOW;
+        kinds[3][6] = 'rainbow';
+        // Colour 0 stands at (0,0) and at (0,1), where a cross stone waits: the sweep (smallest colour, rng 0) sets it off.
+        stamp(board, 0, [[0, 0], [0, 1]]);
+        kinds[0][1] = 'cross';
+        const plan = planClear(board, kinds, [], () => 0);
+        // Row 3 and column 3 = 15, colour 0 = 2, then row 0 and column 1 add 5 + 6 = 11 more.
+        expect(plan?.count).toBe(28);
+        expect(plan?.cleared).toContainEqual(pos(0, 7));
+        expect(plan?.cleared).toContainEqual(pos(7, 1));
+        expect(plan?.cleared.filter((p) => p.r === 0)).toHaveLength(8);
+        expect(plan?.cleared.filter((p) => p.c === 1)).toHaveLength(8);
     });
 
     it('a colour stone caught in a blast sweeps all of one remaining colour, chosen by the rng', () => {
@@ -496,7 +585,7 @@ describe('planClear: a colour stone swapped with a neighbour (docs/spec/special-
 });
 
 describe('planClear against an independent oracle on random boards', () => {
-    const SPECIAL: Kind[] = ['lineRow', 'lineCol', 'bomb'];
+    const SPECIAL: Kind[] = ['lineRow', 'lineCol', 'bomb', 'cross'];
 
     /** The cells of every run of 3+ equal colours, found by testing every window (not by scanning runs). */
     function matchedByWindows(board: Board): Set<number> {
@@ -520,13 +609,14 @@ describe('planClear against an independent oracle on random boards', () => {
                 if (kind === 'lineRow' && rr === r) out.push(rr * 8 + cc);
                 if (kind === 'lineCol' && cc === c) out.push(rr * 8 + cc);
                 if (kind === 'bomb' && Math.abs(rr - r) <= 1 && Math.abs(cc - c) <= 1) out.push(rr * 8 + cc);
+                if (kind === 'cross' && (rr === r || cc === c)) out.push(rr * 8 + cc);
             }
         }
         return out;
     }
 
     it('removes exactly the matched cells plus the fixpoint of the special stones they set off', () => {
-        const seen = { lineRow: 0, lineCol: 0, bomb: 0, rainbow: 0, chained: 0, boards: 0 };
+        const seen = { lineRow: 0, lineCol: 0, bomb: 0, cross: 0, rainbow: 0, chained: 0, boards: 0 };
         for (let seed = 1; seed <= 400; seed++) {
             const rng = seeded(seed);
             const board: Board = Array.from({ length: 8 }, () => Array.from({ length: 8 }, () => Math.floor(rng() * 3)));
@@ -535,7 +625,7 @@ describe('planClear against an independent oracle on random boards', () => {
                 for (let c = 0; c < 8; c++) {
                     // No colour stones on the random boards: a colour stone caught in a blast sweeps a random colour,
                     // which the dedicated tests above cover; here the oracle checks matches and special stone effects.
-                    if (rng() < 0.12) kinds[r][c] = SPECIAL[Math.floor(rng() * 3)];
+                    if (rng() < 0.12) kinds[r][c] = SPECIAL[Math.floor(rng() * SPECIAL.length)];
                 }
             }
             const plan = planClear(board, kinds, []);
@@ -575,7 +665,7 @@ describe('planClear against an independent oracle on random boards', () => {
             if (got.join() !== want.join()) expect.fail(`seed ${seed}: cleared set differs from the oracle`);
 
             for (const s of plan.spawned) {
-                seen[s.kind as 'lineRow' | 'lineCol' | 'bomb' | 'rainbow']++;
+                seen[s.kind as 'lineRow' | 'lineCol' | 'bomb' | 'cross' | 'rainbow']++;
                 if (kinds[s.r][s.c] !== 'normal') expect.fail(`seed ${seed}: spawned onto a special stone`);
                 if (!matched.has(s.r * 8 + s.c)) expect.fail(`seed ${seed}: spawned outside the matched cells`);
             }
@@ -586,6 +676,7 @@ describe('planClear against an independent oracle on random boards', () => {
         expect(seen.lineRow).toBeGreaterThan(0);
         expect(seen.lineCol).toBeGreaterThan(0);
         expect(seen.bomb).toBeGreaterThan(0);
+        expect(seen.cross).toBeGreaterThan(0);
         expect(seen.rainbow).toBeGreaterThan(0);
         expect(seen.chained).toBeGreaterThan(0);
     });
@@ -608,16 +699,17 @@ describe('applyFalls', () => {
 });
 
 describe('gemKey', () => {
-    it('gives each of the 25 (colour, kind) stones its own texture name', () => {
-        const kinds: Kind[] = ['normal', 'lineRow', 'lineCol', 'bomb'];
+    it('gives each of the 31 (colour, kind) stones its own texture name', () => {
+        const kinds: Kind[] = ['normal', 'lineRow', 'lineCol', 'bomb', 'cross'];
         const keys = new Set<string>();
         for (let color = 0; color < 6; color++) for (const kind of kinds) keys.add(gemKey(color, kind));
         keys.add(gemKey(RAINBOW, 'rainbow'));
-        expect(keys.size).toBe(25);
+        expect(keys.size).toBe(31);
     });
 
     it('keeps the plain stone names as they were and names every colour stone alike', () => {
         expect(gemKey(3, 'normal')).toBe('gem3');
+        expect(gemKey(3, 'cross')).toBe('gem3.cross');
         expect(gemKey(RAINBOW, 'rainbow')).toBe(gemKey(0, 'rainbow'));
     });
 });

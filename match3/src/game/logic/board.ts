@@ -7,7 +7,7 @@ export type Board = Cell[][];
 /** The colour value of a colour stone (docs/spec/special-gems.md): it has no colour, so it never joins a run. */
 export const RAINBOW = -1;
 /** What a stone does when it is cleared. A colour stone is a `RAINBOW` cell with kind 'rainbow'. */
-export type Kind = 'normal' | 'lineRow' | 'lineCol' | 'bomb' | 'rainbow';
+export type Kind = 'normal' | 'lineRow' | 'lineCol' | 'bomb' | 'cross' | 'rainbow';
 /** The kind of every cell, laid out like the board. Empty cells are 'normal'. */
 export type Kinds = Kind[][];
 

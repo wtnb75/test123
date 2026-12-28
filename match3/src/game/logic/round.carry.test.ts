@@ -3,7 +3,7 @@ import { RAINBOW, findMatches, hasMove, normalKinds, type Board, type Kind } fro
 import { findHint, findSlideHint } from './hint';
 import { Round } from './round';
 import { STAGES } from './stages';
-import { seeded } from './testing';
+import { pos, seeded, setBoard, stamp, uniqueBoard } from './testing';
 
 interface Stone {
     r: number;
@@ -34,6 +34,7 @@ describe('Round carrying special stones into the next stage (docs/spec/special-g
         const carry = carriedBoard([
             { r: 0, c: 0, color: 3, kind: 'lineRow' },
             { r: 4, c: 6, color: 1, kind: 'bomb' },
+            { r: 2, c: 5, color: 4, kind: 'cross' },
             { r: 7, c: 2, color: RAINBOW, kind: 'rainbow' },
         ]);
         const round = new Round(seeded(1), { index: 1, score: 1200, carry });
@@ -42,10 +43,31 @@ describe('Round carrying special stones into the next stage (docs/spec/special-g
         expect(round.kinds[0][0]).toBe('lineRow');
         expect(round.board[4][6]).toBe(1);
         expect(round.kinds[4][6]).toBe('bomb');
+        expect(round.board[2][5]).toBe(4);
+        expect(round.kinds[2][5]).toBe('cross');
         expect(round.board[7][2]).toBe(RAINBOW);
         expect(round.kinds[7][2]).toBe('rainbow');
         expect(round.score).toBe(1200);
         expect(round.stageNumber).toBe(2);
+    });
+
+    it('carries a cross stone to the next stage, where it clears its row and column when it goes off', () => {
+        const carry = carriedBoard([{ r: 4, c: 4, color: 9, kind: 'cross' }]);
+        const round = new Round(seeded(1), { index: 1, score: 1200, carry });
+        expect(round.board[4][4]).toBe(9);
+        expect(round.kinds[4][4]).toBe('cross');
+        // Lay a fresh board and let the cross stone move up into a row of 3.
+        setBoard(round.board, uniqueBoard(8, 8));
+        for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) round.kinds[r][c] = 'normal';
+        round.board[4][4] = 9;
+        round.kinds[4][4] = 'cross';
+        stamp(round.board, 9, [[3, 5], [3, 6]]);
+        const out = round.swap(pos(4, 4), pos(3, 4));
+        expect(out.accepted).toBe(true);
+        if (!out.accepted) return;
+        expect(out.steps[0].count).toBe(15);
+        expect(out.steps[0].cleared.filter((p) => p.r === 3)).toHaveLength(8);
+        expect(out.steps[0].cleared.filter((p) => p.c === 4)).toHaveLength(8);
     });
 
     it('moves one cause stone near when carried stones alone make a match: no match and the same count', () => {
@@ -70,10 +92,11 @@ describe('Round carrying special stones into the next stage (docs/spec/special-g
                     { r: 0, c: 1, color: 5, kind: 'bomb' },
                     { r: 0, c: 2, color: 5, kind: 'lineCol' },
                     { r: 5, c: 4, color: 2, kind: 'lineCol' },
+                    { r: 5, c: 6, color: 2, kind: 'cross' },
                 ]);
                 const round = new Round(seeded(seed), { index, carry });
                 expect(findMatches(round.board)).toEqual([]);
-                expect(specials(round)).toHaveLength(4);
+                expect(specials(round)).toHaveLength(5);
                 expect(hasMove(round.board, round.partners, round.isSlide)).toBe(true);
                 if (round.isSlide) expect(findSlideHint(round.board, round.kinds)).not.toBeNull();
                 else expect(findHint(round.board, round.kinds, round.partners)).not.toBeNull();

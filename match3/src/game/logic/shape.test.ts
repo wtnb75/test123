@@ -18,7 +18,7 @@ import {
 
 const MID = CELL / 2;
 const CIRCLE_AREA = Math.PI * 18 * 18;
-const MARKED: Kind[] = ['lineRow', 'lineCol', 'bomb'];
+const MARKED: Kind[] = ['lineRow', 'lineCol', 'bomb', 'cross'];
 
 describe('gemShape', () => {
     it('gives colours 0 to 5 circle, square, triangle, diamond, hexagon and star in that order', () => {
@@ -194,6 +194,20 @@ describe('markFits', () => {
         for (const bar of [left, right, top, bottom]) expect(markFits(bar, outline)).toBe(false);
         expect(markFits({ type: 'bar', x: MID - 14, y: MID - 1, w: 10, h: 2 }, outline)).toBe(true);
     });
+
+    it('measures a cross mark by both its arms, outline included', () => {
+        expect(markFits({ type: 'cross', x: MID, y: MID, len: 26, t: MARK_THICKNESS }, outline)).toBe(true);
+        expect(markFits({ type: 'cross', x: MID, y: MID, len: 32, t: MARK_THICKNESS }, outline)).toBe(false);
+        // A wide, low shape holds the horizontal arm but not the vertical one.
+        const wide = [
+            { x: 0, y: 15 },
+            { x: 44, y: 15 },
+            { x: 44, y: 29 },
+            { x: 0, y: 29 },
+        ];
+        expect(markFits({ type: 'cross', x: MID, y: MID, len: 26, t: MARK_THICKNESS }, wide)).toBe(false);
+        expect(markFits({ type: 'bar', x: MID - 13, y: MID - 2.5, w: 26, h: 5 }, wide)).toBe(true);
+    });
 });
 
 describe('markSpec', () => {
@@ -204,10 +218,11 @@ describe('markSpec', () => {
         }
     });
 
-    it('keeps the base size on the round stone: a 26 x 5 bar and a ring of radius 9 around the centre', () => {
+    it('keeps the base size on the round stone: a 26 x 5 bar, a ring of radius 9 and a 26 x 5 cross', () => {
         expect(markSpec('circle', 'lineRow')).toEqual({ type: 'bar', x: MID - 13, y: MID - 2.5, w: 26, h: 5 });
         expect(markSpec('circle', 'lineCol')).toEqual({ type: 'bar', x: MID - 2.5, y: MID - 13, w: 5, h: 26 });
         expect(markSpec('circle', 'bomb')).toEqual({ type: 'ring', x: MID, y: MID, r: 9 });
+        expect(markSpec('circle', 'cross')).toEqual({ type: 'cross', x: MID, y: MID, len: 26, t: 5 });
     });
 
     it('lays a row bar flat and a column bar upright on every shape, thickness unchanged', () => {
@@ -222,7 +237,7 @@ describe('markSpec', () => {
         }
     });
 
-    it('fits every mark of every shape inside its outline, with the bar at least 16 long and the ring radius at least 5', () => {
+    it('fits every mark of every shape inside its outline, with bars and cross arms at least 16 long and rings at least 5', () => {
         let checked = 0;
         for (const shape of SHAPES) {
             const outline = shapeOutline(shape);
@@ -233,6 +248,10 @@ describe('markSpec', () => {
                 if (mark.type === 'bar') {
                     expect(Math.max(mark.w, mark.h)).toBeGreaterThanOrEqual(MARK_BAR_MIN);
                     expect(Math.max(mark.w, mark.h)).toBeLessThanOrEqual(26);
+                } else if (mark.type === 'cross') {
+                    expect(mark.t).toBe(MARK_THICKNESS);
+                    expect(mark.len).toBeGreaterThanOrEqual(MARK_BAR_MIN);
+                    expect(mark.len).toBeLessThanOrEqual(26);
                 } else {
                     expect(mark.r).toBeGreaterThanOrEqual(MARK_RING_MIN);
                     expect(mark.r).toBeLessThanOrEqual(9);
@@ -240,7 +259,7 @@ describe('markSpec', () => {
                 checked++;
             }
         }
-        expect(checked).toBe(18);
+        expect(checked).toBe(24);
     });
 
     it('shrinks the row bar on the triangle to 17 (the width there is 21.5 and the outline takes 2 px on each end)', () => {
