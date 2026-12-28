@@ -1,10 +1,25 @@
 // Logical screen size (docs/spec.md "画面の大きさ（論理サイズ）").
 
-import { fitScale as fitSize, portraitSize, type ScreenSize } from 'screen';
+import { createRotatePrompt, fitScale as fitSize, portraitSize, type ScreenSize } from 'screen';
 
 export const SCREEN_WIDTH_PX = 540;
 export const SCREEN_HEIGHT_MIN_PX = 960;
 export const SCREEN_HEIGHT_MAX_PX = 1300;
+
+/** The rotate notice (docs/spec.md "画面の大きさ（論理サイズ）"). */
+export const ROTATE_PROMPT_SCALE = 0.7;
+export const PROMPT_REAL_FONT_SIZE = 18;
+/** Full-width glyphs are 1 em wide, so 6 characters ("してください") fit 540 px at 83 px (6 x 83 = 498). */
+export const PROMPT_MAX_FONT_SIZE = 83;
+
+export const { rotatePromptScale, promptFontSize } = createRotatePrompt({
+    threshold: ROTATE_PROMPT_SCALE,
+    realFontPx: PROMPT_REAL_FONT_SIZE,
+    maxFontPx: PROMPT_MAX_FONT_SIZE,
+});
+
+/** The notice, in two lines (Japanese has no spaces to break at). */
+export const ROTATE_PROMPT_TEXT = '画面を縦に\nしてください';
 
 /** Slot row geometry of the Game Scene (logical px). */
 export const SLOT_HEIGHT_PX = 160;

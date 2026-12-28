@@ -29,6 +29,7 @@ import { SLOT_BOTTOM_MARGIN_PX, SLOT_HEIGHT_PX, tileReadyY } from '../logic/scre
 import { flashWordFontPx, SLOT_FONT_PX, slotFontPx, tileCardSize, tileFontPx } from '../logic/tileCard';
 import { initialStreak, recordStreak, type StreakState } from '../logic/streak';
 import { applyScreenSize } from './screenSize';
+import { RotateGuard } from './rotateGuard';
 
 const FALL_SPEED = 400;
 const TILE_START_Y = -80;
@@ -121,6 +122,11 @@ export class Game extends Scene {
     private tileReadyY = 0;
     private colWidth = 0;
     private tierNotifyTimer?: Phaser.Time.TimerEvent;
+    /** The "rotate to portrait" notice (docs/spec.md "画面の大きさ（論理サイズ）"). */
+    private rotateGuard!: RotateGuard;
+    /** Paused after the rotate notice (also holds the clock and tweens until a resume input). */
+    private paused = false;
+    private pauseLayer!: GameObjects.Container;
 
     constructor() {
         super('Game');
@@ -159,6 +165,8 @@ export class Game extends Scene {
 
     create() {
         this.slotViews = [];
+        this.paused = false;
+        this.time.paused = false;
         applyScreenSize(this);
         const { width, height } = this.cameras.main;
         this.colWidth = width / SLOT_COUNT;
@@ -285,9 +293,65 @@ export class Game extends Scene {
             align: 'center',
         }).setOrigin(0.5, 0).setDepth(20).setVisible(false);
 
+        // Resume wait after the rotate notice (docs/spec.md "画面の大きさ（論理サイズ）").
+        const pauseBg = this.add.rectangle(width / 2, height / 2, width, height, 0x000000, 0.6);
+        const pauseTitle = this.add.text(width / 2, height / 2 - 30, '一時停止中', {
+            color: '#ffffff',
+            fontFamily: FONT_SANS,
+            fontSize: '36px',
+            fontStyle: 'bold',
+        }).setOrigin(0.5);
+        const pauseHint = this.add.text(width / 2, height / 2 + 30, 'タップ / Space / Enter で再開', {
+            color: '#d7e3fc',
+            fontFamily: FONT_SANS,
+            fontSize: '26px',
+            align: 'center',
+            wordWrap: { width: width - 40 },
+        }).setOrigin(0.5);
+        this.pauseLayer = this.add.container(0, 0, [pauseBg, pauseTitle, pauseHint]).setDepth(900).setVisible(false);
+
         this.buildInputHandlers(width);
         this.updateStreakHud();
         this.startNewTile();
+        this.rotateGuard = new RotateGuard(this, (active) => {
+            if (active) this.setPaused(true);
+        });
+        if (import.meta.env.DEV) {
+            const qa = {};
+            Object.defineProperties(qa, {
+                scene: { get: () => 'Game' },
+                paused: { get: () => this.paused },
+                rotateActive: { get: () => this.rotateGuard.active },
+                currentY: { get: () => this.currentY },
+                isEntering: { get: () => this.isEntering },
+                isResolving: { get: () => this.isResolving },
+                answered: { get: () => this.results.length },
+            });
+            (window as unknown as { __qa: unknown }).__qa = qa;
+            this.events.once('shutdown', () => {
+                delete (window as unknown as Record<string, unknown>).__qa;
+            });
+        }
+    }
+
+    /** Stops the run (clock, tweens, falling tile, input) while the rotate notice is up or until resumed. */
+    private setPaused(paused: boolean) {
+        this.paused = paused;
+        this.time.paused = paused;
+        this.dragging = false;
+        if (paused) this.tweens.pauseAll();
+        else this.tweens.resumeAll();
+        this.pauseLayer.setVisible(paused);
+    }
+
+    /** A tap / Space / Enter while paused resumes the run and is not an answer. */
+    private resume() {
+        if (!this.paused || this.rotateGuard.active) return;
+        this.setPaused(false);
+    }
+
+    private isInputBlocked(): boolean {
+        return this.paused || this.rotateGuard.active;
     }
 
     private drawTileCard(value: string, level: Level, rank: 1 | 2 | 3) {
@@ -384,50 +448,68 @@ export class Game extends Scene {
 
     private buildInputHandlers(width: number) {
         this.input.on('pointerdown', (pointer: Input.Pointer) => {
+            if (this.rotateGuard.active) return;
+            if (this.paused) {
+                this.resume();
+                return;
+            }
             if (this.isEntering || this.isResolving) return;
             this.dragging = true;
             this.syncPointerX(pointer.x, width);
         });
 
         this.input.on('pointermove', (pointer: Input.Pointer) => {
-            if (!this.dragging || this.isResolving) return;
+            if (this.isInputBlocked() || !this.dragging || this.isResolving) return;
             this.syncPointerX(pointer.x, width);
         });
 
         this.input.on('pointerup', (pointer: Input.Pointer) => {
-            if (!this.dragging || this.isResolving) return;
+            if (this.isInputBlocked() || !this.dragging || this.isResolving) return;
             this.dragging = false;
             this.syncPointerX(pointer.x, width);
             this.confirmDrop();
         });
 
         this.input.keyboard?.on('keydown-LEFT', () => {
-            if (this.isEntering || this.isResolving) return;
+            if (this.isInputBlocked() || this.isEntering || this.isResolving) return;
             const idx = this.getNearestSlotIndex(this.currentX);
             this.currentX = this.getSlotCenter(Math.max(0, idx - 1));
             this.updateHighlight();
         });
 
         this.input.keyboard?.on('keydown-RIGHT', () => {
-            if (this.isEntering || this.isResolving) return;
+            if (this.isInputBlocked() || this.isEntering || this.isResolving) return;
             const idx = this.getNearestSlotIndex(this.currentX);
             this.currentX = this.getSlotCenter(Math.min(this.adaptiveSlotCount - 1, idx + 1));
             this.updateHighlight();
         });
 
-        this.input.keyboard?.on('keydown-SPACE', () => {
+        // Auto-repeat is ignored: holding Space/Enter to resume must not drop a tile once it is ready.
+        this.input.keyboard?.on('keydown-SPACE', (event: KeyboardEvent) => {
+            if (event.repeat) return;
+            if (this.rotateGuard.active) return;
+            if (this.paused) {
+                this.resume();
+                return;
+            }
             if (this.isEntering || this.isResolving) return;
             this.confirmDrop();
         });
 
-        this.input.keyboard?.on('keydown-ENTER', () => {
+        this.input.keyboard?.on('keydown-ENTER', (event: KeyboardEvent) => {
+            if (event.repeat) return;
+            if (this.rotateGuard.active) return;
+            if (this.paused) {
+                this.resume();
+                return;
+            }
             if (this.isEntering || this.isResolving) return;
             this.confirmDrop();
         });
     }
 
     update(_time: number, delta: number) {
-        if (this.isResolving) return;
+        if (this.isInputBlocked() || this.isResolving) return;
 
         if (this.isEntering) {
             this.currentY += FALL_SPEED * (delta / 1000);

@@ -4,6 +4,7 @@ import { findExampleSentences } from '../logic/kogodrop';
 import { followCanvas } from '../logic/overlaySync';
 import { exampleSentences } from '../data/exampleSentences';
 import { isReviewCompact, reviewRetryLabel, uniqueEntries, type RetryGameData } from '../logic/retry';
+import { ROTATE_PROMPT_TEXT, rotatePromptScale } from '../logic/screen';
 
 interface ReviewData {
     wrongEntries?: KogoEntry[];
@@ -19,6 +20,8 @@ export class Review extends Scene {
     private isRetry = false;
     private overlayEl: HTMLElement | null = null;
     private stopFollowing: (() => void) | null = null;
+    private rotateNoticeEl: HTMLElement | null = null;
+    private stopRotateNotice: (() => void) | null = null;
 
     constructor() {
         super('Review');
@@ -160,6 +163,54 @@ export class Review extends Scene {
         document.body.appendChild(overlay);
         this.overlayEl = overlay;
         this.stopFollowing = followCanvas(overlay.style, this.game.canvas, this.scale, Scale.Events.RESIZE);
+
+        // The rotate notice sits above the overlay and takes every tap and scroll (docs/spec/review.md).
+        const notice = document.createElement('div');
+        notice.id = 'review-rotate-notice';
+        notice.textContent = ROTATE_PROMPT_TEXT;
+        notice.style.cssText = [
+            'position:fixed',
+            'inset:0',
+            'z-index:200',
+            'background:rgba(0,0,0,0.92)',
+            'color:#ffffff',
+            'font-family:sans-serif',
+            'font-size:18px',
+            'line-height:1.4',
+            'display:flex',
+            'align-items:center',
+            'justify-content:center',
+            'text-align:center',
+            'white-space:pre-line',
+            'padding:16px',
+            'box-sizing:border-box',
+        ].join(';');
+        document.body.appendChild(notice);
+        this.rotateNoticeEl = notice;
+        const updateNotice = () => this.updateRotateNotice();
+        this.scale.on(Scale.Events.RESIZE, updateNotice);
+        this.stopRotateNotice = () => this.scale.off(Scale.Events.RESIZE, updateNotice);
+        this.updateRotateNotice();
+    }
+
+    private updateRotateNotice() {
+        const notice = this.rotateNoticeEl;
+        if (!notice) return;
+        const parent = this.scale.parentSize;
+        const size = this.scale.gameSize;
+        const scale = parent && size ? rotatePromptScale(parent.width, parent.height, size) : null;
+        const blocked = scale !== null;
+        notice.style.display = blocked ? 'flex' : 'none';
+        // An inert overlay cannot be focused or activated from the keyboard; drop focus too, so a
+        // control focused before the notice appeared cannot be triggered with Enter/Space.
+        const overlay = this.overlayEl;
+        if (overlay) {
+            if (blocked) {
+                const active = document.activeElement as HTMLElement | null;
+                if (active && typeof overlay.contains === 'function' && overlay.contains(active)) active.blur();
+            }
+            overlay.inert = blocked;
+        }
     }
 
     private buildRetryRoundButton(missedEntries: KogoEntry[], compact: boolean): HTMLButtonElement {
@@ -334,6 +385,12 @@ export class Review extends Scene {
     private destroyOverlay() {
         this.stopFollowing?.();
         this.stopFollowing = null;
+        this.stopRotateNotice?.();
+        this.stopRotateNotice = null;
+        if (this.rotateNoticeEl) {
+            this.rotateNoticeEl.remove();
+            this.rotateNoticeEl = null;
+        }
         if (this.overlayEl) {
             this.overlayEl.remove();
             this.overlayEl = null;

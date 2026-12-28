@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+    PROMPT_MAX_FONT_SIZE,
     SCREEN_HEIGHT_MAX_PX,
     SCREEN_HEIGHT_MIN_PX,
     SCREEN_WIDTH_PX,
@@ -7,6 +8,8 @@ import {
     computeScreenSize,
     fitScale,
     letterboxRatio,
+    promptFontSize,
+    rotatePromptScale,
     tileReadyY,
 } from './screen';
 
@@ -55,6 +58,28 @@ describe('letterbox', () => {
 
     it('is 0 when the screen size is unknown', () => {
         expect(letterboxRatio({ width: 540, height: 960 }, 0, 0)).toBe(0);
+    });
+});
+
+describe('rotatePrompt', () => {
+    it('shows the notice on a small landscape screen (667 x 310)', () => {
+        const size = computeScreenSize(667, 310);
+        expect(rotatePromptScale(667, 310, size)).toBeCloseTo(310 / 960, 10);
+    });
+
+    it('does not show the notice when the landscape scale is exactly 0.7', () => {
+        expect(rotatePromptScale(1000, 672, computeScreenSize(1000, 672))).toBeNull();
+    });
+
+    it('does not show the notice on PC landscape (1280 x 720) or a portrait phone (390 x 844)', () => {
+        expect(rotatePromptScale(1280, 720, computeScreenSize(1280, 720))).toBeNull();
+        expect(rotatePromptScale(390, 844, computeScreenSize(390, 844))).toBeNull();
+    });
+
+    it('sizes the notice text at about 18 real px, capped to fit the canvas', () => {
+        const scale = rotatePromptScale(667, 310, computeScreenSize(667, 310))!;
+        expect(promptFontSize(scale)).toBe(Math.ceil(18 / scale));
+        expect(promptFontSize(0.1)).toBe(PROMPT_MAX_FONT_SIZE);
     });
 });
 
