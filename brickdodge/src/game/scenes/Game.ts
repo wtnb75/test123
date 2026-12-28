@@ -1,0 +1,341 @@
+import { Math as PhaserMath, Scene } from 'phaser';
+import type { GameObjects } from 'phaser';
+import { loadBest, settle } from '../logic/best';
+import { Controls, isControlKey, isForPage, releaseWasLost } from '../logic/controls';
+import { resultVisible, SHARD_EMITTER, takeBroken } from '../logic/effects';
+import {
+    clampCenter,
+    HINT_Y,
+    HUD,
+    inBox,
+    MAIN_FONT,
+    RESULT_PANEL,
+    RESULT_TITLE_BUTTON,
+    SUB_FONT,
+} from '../logic/layout';
+import { keyAction, pressAction } from '../logic/result';
+import { createState, type GameEvent, type State } from '../logic/state';
+import { score, step } from '../logic/step';
+import {
+    BALL_RADIUS,
+    BLOCK_BOTTOM,
+    BLOCK_H,
+    BLOCK_TOP,
+    BLOCK_W,
+    FIXED_STEP,
+    MAX_FRAME,
+    PADDLE_HEIGHT,
+    PADDLE_WIDTH,
+    PADDLE_Y,
+    PLAYER_H,
+    PLAYER_W,
+    MISS_SHAKE_INTENSITY,
+    MISS_SHAKE_MS,
+    POPUP_MS,
+    POPUP_OFFSET,
+    POPUP_RISE,
+    POPUP_STACK,
+    SCREEN_WIDTH,
+    SHAKE_MARGIN,
+    SHARD_COUNT,
+    SHARD_SIZE,
+    STEP_OVER_POINTS,
+    STOMP_RING_MS,
+    STOMP_RING_RADIUS,
+    STOMP_RING_START_RADIUS,
+    STOMP_SHAKE_INTENSITY,
+    STOMP_SHAKE_MS,
+    STOMP_POINTS,
+} from '../params';
+import { addLabel, applyScreenSize, listen } from './ui';
+
+const ROW_COLORS = [0xe57373, 0xffb74d, 0xfff176, 0x81c784, 0x4fc3f7, 0x7986cb, 0xba68c8, 0x90a4ae];
+const POPUPS: Partial<Record<GameEvent, { text: string; color: string }>> = {
+    stomp: { text: `踏み +${STOMP_POINTS}`, color: '#ffffff' },
+    stepOver: { text: `またぎ +${STEP_OVER_POINTS}`, color: '#ffeb3b' },
+};
+
+export class Game extends Scene {
+    private state!: State;
+    private readonly controls = new Controls();
+    private board!: GameObjects.Graphics;
+    private scoreText!: GameObjects.Text;
+    private bestText!: GameObjects.Text;
+    private hintText!: GameObjects.Text;
+    private ring!: GameObjects.Arc;
+    private shards!: GameObjects.Particles.ParticleEmitter;
+    /** The blocks as last shown, to notice the ones that break. */
+    private seen: boolean[][] = [];
+    private readonly popups = new Set<GameObjects.Text>();
+    private readonly resultObjects: (GameObjects.Text | GameObjects.Rectangle)[] = [];
+    private pending = 0;
+    /** Popups shown in the current frame, to stack them. */
+    private popupsThisFrame = 0;
+    /** Seconds since the run ended. */
+    private resultAge = 0;
+    /** The finger that went down on the title button. */
+    private titlePointer: number | null = null;
+
+    constructor() {
+        super('Game');
+    }
+
+    create() {
+        applyScreenSize(this);
+        this.popups.clear();
+        this.resultObjects.length = 0;
+        this.board = this.add.graphics();
+        this.scoreText = addLabel(this, HUD.margin, HUD.y, '', MAIN_FONT).setOrigin(0, 0.5);
+        this.bestText = addLabel(this, SCREEN_WIDTH - HUD.margin, HUD.y, '', MAIN_FONT).setOrigin(1, 0.5);
+        this.hintText = addLabel(this, SCREEN_WIDTH / 2, HINT_Y, 'ドラッグで移動・タップで跳ぶ', SUB_FONT, '#cccccc');
+        this.createEffects();
+        this.listenToInput();
+        this.restart();
+        if (import.meta.env.DEV) {
+            const state = () => this.state;
+            (window as unknown as { __qa: unknown }).__qa = {
+                scene: 'Game',
+                get state() {
+                    return state();
+                },
+            };
+        }
+    }
+
+    update(_time: number, delta: number) {
+        this.popupsThisFrame = 0;
+        this.pending += Math.min(delta / 1000, MAX_FRAME);
+        while (this.pending >= FIXED_STEP) {
+            this.pending -= FIXED_STEP;
+            if (this.state.result) this.resultAge += FIXED_STEP;
+            else this.simulate();
+        }
+        if (resultVisible(this.state.result, this.resultAge)) this.revealResult();
+        this.draw();
+    }
+
+    private createEffects() {
+        if (!this.textures.exists('shard')) {
+            // One frame per row colour: particle tints are ignored by the Canvas renderer.
+            const squares = this.make.graphics({}, false);
+            ROW_COLORS.forEach((color, row) =>
+                squares.fillStyle(color).fillRect(row * SHARD_SIZE, 0, SHARD_SIZE, SHARD_SIZE),
+            );
+            squares.generateTexture('shard', ROW_COLORS.length * SHARD_SIZE, SHARD_SIZE);
+            squares.destroy();
+            const texture = this.textures.get('shard');
+            ROW_COLORS.forEach((_, row) => texture.add(row, 0, row * SHARD_SIZE, 0, SHARD_SIZE, SHARD_SIZE));
+        }
+        this.shards = this.add
+            .particles(0, 0, 'shard', { ...SHARD_EMITTER })
+            .setDepth(0.5);
+        this.ring = this.add.circle(0, 0, STOMP_RING_START_RADIUS).setStrokeStyle(3, 0xffffff).setDepth(0.5).setVisible(false);
+    }
+
+    private stompEffect() {
+        const { x, y } = this.state.player;
+        this.tweens.killTweensOf(this.ring);
+        this.ring.setPosition(x, y + PLAYER_H / 2).setScale(1).setAlpha(1).setVisible(true);
+        this.tweens.add({
+            targets: this.ring,
+            scale: STOMP_RING_RADIUS / STOMP_RING_START_RADIUS,
+            alpha: 0,
+            duration: STOMP_RING_MS,
+            onComplete: () => this.ring.setVisible(false),
+        });
+        this.shake(STOMP_SHAKE_MS, STOMP_SHAKE_INTENSITY);
+    }
+
+    /** Restarts the camera shake; the intensity is a share of the screen width on both axes. */
+    private shake(ms: number, intensity: number) {
+        const camera = this.cameras.main;
+        camera.shake(ms, new PhaserMath.Vector2(intensity, (intensity * camera.width) / camera.height), true);
+    }
+
+    private readonly burst = (row: number, col: number) => {
+        this.shards.setEmitterFrame(row);
+        this.shards.explode(SHARD_COUNT, (col + 0.5) * BLOCK_W, BLOCK_TOP + (row + 0.5) * BLOCK_H);
+    };
+
+    private revealResult() {
+        for (const object of this.resultObjects) object.setVisible(true);
+    }
+
+    private simulate() {
+        const events = step(this.state, this.controls.read(), FIXED_STEP, Math.random);
+        this.controls.tick(FIXED_STEP);
+        for (const event of events) {
+            if (event === 'jump') this.controls.consumeJump();
+            const popup = POPUPS[event];
+            if (popup) this.showPopup(popup.text, popup.color, this.popupsThisFrame++);
+        }
+        if (events.includes('stomp')) this.stompEffect();
+        takeBroken(this.seen, this.state.blocks, this.burst);
+        if (this.state.result === 'hit') this.shake(MISS_SHAKE_MS, MISS_SHAKE_INTENSITY);
+        if (this.state.result) this.showResult();
+    }
+
+    private listenToInput() {
+        // Window listeners, so that fingers work on the letterbox too.
+        const { style } = document.body;
+        // iOS Safari only knows the prefixed selection and callout properties.
+        const names = ['touch-action', 'user-select', '-webkit-user-select', '-webkit-touch-callout'];
+        // Read everything first: some browsers treat the prefixed name as an alias of the plain one.
+        const previous = names.map((name) => style.getPropertyValue(name));
+        for (const name of names) style.setProperty(name, 'none');
+        this.events.once('shutdown', () => names.forEach((name, i) => style.setProperty(name, previous[i])));
+        const x = (event: PointerEvent) => this.scale.transformX(event.pageX);
+        const y = (event: PointerEvent) => this.scale.transformY(event.pageY);
+        listen(this, 'pointerdown', (event) => {
+            // A right or middle click opens menus that swallow the release.
+            if (event.button === 0) this.onPointerDown(event.pointerId, x(event), y(event), event.timeStamp);
+        });
+        listen(this, 'pointermove', (event) => {
+            if (releaseWasLost(event)) this.controls.pointerCancel(event.pointerId);
+            else this.controls.pointerMove(event.pointerId, x(event), y(event));
+        });
+        listen(this, 'pointerup', (event) => this.onPointerUp(event, x(event), y(event)));
+        listen(this, 'pointercancel', (event) => this.controls.pointerCancel(event.pointerId));
+        listen(this, 'keydown', (event) => this.onKeyDown(event));
+        listen(this, 'keyup', (event) => {
+            if (event.key === 'Meta') this.controls.releaseKeys();
+            else if (isControlKey(event.code)) this.controls.keyUp(event.code);
+        });
+        // A menu would swallow the release of a held key or finger.
+        listen(this, 'contextmenu', (event) => event.preventDefault());
+        listen(this, 'blur', () => this.controls.reset());
+        const onHidden = () => this.controls.reset();
+        document.addEventListener('visibilitychange', onHidden);
+        this.events.once('shutdown', () => document.removeEventListener('visibilitychange', onHidden));
+    }
+
+    private onPointerDown(id: number, x: number, y: number, now: number) {
+        if (!this.state.result) {
+            this.controls.pointerDown(id, x, y, now);
+            return;
+        }
+        const action = pressAction(this.resultAge, x, y);
+        if (action === 'title') this.titlePointer = id;
+        else if (action === 'retry') this.restart();
+    }
+
+    private onPointerUp(event: PointerEvent, x: number, y: number) {
+        const pressedTitle = this.titlePointer === event.pointerId;
+        if (pressedTitle) this.titlePointer = null;
+        if (pressedTitle && event.button === 0 && inBox(x, y, RESULT_TITLE_BUTTON)) this.scene.start('Title');
+        this.controls.pointerUp(event.pointerId, event.timeStamp);
+    }
+
+    private onKeyDown(event: KeyboardEvent) {
+        if (isForPage(event)) return;
+        const control = isControlKey(event.code);
+        if (control || event.code === 'Enter') event.preventDefault();
+        // A repeat is a key that was already held, possibly since an earlier screen.
+        if (event.repeat) return;
+        if (!this.state.result) {
+            if (isControlKey(event.code)) this.controls.keyDown(event.code);
+            return;
+        }
+        const action = keyAction(this.resultAge, event.code);
+        if (action === 'title') this.scene.start('Title');
+        else if (action === 'retry') this.restart();
+    }
+
+    private restart() {
+        this.state = createState();
+        this.seen = this.state.blocks.map((line) => [...line]);
+        // killAll leaves dead particles where they were, and a reused one would start offset.
+        this.shards.forEachAlive((particle) => particle.setPosition(), this);
+        this.shards.killAll();
+        this.tweens.killTweensOf(this.ring);
+        this.ring.setVisible(false);
+        this.cameras.main.shakeEffect.reset();
+        this.controls.reset();
+        this.pending = 0;
+        this.resultAge = 0;
+        this.titlePointer = null;
+        for (const popup of this.popups) {
+            this.tweens.killTweensOf(popup);
+            popup.destroy();
+        }
+        this.popups.clear();
+        for (const object of this.resultObjects) object.destroy();
+        this.resultObjects.length = 0;
+        const best = loadBest();
+        this.bestText.setText(`最高 ${best ?? '-'}`);
+    }
+
+    private showPopup(label: string, color: string, index: number) {
+        const { x, y } = this.state.player;
+        const text = addLabel(this, x, y - POPUP_OFFSET - index * POPUP_STACK, label, SUB_FONT, color).setDepth(1);
+        text.x = clampCenter(x, text.width);
+        this.popups.add(text);
+        this.tweens.add({
+            targets: text,
+            y: text.y - POPUP_RISE,
+            alpha: 0,
+            duration: POPUP_MS,
+            onComplete: () => {
+                this.popups.delete(text);
+                text.destroy();
+            },
+        });
+    }
+
+    private showResult() {
+        this.resultAge = 0;
+        this.controls.reset();
+        const { points, isNew } = settle(this.state);
+        const cleared = this.state.result === 'clear';
+        const lines = [
+            cleared ? '脱出成功！' : '球に当たった',
+            `生存 ${points.survival} 点`,
+            `またぎ ${points.stepOver} 点`,
+            `踏み ${points.stomp} 点`,
+            ...(cleared ? [`脱出 ${points.escape} 点`] : []),
+            `合計 ${points.total} 点`,
+        ];
+        if (isNew) {
+            lines.push('自己ベスト更新');
+            this.bestText.setText(`最高 ${points.total}`);
+        }
+        const cx = SCREEN_WIDTH / 2;
+        const button = RESULT_TITLE_BUTTON;
+        const panel = RESULT_PANEL;
+        this.resultObjects.push(
+            this.add.rectangle(cx, panel.y, panel.w, panel.h, 0x000000, 0.8).setDepth(2),
+            addLabel(this, cx, panel.textY, lines.join('\n'), MAIN_FONT).setDepth(2),
+            addLabel(this, cx, panel.retryY, 'タップ / Space で再挑戦', SUB_FONT, '#cccccc').setDepth(2),
+            this.add.rectangle(cx, button.y + button.h / 2, button.w, button.h, 0x37474f).setDepth(2),
+            addLabel(this, cx, button.y + button.h / 2, 'タイトルへ', MAIN_FONT).setDepth(2),
+        );
+        // Shown by update() once its delay has passed.
+        for (const object of this.resultObjects) object.setVisible(resultVisible(this.state.result, 0));
+    }
+
+    private draw() {
+        const { state, board } = this;
+        board.clear();
+        // Drawn past the edges so that a camera shake does not uncover the background.
+        board
+            .fillStyle(0x3b0d0d)
+            .fillRect(-SHAKE_MARGIN, BLOCK_BOTTOM, SCREEN_WIDTH + 2 * SHAKE_MARGIN, this.scale.height - BLOCK_BOTTOM + SHAKE_MARGIN);
+        for (let row = 0; row < state.blocks.length; row++) {
+            board.fillStyle(ROW_COLORS[row]);
+            for (let col = 0; col < state.blocks[row].length; col++) {
+                if (!state.blocks[row][col]) continue;
+                board.fillRect(col * BLOCK_W + 1, BLOCK_TOP + row * BLOCK_H + 1, BLOCK_W - 2, BLOCK_H - 2);
+            }
+        }
+        board.fillStyle(0xffffff);
+        board.fillRect(state.paddleX - PADDLE_WIDTH / 2, PADDLE_Y - PADDLE_HEIGHT / 2, PADDLE_WIDTH, PADDLE_HEIGHT);
+        for (const ball of state.balls) {
+            if (ball.wait <= 0) board.fillStyle(0xffeb3b).fillCircle(ball.x, ball.y, BALL_RADIUS);
+            else board.lineStyle(2, 0xffeb3b).strokeCircle(state.paddleX, PADDLE_Y + 20, BALL_RADIUS);
+        }
+        const { x, y } = state.player;
+        board.fillStyle(state.result === 'hit' ? 0xff5252 : 0x00e5ff).fillRect(x - PLAYER_W / 2, y - PLAYER_H / 2, PLAYER_W, PLAYER_H);
+        this.hintText.setVisible(!state.result);
+        this.scoreText.setText(`得点 ${score(state).total}`);
+    }
+}

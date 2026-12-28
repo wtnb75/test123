@@ -1,0 +1,51 @@
+{
+  "name": "brickdodge",
+  "description": "AI のパドルが打ち下ろす球をよけ、踏み返して穴を開け、ブロックの足場の下へ脱出するアクションゲーム",
+  "version": "0.1.0",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wtnb75/test123.git"
+  },
+  "author": "Watanabe AI Takashi <wtnb75@gmail.com>",
+  "license": "MIT",
+  "licenseUrl": "http://www.opensource.org/licenses/mit-license.php",
+  "bugs": {
+    "url": "https://github.com/wtnb75/test123/issues"
+  },
+  "homepage": "https://github.com/wtnb75/test123/blob/main/brickdodge/README.md",
+  "scripts": {
+    "dev": "vite --config vite/config.dev.mjs",
+    "build": "vite build --config vite/config.prod.mjs",
+    "lint": "tsc --noEmit -p tsconfig.json && eslint src --ext .ts",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "@eslint/js": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "eslint": "catalog:",
+    "typescript-eslint": "catalog:",
+    "vitest": "catalog:"
+  },
+  "dependencies": {
+    "phaser": "catalog:",
+    "terser": "catalog:",
+    "game-list-link": "workspace:*",
+    "best-store": "workspace:*",
+    "screen": "workspace:*"
+  },
+  "index": {
+    "name": "BRICK DODGE",
+    "title": "球「踏めるもんなら踏んでみな」",
+    "summary": "降ってくる球をよけて、踏んで、足元のブロックに穴を開けろ！ 崩される側なんだから、最後は床をぶち抜いて逃げるしかない",
+    "tags": [
+      "アクション",
+      "タッチ",
+      "マウス",
+      "キーボード"
+    ]
+  }
+}
