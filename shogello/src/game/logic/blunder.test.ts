@@ -123,6 +123,28 @@ describe('the blunder threshold', () => {
         expect(analysisDone(analysis)).toBe(true);
         expect(analysis.judgments).toEqual([]);
     });
+
+    it('does not mark a move in a position with no legal move, nor a record move that is not legal there', () => {
+        // Turn 0 with no legal move: a pawn on the back row that cannot advance and no stones in hand.
+        const stuck = stateWith({ '0,0': 'P', '8,0': 'k' }, { stock: [0, 0] });
+        expect(stuck.outcome).toBeNull();
+        expect(allMoves(stuck.board, 0, 0)).toEqual([]);
+        const stuckMove = mv(0, 0, 0, 1);
+        const stuckAnalysis = advanceBlunderAnalysis(createBlunderAnalysis([stuckMove], stuck));
+        expect(stuckAnalysis.judgments).toEqual([
+            { index: 0, move: stuckMove, blunder: false, recommended: null, difference: 0 },
+        ]);
+        expect(visibleBlunder(stuckAnalysis, reviewAt([stuckMove], 0, stuck))).toBeNull();
+
+        // Legal moves exist, but the record move is not one of them: unmarked, with the best move as the recommendation.
+        const state = stateWith({ '4,4': 'P', '0,8': 'K', '8,0': 'k' }, { stock: [0,0] });
+        const illegal = mv(4, 4, 4, 2);
+        const analysis = advanceBlunderAnalysis(createBlunderAnalysis([illegal], state));
+        expect(analysis.judgments).toEqual([
+            { index: 0, move: illegal, blunder: false, recommended: recommendMove(state), difference: 0 },
+        ]);
+        expect(visibleBlunder(analysis, reviewAt([illegal], 0, state))).toBeNull();
+    });
 });
 
 describe('advancing the analysis', () => {
