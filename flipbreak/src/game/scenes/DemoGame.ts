@@ -1,5 +1,4 @@
-import { FRAME_DT_MAX } from '../params';
-import { decideDemoInput, demoRunParams, type DemoBotParams } from '../logic/demoBot';
+import { decideDemoInput, demoRunParams, newDemoBotState, takeDemoStep, DEMO_STEP_SECONDS, type DemoBotParams, type DemoBotState } from '../logic/demoBot';
 import type { FrameInput } from '../logic/session';
 import { Game } from './Game';
 
@@ -15,6 +14,8 @@ export interface DemoData {
  */
 export class DemoGame extends Game {
     private botParams: DemoBotParams = demoRunParams(0);
+    private botState: DemoBotState = newDemoBotState(0);
+    private stepAcc = 0;
     private readonly botInput: FrameInput = { left: false, right: false, charge: false };
 
     constructor() {
@@ -22,7 +23,10 @@ export class DemoGame extends Game {
     }
 
     init(data?: unknown): void {
-        this.botParams = demoRunParams((data as DemoData | undefined)?.run ?? 0);
+        const run = (data as DemoData | undefined)?.run ?? 0;
+        this.botParams = demoRunParams(run);
+        this.botState = newDemoBotState(run);
+        this.stepAcc = 0;
     }
 
     protected override beginScene(): void {
@@ -50,8 +54,12 @@ export class DemoGame extends Game {
     }
 
     protected override frameInput(deltaMs: number): { input: FrameInput; dt: number } | null {
-        decideDemoInput(this.session, this.botParams, this.botInput);
-        return { input: this.botInput, dt: Math.min(deltaMs / 1000, FRAME_DT_MAX) };
+        const next = takeDemoStep(this.stepAcc, deltaMs / 1000);
+        this.stepAcc = next.acc;
+        if (!next.step) return null;
+        const dt = DEMO_STEP_SECONDS;
+        decideDemoInput(this.session, this.botParams, this.botState, dt, this.botInput);
+        return { input: this.botInput, dt };
     }
 
     protected override onResult(): void {

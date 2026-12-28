@@ -138,6 +138,19 @@ export const DEMO_VARIANTS = [
     { charge: 0.95, strikeHeight: 530 },
     { charge: 1, strikeHeight: 515 },
 ] as const;
+/**
+ * How the demo bot plays each strike, used in turn: `dy` shifts the strike height (negative is early), `delay` is
+ * the reaction time before pressing and `hold` how long the flipper stays up (both in seconds).
+ */
+export const DEMO_STRIKES = [
+    { dy: 3, delay: 0.08, hold: 0.43 },
+    { dy: -14, delay: 0.05, hold: 0.49 },
+    { dy: -13, delay: 0.04, hold: 0.39 },
+    { dy: 6, delay: 0, hold: 0.42 },
+    { dy: -14, delay: 0.03, hold: 0.46 },
+] as const;
+/** Seconds after letting go before the demo bot can press the same flipper again. */
+export const DEMO_REFLIP_SECONDS = 0.15;
 export const TITLE_FONT_SIZE = 40;
 export const BEST_FONT_SIZE = 22;
 export const RESULT_TITLE_FONT_SIZE = 36;
