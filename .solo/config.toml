@@ -1,6 +1,7 @@
 [project]
 id_prefix = "B"
 backlog_dir = "docs/solo"
+default_parallel = true
 
 [docs]
 language = "ja"
