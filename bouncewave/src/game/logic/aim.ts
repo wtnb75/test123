@@ -8,9 +8,9 @@ import {
     FIELD_TOP,
     PADDLE_HEIGHT,
     PADDLE_MAX_ANGLE,
-    PADDLE_WIDTH,
 } from '../params';
 import type { Enemy } from './formation';
+import { paddleWidth } from './items';
 import { overlapsRect, type Ball, type Rect } from './physics';
 import type { Run } from './run';
 
@@ -165,9 +165,10 @@ export function aimPath(run: Run, paddleX: number, out: AimPath): void {
     if (!ball) return;
     const cy = contactY(run.paddleY);
     const ax = arrivalX(ball.x, ball.vx, (cy - ball.y) / ball.vy);
-    if (Math.abs(ax - paddleX) > PADDLE_WIDTH / 2 + BALL_RADIUS) return;
+    const width = paddleWidth(run.wideTimer);
+    if (Math.abs(ax - paddleX) > width / 2 + BALL_RADIUS) return;
 
-    const offset = Math.max(-1, Math.min(1, (ax - paddleX) / (PADDLE_WIDTH / 2)));
+    const offset = Math.max(-1, Math.min(1, (ax - paddleX) / (width / 2)));
     const angle = offset * PADDLE_MAX_ANGLE * DEG;
     let dx = Math.sin(angle);
     let dy = -Math.cos(angle);

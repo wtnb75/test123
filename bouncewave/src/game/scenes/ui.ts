@@ -10,6 +10,7 @@ import {
     FIELD_TOP,
     FRAME_WIDTH,
     HUD_FONT_SIZE,
+    ITEM_SIZE,
     OBSTACLE_HEIGHT,
     OBSTACLE_WIDTH,
     PADDLE_HEIGHT,
@@ -29,6 +30,7 @@ import { BestStore } from 'best-store';
 import { GAME_ID } from '../logic/best';
 import { tierColor } from '../logic/combo';
 import type { Enemy } from '../logic/formation';
+import type { ItemKind } from '../logic/items';
 
 export const UI_FONT = 'sans-serif';
 /** Left and right margin of the HUD row. */
@@ -56,6 +58,7 @@ export const DEPTH = {
     paddle: 20,
     enemyBall: 30,
     myBall: 40,
+    item: 42,
     effect: 45,
     pop: 50,
     damage: 55,
@@ -74,10 +77,15 @@ export const TEX = {
     sniper: 'sniper',
     enemyBall: 'eball',
     myBall: 'mball',
+    itemWide: 'iwide',
+    itemLife: 'ilife',
 } as const;
 
 /** Texture key of an own ball at `tier` (tier 1 keeps the base key). */
 export const myBallTexture = (tier: number): string => (tier <= 1 ? TEX.myBall : `${TEX.myBall}${tier}`);
+
+/** Texture key of an item (docs/spec/items.md). */
+export const itemTexture = (kind: ItemKind): string => (kind === 'wide' ? TEX.itemWide : TEX.itemLife);
 
 /** One store for the whole page, so the in-memory fallback survives Scene changes. */
 export const bestStore = new BestStore(GAME_ID);
@@ -162,6 +170,32 @@ const OBSTACLE_COLOR = 0x9c7b5a;
 const OBSTACLE_TOP = 0xc4a582;
 const OBSTACLE_BOTTOM = 0x6e5540;
 const OBSTACLE_EDGE = 2; // px highlight and shadow bands
+
+/**
+ * Item badges (docs/spec/items.md): squares, so they are told apart from the round own balls and the red
+ * enemy diamond by shape as well as colour. Wide is magenta with a white double arrow; life is white with a
+ * rose-red plus.
+ */
+const ITEM_WIDE_BG = 0xff5ce1;
+const ITEM_WIDE_ICON = 0xffffff;
+const ITEM_LIFE_BG = 0xffffff;
+const ITEM_LIFE_ICON = 0xff3d6e;
+
+function drawItem(g: GameObjects.Graphics, kind: ItemKind): void {
+    const s = ITEM_SIZE;
+    if (kind === 'wide') {
+        g.fillStyle(ITEM_WIDE_BG).fillRect(0, 0, s, s);
+        g.fillStyle(ITEM_WIDE_ICON);
+        g.fillRect(5, 10, s - 10, 4); // the stretched bar
+        g.fillTriangle(1, 12, 6, 8, 6, 16); // left
+        g.fillTriangle(s - 1, 12, s - 6, 8, s - 6, 16); // right
+    } else {
+        g.fillStyle(ITEM_LIFE_BG).fillRect(0, 0, s, s);
+        g.fillStyle(ITEM_LIFE_ICON);
+        g.fillRect(10, 4, 4, s - 8); // plus
+        g.fillRect(4, 10, s - 8, 4);
+    }
+}
 
 function drawObstacle(g: GameObjects.Graphics): void {
     g.fillStyle(OBSTACLE_COLOR).fillRect(0, 0, OBSTACLE_WIDTH, OBSTACLE_HEIGHT);
@@ -252,6 +286,12 @@ export function makeTextures(scene: Scene): void {
         g.generateTexture(myBallTexture(tier), 2 * r, 2 * r);
         g.clear();
     }
+    drawItem(g, 'wide');
+    g.generateTexture(TEX.itemWide, ITEM_SIZE, ITEM_SIZE);
+    g.clear();
+    drawItem(g, 'life');
+    g.generateTexture(TEX.itemLife, ITEM_SIZE, ITEM_SIZE);
+    g.clear();
     g.destroy();
 }
 
