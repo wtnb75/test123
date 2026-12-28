@@ -2,6 +2,7 @@ import {
     GOAL_H,
     GOAL_VIEW_MARGIN,
     INVULN_SEC,
+    ITEM_OFFSCREEN,
     LIVES,
     PLATFORM_H,
     PLAYER_H,
@@ -12,6 +13,7 @@ import {
 import { type BulletField, bulletHitsPlayer, createBulletField, stepBullets } from './bullets';
 import { meters, scrollSpeed } from './difficulty';
 import { type Enemy, enemiesFor, enemyTouchesPlayer, type Spike, spikeTouchesPlayer, spikesFor, stepEnemies } from './hazards';
+import { type Item, itemTouchesPlayer, itemY, stageItems } from './items';
 import {
     type Platform,
     type Player,
@@ -48,6 +50,12 @@ export interface Sim {
     /** Patrolling enemies of the stage. */
     enemies: Enemy[];
     field: BulletField;
+    /** Items in the view (stage 2 and 3 only; docs/spec/items.md). */
+    items: Item[];
+    /** Index of the next fixed item slot whose height has not been reached yet. */
+    nextItem: number;
+    /** Whether a barrier is held (blocks the next hit once). */
+    barrier: boolean;
     /** Lives left; the run ends with a `hit` when a hit takes the last one. */
     lives: number;
     /** Seconds of invulnerability left after a hit (bullets pass through while it is above 0). */
@@ -76,6 +84,9 @@ export function createSim(height: number, stage: StageDef = FIRST_STAGE): Sim {
         spikes: spikesFor(stage, startY),
         enemies: enemiesFor(stage, startY),
         field: createBulletField(),
+        items: [],
+        nextItem: 0,
+        barrier: false,
         lives: LIVES,
         invuln: 0,
         hitCause: null,
@@ -93,9 +104,10 @@ export const isLeftBehind = (player: Player, viewBottom: number): boolean => pla
 
 /**
  * Hit check of a frame. Not invulnerable and touching a bullet, spike or enemy: every touching bullet
- * is removed (spikes and enemies stay), one life is lost, and a life that remains starts the
- * invulnerability. The cause is kept with priority bullet > enemy > spike. Returns true when the hit
- * took the last life.
+ * is removed (spikes and enemies stay). A held barrier takes the hit instead (no life lost, the barrier
+ * is spent and the usual invulnerability starts); otherwise one life is lost, and a life that remains
+ * starts the invulnerability. The cause is kept with priority bullet > enemy > spike. Returns true when
+ * the hit took the last life.
  */
 export function resolveHits(s: Sim): boolean {
     if (s.invuln > 0) return false;
@@ -109,10 +121,43 @@ export function resolveHits(s: Sim): boolean {
     const enemyTouched = s.enemies.some((e) => enemyTouchesPlayer(e, s.player));
     const spikeTouched = s.spikes.some((sp) => spikeTouchesPlayer(sp, s.player));
     if (!bulletTouched && !enemyTouched && !spikeTouched) return false;
+    if (s.barrier) {
+        s.barrier = false;
+        s.invuln = INVULN_SEC;
+        return false;
+    }
     s.hitCause = bulletTouched ? 'bullet' : enemyTouched ? 'enemy' : 'spike';
     s.lives = Math.max(0, s.lives - 1);
     if (s.lives > 0) s.invuln = INVULN_SEC;
     return s.lives === 0;
+}
+
+/**
+ * Item slots that reach the top edge of the view appear as items (a heal slot only while a life is
+ * missing), then the items touched by the player take effect and leave: heal restores one life (up to
+ * LIVES), barrier sets `barrier`. Items that fell ITEM_OFFSCREEN below the bottom edge are dropped.
+ */
+function stepItems(s: Sim): void {
+    const defs = stageItems(s.stage);
+    while (s.nextItem < defs.length) {
+        const def = defs[s.nextItem];
+        const y = itemY(s.startY, def);
+        if (y < s.viewTop) break; // still above the top edge of the view
+        s.nextItem++;
+        if (def.kind === 'heal' && s.lives >= LIVES) continue;
+        s.items.push({ kind: def.kind, x: def.x, y });
+    }
+    const bottom = s.viewTop + s.height + ITEM_OFFSCREEN;
+    for (let i = s.items.length - 1; i >= 0; i--) {
+        const item = s.items[i];
+        if (itemTouchesPlayer(item, s.player)) {
+            s.items.splice(i, 1);
+            if (item.kind === 'heal') s.lives = Math.min(LIVES, s.lives + 1);
+            else s.barrier = true;
+        } else if (item.y > bottom) {
+            s.items.splice(i, 1);
+        }
+    }
 }
 
 /** The end condition that holds now, by priority fatal hit > left-behind > clear; null while playing. */
@@ -138,5 +183,6 @@ export function stepSim(s: Sim, dir: number, actions: number, dt: number, rng: (
     s.highestFeetY = Math.min(s.highestFeetY, s.player.y);
     stepEnemies(s.enemies, dt);
     stepBullets(s.field, dt, s.viewTop, s.height, simMeters(s), rng, s.stage, s.player, s.walls);
+    stepItems(s);
     s.outcome = judge(s, resolveHits(s));
 }

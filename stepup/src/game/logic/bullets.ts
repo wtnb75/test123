@@ -6,7 +6,6 @@ import {
     HOMING_TURN_RATE,
     HOMING_TURN_SEC,
     PLAYER_H,
-    PLAYER_W,
     SCREEN_WIDTH,
     STOP_FROM_TOP,
     STOP_SPEED_MULT,
@@ -22,7 +21,7 @@ import {
     WOBBLE_PERIOD,
 } from '../params';
 import { bulletSpeed, bulletsPerSpawn, homingChance, pickBulletVx, spawnInterval } from './difficulty';
-import type { Player } from './physics';
+import { circleTouchesPlayer, type Player } from './physics';
 import { FIRST_STAGE } from './stages';
 import { sweptCircleTouchesWalls, type Wall } from './walls';
 
@@ -224,13 +223,7 @@ export function stepBullets(
 
 /** Circle (bullet) against the player's box: touching counts. */
 export function bulletHitsPlayer(b: Bullet, player: Player): boolean {
-    const left = player.x - PLAYER_W / 2;
-    const right = player.x + PLAYER_W / 2;
-    const top = player.y - PLAYER_H;
-    const bottom = player.y;
-    const dx = b.x - Math.max(left, Math.min(b.x, right));
-    const dy = b.y - Math.max(top, Math.min(b.y, bottom));
-    return dx * dx + dy * dy <= BULLET_R * BULLET_R;
+    return circleTouchesPlayer(b.x, b.y, BULLET_R, player);
 }
 
 /** Tilt of a warning from straight down, in radians (the world-space direction the bullet will fly). */
