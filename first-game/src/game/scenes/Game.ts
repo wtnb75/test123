@@ -13,6 +13,7 @@ import {
     followScroll,
     roomFits,
     type BoardArea,
+    type RoomSize,
     type ScrollRange
 } from '../core/boardFit';
 import { FloorState } from '../core/floor';
@@ -104,7 +105,6 @@ export class Game extends Scene implements InputActions
     floorState = new FloorState([]);
     /** The size of one cell (px) on this floor and screen, the play area, and the scrolls the camera may take (docs/spec/board-render.md "盤面の大きさと位置"). */
     private cell = REFERENCE_CELL;
-    private floorNo = 1;
     private area: BoardArea = boardArea(0, 0);
     /** The range the camera may take (the floor's, widened to the centring scrolls: a drag and the centring), and the floor's own (the follow). */
     private scrollRange: ScrollRange = { minX: 0, maxX: 0, minY: 0, maxY: 0 };
@@ -235,12 +235,11 @@ export class Game extends Scene implements InputActions
         this.grave.clearInfo();
         this.corridor.cancel();
         this.destroyViews();
-        this.floorNo = stageNo;
-        this.refreshBoardFit();
         const floor = generateFloor(stageNo, this.floorOptions());
         this.floorState = new FloorState(floor.rooms, floor.graph);
         this.floorMap.setFloor(floor.rooms, floor.graph);
         this.layout = floor.layout;
+        this.refreshBoardFit(floor.rooms);
         this.views = floor.rooms.map(() => undefined);
         this.views[this.floorState.roomIndex] = this.makeView(this.floorState.roomIndex);
         this.view.setPlayerGlyph('@');
@@ -334,11 +333,11 @@ export class Game extends Scene implements InputActions
         return changed;
     }
 
-    /** Works out the play area and the cell for this screen and floor. True when the cell changed. */
-    private refreshBoardFit (): boolean
+    /** Works out the play area and the cell for this screen and the floor's rooms. True when the cell changed. */
+    private refreshBoardFit (rooms: readonly RoomSize[]): boolean
     {
         this.area = boardArea(this.camera.width, this.camera.height);
-        const cell = boardCell(this.floorNo, this.area);
+        const cell = boardCell(rooms, this.area);
         const changed = cell !== this.cell;
         this.cell = cell;
         return changed;
@@ -409,7 +408,7 @@ export class Game extends Scene implements InputActions
     {
         this.camera.setSize(gameSize.width, gameSize.height);
         this.layoutFade();
-        if (this.refreshBoardFit()) {
+        if (this.refreshBoardFit(this.floorMap.floorRooms)) {
             this.relayoutBoard();
         }
         this.updateCameraRange();
