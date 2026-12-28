@@ -119,6 +119,29 @@ describe('Round.swap setting off special stones', () => {
         expect(second.steps[0].cleared.filter((p) => p.c === 2)).toHaveLength(8);
     });
 
+    it('a colour stone caught in a line blast sweeps a colour in the same step: 10 stones, 240 points, one step', () => {
+        // Row 2 gets a run of 3 with a row line stone; its row blast catches a colour stone and sweeps colour 2.
+        const rows = stamp(uniqueBoard(8, 8), 9, [[2, 1], [2, 2], [3, 0]]);
+        stamp(rows, 2, [[0, 0], [7, 7]]);
+        rows[2][6] = RAINBOW;
+        const { round, ctl } = roundWith(rows);
+        setKind(round, 'lineRow', 3, 0); // moves into the run with the swap
+        setKind(round, 'rainbow', 2, 6);
+        // 0 picks colour 2 (the lowest colour on the board); the 10 refills fill row 0 (and col 0 / col 7) alternately,
+        // so the refill makes no match and the chain stops after one step.
+        ctl.next(0, ...[0, 0, 1, 0, 1, 0, 1, 0, 1, 1].map(colour));
+        const out = round.swap(pos(3, 0), pos(2, 0));
+        expect(out.accepted).toBe(true);
+        if (!out.accepted) return;
+        expect(out.steps).toHaveLength(1);
+        expect(out.steps[0].count).toBe(10); // row 2 (8, the colour stone among them) + the two colour-2 stones
+        expect(out.steps[0].gain).toBe(240);
+        expect(out.steps[0].cleared).toContainEqual(pos(0, 0));
+        expect(out.steps[0].cleared).toContainEqual(pos(7, 7));
+        expect(round.score).toBe(240);
+        expect(ctl.pending()).toBe(0);
+    });
+
     it('a colour stone swapped with a neighbour clears that colour; it needs no match and costs a move', () => {
         const rows = uniqueBoard(8, 8);
         const { round, ctl } = roundWith(rows);

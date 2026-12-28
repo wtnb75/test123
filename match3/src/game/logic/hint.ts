@@ -15,6 +15,9 @@ import {
 } from './board';
 import { planClear } from './special';
 
+/** Measuring a move only needs the count, so the colour swept by a caught colour stone is fixed. */
+const measureRng = () => 0;
+
 function swapIn<T>(grid: T[][], a: Pos, b: Pos): void {
     const t = grid[a.r][a.c];
     grid[a.r][a.c] = grid[b.r][b.c];
@@ -42,7 +45,7 @@ export function findHint(board: Board, kinds: Kinds, partners: Partners = swapPa
                 swapIn(trialKinds, a, b);
                 const rainbow =
                     trial[a.r][a.c] === RAINBOW || trial[b.r][b.c] === RAINBOW;
-                const plan = rainbow || hasMatch(trial) ? planClear(trial, trialKinds, [a, b]) : null;
+                const plan = rainbow || hasMatch(trial) ? planClear(trial, trialKinds, [a, b], measureRng) : null;
                 swapIn(trial, a, b);
                 swapIn(trialKinds, a, b);
                 if (!plan) continue;
@@ -80,7 +83,7 @@ export function findSlideHint(board: Board, kinds: Kinds): SlideMove | null {
                 let plan = null;
                 if (grabbedRainbow || hasMatch(trial)) {
                     const swapped = grabbedRainbow ? [dest, slideDest(dest, dir, rows, cols)] : [dest];
-                    plan = planClear(trial, trialKinds, swapped);
+                    plan = planClear(trial, trialKinds, swapped, measureRng);
                 }
                 slideLine(trial, from, oppositeSlide(dir), trialKinds);
                 if (!plan) continue;

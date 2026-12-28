@@ -7,6 +7,9 @@ import { canSwap, samePos, swapCells, swapPartners, type Board, type Kinds, type
 import { Round, type Step } from './round';
 import { planClear } from './special';
 
+/** Measuring a move only needs the count, so the colour swept by a caught colour stone is fixed. */
+const measureRng = () => 0;
+
 /** A move: two neighbouring stones; `a` is the one first in the search order (left or upper). */
 export type Move = [Pos, Pos];
 
@@ -33,7 +36,7 @@ function firstClearCount(board: Board, kinds: Kinds, [a, b]: Move): number | nul
     const trialKinds = kinds.map((row) => [...row]);
     swapCells(trial, a, b);
     [trialKinds[a.r][a.c], trialKinds[b.r][b.c]] = [trialKinds[b.r][b.c], trialKinds[a.r][a.c]];
-    return planClear(trial, trialKinds, [a, b])?.count ?? null;
+    return planClear(trial, trialKinds, [a, b], measureRng)?.count ?? null;
 }
 
 /**

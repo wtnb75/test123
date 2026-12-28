@@ -262,15 +262,143 @@ describe('planClear: effects of special stones (docs/spec/special-gems.md "åŠ¹æž
         expect(plan?.cleared.filter((p) => p.c === 4).map((p) => p.r)).toEqual([2, 5, 6, 7]);
     });
 
-    it('removes a colour stone caught in a blast, and only it', () => {
+    it('a colour stone caught in a blast sweeps all of one remaining colour, chosen by the rng', () => {
         const { board, kinds } = fresh();
         stamp(board, 9, [[1, 0], [2, 0], [3, 0]]);
         kinds[2][0] = 'lineRow';
         board[2][5] = RAINBOW;
         kinds[2][5] = 'rainbow';
-        const plan = planClear(board, kinds, []);
-        expect(plan?.count).toBe(10); // row 2 (8, the colour stone among them) + (1,0) + (3,0)
+        stamp(board, 5, [[0, 0], [0, 2], [5, 5]]);
+        stamp(board, 3, [[2, 1], [2, 3], [2, 7]]); // colour 3 stands only where this clear already removes stones
+        const plan = planClear(board, kinds, [], () => 0);
+        // Row 2 (8, the colour stone among them) + (1,0) + (3,0) + the three colour-5 stones = 13. Colour 3 is not a
+        // candidate (it would come first if it were), so the rng's 0 picks colour 5.
+        expect(plan?.count).toBe(13);
         expect(plan?.cleared.some((p) => p.r === 2 && p.c === 5)).toBe(true);
+        for (const [r, c] of [[0, 0], [0, 2], [5, 5]]) {
+            expect(plan?.cleared.some((p) => p.r === r && p.c === c)).toBe(true);
+        }
+    });
+
+    it('sets off line and bomb stones of the swept colour and counts each stone once in the same clear', () => {
+        const { board, kinds } = fresh();
+        stamp(board, 9, [[2, 0], [2, 1], [2, 2]]);
+        kinds[2][0] = 'lineRow';
+        board[2][6] = RAINBOW;
+        kinds[2][6] = 'rainbow';
+        stamp(board, 4, [[0, 0], [5, 5], [6, 3]]);
+        kinds[5][5] = 'lineCol';
+        kinds[6][3] = 'bomb';
+        const plan = planClear(board, kinds, [], () => 0);
+        // Row 2 (8) + colour 4's cells (3) + column 5 from its line stone (6 new: (5,5) and (2,5) counted once) +
+        // the 3 x 3 of its bomb around (6,3) (8 new) = 25, all in one ClearPlan.
+        expect(plan?.count).toBe(25);
+        expect(plan?.cleared).toHaveLength(25);
+        expect(plan?.spawned).toEqual([]);
+        const keys = (plan?.cleared ?? []).map((p) => p.r * 8 + p.c);
+        expect(new Set(keys).size).toBe(25);
+        expect(plan?.cleared.filter((p) => p.c === 5).map((p) => p.r)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+        for (const [r, c] of [[0, 0], [5, 5], [6, 3], [7, 4]]) {
+            expect(plan?.cleared.some((p) => p.r === r && p.c === c)).toBe(true);
+        }
+    });
+
+    it('two colour stones caught in one blast sweep different colours', () => {
+        const { board, kinds } = fresh();
+        stamp(board, 9, [[2, 0], [2, 1], [2, 2]]);
+        kinds[2][0] = 'lineRow';
+        board[2][4] = RAINBOW;
+        kinds[2][4] = 'rainbow';
+        board[2][6] = RAINBOW;
+        kinds[2][6] = 'rainbow';
+        stamp(board, 2, [[0, 0], [7, 7]]);
+        stamp(board, 3, [[0, 1], [7, 6]]);
+        const plan = planClear(board, kinds, [], () => 0);
+        // Row 2 (8) + the two stones of colour 2 + the two stones of colour 3 = 12: the second colour stone passes
+        // over colour 2 and picks colour 3.
+        expect(plan?.count).toBe(12);
+        for (const [r, c] of [[0, 0], [7, 7], [0, 1], [7, 6]]) {
+            expect(plan?.cleared.some((p) => p.r === r && p.c === c)).toBe(true);
+        }
+    });
+
+    it('does not offer the old colour of a stone that turns into a colour stone', () => {
+        const { board, kinds } = fresh();
+        // A 5 in row 6 of colour 0, the only stones of colour 0: (6,2) becomes a colour stone and has no colour.
+        stamp(board, 0, [[6, 0], [6, 1], [6, 2], [6, 3], [6, 4]]);
+        // Row 2 (a 3 of colour 9 with a row line stone) catches a colour stone at (2,7).
+        stamp(board, 9, [[2, 0], [2, 1], [2, 2]]);
+        kinds[2][0] = 'lineRow';
+        board[2][7] = RAINBOW;
+        kinds[2][7] = 'rainbow';
+        const plan = planClear(board, kinds, [], () => 0);
+        // Colour 0 is not a candidate, so the rng's 0 picks the smallest remaining colour, 10 at (0,0).
+        expect(plan?.spawned).toEqual([{ r: 6, c: 2, color: RAINBOW, kind: 'rainbow' }]);
+        expect(plan?.cleared).toContainEqual(pos(0, 0));
+        expect(plan?.count).toBe(14); // row 2 (8) + the 5 of row 6 (4 cleared and the colour stone) + (0,0)
+    });
+
+    it('does not offer a colour that a special stone in the same clear removes', () => {
+        const { board, kinds } = fresh();
+        // Row 2 (a 3 of colour 9 with a row line stone at (2,0)) clears the row and reaches a bomb at (2,3) and a
+        // colour stone at (2,7). Colour 2 stands only inside the bomb's 3 x 3 (rows 1..3, cols 2..4).
+        stamp(board, 9, [[2, 0], [2, 1], [2, 2]]);
+        kinds[2][0] = 'lineRow';
+        kinds[2][3] = 'bomb';
+        board[2][7] = RAINBOW;
+        kinds[2][7] = 'rainbow';
+        stamp(board, 2, [[1, 3], [3, 3]]);
+        // Colour 4 stands outside the clear and is the smallest colour that remains.
+        stamp(board, 4, [[5, 5], [6, 6]]);
+        const plan = planClear(board, kinds, [], () => 0);
+        // Colour 2 is removed by the bomb's blast, so the sweep picks colour 4: row 2 (8) + the bomb's six other
+        // cells + the two colour-4 stones.
+        expect(plan?.cleared).toContainEqual(pos(5, 5));
+        expect(plan?.cleared).toContainEqual(pos(6, 6));
+        expect(plan?.count).toBe(16);
+    });
+
+    it('does nothing more when no colour is left after the clear', () => {
+        const board: Board = [
+            [1, RAINBOW],
+            [1, RAINBOW],
+            [1, RAINBOW],
+        ];
+        const kinds: Kinds = [
+            ['normal', 'rainbow'],
+            ['bomb', 'rainbow'],
+            ['normal', 'rainbow'],
+        ];
+        let calls = 0;
+        const plan = planClear(board, kinds, [], () => {
+            calls++;
+            return 0;
+        });
+        // The run of colour 1 and the bomb's 3 x 2 reach every cell: no colour is left to sweep.
+        expect(plan?.count).toBe(6);
+        expect(plan?.cleared).toHaveLength(6);
+        expect(calls).toBe(0);
+    });
+
+    it('draws no random number when no colour stone is caught, and leaves the colour stone swap as it was', () => {
+        let calls = 0;
+        const rng = () => {
+            calls++;
+            return 0.5;
+        };
+        const { board, kinds } = fresh();
+        stamp(board, 9, [[2, 3], [2, 4], [2, 5]]);
+        kinds[2][3] = 'lineCol';
+        expect(planClear(board, kinds, [], rng)?.count).toBe(10);
+        expect(calls).toBe(0);
+
+        const swapped = fresh();
+        stamp(swapped.board, 2, [[0, 0], [1, 3], [2, 6], [3, 1], [4, 4], [5, 7], [6, 2], [7, 5], [7, 0]]);
+        swapped.board[4][5] = RAINBOW;
+        swapped.kinds[4][5] = 'rainbow';
+        const plan = planClear(swapped.board, swapped.kinds, cells([4, 4], [4, 5]), rng);
+        expect(plan?.count).toBe(10);
+        expect(calls).toBe(0);
     });
 
     it('does not remove a stone that is about to become a special stone, and does not set it off', () => {
@@ -405,11 +533,9 @@ describe('planClear against an independent oracle on random boards', () => {
             const kinds = normalKinds(8, 8);
             for (let r = 0; r < 8; r++) {
                 for (let c = 0; c < 8; c++) {
+                    // No colour stones on the random boards: a colour stone caught in a blast sweeps a random colour,
+                    // which the dedicated tests above cover; here the oracle checks matches and special stone effects.
                     if (rng() < 0.12) kinds[r][c] = SPECIAL[Math.floor(rng() * 3)];
-                    else if (rng() < 0.03) {
-                        board[r][c] = RAINBOW;
-                        kinds[r][c] = 'rainbow';
-                    }
                 }
             }
             const plan = planClear(board, kinds, []);
