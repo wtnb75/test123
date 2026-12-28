@@ -193,6 +193,43 @@ export const STAGE_ENEMIES: Readonly<Record<number, readonly EnemyDef[]>> = {
     ],
 };
 
+// Items (docs/spec/items.md): life recovery and barrier, fixed slots on stages 2 and 3 only, no rng.
+export type ItemKind = 'heal' | 'barrier';
+
+export interface ItemDef {
+    /** Height (m) of the item's centre above the start. */
+    topMeters: number;
+    /** Centre x (logical px). */
+    x: number;
+    kind: ItemKind;
+}
+
+export const ITEM_R = 10;
+export const ITEM_X_MARGIN = 20;
+export const ITEM_OFFSCREEN = 20;
+export const BARRIER_RING_R = 22;
+
+// Heal slots appear only while lives < LIVES; barrier slots always appear.
+export const STAGE_ITEMS: Readonly<Record<number, readonly ItemDef[]>> = {
+    2: [
+        { topMeters: 45, x: 270, kind: 'heal' },
+        { topMeters: 75, x: 80, kind: 'barrier' },
+        { topMeters: 110, x: 280, kind: 'heal' },
+        { topMeters: 145, x: 60, kind: 'barrier' },
+        { topMeters: 175, x: 260, kind: 'heal' },
+        { topMeters: 205, x: 90, kind: 'barrier' },
+    ],
+    3: [
+        { topMeters: 40, x: 80, kind: 'heal' },
+        { topMeters: 65, x: 280, kind: 'barrier' },
+        { topMeters: 95, x: 60, kind: 'heal' },
+        { topMeters: 125, x: 280, kind: 'barrier' },
+        { topMeters: 150, x: 60, kind: 'heal' },
+        { topMeters: 180, x: 280, kind: 'barrier' },
+        { topMeters: 215, x: 70, kind: 'heal' },
+    ],
+};
+
 // Touch
 export const TAP_MAX_MOVE = 12;
 export const TAP_MAX_MS = 300;

@@ -197,3 +197,14 @@ export function clampToView(player: Player, viewTop: number): void {
         if (player.vy < 0) player.vy = 0;
     }
 }
+
+/** A circle against the player's box (PLAYER_W x PLAYER_H): touching counts. */
+export function circleTouchesPlayer(cx: number, cy: number, r: number, player: Pick<Player, 'x' | 'y'>): boolean {
+    const left = player.x - PLAYER_W / 2;
+    const right = player.x + PLAYER_W / 2;
+    const top = player.y - PLAYER_H;
+    const bottom = player.y;
+    const dx = cx - Math.max(left, Math.min(cx, right));
+    const dy = cy - Math.max(top, Math.min(cy, bottom));
+    return dx * dx + dy * dy <= r * r;
+}

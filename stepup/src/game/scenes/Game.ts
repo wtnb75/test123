@@ -6,6 +6,7 @@ import {
     BAR_TOP,
     BAR_BOTTOM_MARGIN,
     BAR_W,
+    BARRIER_RING_R,
     BULLET_R,
     CONFETTI_COUNT,
     CONFETTI_S,
@@ -25,6 +26,8 @@ import {
     HOMING_TURN_SEC,
     HUD_X,
     HUD_Y,
+    ITEM_R,
+    LIVES,
     LIVES_X_MARGIN,
     LIVES_Y,
     PAUSE_DIM_ALPHA,
@@ -82,6 +85,37 @@ const PLATFORM_COLOR = { ground: COLOR.ground, goal: COLOR.goal, built: COLOR.bu
 const PUFF_X = puffOffsets();
 const SPIKE_TEETH = 3;
 const ENEMY_EYE_R = 2;
+// Item looks (docs/spec/items.md; shapes and exact colours are implementation discretion).
+const HEAL_MARK_LONG = 12;
+const HEAL_MARK_SHORT = 4;
+const SHIELD_HALF_W = 8;
+const SHIELD_TOP = 9;
+const SHIELD_SHOULDER = 1;
+const SHIELD_TIP = 10;
+const SHIELD_RIM_W = 2;
+const BARRIER_RING_W = 3;
+
+/** A barrier item's shield (flat top, pointed bottom): blue fill with a white rim, centred on (x, y). */
+function drawShield(g: GameObjects.Graphics, x: number, y: number) {
+    const left = x - SHIELD_HALF_W;
+    const right = x + SHIELD_HALF_W;
+    const top = y - SHIELD_TOP;
+    const shoulder = y + SHIELD_SHOULDER;
+    const tip = y + SHIELD_TIP;
+    g.fillStyle(COLOR.itemBarrier, 1);
+    g.fillTriangle(left, top, right, top, right, shoulder);
+    g.fillTriangle(left, top, right, shoulder, x, tip);
+    g.fillTriangle(left, top, x, tip, left, shoulder);
+    g.lineStyle(SHIELD_RIM_W, COLOR.itemRim, 1);
+    g.beginPath();
+    g.moveTo(left, top);
+    g.lineTo(right, top);
+    g.lineTo(right, shoulder);
+    g.lineTo(x, tip);
+    g.lineTo(left, shoulder);
+    g.closePath();
+    g.strokePath();
+}
 
 /** A dust puff: where the feet were and the effect-clock time it started. */
 interface Puff {
@@ -214,6 +248,8 @@ export class Game extends Scene {
                         lives: this.sim.lives,
                         invuln: this.sim.invuln,
                         hitCause: this.sim.hitCause,
+                        barrier: this.sim.barrier,
+                        items: this.sim.items.map((it) => ({ ...it })),
                     }),
                 },
             });
@@ -221,6 +257,14 @@ export class Game extends Scene {
                 press: () => this.pending++,
                 // Restart Game on another stage (QA: check stages 2 and 3 without clearing the earlier ones).
                 stage: (n: number) => this.scene.restart({ stage: n }),
+                // Set the lives (clamped to 0..LIVES) to show the hurt states and the heal item.
+                lives: (n: number) => {
+                    this.sim.lives = Math.max(0, Math.min(LIVES, n));
+                },
+                // Give the barrier (for screenshots of its ring and of a blocked hit).
+                barrier: () => {
+                    this.sim.barrier = true;
+                },
                 // Put a bullet on the player (costs a life on the next frame; ends the run only on the last life).
                 hit: () => {
                     const p = this.sim.player;
@@ -438,6 +482,17 @@ export class Game extends Scene {
             g.fillCircle(e.x + lead - 3, eyeY, ENEMY_EYE_R);
             g.fillCircle(e.x + lead + 3, eyeY, ENEMY_EYE_R);
         }
+        for (const item of s.items) {
+            if (item.kind === 'heal') {
+                g.fillStyle(COLOR.itemHeal, 1);
+                g.fillCircle(item.x, item.y, ITEM_R);
+                g.fillStyle(COLOR.itemRim, 1);
+                g.fillRect(item.x - HEAL_MARK_LONG / 2, item.y - HEAL_MARK_SHORT / 2, HEAL_MARK_LONG, HEAL_MARK_SHORT);
+                g.fillRect(item.x - HEAL_MARK_SHORT / 2, item.y - HEAL_MARK_LONG / 2, HEAL_MARK_SHORT, HEAL_MARK_LONG);
+            } else {
+                drawShield(g, item.x, item.y);
+            }
+        }
         for (let i = this.puffs.length - 1; i >= 0; i--) {
             const look = puffParams(this.fx - this.puffs[i].t0);
             if (!look) {
@@ -462,6 +517,10 @@ export class Game extends Scene {
         const look = playerLook(s.outcome, this.endingFor);
         g.fillStyle(look === 'red' ? COLOR.playerHit : COLOR.player, s.outcome ? 1 : invulnAlpha(s.invuln));
         g.fillRect(s.player.x - PLAYER_W / 2, s.player.y - PLAYER_H, PLAYER_W, PLAYER_H);
+        if (s.barrier) {
+            g.lineStyle(BARRIER_RING_W, COLOR.barrierRing, 1);
+            g.strokeCircle(s.player.x, s.player.y - PLAYER_H / 2, BARRIER_RING_R);
+        }
         this.renderConfetti(g);
     }
 
