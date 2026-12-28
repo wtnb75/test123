@@ -216,7 +216,7 @@ export function planClear(board: Board, kinds: Kinds, swapped: Pos[], rng: Rng =
     const swept = new Set<number>();
     const caught: Pos[] = [];
     const todo: Pos[] = [...all.values()];
-    /** Sets off the line and bomb stones still to look at, and notes the colour stones the clear catches. */
+    /** Sets off the line, bomb and cross stones still to look at, and notes the colour stones the clear catches. */
     const expand = (): void => {
         for (let p = todo.pop(); p; p = todo.pop()) {
             const k = key(p);
@@ -253,7 +253,7 @@ export function planClear(board: Board, kinds: Kinds, swapped: Pos[], rng: Rng =
             }
         }
     };
-    // Every line and bomb effect is worked out before the sweeps, so a sweep never picks a colour that the same
+    // Every line, bomb and cross effect is worked out before the sweeps, so a sweep never picks a colour that the same
     // clear removes anyway; stones a sweep brings in are expanded the same way before the next sweep.
     expand();
     for (let p = caught.shift(); p; p = caught.shift()) {

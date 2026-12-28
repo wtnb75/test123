@@ -167,6 +167,15 @@ describe('planClear: which special stone a group leaves (docs/spec/special-gems.
         expect(plan?.count).toBe(7);
     });
 
+    it('prefers a colour stone over a cross stone when a run of 5 crosses a run of 3 at an inner cell', () => {
+        const { board, kinds } = fresh();
+        // Row 3 cols 1..5 crosses column 3 rows 2..4 at (3,3), which is inner to both: a plus, yet the 5 wins.
+        stamp(board, 7, [[3, 1], [3, 2], [3, 3], [3, 4], [3, 5], [2, 3], [4, 3]]);
+        const plan = planClear(board, kinds, []);
+        expect(plan?.spawned).toEqual([{ r: 3, c: 3, color: RAINBOW, kind: 'rainbow' }]);
+        expect(plan?.count).toBe(7);
+    });
+
     it('prefers a bomb over a line stone when a run of 4 crosses a run of 3', () => {
         const { board, kinds } = fresh();
         stamp(board, 7, [[3, 1], [3, 2], [3, 3], [3, 4], [4, 3], [5, 3]]);
