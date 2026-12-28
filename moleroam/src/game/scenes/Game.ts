@@ -1,10 +1,15 @@
 import { GameObjects, Input, Scene, Types } from 'phaser';
+import { bindPauseTriggers, createPauseOverlay } from 'pause';
 import { PARAMS } from '../params';
 import { arrowFor, arrowPulse, type View } from '../logic/arrow';
 import { sweepBomb } from '../logic/bomb';
 import { holeCenter, startScroll, type Pt } from '../logic/board';
 import { blockedHoles, initHoles, nextShiftAt, stepHoles, type HoleShift, type HoleState } from '../logic/holes';
 import { LANDSCAPE, arrowTopMargin, stageLayout, type Layout } from '../logic/layout';
+import {
+    PAUSE_DIM_ALPHA, PAUSE_HINT, PAUSE_HINT_COLOR, PAUSE_HINT_OFFSET_Y, PAUSE_HINT_SIZE, PAUSE_LAYER_DEPTH,
+    PAUSE_TITLE, PAUSE_TITLE_COLOR, PAUSE_TITLE_OFFSET_Y, PAUSE_TITLE_SIZE, createPause,
+} from '../logic/pause';
 import { YELLOW_ARROW_COLOR, arrowStyle, changeLabel, judgeStrike, popState, showsArrow, type Pop } from '../logic/pop';
 import { holeLook } from '../logic/popShape';
 import { displaySeconds, isLowTime, remainingMs, timePulseScale } from '../logic/run';
@@ -146,6 +151,12 @@ export class Game extends Scene {
     /** The layout chosen when this Scene started; it never changes during the run. */
     protected layout: Layout = LANDSCAPE;
     protected readonly view: View = { x: 0, y: 0, w: LANDSCAPE.viewW, h: LANDSCAPE.viewH };
+    /** Auto-pause of this run (docs/spec/pause.md); the Title's demo never pauses. */
+    private pause = createPause();
+    /** Veil and texts shown over everything while auto-paused (null in the demo). */
+    private pauseLayer: GameObjects.Container | null = null;
+    /** The message at the screen centre while `ending`; hidden while paused so it doesn't sit under "PAUSED". */
+    private endingText: GameObjects.Text | null = null;
 
     /** `key` lets the Title's demo scene (a subclass) register under its own name. */
     constructor(key = 'Game') {
@@ -176,6 +187,9 @@ export class Game extends Scene {
         this.timeShown = -1;
         this.timeLow = false;
         this.timeScale = 1;
+        this.pause = createPause();
+        this.pauseLayer = null;
+        this.endingText = null;
 
         this.drawBoard();
         this.createHud();
@@ -185,6 +199,7 @@ export class Game extends Scene {
         const start = startScroll(this.layout);
         this.cameras.main.setScroll(start.x, start.y);
         this.setupInput();
+        this.setupPause();
         this.events.once('shutdown', () => this.teardownInput());
         if (import.meta.env.DEV) {
             // QA only, written inline so none of it reaches the production bundle: a read-only snapshot for the
@@ -245,20 +260,73 @@ export class Game extends Scene {
         this.unbindInput();
     }
 
+    /** The auto-pause veil and its hidden/blur triggers (docs/spec/pause.md); the demo has neither. */
+    protected setupPause(): void {
+        const cx = this.layout.viewW / 2;
+        const cy = this.layout.viewH / 2;
+        this.pauseLayer = createPauseOverlay(this, {
+            width: this.layout.viewW,
+            height: this.layout.viewH,
+            dimAlpha: PAUSE_DIM_ALPHA,
+            depth: PAUSE_LAYER_DEPTH,
+            title: {
+                x: cx,
+                y: cy + PAUSE_TITLE_OFFSET_Y,
+                text: PAUSE_TITLE,
+                style: { fontFamily: UI_FONT, fontSize: `${PAUSE_TITLE_SIZE}px`, color: PAUSE_TITLE_COLOR },
+            },
+            hint: {
+                x: cx,
+                y: cy + PAUSE_HINT_OFFSET_Y,
+                text: PAUSE_HINT,
+                style: { fontFamily: UI_FONT, fontSize: `${PAUSE_HINT_SIZE}px`, color: PAUSE_HINT_COLOR },
+            },
+        });
+        bindPauseTriggers(this, this.pause);
+    }
+
+    /** The game time to advance this frame in ms, or null while auto-paused (the last frame stays on screen). */
+    protected frameTimeMs(deltaMs: number): number | null {
+        const wasPaused = this.pause.isPaused;
+        const dt = this.pause.frame(deltaMs) * 1000;
+        this.syncPause(wasPaused);
+        return this.pause.isPaused ? null : dt;
+    }
+
+    /** Shows the pause veil while paused; on the frame it begins or ends, pauses/resumes the effects and drops input. */
+    private syncPause(wasPaused: boolean) {
+        const paused = this.pause.isPaused;
+        this.pauseLayer?.setVisible(paused);
+        this.endingText?.setVisible(!paused);
+        if (this.pause.pausedThisFrame) {
+            // Drop the input in flight: fingers are ignored until lifted, keys count as released.
+            this.pointers.clear();
+            this.input.keyboard?.resetKeys();
+            // Cut a running shake so the veil never sits on a shifted view.
+            this.cameras.main.shakeEffect.reset();
+            // Tweens are the effects' time: they stand still while paused.
+            this.tweens.pauseAll();
+        } else if (wasPaused && !paused) {
+            this.tweens.resumeAll();
+        }
+    }
+
     update(_time: number, delta: number) {
+        const dt = this.frameTimeMs(delta);
+        if (dt === null) return; // time stands still; the last frame stays under the veil
         if (this.phase === 'ending') {
-            this.updateEnding(delta);
+            this.updateEnding(dt);
             return;
         }
         // Order per docs/spec.md "Game の進行フェーズ": taps (already handled as input events), then the time
         // runs down, then the ending check; only a running frame moves the view and advances the pops.
         this.blast = null;
-        this.elapsedMs += delta;
+        this.elapsedMs += dt;
         if (remainingMs(this.elapsedMs, this.bonusMs) <= 0) {
             this.timeUp();
             return;
         }
-        this.scrollStep(delta);
+        this.scrollStep(dt);
         this.updatePops();
         this.shiftHoles();
         this.spawnStep();
@@ -350,6 +418,7 @@ export class Game extends Scene {
         this.input.on('pointerup', this.onPointerUp, this);
         this.input.on('gameout', this.onGameOut, this);
         this.input.keyboard!.on('keydown-SPACE', this.onSpace, this);
+        this.input.keyboard!.on('keydown-ENTER', this.onEnter, this);
     }
 
     private unbindInput() {
@@ -358,25 +427,32 @@ export class Game extends Scene {
         this.input.off('pointerup', this.onPointerUp, this);
         this.input.off('gameout', this.onGameOut, this);
         this.input.keyboard?.off('keydown-SPACE', this.onSpace, this);
+        this.input.keyboard?.off('keydown-ENTER', this.onEnter, this);
     }
 
     private onPointerDown(p: Input.Pointer) {
-        if (this.phase !== 'playing') return;
-        // Only the left mouse button counts.
+        // Only the left mouse button counts (also for the click that resumes).
         if (!p.wasTouch && p.button !== 0) return;
+        // The pause takes the tap: while paused it resumes (also during `ending`), and it never presses or drags.
+        if (this.pause.pointerDown()) return;
+        if (this.phase !== 'playing') return;
         this.pointers.press(p.id, p.wasTouch, p.x, p.y);
         if (p.wasTouch) this.mouse = null;
     }
 
     private onPointerMove(p: Input.Pointer) {
         if (!p.wasTouch) this.mouse = { x: p.x, y: p.y };
-        if (this.phase !== 'playing') return;
+        // While paused, or from a trigger until its first frame, movement reaches neither the scroll nor a drag.
+        if (this.pause.takesInput || this.phase !== 'playing') return;
         const delta = this.pointers.move(p.id, p.x, p.y);
         if (delta) this.scrollBy(delta);
     }
 
     private onPointerUp(p: Input.Pointer) {
-        if (this.phase !== 'playing' || (!p.wasTouch && p.button !== 0)) return;
+        if (!p.wasTouch && p.button !== 0) return;
+        // A tap that resumed, or was pressed while paused, never whacks on lifting either.
+        if (this.pause.takesInput) return;
+        if (this.phase !== 'playing') return;
         const inside = p.x >= 0 && p.x <= this.layout.viewW && p.y >= 0 && p.y <= this.layout.viewH;
         const at = this.pointers.release(p.id, p.x, p.y, inside);
         if (at) this.strike(at.x, at.y);
@@ -386,9 +462,16 @@ export class Game extends Scene {
         this.mouse = null;
     }
 
+    /** Enter only drives the auto-pause: a fresh press resumes a paused run; the game itself has no Enter action. */
+    private onEnter(event: KeyboardEvent) {
+        this.pause.keyDown(event.keyCode, event.repeat);
+    }
+
     /** Space hits under the mouse cursor if there is one, otherwise at the screen center. */
     private onSpace(event: KeyboardEvent) {
-        if (event.repeat || this.phase !== 'playing') return;
+        // The pause decides: a fresh Space while paused resumes instead of whacking; a repeat never whacks.
+        if (!this.pause.keyDown(event.keyCode, event.repeat)) return;
+        if (this.phase !== 'playing') return;
         const at = this.mouse ?? { x: this.layout.viewW / 2, y: this.layout.viewH / 2 };
         this.strike(at.x, at.y);
     }
@@ -570,11 +653,12 @@ export class Game extends Scene {
         this.arrows.forEach((a) => a.setVisible(false));
         this.pointers.clear();
         this.updateHud();
-        this.add
+        this.endingText = this.add
             .text(this.layout.viewW / 2, this.layout.viewH / 2, message, { ...HUD_STYLE, fontSize, strokeThickness: 8 })
             .setOrigin(0.5)
             .setScrollFactor(0)
-            .setDepth(DEPTH.hud);
+            .setDepth(DEPTH.hud)
+            .setVisible(!this.pause.isPaused);
     }
 
     private updateEnding(delta: number) {

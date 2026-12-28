@@ -45,6 +45,15 @@ export class DemoGame extends Game {
         // Nothing was registered.
     }
 
+    protected override setupPause(): void {
+        // The demo behind the Title never pauses: it has no veil and no triggers.
+    }
+
+    protected override frameTimeMs(deltaMs: number): number {
+        // The demo plays with the whole delta the Title hands it, as it did before auto-pause.
+        return deltaMs;
+    }
+
     protected override createHud(): void {
         // No score, time or aiming ring.
     }
