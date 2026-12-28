@@ -1,5 +1,5 @@
 import { Geom, Input, Scene, type GameObjects } from 'phaser';
-import type { GameConfig, KogoEntry, Level } from '../logic/types';
+import type { ExampleSentence, GameConfig, KogoEntry, Level } from '../logic/types';
 import {
     generateSlots,
     getFullMeaning,
@@ -23,6 +23,8 @@ import {
     type WordRecords,
 } from '../logic/weakWords';
 import { kogoList } from '../data/kogoList';
+import { exampleSentences } from '../data/exampleSentences';
+import { FLASH_EXAMPLE_FONT_PX, planFlash } from '../logic/flash';
 import { SLOT_BOTTOM_MARGIN_PX, SLOT_HEIGHT_PX, tileReadyY } from '../logic/screen';
 import { flashWordFontPx, SLOT_FONT_PX, slotFontPx, tileCardSize, tileFontPx } from '../logic/tileCard';
 import { initialStreak, recordStreak, type StreakState } from '../logic/streak';
@@ -32,8 +34,6 @@ const FALL_SPEED = 400;
 const TILE_START_Y = -80;
 const SLOT_HEIGHT = SLOT_HEIGHT_PX;
 const SLOT_BOTTOM_MARGIN = SLOT_BOTTOM_MARGIN_PX;
-const FLASH_DURATION_CORRECT_MS = 1200;
-const FLASH_DURATION_WRONG_MS = 2500;
 const DROP_ANIM_MS = 140;
 const SLOT_COUNT = 4;
 /** NEXT / progress text: 20 logical px is 11.5 px on the smallest screen (375 x 550, scale 0.573). */
@@ -108,6 +108,7 @@ export class Game extends Scene {
     private flashBg!: GameObjects.Graphics;
     private flashWordTxt!: GameObjects.Text;
     private flashMeaningTxt!: GameObjects.Text;
+    private flashExampleTxt!: GameObjects.Text;
     private flashComboTxt!: GameObjects.Text;
     private slotViews: SlotView[] = [];
 
@@ -266,6 +267,13 @@ export class Game extends Scene {
             color: '#d7e3fc',
             fontFamily: FONT_MINCHO,
             fontSize: '20px',
+            align: 'center',
+            wordWrap: { width: width - 80, useAdvancedWrap: true },
+        }).setOrigin(0.5, 0).setDepth(20).setVisible(false);
+        this.flashExampleTxt = this.add.text(width / 2, 0, '', {
+            color: '#a8dadc',
+            fontFamily: FONT_MINCHO,
+            fontSize: `${FLASH_EXAMPLE_FONT_PX}px`,
             align: 'center',
             wordWrap: { width: width - 80, useAdvancedWrap: true },
         }).setOrigin(0.5, 0).setDepth(20).setVisible(false);
@@ -540,8 +548,10 @@ export class Game extends Scene {
 
         const tileVal = getLangValue(entry, this.config.langMode.tile);
         const fullMeaning = getFullMeaning(entry, this.config.langMode.slot);
+        // The example is looked up by the kogo word, whichever language the tile shows.
+        const flash = planFlash(correct, entry.word, exampleSentences);
 
-        this.showFlash(correct, tileVal, fullMeaning, this.streak.current);
+        this.showFlash(correct, tileVal, fullMeaning, this.streak.current, flash.example);
         this.tileContainer.setVisible(false);
 
         this.currentIndex++;
@@ -555,10 +565,11 @@ export class Game extends Scene {
             overlays.push(...this.showSlotFeedback(slotIndex, correctSlotIdx));
         }
 
-        this.time.delayedCall(correct ? FLASH_DURATION_CORRECT_MS : FLASH_DURATION_WRONG_MS, () => {
+        this.time.delayedCall(flash.durationMs, () => {
             this.flashBg.setVisible(false);
             this.flashWordTxt.setVisible(false);
             this.flashMeaningTxt.setVisible(false);
+            this.flashExampleTxt.setVisible(false);
             this.flashComboTxt.setVisible(false);
             overlays.forEach((o) => o.destroy());
 
@@ -578,10 +589,17 @@ export class Game extends Scene {
         });
     }
 
-    private showFlash(correct: boolean, word: string, meaning: string, combo: number) {
+    private showFlash(
+        correct: boolean,
+        word: string,
+        meaning: string,
+        combo: number,
+        example?: ExampleSentence
+    ) {
         const { width, height } = this.cameras.main;
         const flashCenterY = height * 0.42;
         const gap = 12;
+        const exampleGap = 8;
         const comboGap = 6;
         const padX = 28;
         const padY = 18;
@@ -597,6 +615,7 @@ export class Game extends Scene {
             .setColor(correct ? '#80ed99' : '#ffadad')
             .setText(word);
         this.flashMeaningTxt.setText(meaning);
+        this.flashExampleTxt.setText(example ? `例）${example.sentence}` : '');
 
         if (bonusLine) {
             this.flashComboTxt.setText(bonusLine);
@@ -604,14 +623,27 @@ export class Game extends Scene {
 
         const wordH = this.flashWordTxt.height;
         const meaningH = this.flashMeaningTxt.height;
+        const exampleH = example ? exampleGap + this.flashExampleTxt.height : 0;
         const comboH = bonusLine ? comboGap + this.flashComboTxt.height : 0;
-        const totalH = wordH + gap + meaningH + comboH;
+        const totalH = wordH + gap + meaningH + exampleH + comboH;
         const startY = flashCenterY - totalH / 2;
 
-        this.flashWordTxt.setY(startY);
-        this.flashMeaningTxt.setY(startY + wordH + gap);
+        let y = startY;
+        this.flashWordTxt.setY(y);
+        y += wordH + gap;
+        this.flashMeaningTxt.setY(y);
+        y += meaningH;
+        if (example) {
+            y += exampleGap;
+            this.flashExampleTxt.setY(y);
+            y += this.flashExampleTxt.height;
+            this.flashExampleTxt.setVisible(true);
+        } else {
+            this.flashExampleTxt.setVisible(false);
+        }
         if (bonusLine) {
-            this.flashComboTxt.setY(startY + wordH + gap + meaningH + comboGap);
+            y += comboGap;
+            this.flashComboTxt.setY(y);
             this.flashComboTxt.setVisible(true);
         } else {
             this.flashComboTxt.setVisible(false);
@@ -620,6 +652,7 @@ export class Game extends Scene {
         const contentW = Math.max(
             this.flashWordTxt.width,
             this.flashMeaningTxt.width,
+            this.flashExampleTxt.width,
             bonusLine ? this.flashComboTxt.width : 0,
         );
         const panelW = Math.min(contentW + padX * 2, width - 24);
