@@ -11,6 +11,7 @@ import {
 } from '../logic/retry';
 import { SCREEN_HEIGHT_MIN_PX, centeredOffsetY } from '../logic/screen';
 import { applyScreenSize } from './screenSize';
+import { RotateGuard } from './rotateGuard';
 
 interface ResultData {
     correctCount?: number;
@@ -30,6 +31,7 @@ export class Result extends Scene {
     private maxStreak = 0;
     private config!: GameConfig;
     private isRetry = false;
+    private rotateGuard!: RotateGuard;
 
     constructor() {
         super('Result');
@@ -141,5 +143,17 @@ export class Result extends Scene {
         titleBtn.on('pointerdown', () => {
             this.scene.start('Title');
         });
+        this.rotateGuard = new RotateGuard(this);
+        if (import.meta.env.DEV) {
+            const qa = {};
+            Object.defineProperties(qa, {
+                scene: { get: () => 'Result' },
+                rotateActive: { get: () => this.rotateGuard.active },
+            });
+            (window as unknown as { __qa: unknown }).__qa = qa;
+            this.events.once('shutdown', () => {
+                delete (window as unknown as Record<string, unknown>).__qa;
+            });
+        }
     }
 }

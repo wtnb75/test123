@@ -16,6 +16,7 @@ import {
 import { showGameListLink } from 'game-list-link';
 import { SCREEN_HEIGHT_MIN_PX, centeredOffsetY } from '../logic/screen';
 import { applyScreenSize } from './screenSize';
+import { RotateGuard } from './rotateGuard';
 
 const LANGS: { key: Lang; label: string }[] = [
     { key: 'kogo', label: '古語' },
@@ -80,6 +81,7 @@ export class Title extends Scene {
     private weakOn = true;
     private clearState: ClearState = { phase: 'idle' };
     private clearRevertTimer?: Phaser.Time.TimerEvent;
+    private rotateGuard!: RotateGuard;
 
     constructor() { super('Title'); }
 
@@ -129,6 +131,7 @@ export class Title extends Scene {
         }).setOrigin(0.5).setInteractive({ useHandCursor: true });
 
         const startGame = () => {
+            if (this.rotateGuard.active) return;
             const config: GameConfig = {
                 langMode: { tile: this.selectedTileLang, slot: this.selectedSlotLang },
                 difficulty: this.selectedDifficulty,
@@ -142,6 +145,18 @@ export class Title extends Scene {
         this.startButton.on('pointerdown', startGame);
         this.startLabel.on('pointerdown', startGame);
         this.input.keyboard?.on('keydown-ENTER', startGame);
+        this.rotateGuard = new RotateGuard(this);
+        if (import.meta.env.DEV) {
+            const qa = {};
+            Object.defineProperties(qa, {
+                scene: { get: () => 'Title' },
+                rotateActive: { get: () => this.rotateGuard.active },
+            });
+            (window as unknown as { __qa: unknown }).__qa = qa;
+            this.events.once('shutdown', () => {
+                delete (window as unknown as Record<string, unknown>).__qa;
+            });
+        }
     }
 
     /** "出題する品詞（複数選択可）": four multi-select buttons; the last selected one cannot be turned off */

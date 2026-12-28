@@ -84,7 +84,11 @@ let body: FakeElement;
 let rect: { left: number; top: number; width: number; height: number };
 
 const openReview = () => {
-    const scale = createEmitter();
+    const scale = {
+        ...createEmitter(),
+        parentSize: { width: 390, height: 844 },
+        gameSize: { width: 540, height: 1169 },
+    };
     const events = createEmitter();
     const start = vi.fn();
     const scene = new Review();
@@ -104,6 +108,7 @@ const openReview = () => {
 };
 
 const overlays = () => body.children.filter((el) => el.id === 'review-overlay');
+const rotateNotices = () => body.children.filter((el) => el.id === 'review-rotate-notice');
 
 beforeEach(() => {
     body = new FakeElement();
@@ -128,11 +133,25 @@ describe('Review overlay', () => {
         expect(overlays()[0].style).toMatchObject({ left: '250px', top: '0px', width: '174px', height: '310px' });
     });
 
+    it('shows the rotate notice only on a small landscape screen', () => {
+        const { scale } = openReview();
+        const notice = rotateNotices()[0];
+        expect(notice.style.display).toBe('none');
+        scale.parentSize = { width: 667, height: 310 };
+        scale.gameSize = { width: 540, height: 960 };
+        scale.emit('resize');
+        expect(notice.style.display).toBe('flex');
+        scale.parentSize = { width: 1280, height: 720 };
+        scale.emit('resize');
+        expect(notice.style.display).toBe('none');
+    });
+
     it('leaves no element and no resize listener after the Scene shuts down', () => {
         const { scale, events } = openReview();
-        expect(scale.count('resize')).toBe(1);
+        expect(scale.count('resize')).toBe(2);
         events.emit('shutdown');
         expect(overlays()).toHaveLength(0);
+        expect(rotateNotices()).toHaveLength(0);
         expect(scale.count('resize')).toBe(0);
     });
 
@@ -145,11 +164,12 @@ describe('Review overlay', () => {
                 expect(start).toHaveBeenCalledTimes(round + 1);
                 // Scene changes are queued, so nothing may be left even before the shutdown arrives.
                 expect(overlays()).toHaveLength(0);
+                expect(rotateNotices()).toHaveLength(0);
                 expect(scale.count('resize')).toBe(0);
                 events.emit('shutdown');
                 open();
                 expect(overlays()).toHaveLength(1);
-                expect(scale.count('resize')).toBe(1);
+                expect(scale.count('resize')).toBe(2);
                 expect(events.count('shutdown')).toBe(1);
             }
         },
