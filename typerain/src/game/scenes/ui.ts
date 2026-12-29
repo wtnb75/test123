@@ -199,23 +199,6 @@ export class RotateGuard {
     }
 }
 
-/**
- * Leaves the Scene for another at most once: a second input in the same frame would otherwise queue two
- * Scene starts and leave both running.
- */
-export class SceneExit {
-    private left = false;
-
-    constructor(private readonly scene: Scene) {}
-
-    to(key: string, data: object = {}): void {
-        if (this.left) return;
-        this.left = true;
-        // Always pass data: Phaser keeps a Scene's previous start data when given none.
-        this.scene.scene.start(key, data);
-    }
-}
-
 /** Runs `handler` on an Enter key press (auto-repeat ignored). */
 export function onEnter(scene: Scene, handler: () => void): void {
     const kb = scene.input.keyboard;

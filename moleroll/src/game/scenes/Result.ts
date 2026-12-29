@@ -1,5 +1,6 @@
-import { resultInputReady } from 'input';
+import { onKeyPress, resultInputReady } from 'input';
 import { Scene } from 'phaser';
+import { SceneExit } from 'scene';
 import { displaySeconds } from '../logic/run';
 import { normalizeStage, primaryStage, PRIMARY_LABEL, resultKind, stageParams } from '../logic/stage';
 import type { ResultData } from './Game';
@@ -9,8 +10,6 @@ import {
     applyScreenSize,
     bestRecords,
     fadeInScene,
-    onKeyPress,
-    SceneExit,
     screenCenter,
 } from './ui';
 

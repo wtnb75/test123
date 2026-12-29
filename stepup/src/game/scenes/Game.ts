@@ -1,5 +1,7 @@
 import { Core, type GameObjects, type Input, Scene, type Types } from 'phaser';
 import { resolveStage } from 'dev-stage';
+import { onKeyDown } from 'input';
+import { SceneExit } from 'scene';
 import {
     FONT_HINT,
     FONT_HUD,
@@ -41,9 +43,7 @@ import {
     BG_CSS,
     COLOR,
     DEPTH,
-    onKeyDown,
     RotateGuard,
-    SceneExit,
     UI_FONT,
 } from './ui';
 import { type ConfettiStart, type Puff, WorldView } from './worldView';

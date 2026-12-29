@@ -35,6 +35,7 @@
     "game-list-link": "workspace:*",
     "input": "workspace:*",
     "pause": "workspace:*",
+    "scene": "workspace:*",
     "screen": "workspace:*",
     "phaser": "catalog:",
     "terser": "catalog:"

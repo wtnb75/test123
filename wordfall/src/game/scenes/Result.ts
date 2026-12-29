@@ -1,5 +1,6 @@
-import { resultInputReady } from 'input';
+import { onKeyDown, resultInputReady } from 'input';
 import { Scene, type Cameras, type GameObjects, type Input } from 'phaser';
+import { SceneExit } from 'scene';
 import {
     COUNT_UP_MS,
     FONT_RESULT,
@@ -26,9 +27,7 @@ import {
     type ButtonHandle,
     COLOR,
     MONO_FONT,
-    onKeyDown,
     RotateGuard,
-    SceneExit,
 } from './ui';
 
 export interface ResultData {
@@ -116,7 +115,7 @@ export class Result extends Scene {
                 if (key === 'ArrowUp') this.scrollBy(-RESULT_ROW_H);
                 if (key === 'ArrowDown') this.scrollBy(RESULT_ROW_H);
             },
-            true,
+            { allowRepeat: true },
         );
         if (import.meta.env.DEV) {
             const qa = {};

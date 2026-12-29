@@ -2,6 +2,8 @@ import { Scale, Scene } from 'phaser';
 import { stageFromQuery } from 'dev-stage';
 import { showGameListLink } from 'game-list-link';
 import { TitleDemoRunner } from 'title-demo';
+import { onKeyPress } from 'input';
+import { SceneExit } from 'scene';
 import { DEMO_CYCLE_SEC } from '../params';
 import { demoAt, TITLE_DEMO_GAME, TITLE_DEMO_OPTIONS } from '../logic/demo';
 import type { Point } from '../logic/math';
@@ -13,8 +15,6 @@ import {
     applyScreenSize,
     bestRecords,
     fadeInScene,
-    onKeyPress,
-    SceneExit,
     screenCenter,
     screenSizeChanged,
 } from './ui';

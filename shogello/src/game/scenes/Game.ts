@@ -1,4 +1,6 @@
 import { type GameObjects, type Input as PhaserInput, Scale, Scene } from 'phaser';
+import { onKeyDown } from 'input';
+import { SceneExit } from 'scene';
 import type { Cell } from '../logic/board';
 import { chooseMove } from '../logic/cpu';
 import { dangerOverlay, DANGER_HINT_KEY, isDangerHintKey, parseDangerHint } from '../logic/danger';
@@ -33,7 +35,7 @@ import {
     RESULT_DELAY_MS,
 } from '../params';
 import { paintPiece } from './pieceView';
-import { addLabel, applyScreenSize, COLOR, onKeyDown, RotateGuard, SceneExit, screenSizeChanged, UI_FONT } from './ui';
+import { addLabel, applyScreenSize, COLOR, RotateGuard, screenSizeChanged, UI_FONT } from './ui';
 
 /** The most recent move, kept for the frame around it and the flip flash. */
 interface LastMove {
@@ -135,7 +137,7 @@ export class Game extends Scene {
         this.exit = new SceneExit(this);
         this.input.on('pointerdown', this.onPointer, this);
         this.events.once('shutdown', () => this.input.off('pointerdown', this.onPointer, this));
-        onKeyDown(this, (key) => this.onKey(key));
+        onKeyDown(this, (key) => this.onKey(key), { raw: true });
         this.scale.on(Scale.Events.RESIZE, this.onResize, this);
         this.events.once('shutdown', () => this.scale.off(Scale.Events.RESIZE, this.onResize, this));
         this.render();

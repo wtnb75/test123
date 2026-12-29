@@ -1,5 +1,6 @@
 // One practice lesson (docs/spec/lessons.md): play a single move and see whether it is the right answer.
 import { type GameObjects, type Input as PhaserInput, Scale, Scene } from 'phaser';
+import { SceneExit } from 'scene';
 import type { Cell } from '../logic/board';
 import { IDLE, type Input, type Interaction, step, stoneEnabled } from '../logic/interaction';
 import { cellAt, cellOrigin, type LessonLayout, lessonLayout, type Rect, rectCenter, rectContains } from '../logic/layout';
@@ -18,7 +19,7 @@ import { stoneButtonLabel } from '../logic/messages';
 import { allMoves, type Move } from '../logic/moves';
 import { BOARD_SIZE, CELL, FONT_BUTTON, FONT_MAIN, FONT_PIECE } from '../params';
 import { paintPiece } from './pieceView';
-import { addLabel, applyScreenSize, COLOR, RotateGuard, SceneExit, screenSizeChanged, UI_FONT } from './ui';
+import { addLabel, applyScreenSize, COLOR, RotateGuard, screenSizeChanged, UI_FONT } from './ui';
 
 interface LastMove {
     from: Cell | null;

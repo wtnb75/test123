@@ -1,6 +1,8 @@
 import { Scale, Scene, type GameObjects } from 'phaser';
 import { TitleDemoRunner } from 'title-demo';
 import { stageFromQuery } from 'dev-stage';
+import { onKeyDown } from 'input';
+import { SceneExit } from 'scene';
 import { FONT_HELP, FONT_SUB, FONT_TITLE, STAGES, TITLE_VEIL_ALPHA } from '../params';
 import { titleBestText } from '../logic/best';
 import { DEMO_RUN_GAME, DEMO_RUN_OPTIONS } from '../logic/demoRun';
@@ -13,9 +15,7 @@ import {
     type ButtonHandle,
     applyScreenSize,
     COLOR,
-    onKeyDown,
     RotateGuard,
-    SceneExit,
     screenSizeChanged,
 } from './ui';
 import { showGameListLink } from 'game-list-link';

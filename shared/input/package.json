@@ -1,6 +1,6 @@
 {
   "name": "input",
-  "description": "Input acceptance shared by the games: a key held through a pause counts again only after a fresh press, and result screens ignore input for a moment. Pure; no Phaser.",
+  "description": "Input acceptance shared by the games: key handlers, a key held through a pause counts again only after a fresh press, and result screens ignore input for a moment. No Phaser import.",
   "version": "0.1.0",
   "type": "module",
   "private": true,

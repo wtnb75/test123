@@ -1,5 +1,6 @@
 import { GameObjects, Input, Scene, Types } from 'phaser';
 import { bindPauseTriggers, createPauseOverlay } from 'pause';
+import { SceneExit } from 'scene';
 import {
     FIELD_LEFT,
     FIELD_RIGHT,
@@ -41,7 +42,6 @@ import {
     makeTextures,
     myBallTexture,
     RotateGuard,
-    SceneExit,
     TEX,
     SHAKE_BLEED,
     UI_FONT,

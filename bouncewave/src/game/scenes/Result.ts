@@ -1,9 +1,10 @@
-import { resultInputReady } from 'input';
+import { onKeyPress, resultInputReady } from 'input';
 import { Scene } from 'phaser';
+import { SceneExit } from 'scene';
 import { BUTTON_WIDTH, HUD_FONT_SIZE, TITLE_FONT_SIZE } from '../params';
 import { formatBest, waveLabel, type Best } from '../logic/best';
 import { fadeInScene } from './effects';
-import { addButton, addLabel, bestStore, onKeyPress, RotateGuard, SceneExit } from './ui';
+import { addButton, addLabel, bestStore, RotateGuard } from './ui';
 
 export interface ResultData {
     score: number;

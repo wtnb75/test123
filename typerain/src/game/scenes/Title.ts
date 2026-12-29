@@ -1,4 +1,5 @@
 import { type GameObjects, Scale, Scene } from 'phaser';
+import { SceneExit } from 'scene';
 import { FONT_HELP, FONT_RESULT, FONT_TITLE, SCREEN_WIDTH } from '../params';
 import { formatBest, loadBest } from '../logic/best';
 import { titleLayout } from '../logic/layout';
@@ -11,7 +12,6 @@ import {
     MONO_FONT,
     onEnter,
     RotateGuard,
-    SceneExit,
 } from './ui';
 import { typingInput } from './typingInput';
 import { logicalSize, RenderScaleSync } from './render';

@@ -1,4 +1,6 @@
 import { Scale, Scene } from 'phaser';
+import { onKeyDown } from 'input';
+import { SceneExit } from 'scene';
 import {
     FONT_HELP,
     FONT_RESULT,
@@ -19,9 +21,7 @@ import {
     applyScreenSize,
     bestStores,
     COLOR,
-    onKeyDown,
     RotateGuard,
-    SceneExit,
     screenSizeChanged,
     UI_FONT,
 } from './ui';

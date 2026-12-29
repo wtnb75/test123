@@ -1,11 +1,12 @@
-import { resultInputReady } from 'input';
+import { onKeyDown, resultInputReady } from 'input';
 import { Scene } from 'phaser';
+import { SceneExit } from 'scene';
 import { FONT_RESULT, FONT_RESULT_TITLE } from '../params';
 import { recordRun } from '../logic/best';
 import { resultLayout, resultTexts } from '../logic/layout';
 import type { HitCause, Outcome } from '../logic/sim';
 import { resultPlan, stageDef } from '../logic/stages';
-import { addButton, addLabel, BG_CSS, bestStore, type ButtonHandle, COLOR, onKeyDown, RotateGuard, SceneExit } from './ui';
+import { addButton, addLabel, BG_CSS, bestStore, type ButtonHandle, COLOR, RotateGuard } from './ui';
 
 export interface ResultData {
     outcome: Outcome;

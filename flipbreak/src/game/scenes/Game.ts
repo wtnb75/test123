@@ -1,4 +1,5 @@
 import { Core, Scene, type GameObjects } from 'phaser';
+import { SceneExit } from 'scene';
 import {
     BALL_R,
     CHARGE_BAR_MAX,
@@ -48,7 +49,7 @@ import { ballText, chargeColor, scoreText, stageText } from '../logic/hud';
 import { ballAt, ballCount, blockRect, flipperTip, WALLS } from '../logic/physics';
 import { GameSession, type FrameInput, type ResultData } from '../logic/session';
 import { GameEffects } from './effects';
-import { addLabel, BG_COLOR, DEPTH, fadeInScene, RotateGuard, SceneExit, UI_FONT } from './ui';
+import { addLabel, BG_COLOR, DEPTH, fadeInScene, RotateGuard, UI_FONT } from './ui';
 import { resolveStage } from 'dev-stage';
 
 const WALL_COLOR = 0x5566aa;

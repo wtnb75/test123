@@ -1,9 +1,10 @@
-import { resultInputReady } from 'input';
+import { onKeyPress, resultInputReady } from 'input';
 import { Scene } from 'phaser';
+import { SceneExit } from 'scene';
 import { RESULT_BUTTON_GAP, RESULT_BUTTON_W, RESULT_FONT_SIZE, RESULT_TITLE_FONT_SIZE, W } from '../params';
 import { formatBest, recordPlay, stageLabel, type Best } from '../logic/best';
 import type { ResultData } from '../logic/session';
-import { addButton, addLabel, bestStore, fadeInScene, onKeyPress, RotateGuard, SceneExit } from './ui';
+import { addButton, addLabel, bestStore, fadeInScene, RotateGuard } from './ui';
 
 // Region layout of the Result (logical px): lines from the top, the two buttons in the lower third.
 const HEADING_Y = 140;

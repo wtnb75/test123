@@ -118,33 +118,3 @@ export class RotateGuard {
         this.layer.setVisible(next);
     }
 }
-
-/**
- * Leaves the Scene for another at most once: a second input in the same frame (Enter plus a button release,
- * Enter plus Esc) would otherwise queue two Scene starts and leave both running.
- */
-export class SceneExit {
-    private left = false;
-
-    constructor(private readonly scene: Scene) {}
-
-    to(key: string, data: object = {}): void {
-        if (this.left) return;
-        this.left = true;
-        // Always pass data: Phaser keeps a Scene's previous start data when given none.
-        this.scene.scene.start(key, data);
-    }
-}
-
-/** Runs `handler` on a fresh key press (auto-repeat ignored, so a key held from the previous Scene does nothing). */
-export function onKeyPress(scene: Scene, keys: string[], handler: () => void): void {
-    const kb = scene.input.keyboard;
-    if (!kb) return;
-    const listener = (event: KeyboardEvent) => {
-        if (!event.repeat) handler();
-    };
-    for (const k of keys) kb.on(`keydown-${k}`, listener);
-    scene.events.once('shutdown', () => {
-        for (const k of keys) kb.off(`keydown-${k}`, listener);
-    });
-}
