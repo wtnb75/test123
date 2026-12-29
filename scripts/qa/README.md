@@ -33,7 +33,7 @@ scripts/qa/share.sh <game-dir> [port]                   # dev サーバーを Cl
 | `down.sh` | このチェックアウトが記録した、そのゲームのコンテナの削除とサーバー・トンネルの停止（dev サーバーも `--shared` の静的サーバーも `share.sh` のトンネルも）。残っていればエラーにする。`<port>` を足すと、そのポートの QA サーバー・トンネルも止める（状態を失ったとき用。他の実行のものも止まる） |
 | `share.sh` | `cloudflared tunnel --url` で dev サーバーを `https://*.trycloudflare.com` に公開し、URL を最後の行に出す。`127.0.0.1` で dev サーバーを起動する（ポートの選び方は `up.sh` と同じ）。このチェックアウトで `share.sh` が起動したサーバーが残っていれば使い回す。`cloudflared` が無ければエラーで止まる |
 | `lib.mjs` | シナリオ用ヘルパー（`launch` / `newPage` / `shot` / `burst` / `tap` / `setHidden` / `waitForQa` / `fps` / `report`） |
-| `test-isolation.sh` | 並行実行で衝突しないことのテスト（docker・npm・cloudflared をスタブにする。`bash scripts/qa/test-isolation.sh`。Linux のみ） |
+| `test-isolation.sh` | 並行実行で衝突しないことのテスト（docker・npm・cloudflared をスタブにする。`bash scripts/qa/test-isolation.sh`。Linux と macOS で動く。macOS は `lsof` が必要） |
 | `title-viewports.mjs` | Title を、スマホ・PC の画面サイズ（iPhone SE の Safari の縦 375 × 550・横 667 × 310 を含む）に順に切り替えて撮り、`window.__qa.demoVisible` を確かめる。サイズごとの期待値は JSON（`title-cases.json`）で渡せる。既定は 1 つのページを順にリサイズする。Title の開始時に画面サイズを決めるゲーム（absorb）は、ケースに `"fresh": true` を付けると、そのサイズで開いた新しいページで撮る。`__qa` の形は `shared/title-demo/README.md` |
 | `title-start.mjs` | Title の標準シナリオ。長く待ってから Enter・Space・クリックで START し、Title を抜けたこと、1 秒後の `__qa`（ゲームが最初から始まるか）を確かめる。`cycle` を付けると、デモの幕が閉じて走りが作り直される様子も撮る。設定は JSON（`title-start.json`）で渡せる |
 | `stage.mjs` | 共有部品 `dev-stage` を使うゲームのステージ指定の確認（dev のみ）。`?stage=999` が最大ステージに丸まることから最大ステージを読み、`__qa.gotoStage(n)` で n ステージへ移れることと 999 の丸め、`?stage=2` の START、`?stage=0` が無視されてステージ 1 から始まることを確かめる。読み取りは `__qa.stage`（moleroll・match3）または `__qa.state.stage`（stepup） |
