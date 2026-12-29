@@ -144,7 +144,8 @@ tasks:
     - cd {{ .FETCHDIR }} && python3 {{ .TASKFILE_DIR }}/scripts/fetch-phaser-template.py game
     - cp {{ .FETCHDIR }}/game/README.md scaffold/base-template/README.md
     - cp {{ .FETCHDIR }}/game/index.html scaffold/base-template/index.html
-    - cp {{ .FETCHDIR }}/game/screenshot.png scaffold/base-template/screenshot.png
+    # screenshot.png is not copied (it would stay in every new game), so drop its link from the README too
+    - 'sd ''!\[screenshot\]\(screenshot\.png\)$'' '''' scaffold/base-template/README.md'
     - cp {{ .FETCHDIR }}/game/package.json scaffold/base-template/package.json
     - cp -r {{ .FETCHDIR }}/game/public/. scaffold/base-template/public/
     - cp -r {{ .FETCHDIR }}/game/src/. scaffold/base-template/src/

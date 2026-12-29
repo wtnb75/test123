@@ -12,7 +12,7 @@ This template has been updated for:
 - [Vite 6.3.1](https://github.com/vitejs/vite)
 - [TypeScript 5.7.2](https://github.com/microsoft/TypeScript)
 
-![screenshot](screenshot.png)
+
 
 ## Requirements
 
