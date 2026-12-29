@@ -1,5 +1,6 @@
 import { GameObjects, Input, Scene, Types } from 'phaser';
 import { bindPauseTriggers, createPauseOverlay } from 'pause';
+import { FreshPressGate } from 'input';
 import { PARAMS } from '../params';
 import { arrowFor, arrowPulse, type View } from '../logic/arrow';
 import { sweepBomb } from '../logic/bomb';
@@ -146,6 +147,8 @@ export class Game extends Scene {
     private timeScale = 1;
     private veil!: GameObjects.Rectangle;
     private cursors!: Types.Input.Keyboard.CursorKeys;
+    /** Arrows held through a pause count only once pressed again. */
+    private gate = new FreshPressGate();
     /** Follows the pressed pointers (mouse and fingers) from press to release. */
     protected readonly pointers = new PointerTracker((id) => this.input.manager.pointers[id]?.isDown ?? false);
     /** Last observed mouse position in canvas coordinates; null for touch or outside the canvas. */
@@ -262,6 +265,7 @@ export class Game extends Scene {
     /** Arrow keys, pointers and Space. */
     protected setupInput(): void {
         this.cursors = this.input.keyboard!.createCursorKeys();
+        this.gate = new FreshPressGate(); // a restart reuses the Scene
         this.bindInput();
     }
 
@@ -312,6 +316,7 @@ export class Game extends Scene {
             // Drop the input in flight: fingers are ignored until lifted, keys count as released.
             this.pointers.clear();
             this.input.keyboard?.resetKeys();
+            this.gate.requireFreshPress();
             // Cut a running shake so the veil never sits on a shifted view.
             this.cameras.main.shakeEffect.reset();
             // Tweens are the effects' time: they stand still while paused.
@@ -427,6 +432,7 @@ export class Game extends Scene {
         this.input.on('pointermove', this.onPointerMove, this);
         this.input.on('pointerup', this.onPointerUp, this);
         this.input.on('gameout', this.onGameOut, this);
+        this.input.keyboard!.on('keydown', this.noteKey, this);
         this.input.keyboard!.on('keydown-SPACE', this.onSpace, this);
         this.input.keyboard!.on('keydown-ENTER', this.onEnter, this);
     }
@@ -436,8 +442,13 @@ export class Game extends Scene {
         this.input.off('pointermove', this.onPointerMove, this);
         this.input.off('pointerup', this.onPointerUp, this);
         this.input.off('gameout', this.onGameOut, this);
+        this.input.keyboard?.off('keydown', this.noteKey, this);
         this.input.keyboard?.off('keydown-SPACE', this.onSpace, this);
         this.input.keyboard?.off('keydown-ENTER', this.onEnter, this);
+    }
+
+    private noteKey(event: KeyboardEvent) {
+        this.gate.noteKeyDown(event.keyCode, event.repeat);
     }
 
     private onPointerDown(p: Input.Pointer) {
@@ -488,10 +499,10 @@ export class Game extends Scene {
 
     protected scrollStep(delta: number) {
         const k = keyDelta(
-            this.cursors.left.isDown,
-            this.cursors.right.isDown,
-            this.cursors.up.isDown,
-            this.cursors.down.isDown,
+            this.gate.isHeld(this.cursors.left),
+            this.gate.isHeld(this.cursors.right),
+            this.gate.isHeld(this.cursors.up),
+            this.gate.isHeld(this.cursors.down),
             delta,
         );
         const e = this.mouse && !this.input.activePointer.isDown ? edgeDelta(this.mouse, delta, this.layout) : { x: 0, y: 0 };

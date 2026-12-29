@@ -25,7 +25,7 @@
 | [`best-store`](best-store/README.md) | ベスト記録 |
 | [`screen`](screen/README.md) | 画面の大きさ |
 | [`pause`](pause/README.md) | 一時停止（再開の操作を含む） |
-| `input`（予定。B-215 が作る） | 入力の受け付け（キー、押し直し、結果画面の入力ガード） |
+| [`input`](input/README.md) | 入力の受け付け（キー、押し直し、結果画面の入力ガード） |
 | `scene`（予定。B-183 が作る） | Scene の出入り |
 | [`title-demo`](title-demo/README.md) | Title のデモと開始の受け付け |
 | [`game-list-link`](game-list-link/README.md) | Title の「← ゲーム一覧」のリンク |

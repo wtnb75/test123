@@ -159,6 +159,11 @@ path = "shared/dev-stage"
 test = "pnpm install --frozen-lockfile && pnpm run test:coverage"
 lint = "pnpm install --frozen-lockfile && pnpm run lint"
 
+[modules.input]
+path = "shared/input"
+test = "pnpm install --frozen-lockfile && pnpm run test:coverage"
+lint = "pnpm install --frozen-lockfile && pnpm run lint"
+
 [modules.repo]
 path = "."
 test = "pnpm install --frozen-lockfile && pnpm -r run test:coverage"

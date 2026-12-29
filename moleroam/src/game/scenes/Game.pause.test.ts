@@ -12,6 +12,12 @@ vi.mock('phaser', () => ({ Scene: class {}, Math: Math }));
 const SPACE = 32;
 const ENTER = 13;
 const FRAME_MS = 16;
+const LEFT = 37;
+
+const arrows = () => {
+    const key = (keyCode: number) => ({ isDown: false, keyCode });
+    return { left: key(37), right: key(39), up: key(38), down: key(40) };
+};
 
 interface FakePointer {
     id: number;
@@ -54,6 +60,8 @@ interface TestGame {
     frameTimeMs(deltaMs: number): number | null;
     strike(x: number, y: number): void;
     scrollBy(delta: Pt): void;
+    scrollStep(delta: number): void;
+    noteKey(event: FakeKeyEvent): void;
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -243,5 +251,23 @@ describe('Game auto-pause: effect tweens', () => {
         expect(t.tweens.prevTime).toBe(70_000);
         expect(t.tweens.startTime).toBe(69_000);
         expect(t.tweens.prevTime - t.tweens.startTime).toBe(1000);
+    });
+});
+
+describe('Game auto-pause: arrows held through it', () => {
+    it('does not scroll on the auto-repeat of an arrow after the resume, and scrolls once pressed again', () => {
+        const t = setup();
+        const cursors = arrows();
+        Object.assign(t.game, { cursors });
+        t.startPause();
+        t.space();
+        t.resumeFrame();
+        cursors.left.isDown = true;
+        t.game.noteKey({ keyCode: LEFT, repeat: true });
+        t.game.scrollStep(FRAME_MS);
+        expect(t.scrollBy).toHaveBeenLastCalledWith({ x: 0, y: 0 }, { x: 0, y: 0 });
+        t.game.noteKey({ keyCode: LEFT, repeat: false });
+        t.game.scrollStep(FRAME_MS);
+        expect(t.scrollBy.mock.lastCall?.[0].x).toBeLessThan(0);
     });
 });

@@ -32,6 +32,12 @@ interface TestGame {
 
 const SPACE = 32;
 const ENTER = 13;
+const LEFT = 37;
+
+const arrows = () => {
+    const key = (keyCode: number) => ({ isDown: false, keyCode });
+    return { left: key(37), right: key(39), up: key(38), down: key(40) };
+};
 
 function setup() {
     const game = new Game() as unknown as TestGame;
@@ -148,5 +154,35 @@ describe('Game auto-pause', () => {
         expect(doTap).not.toHaveBeenCalled();
         game.onKey({ keyCode: SPACE, repeat: false });
         expect(doTap).toHaveBeenCalledWith(270, 480);
+    });
+});
+
+describe('Game auto-pause: arrows held through it', () => {
+    it('does not rotate on the auto-repeat of an arrow after the resume, and rotates once pressed again', () => {
+        const { game, frame, pauseNow } = setup();
+        const cursors = arrows();
+        Object.assign(game, { cursors });
+        pauseNow();
+        game.onKey({ keyCode: SPACE, repeat: false });
+        frame();
+        const rot = JSON.stringify(game.run.rot);
+        cursors.left.isDown = true;
+        game.onKey({ keyCode: LEFT, repeat: true });
+        for (let i = 0; i < 10; i++) frame();
+        expect(JSON.stringify(game.run.rot)).toBe(rot);
+        game.onKey({ keyCode: LEFT, repeat: false });
+        frame();
+        expect(JSON.stringify(game.run.rot)).not.toBe(rot);
+    });
+
+    it('rotates on a held arrow when there was no pause, even from auto-repeat alone', () => {
+        const { game, frame } = setup();
+        const cursors = arrows();
+        Object.assign(game, { cursors });
+        const rot = JSON.stringify(game.run.rot);
+        cursors.left.isDown = true;
+        game.onKey({ keyCode: LEFT, repeat: true });
+        frame();
+        expect(JSON.stringify(game.run.rot)).not.toBe(rot);
     });
 });
