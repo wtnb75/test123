@@ -34,14 +34,14 @@ describe('formatBest', () => {
 describe('best record saved through best-store', () => {
     it('is saved under the key bouncewave.best as { score, label }', () => {
         const s = new MapStorage();
-        const store = new BestStore(GAME_ID, () => s);
+        const store = new BestStore(GAME_ID, { storage: () => s });
         expect(store.record(120, waveLabel(5))).toEqual({ best: { score: 120, label: 'WAVE 5', date: expect.any(String) }, isNew: true });
         expect(JSON.parse(s.map.get(KEY)!)).toEqual({ score: 120, label: 'WAVE 5', date: expect.any(String) });
     });
 
     it('saves a score of 0 as a new best when there is no record', () => {
         const s = new MapStorage();
-        const store = new BestStore(GAME_ID, () => s);
+        const store = new BestStore(GAME_ID, { storage: () => s });
         expect(store.record(0, waveLabel(1))?.isNew).toBe(true);
         expect(s.map.has(KEY)).toBe(true);
     });
@@ -49,7 +49,7 @@ describe('best record saved through best-store', () => {
     it('treats the old { score, wave } format as no record and overwrites it on the next play', () => {
         const s = new MapStorage();
         s.map.set(KEY, JSON.stringify({ score: 500, wave: 7 }));
-        const store = new BestStore(GAME_ID, () => s);
+        const store = new BestStore(GAME_ID, { storage: () => s });
         expect(store.load()).toBeNull();
         expect(formatBest(store.load())).toBe('BEST ---');
         expect(store.record(10, waveLabel(1))).toEqual({ best: { score: 10, label: 'WAVE 1', date: expect.any(String) }, isNew: true });

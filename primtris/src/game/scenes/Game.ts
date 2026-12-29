@@ -57,7 +57,7 @@ import {
     PAUSE_TITLE_OFFSET_Y,
     PAUSE_TITLE_SIZE,
     pauseGrab,
-    pausePointerDown,
+    acceptPointerDown,
     type GameAction,
     type GrabState
 } from '../logic/pause';
@@ -400,7 +400,7 @@ export class Game extends Scene
             fontStyle: 'bold'
         }).setOrigin(0.5);
         this.holdButton.on('pointerdown', () => {
-            if (pausePointerDown(this.pause)) {
+            if (!acceptPointerDown(this.pause)) {
                 return; // a resume tap neither holds nor drops
             }
 
@@ -433,7 +433,7 @@ export class Game extends Scene
     private buildInputHandlers (width: number)
     {
         this.currentValueText.on('pointerdown', (pointer: Input.Pointer) => {
-            if (pausePointerDown(this.pause)) {
+            if (!acceptPointerDown(this.pause)) {
                 return; // a resume tap neither grabs nor drops
             }
 
@@ -446,7 +446,7 @@ export class Game extends Scene
         });
 
         this.input.on('pointerdown', () => {
-            pausePointerDown(this.pause); // a tap anywhere resumes while paused
+            acceptPointerDown(this.pause); // a tap anywhere resumes while paused
         });
 
         this.input.on('pointermove', (pointer: Input.Pointer) => {

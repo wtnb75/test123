@@ -311,7 +311,7 @@ export class Game extends Scene {
         if (kb) {
             const down = (e: KeyboardEvent) => {
                 // The pause decides: a key that resumes, or auto-repeat, never counts as a press.
-                if (this.pause.keyDown(e.keyCode, e.repeat)) this.keys.add(e.code);
+                if (this.pause.acceptKeyDown(e.keyCode, e.repeat)) this.keys.add(e.code);
             };
             const up = (e: KeyboardEvent) => this.keys.delete(e.code);
             kb.on('keydown', down);
@@ -332,7 +332,7 @@ export class Game extends Scene {
     /** Auto-pause: the page going hidden or the window losing focus pauses; a tap resumes (docs/spec/pause.md). */
     private registerPause() {
         bindPauseTriggers(this, this.pause);
-        const tap = () => void this.pause.pointerDown();
+        const tap = () => void this.pause.acceptPointerDown();
         this.input.on('pointerdown', tap);
         this.events.once('shutdown', () => this.input.off('pointerdown', tap));
     }

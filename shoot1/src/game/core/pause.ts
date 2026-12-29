@@ -21,7 +21,7 @@ export function createPause(): PauseState {
  */
 export function gameKeyDown(pause: PauseState, keyCode: number, repeat: boolean, rotateActive = false): boolean {
     if (rotateActive) return false;
-    return pause.keyDown(keyCode, repeat);
+    return pause.acceptKeyDown(keyCode, repeat);
 }
 
 /**
@@ -36,12 +36,12 @@ export function pauseKeyDown(
 }
 
 /**
- * A pointer down. Returns true when it is taken (no mine, no joystick drag): the pause takes it
- * while paused (the tap resumes), and the rotate notice takes it without resuming.
+ * A pointer down. Returns true when the game handles it. False means it is taken (no mine, no joystick
+ * drag): by the pause while paused (the tap resumes), or by the rotate notice without resuming.
  */
-export function pausePointerDown(pause: PauseState, rotateActive = false): boolean {
-    if (rotateActive) return true;
-    return pause.pointerDown();
+export function acceptPointerDown(pause: PauseState, rotateActive = false): boolean {
+    if (rotateActive) return false;
+    return pause.acceptPointerDown();
 }
 
 /**

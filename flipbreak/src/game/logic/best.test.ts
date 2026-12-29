@@ -14,7 +14,7 @@ class MapStorage implements KeyValueStorage {
 
 const KEY = 'flipbreak.best';
 const TODAY = () => '2026-01-01';
-const newStore = (s: MapStorage) => new BestStore(GAME_ID, () => s, TODAY);
+const newStore = (s: MapStorage) => new BestStore(GAME_ID, { storage: () => s, today: TODAY });
 
 describe('stageLabel / formatBest', () => {
     it('writes the reached stage as "STAGE n"', () => {

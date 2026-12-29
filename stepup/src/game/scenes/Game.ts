@@ -31,7 +31,7 @@ import { displayMeters } from '../logic/difficulty';
 import { moveEvents, shouldHitShake } from '../logic/effects';
 import { HINT_LINES, hudText, livesDisplay } from '../logic/layout';
 import { bindPauseTriggers, createPauseOverlay } from 'pause';
-import { createPause, pauseKeyDown, pausePointerDown } from '../logic/pause';
+import { createPause, pauseKeyDown, acceptPointerDown } from '../logic/pause';
 import { createSim, simMeters, stepSim, type Sim } from '../logic/sim';
 import { stageDef } from '../logic/stages';
 import { combineDir, TouchTracker } from '../logic/touch';
@@ -299,7 +299,7 @@ export class Game extends Scene {
     private onDown(p: Input.Pointer) {
         if (!p.wasTouch && !p.leftButtonDown()) return; // only a touch or the left mouse button plays or resumes
         // A tap while paused resumes (and is that finger's only act); under the rotate notice it does not.
-        if (pausePointerDown(this.pause, this.guard.active)) return;
+        if (!acceptPointerDown(this.pause, this.guard.active)) return;
         if (!this.accepting()) return;
         // Phaser's own down / up times come from the browser event: a stalled frame must not turn a long press
         // into a tap, and both ends of a press use the same clock.

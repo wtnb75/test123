@@ -27,11 +27,11 @@ export interface BestBoard {
  */
 export const createBestBoard = (storage: () => KeyValueStorage | null = browserStorage): BestBoard => {
     // The index page shows the label of `primtris.best`: the highest score of all digit counts.
-    const overall = new BestStore(GAME_ID, storage);
+    const overall = new BestStore(GAME_ID, { storage });
     const perDigit = new Map<number, BestStore>();
 
     const storeFor = (digitCount: number): BestStore => {
-        const store = perDigit.get(digitCount) ?? new BestStore(`${GAME_ID}.${digitCount}`, storage);
+        const store = perDigit.get(digitCount) ?? new BestStore(`${GAME_ID}.${digitCount}`, { storage });
         perDigit.set(digitCount, store);
         return store;
     };

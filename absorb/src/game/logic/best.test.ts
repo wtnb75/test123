@@ -14,7 +14,7 @@ class MapStorage implements KeyValueStorage {
 
 const KEY = 'absorb.best';
 const TODAY = () => '2026-01-01';
-const newStore = (s: MapStorage) => new BestStore(GAME_ID, () => s, TODAY);
+const newStore = (s: MapStorage) => new BestStore(GAME_ID, { storage: () => s, today: TODAY });
 
 describe('scoreLabel / formatBest', () => {
     it('writes the score as "SCORE n"', () => {
@@ -106,7 +106,7 @@ describe('recordPlay when storage cannot be read or written', () => {
     const throwingStorage = (): KeyValueStorage => ({ getItem: throws, setItem: throws });
 
     it('still returns this play as a new best when setItem throws', () => {
-        const store = new BestStore(GAME_ID, throwingStorage, TODAY);
+        const store = new BestStore(GAME_ID, { storage: throwingStorage, today: TODAY });
         expect(recordPlay(store, { score: 777 })).toEqual({
             best: { score: 777, label: 'SCORE 777', date: '2026-01-01' },
             isNew: true
@@ -115,7 +115,7 @@ describe('recordPlay when storage cannot be read or written', () => {
     });
 
     it('keeps the memory record for a later lower play and updates only on a higher one', () => {
-        const store = new BestStore(GAME_ID, throwingStorage, TODAY);
+        const store = new BestStore(GAME_ID, { storage: throwingStorage, today: TODAY });
         recordPlay(store, { score: 777 });
         expect(recordPlay(store, { score: 500 })).toEqual({
             best: { score: 777, label: 'SCORE 777', date: '2026-01-01' },
@@ -125,13 +125,9 @@ describe('recordPlay when storage cannot be read or written', () => {
     });
 
     it('still works when the storage getter itself throws (storage unavailable)', () => {
-        const store = new BestStore(
-            GAME_ID,
-            () => {
+        const store = new BestStore(GAME_ID, { storage: () => {
                 throw new Error('unavailable');
-            },
-            TODAY
-        );
+            }, today: TODAY });
         expect(recordPlay(store, { score: 420 })).toEqual({
             best: { score: 420, label: 'SCORE 420', date: '2026-01-01' },
             isNew: true

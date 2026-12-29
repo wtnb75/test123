@@ -21,7 +21,7 @@ const setup = () => {
     const storage = memoryStorage();
     return {
         storage,
-        best: new BestStore(GAME_ID, () => storage),
+        best: new BestStore(GAME_ID, { storage: () => storage }),
         stats: createStatsStorage(storage),
         daily: createDailyStorage(storage)
     };
@@ -154,7 +154,7 @@ describe('recordFinishedRound', () => {
                 throw new Error('blocked');
             }
         };
-        const best = new BestStore(GAME_ID, () => blocked);
+        const best = new BestStore(GAME_ID, { storage: () => blocked });
         const stats = createStatsStorage(memoryStorage());
 
         expect(() => recordFinishedRound(stats, best, 'ja', 'normal', 4, true, 3)).not.toThrow();
@@ -168,7 +168,7 @@ describe('recordFinishedRound', () => {
                 throw new Error('blocked');
             }
         };
-        const best = new BestStore(GAME_ID, () => blocked);
+        const best = new BestStore(GAME_ID, { storage: () => blocked });
         const stats = createStatsStorage(memoryStorage());
 
         for (let i = 0; i < 3; i++) {

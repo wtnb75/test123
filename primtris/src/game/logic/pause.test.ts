@@ -8,7 +8,7 @@ import {
     isGrabbing,
     keyAction,
     pauseGrab,
-    pausePointerDown,
+    acceptPointerDown,
     type GrabState,
 } from './pause';
 import { ENTRY_FALL_SPEED, READY_Y } from './screen';
@@ -95,7 +95,7 @@ describe('createPause', () => {
         pause.frame(FRAME_MS);
         expect(keyAction(pause, SPACE, true)).toBeNull();
         expect(pause.frame(FRAME_MS)).toBe(0);
-        pause.keyDown(SPACE, false);
+        pause.acceptKeyDown(SPACE, false);
         expect(pause.frame(FRAME_MS)).toBeGreaterThan(0);
     });
 
@@ -103,7 +103,7 @@ describe('createPause', () => {
         const pause = createPause();
         pause.trigger();
         expect(keyAction(pause, ENTER, false)).toBeNull();
-        expect(pausePointerDown(pause)).toBe(true);
+        expect(acceptPointerDown(pause)).toBe(false);
         expect(pause.frame(FRAME_MS)).toBe(0);
         expect(pause.isPaused).toBe(true);
         expect(pause.frame(FRAME_MS)).toBe(0); // that input was before the pause: no resume
@@ -131,16 +131,16 @@ describe('keyAction', () => {
     });
 });
 
-describe('pausePointerDown', () => {
+describe('acceptPointerDown', () => {
     it('does not take a tap while running', () => {
-        expect(pausePointerDown(createPause())).toBe(false);
+        expect(acceptPointerDown(createPause())).toBe(true);
     });
 
     it('takes the tap that resumes while paused, and resumes on the next frame', () => {
         const pause = createPause();
         pause.trigger();
         pause.frame(FRAME_MS);
-        expect(pausePointerDown(pause)).toBe(true);
+        expect(acceptPointerDown(pause)).toBe(false);
         expect(pause.frame(FRAME_MS)).toBeGreaterThan(0);
         expect(pause.isPaused).toBe(false);
     });
@@ -186,7 +186,7 @@ describe('a number with the auto-pause', () => {
         expect(ready.waitLeftMs).toBe(waitMs(0));
         expect(ready.timedOut).toBe(false);
 
-        expect(pausePointerDown(pause)).toBe(true); // resume tap
+        expect(acceptPointerDown(pause)).toBe(false); // resume tap
         ready = stepNumber(ready, pause, FRAME_MS);
         expect(ready.waitLeftMs).toBe(waitMs(0) - FRAME_MS);
         expect(ready.timedOut).toBe(false);
@@ -219,7 +219,7 @@ describe('a number with the auto-pause', () => {
         const withPause = framesToTimeOut(pause, (i) => {
             if (i === 20) pause.trigger();
             if (i === 400) {
-                pausePointerDown(pause);
+                acceptPointerDown(pause);
                 paused += 1;
             }
         });
@@ -237,7 +237,7 @@ describe('a number with the auto-pause', () => {
         grab = pauseGrab(grab);
         expect(grab.phase).toBe('continued');
 
-        expect(pausePointerDown(pause)).toBe(true); // resume tap (not a re-touch of the number)
+        expect(acceptPointerDown(pause)).toBe(false); // resume tap (not a re-touch of the number)
         for (let i = 0; i < 2000; i += 1) {
             state = stepNumber(state, pause, FRAME_MS, grabHoldsWait(grab));
         }

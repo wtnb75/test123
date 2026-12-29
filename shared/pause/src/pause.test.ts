@@ -48,11 +48,11 @@ describe('frame time', () => {
 
     it('advances by the capped delta in the frame it resumes, not by the paused time', () => {
         const p = pausedState();
-        p.pointerDown();
+        p.acceptPointerDown();
         expect(p.frame(16)).toBeCloseTo(0.016, 9);
         expect(p.isPaused).toBe(false);
         const q = pausedState();
-        q.pointerDown();
+        q.acceptPointerDown();
         expect(q.frame(10000)).toBe(0.05);
     });
 });
@@ -92,7 +92,7 @@ describe('pause start', () => {
         expect(p.takesInput).toBe(true);
         p.frame(FRAME_MS);
         expect(p.takesInput).toBe(true);
-        expect(p.pointerDown()).toBe(true);
+        expect(p.acceptPointerDown()).toBe(false);
         expect(p.takesInput).toBe(true);
         p.frame(FRAME_MS);
         expect(p.takesInput).toBe(false);
@@ -102,46 +102,46 @@ describe('pause start', () => {
 describe('resume', () => {
     it.each([['Space', SPACE], ['X', X], ['Enter', ENTER]])('resumes on a fresh %s press', (_name, code) => {
         const p = pausedState();
-        expect(p.keyDown(code, false)).toBe(false); // taken by the pause
+        expect(p.acceptKeyDown(code, false)).toBe(false); // taken by the pause
         expect(p.frame(FRAME_MS)).toBeGreaterThan(0);
         expect(p.isPaused).toBe(false);
     });
 
     it('resumes on a click or tap, taking it so it neither acts nor drags', () => {
         const p = pausedState();
-        expect(p.pointerDown()).toBe(true);
+        expect(p.acceptPointerDown()).toBe(false);
         p.frame(FRAME_MS);
         expect(p.isPaused).toBe(false);
     });
 
     it.each([['R', R], ['ArrowUp', UP], ['W', W]])('does not resume on %s', (_name, code) => {
         const p = pausedState();
-        expect(p.keyDown(code, false)).toBe(false);
+        expect(p.acceptKeyDown(code, false)).toBe(false);
         expect(p.frame(FRAME_MS)).toBe(0);
         expect(p.isPaused).toBe(true);
     });
 
     it('resumes only on the given resumeKeyCodes', () => {
         const p = pausedState(new PauseState({ resumeKeyCodes: [R] }));
-        p.keyDown(SPACE, false);
+        p.acceptKeyDown(SPACE, false);
         expect(p.frame(FRAME_MS)).toBe(0);
-        p.keyDown(R, false);
+        p.acceptKeyDown(R, false);
         expect(p.frame(FRAME_MS)).toBeGreaterThan(0);
     });
 
     it('does not resume on auto-repeat of a key held through the pause, only on pressing it again', () => {
         const p = pausedState();
-        expect(p.keyDown(SPACE, true)).toBe(false);
+        expect(p.acceptKeyDown(SPACE, true)).toBe(false);
         expect(p.frame(FRAME_MS)).toBe(0);
-        p.keyDown(SPACE, false);
+        p.acceptKeyDown(SPACE, false);
         expect(p.frame(FRAME_MS)).toBeGreaterThan(0);
     });
 
     it('ignores input that arrived before the trigger or in its frame', () => {
         const p = new PauseState();
         p.trigger();
-        expect(p.pointerDown()).toBe(true); // taken: the pause is about to start
-        expect(p.keyDown(SPACE, false)).toBe(false);
+        expect(p.acceptPointerDown()).toBe(false); // taken: the pause is about to start
+        expect(p.acceptKeyDown(SPACE, false)).toBe(false);
         expect(p.frame(FRAME_MS)).toBe(0);
         expect(p.frame(FRAME_MS)).toBe(0);
         expect(p.isPaused).toBe(true);
@@ -149,7 +149,7 @@ describe('resume', () => {
 
     it('stays paused when a new trigger lands in the same frame as a resume tap', () => {
         const p = pausedState();
-        p.pointerDown();
+        p.acceptPointerDown();
         p.trigger();
         expect(p.frame(FRAME_MS)).toBe(0);
         expect(p.frame(FRAME_MS)).toBe(0);
@@ -164,9 +164,9 @@ describe('resume', () => {
 
     it('resumes once when several resume inputs arrive in one frame', () => {
         const p = pausedState();
-        p.pointerDown();
-        p.keyDown(SPACE, false);
-        p.keyDown(ENTER, false);
+        p.acceptPointerDown();
+        p.acceptKeyDown(SPACE, false);
+        p.acceptKeyDown(ENTER, false);
         expect(p.frame(FRAME_MS)).toBeGreaterThan(0);
         expect(p.pausedThisFrame).toBe(false);
         // Nothing is left over: the next pause needs its own resume.
@@ -178,24 +178,24 @@ describe('resume', () => {
 
 describe('keys while running', () => {
     it('passes a fresh press through', () => {
-        expect(new PauseState().keyDown(SPACE, false)).toBe(true);
+        expect(new PauseState().acceptKeyDown(SPACE, false)).toBe(true);
     });
 
     it('passes no auto-repeat through, e.g. a key held through a pause after resuming by tap', () => {
         const p = pausedState();
-        p.pointerDown();
+        p.acceptPointerDown();
         p.frame(FRAME_MS);
-        expect(p.keyDown(SPACE, true)).toBe(false);
-        expect(p.keyDown(SPACE, false)).toBe(true);
+        expect(p.acceptKeyDown(SPACE, true)).toBe(false);
+        expect(p.acceptKeyDown(SPACE, false)).toBe(true);
     });
 
     it('lets clicks and taps through to the game', () => {
-        expect(new PauseState().pointerDown()).toBe(false);
+        expect(new PauseState().acceptPointerDown()).toBe(true);
     });
 
     it('does not pass the key that resumed the game', () => {
         const p = pausedState();
-        expect(p.keyDown(X, false)).toBe(false);
+        expect(p.acceptKeyDown(X, false)).toBe(false);
         p.frame(FRAME_MS);
         expect(p.isPaused).toBe(false);
     });

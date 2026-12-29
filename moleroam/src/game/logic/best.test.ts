@@ -15,7 +15,7 @@ const memoryStorage = (initial: Record<string, string> = {}) => {
     return { data, storage, writes: () => writes };
 };
 
-const storeOn = (storage: KeyValueStorage | null) => new BestStore('moleroam', () => storage, () => '2026-12-23');
+const storeOn = (storage: KeyValueStorage | null) => new BestStore('moleroam', { storage: () => storage, today: () => '2026-12-23' });
 
 const saved = (score: number) =>
     memoryStorage({ 'moleroam.best': JSON.stringify({ score, label: scoreLabel(score), date: '2026-11-01' }) });

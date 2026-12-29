@@ -25,7 +25,7 @@ const TODAY = '2026-11-03';
 
 /** The stored form written out by hand (spec: {"score": n, "label": "SCORE n", "date": "YYYY-MM-DD"}). */
 const stored = (score: number) => `{"score":${score},"label":"SCORE ${score}","date":"${TODAY}"}`;
-const storeOf = (storage: KeyValueStorage | null) => new BestStore('typerain', () => storage, () => TODAY);
+const storeOf = (storage: KeyValueStorage | null) => new BestStore('typerain', { storage: () => storage, today: () => TODAY });
 
 describe('recordBest (docs/spec.md "自己ベスト")', () => {
     it('starts with no record, and a score of 0 writes nothing', () => {
@@ -121,9 +121,9 @@ describe('best store with bad or unavailable storage', () => {
     });
 
     it('works when asking for the storage itself throws', () => {
-        const store = new BestStore('typerain', () => {
+        const store = new BestStore('typerain', { storage: () => {
             throw new Error('denied');
-        });
+        } });
         expect(recordBest(store, 9)).toEqual({ best: 9, isNew: true });
         expect(loadBest(store)).toBe(9);
     });

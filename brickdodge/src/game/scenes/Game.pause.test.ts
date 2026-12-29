@@ -82,7 +82,7 @@ describe('Game auto-pause', () => {
         expect(tween.pause).toHaveBeenCalled();
         expect(shards.pause).toHaveBeenCalledOnce();
         expect(resetShake).toHaveBeenCalledOnce();
-        game.pause.pointerDown();
+        game.pause.acceptPointerDown();
         frame();
         expect(tween.resume).toHaveBeenCalled();
         expect(shards.resume).toHaveBeenCalledOnce();

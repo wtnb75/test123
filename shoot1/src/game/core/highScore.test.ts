@@ -21,7 +21,7 @@ function fakeStorage(initial: Record<string, string> = {}, opts: { failRead?: bo
     return { storage, data };
 }
 
-const storeOf = (storage: KeyValueStorage | null) => new BestStore('shoot1', () => storage, () => TODAY);
+const storeOf = (storage: KeyValueStorage | null) => new BestStore('shoot1', { storage: () => storage, today: () => TODAY });
 const stored = (score: number) => `{"score":${score},"label":"SCORE ${score}","date":"${TODAY}"}`;
 
 describe('high score texts', () => {

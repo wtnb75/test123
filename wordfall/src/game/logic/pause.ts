@@ -37,10 +37,14 @@ export const keyCodeOf = (key: string): number => KEY_CODE_BY_NAME[key] ?? -1;
  * takes all input, so it can never resume.
  */
 export function pauseKeyDown(pause: PauseState, key: string, noticeActive: boolean): boolean {
-    return noticeActive || pause.keyDown(keyCodeOf(key), false);
+    return noticeActive || pause.acceptKeyDown(keyCodeOf(key), false);
 }
 
-/** A tap or click. Returns true when the pause takes it (it must neither pick nor discard). */
-export function pausePointerDown(pause: PauseState, noticeActive: boolean): boolean {
-    return !noticeActive && pause.pointerDown();
+/**
+ * A tap or click. Returns true when the game handles it, false when the pause takes it (it must neither
+ * pick nor discard). Under the rotate
+ * notice it returns true without offering the tap to the pause: the caller checks the notice itself.
+ */
+export function acceptPointerDown(pause: PauseState, noticeActive: boolean): boolean {
+    return noticeActive || pause.acceptPointerDown();
 }

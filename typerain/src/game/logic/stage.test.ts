@@ -102,7 +102,7 @@ describe('StageBanner', () => {
         expect(banner.remaining).toBe(remaining);
         expect(banner.alpha).toBe(alpha);
 
-        expect(pause.keyDown(SPACE_CODE, false)).toBe(false);
+        expect(pause.acceptKeyDown(SPACE_CODE, false)).toBe(false);
         frame();
         expect(banner.level).toBe(2);
         expect(banner.remaining).toBeCloseTo(remaining - FRAME_MS / 1000, 10);

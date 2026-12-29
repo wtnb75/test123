@@ -49,7 +49,7 @@ Scene は増えない。`Game` に「一時停止中かどうか」を持たせ�
 - 操作ヒントと光（固定・行消し）の経過時間、着地位置の枠の点滅、スティックの輪・つまみ
 - 経過時間 `playSec` とラウンドの時計 `clock`
 - 画面の揺れは、一時停止が始まったときに打ち切る（暗幕の下で画面が動き続けないようにする）
-- 実装方針: 一時停止の状態は Phaser 非依存の純粋なクラス（共有パッケージ `shared/pause` の `PauseState`）。`src/game/logic/pause.ts` の `createPause` が上限 `MAX_DT` と再開キー（Space 32・Enter 13）を渡して作る。`HIDDEN`・`BLUR` の結線と暗幕の表示は、`shared/pause` の `bindPauseTriggers` / `createPauseOverlay` を使う。`Game` は `pause.frame(deltaMs)` が返す秒（一時停止中は 0）をそのフレームの経過時間にして、一時停止中はラウンドと描画の更新を飛ばす。入力の入口（`KeyTracker` と `SceneInput`）は `PauseState` に通し、一時停止に取られた入力（`keyDown` が `false`、`pointerDown` が `true`）はゲームに渡さない
+- 実装方針: 一時停止の状態は Phaser 非依存の純粋なクラス（共有パッケージ `shared/pause` の `PauseState`）。`src/game/logic/pause.ts` の `createPause` が上限 `MAX_DT` と再開キー（Space 32・Enter 13）を渡して作る。`HIDDEN`・`BLUR` の結線と暗幕の表示は、`shared/pause` の `bindPauseTriggers` / `createPauseOverlay` を使う。`Game` は `pause.frame(deltaMs)` が返す秒（一時停止中は 0）をそのフレームの経過時間にして、一時停止中はラウンドと描画の更新を飛ばす。入力の入口（`KeyTracker` と `SceneInput`）は `PauseState` に通し、一時停止に取られた入力（`acceptKeyDown`・`acceptPointerDown` が `false`）はゲームに渡さない
 
 ### 入力の後始末
 

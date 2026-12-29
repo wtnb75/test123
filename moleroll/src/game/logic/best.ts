@@ -40,7 +40,7 @@ export class BestRecords {
     ) {
         this.stores = Array.from(
             { length: STAGE_COUNT },
-            (_, i) => new BestStore(stageRecordId(i + 1), storage, today)
+            (_, i) => new BestStore(stageRecordId(i + 1), { storage, today })
         );
     }
 

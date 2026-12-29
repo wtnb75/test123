@@ -76,7 +76,7 @@ export class SceneInput {
         // Right and middle mouse buttons are not presses (see readPointers).
         if (!pointer.primaryDown) return;
         // A tap the pause takes (to resume, or while paused) is dropped here: it neither jumps nor drags.
-        if (this.pause?.pointerDown()) return;
+        if (this.pause && !this.pause.acceptPointerDown()) return;
         // A Scene that stops reading (the Game behind the Result) must not collect presses without bound.
         if (this.latchedPresses.length < MAX_LATCHED_PRESSES) this.latchedPresses.push({ x: pointer.downX, y: pointer.downY });
         this.latch.down(pointer.id, pointer.downX, pointer.downY);

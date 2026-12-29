@@ -36,7 +36,7 @@ describe('createPause', () => {
         ['Enter', ENTER],
     ])('resumes on a fresh press of %s', (_name, code) => {
         const pause = paused();
-        expect(pause.keyDown(code, false)).toBe(false); // taken by the pause, not a game action
+        expect(pause.acceptKeyDown(code, false)).toBe(false); // taken by the pause, not a game action
         expect(pause.frame(FRAME_MS)).toBeGreaterThan(0);
         expect(pause.isPaused).toBe(false);
     });
@@ -44,29 +44,29 @@ describe('createPause', () => {
     it('does not resume on an arrow key, T, or an auto-repeat of a resume key', () => {
         for (const code of [ARROW_UP, T]) {
             const pause = paused();
-            expect(pause.keyDown(code, false)).toBe(false);
+            expect(pause.acceptKeyDown(code, false)).toBe(false);
             expect(pause.frame(FRAME_MS)).toBe(0);
             expect(pause.isPaused).toBe(true);
         }
         const repeated = paused();
-        expect(repeated.keyDown(SPACE, true)).toBe(false);
+        expect(repeated.acceptKeyDown(SPACE, true)).toBe(false);
         expect(repeated.frame(FRAME_MS)).toBe(0);
         expect(repeated.isPaused).toBe(true);
     });
 
     it('takes a tap while paused as the resume (not a selection), and lets a later tap act normally', () => {
         const pause = paused();
-        expect(pause.pointerDown()).toBe(true); // the resume tap must not select a button
+        expect(pause.acceptPointerDown()).toBe(false); // the resume tap must not select a button
         expect(pause.frame(FRAME_MS)).toBeGreaterThan(0);
         expect(pause.isPaused).toBe(false);
-        expect(pause.pointerDown()).toBe(false); // running: a normal tap
+        expect(pause.acceptPointerDown()).toBe(true); // running: a normal tap
     });
 
     it('takes input in the frame of the trigger before the pause is applied', () => {
         const pause = createPause();
         pause.trigger();
-        expect(pause.pointerDown()).toBe(true);
-        expect(pause.keyDown(SPACE, false)).toBe(false);
+        expect(pause.acceptPointerDown()).toBe(false);
+        expect(pause.acceptKeyDown(SPACE, false)).toBe(false);
         pause.frame(FRAME_MS);
         expect(pause.frame(FRAME_MS)).toBe(0); // that input was from before the pause: it does not resume
     });
@@ -127,7 +127,7 @@ describe('remaining time with a pause', () => {
         let runningFrames = 0;
         for (let i = 0; i < totalFrames; i += 1) {
             if (i === pauseFrom) pause.trigger();
-            if (i === resumeAt) pause.pointerDown();
+            if (i === resumeAt) pause.acceptPointerDown();
             const wallMs = 1000 + i * FRAME_MS;
             pause.frame(FRAME_MS);
             clock.tick(wallMs, !pause.isPaused);

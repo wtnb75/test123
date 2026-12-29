@@ -25,14 +25,14 @@ describe('createPause', () => {
 
     it.each(RETRY_KEY_CODES.map((code) => [code]))('resumes on a fresh press of release key %i', (code) => {
         const p = pausedState();
-        expect(p.keyDown(code, false)).toBe(false); // taken by the pause, not a release
+        expect(p.acceptKeyDown(code, false)).toBe(false); // taken by the pause, not a release
         expect(p.frame(FRAME_MS)).toBeGreaterThan(0);
     });
 
     it('does not resume on a key that does not release (R 82, ArrowUp 38)', () => {
         const p = pausedState();
-        p.keyDown(82, false);
-        p.keyDown(38, false);
+        p.acceptKeyDown(82, false);
+        p.acceptKeyDown(38, false);
         expect(p.frame(FRAME_MS)).toBe(0);
     });
 });
@@ -53,7 +53,7 @@ describe('pause with the world', () => {
         for (let i = 0; i < 600; i++) frame(1000 / 60);
         expect(w.phase).toBe('ready');
         expect(w.phaseTime).toBeCloseTo(1.5, 9);
-        p.pointerDown();
+        p.acceptPointerDown();
         frame(16);
         expect(w.phase).toBe('ready');
         expect(w.phaseTime).toBeCloseTo(1.516, 9);
@@ -103,7 +103,7 @@ describe('a run with a pause', () => {
         const pause = createPause();
         const idle = run(paused, pause, frames, (i) => {
             if (i === 90 || i === 1500) pause.trigger(); // once in ready, once mid-play
-            if (i === 400 || i === 1800) pause.pointerDown(); // resume after 5+ s of pause
+            if (i === 400 || i === 1800) pause.acceptPointerDown(); // resume after 5+ s of pause
         });
         // Both pauses really happened (frame 91 to 400 and 1501 to 1800), and the screen compared is busy.
         expect(idle).toBe(310 + 300);

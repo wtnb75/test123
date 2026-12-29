@@ -105,7 +105,7 @@ describe('createPause: time and triggers', () => {
         const pause = createPause();
         pause.trigger();
         pause.frame(FRAME_MS);
-        expect(pause.pointerDown()).toBe(true);
+        expect(pause.acceptPointerDown()).toBe(false);
         expect(pause.frame(1000)).toBe(P.MAX_DT);
         expect(pause.isPaused).toBe(false);
     });
@@ -116,7 +116,7 @@ describe('createPause: resume input', () => {
         const pause = createPause();
         pause.trigger();
         pause.frame(FRAME_MS);
-        expect(pause.keyDown(code, false)).toBe(false); // taken by the pause, never a game press
+        expect(pause.acceptKeyDown(code, false)).toBe(false); // taken by the pause, never a game press
         expect(pause.frame(FRAME_MS)).toBeCloseTo(FRAME_S, 9);
         expect(pause.isPaused).toBe(false);
     });
@@ -125,7 +125,7 @@ describe('createPause: resume input', () => {
         const pause = createPause();
         pause.trigger();
         pause.frame(FRAME_MS);
-        expect(pause.pointerDown()).toBe(true);
+        expect(pause.acceptPointerDown()).toBe(false);
         expect(pause.frame(FRAME_MS)).toBeCloseTo(FRAME_S, 9);
         expect(pause.isPaused).toBe(false);
     });
@@ -134,7 +134,7 @@ describe('createPause: resume input', () => {
         const pause = createPause();
         pause.trigger();
         pause.frame(FRAME_MS);
-        expect(pause.keyDown(code, false)).toBe(false); // taken, but not a resume key
+        expect(pause.acceptKeyDown(code, false)).toBe(false); // taken, but not a resume key
         expect(pause.frame(FRAME_MS)).toBe(0);
         expect(pause.isPaused).toBe(true);
     });
@@ -143,10 +143,10 @@ describe('createPause: resume input', () => {
         const pause = createPause();
         pause.trigger();
         pause.frame(FRAME_MS);
-        expect(pause.keyDown(SPACE, true)).toBe(false);
-        expect(pause.keyDown(ENTER, true)).toBe(false);
+        expect(pause.acceptKeyDown(SPACE, true)).toBe(false);
+        expect(pause.acceptKeyDown(ENTER, true)).toBe(false);
         expect(pause.frame(FRAME_MS)).toBe(0);
-        expect(pause.keyDown(SPACE, false)).toBe(false);
+        expect(pause.acceptKeyDown(SPACE, false)).toBe(false);
         expect(pause.frame(FRAME_MS)).toBeCloseTo(FRAME_S, 9);
         expect(pause.isPaused).toBe(false);
     });
@@ -154,8 +154,8 @@ describe('createPause: resume input', () => {
     it('ignores input that arrived before the trigger or in its frame', () => {
         const pause = createPause();
         pause.trigger();
-        expect(pause.pointerDown()).toBe(true); // taken: the pause is about to start
-        expect(pause.keyDown(SPACE, false)).toBe(false);
+        expect(pause.acceptPointerDown()).toBe(false); // taken: the pause is about to start
+        expect(pause.acceptKeyDown(SPACE, false)).toBe(false);
         expect(pause.frame(FRAME_MS)).toBe(0);
         expect(pause.frame(FRAME_MS)).toBe(0);
         expect(pause.isPaused).toBe(true);
@@ -165,7 +165,7 @@ describe('createPause: resume input', () => {
         const pause = createPause();
         pause.trigger();
         pause.frame(FRAME_MS);
-        pause.pointerDown();
+        pause.acceptPointerDown();
         pause.trigger();
         expect(pause.frame(FRAME_MS)).toBe(0);
         expect(pause.frame(FRAME_MS)).toBe(0);
@@ -174,19 +174,19 @@ describe('createPause: resume input', () => {
 
     it('passes a fresh press and a tap through while running, and takes auto-repeat', () => {
         const pause = createPause();
-        expect(pause.keyDown(SPACE, false)).toBe(true);
-        expect(pause.keyDown(SPACE, true)).toBe(false);
-        expect(pause.pointerDown()).toBe(false);
-        expect(pause.keyDown(ENTER, false)).toBe(true);
+        expect(pause.acceptKeyDown(SPACE, false)).toBe(true);
+        expect(pause.acceptKeyDown(SPACE, true)).toBe(false);
+        expect(pause.acceptPointerDown()).toBe(true);
+        expect(pause.acceptKeyDown(ENTER, false)).toBe(true);
     });
 
     it('resumes once when several resume inputs arrive in one frame', () => {
         const pause = createPause();
         pause.trigger();
         pause.frame(FRAME_MS);
-        pause.pointerDown();
-        pause.keyDown(SPACE, false);
-        pause.keyDown(ENTER, false);
+        pause.acceptPointerDown();
+        pause.acceptKeyDown(SPACE, false);
+        pause.acceptKeyDown(ENTER, false);
         expect(pause.frame(FRAME_MS)).toBeGreaterThan(0);
         expect(pause.pausedThisFrame).toBe(false);
         pause.trigger();
@@ -218,7 +218,7 @@ describe('time stands still while paused', () => {
         expect(snapshot(round)).toEqual(before);
         expect(round.flow).toEqual({ kind: 'wait', timer: P.SPAWN_DELAY });
 
-        pause.pointerDown(); // resume tap
+        pause.acceptPointerDown(); // resume tap
         expect(activeFrame(round, pause)).toBeCloseTo(FRAME_S, 9);
         expect(round.flow).toEqual({ kind: 'wait', timer: P.SPAWN_DELAY - FRAME_S });
     });
@@ -235,7 +235,7 @@ describe('time stands still while paused', () => {
         expect(snapshot(round)).toEqual(before);
         expect(round.flow.kind).toBe('telegraph');
 
-        expect(pause.keyDown(SPACE, false)).toBe(false);
+        expect(pause.acceptKeyDown(SPACE, false)).toBe(false);
         activeFrame(round, pause);
         expect(round.flow.kind).toBe('telegraph');
         if (round.flow.kind === 'telegraph') expect(round.flow.t).toBeCloseTo(t + FRAME_S, 9);
@@ -253,7 +253,7 @@ describe('time stands still while paused', () => {
         expect(snapshot(round)).toEqual(before);
         expect(round.status).toBe('playing');
 
-        pause.pointerDown();
+        pause.acceptPointerDown();
         activeFrame(round, pause);
         expect(round.flow.kind).toBe('drop');
         if (round.flow.kind === 'drop') expect(round.flow.piece.y).toBeGreaterThan(y);
@@ -269,7 +269,7 @@ describe('time stands still while paused', () => {
         for (let i = 0; i < 300; i++) activeFrame(round, pause);
         expect(snapshot(round)).toEqual(before);
 
-        pause.keyDown(ENTER, false);
+        pause.acceptKeyDown(ENTER, false);
         activeFrame(round, pause);
         expect(round.riseElapsed).toBeGreaterThan(before.riseElapsed);
     });
@@ -290,7 +290,7 @@ describe('time stands still while paused', () => {
         for (let i = 0; i < 300; i++) activeFrame(round, pause);
         expect(snapshot(round)).toEqual(before);
 
-        pause.pointerDown();
+        pause.acceptPointerDown();
         activeFrame(round, pause);
         expect(round.crumble.sealedFor).toBeGreaterThan(before.crumble.sealedFor);
     });
@@ -327,9 +327,9 @@ describe('a round with auto-pause goes the same way', () => {
                 pausedTotal++;
                 pausedFrames++;
                 if (pausedFrames === 40) {
-                    if (pending === 'tap') expect(pause.pointerDown()).toBe(true);
-                    else if (pending === 'space') expect(pause.keyDown(SPACE, false)).toBe(false);
-                    else expect(pause.keyDown(ENTER, false)).toBe(false);
+                    if (pending === 'tap') expect(pause.acceptPointerDown()).toBe(false);
+                    else if (pending === 'space') expect(pause.acceptKeyDown(SPACE, false)).toBe(false);
+                    else expect(pause.acceptKeyDown(ENTER, false)).toBe(false);
                 }
                 expect(dt).toBe(0);
                 continue; // nothing steps while paused
@@ -359,7 +359,7 @@ describe('a round with auto-pause goes the same way', () => {
         pause.trigger();
         const before = snapshot(round);
         for (let i = 0; i < 300; i++) {
-            expect(pause.keyDown(UP, false)).toBe(false); // taken by the pause (and not a resume key)
+            expect(pause.acceptKeyDown(UP, false)).toBe(false); // taken by the pause (and not a resume key)
             expect(pause.frame(FRAME_MS)).toBe(0); // Round is not stepped while paused
         }
         expect(snapshot(round)).toEqual(before);

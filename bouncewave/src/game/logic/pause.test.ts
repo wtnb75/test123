@@ -20,7 +20,7 @@ describe('createPause (docs/spec/pause.md)', () => {
         ['Enter', 13],
     ])('resumes on a fresh press of %s', (_name, code) => {
         const pause = paused();
-        expect(pause.keyDown(code, false)).toBe(false);
+        expect(pause.acceptKeyDown(code, false)).toBe(false);
         pause.frame(16);
         expect(pause.isPaused).toBe(false);
     });
@@ -31,14 +31,14 @@ describe('createPause (docs/spec/pause.md)', () => {
         ['X', 88],
     ])('does not resume on %s', (_name, code) => {
         const pause = paused();
-        pause.keyDown(code, false);
+        pause.acceptKeyDown(code, false);
         pause.frame(16);
         expect(pause.isPaused).toBe(true);
     });
 
     it('does not resume on an auto-repeat of a resume key', () => {
         const pause = paused();
-        pause.keyDown(32, true);
+        pause.acceptKeyDown(32, true);
         pause.frame(16);
         expect(pause.isPaused).toBe(true);
     });

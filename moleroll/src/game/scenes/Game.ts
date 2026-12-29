@@ -207,7 +207,7 @@ export class Game extends Scene {
 
     /** A fresh Space whacks the centre; while paused, Space or Enter only resumes. */
     private onKey(event: { keyCode: number; repeat: boolean }) {
-        if (this.pause.keyDown(event.keyCode, event.repeat) && event.keyCode === SPACE_KEY_CODE) {
+        if (this.pause.acceptKeyDown(event.keyCode, event.repeat) && event.keyCode === SPACE_KEY_CODE) {
             this.doTap(this.origin.x, this.origin.y);
         }
     }
@@ -215,7 +215,7 @@ export class Game extends Scene {
     private onDown(p: Input.Pointer) {
         // Before the phase check: a pause during the ending is resumed by a tap too.
         if (!p.wasTouch && p.button !== 0) return; // the mouse: left button only
-        if (this.pause.pointerDown()) return;
+        if (!this.pause.acceptPointerDown()) return;
         if (this.run.phase !== 'playing') return;
         this.tracker.down(p.id, p.x, p.y, this.kindOf(p), this.pressed);
     }
