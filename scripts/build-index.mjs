@@ -10,6 +10,7 @@
 // (`name` is the game's name, `title` the subtitle (character + line), `summary` the one-line description),
 // otherwise the directory name and `description`. When the browser has a saved best record for a game
 // (`<game-dir>.best`, the shared/best-store shape), the page shows its `label` (and the date it was set) on that game's card.
+// A button at the bottom of each page removes the best records of every listed game (both pages) after a confirmation.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -58,6 +59,78 @@ export const formatBest = (best, year) => {
     if (best.date === null) return best.label;
     const [y, m, d] = best.date.split('-').map(Number);
     return `${best.label} · ${y === year ? '' : `${y}/`}${m}/${d}`;
+};
+
+/**
+ * True for a key that holds a best record of one of `dirs`: `<dir>.best`, `<dir>.best.<sub>` (per map),
+ * `<dir>.<n>.best` (per digit count), `<dir>-stage<n>.best` (per stage) or `<dir>-spell.best` (spell mode). Stats, settings and other saves do not match.
+ * Embedded in the page as-is (via toString), so it must not use anything outside itself.
+ */
+export const isBestKey = (key, dirs) =>
+    dirs.some((dir) => {
+        if (key === `${dir}.best` || key === `${dir}-spell.best`) return true;
+        if (key.startsWith(`${dir}.best.`)) return true;
+        if (!key.endsWith('.best')) return false;
+        return [`${dir}.`, `${dir}-stage`].some(
+            (prefix) => key.startsWith(prefix) && /^\d+$/.test(key.slice(prefix.length, -'.best'.length))
+        );
+    });
+
+/**
+ * Removes every best record of `dirs` from `storage`. A record that cannot be removed is left as it is.
+ * Embedded in the page as-is (via toString); it uses `isBestKey` only.
+ */
+export const clearBests = (storage, dirs) => {
+    let keys;
+    try {
+        // Listed first: removing while walking the indexes would skip keys.
+        keys = Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter((k) => isBestKey(k, dirs));
+    } catch {
+        return;
+    }
+    for (const key of keys) {
+        try {
+            storage.removeItem(key);
+        } catch {
+            // Keep going: the redraw shows what is still saved.
+        }
+    }
+};
+
+/**
+ * Draws every card's badge from storage, hiding the ones that have no record.
+ * Embedded in the page as-is (via toString); it uses `readBest` and `formatBest` only.
+ */
+export const showBests = (doc, getItem, year) => {
+    for (const li of doc.querySelectorAll('li[data-best-key]')) {
+        const badge = li.querySelector('.best');
+        if (!badge) continue;
+        const best = readBest(getItem, li.dataset.bestKey);
+        badge.textContent = best === null ? '' : '🏆 ' + formatBest(best, year);
+        badge.hidden = best === null;
+    }
+};
+
+/**
+ * Shows the reset button when storage can be used. A confirmed press removes the records and calls `redraw`,
+ * also when some removals failed, so the badges match what is still saved.
+ * Embedded in the page as-is (via toString); it uses `clearBests` only.
+ */
+export const setupReset = (doc, getStorage, ask, dirs, redraw) => {
+    let storage = null;
+    try {
+        storage = getStorage();
+    } catch {
+        // Blocked: leave the button hidden.
+    }
+    const button = doc.querySelector('.reset');
+    if (!storage || !button) return;
+    button.addEventListener('click', () => {
+        if (!ask('すべてのゲームのベスト記録を消します。元に戻せません。よろしいですか？')) return;
+        clearBests(storage, dirs);
+        redraw();
+    });
+    button.hidden = false;
 };
 
 const cardHtml = (card) => `      <li data-tags="${escapeHtml(JSON.stringify(card.tags))}" data-best-key="${escapeHtml(card.dir)}.best">
@@ -252,6 +325,16 @@ const STYLE = `
       color: var(--muted);
     }
 
+    .danger {
+      margin: 1.4rem 0 0;
+    }
+
+    .reset {
+      min-height: 44px;
+      border-color: #fca5a5;
+      color: #b91c1c;
+    }
+
     .nav {
       margin: 1.4rem 0 0;
       font-size: 0.92rem;
@@ -283,23 +366,25 @@ const STYLE = `
 /** The distinct tags of `cards`, in order of first appearance. */
 export const tagsOf = (cards) => [...new Set(cards.flatMap((card) => card.tags))];
 
-// Shows each card's saved best record (localStorage `<game-dir>.best`, see shared/best-store). Cards without a
-// record, and environments where localStorage cannot be read, show nothing.
-const BEST_SCRIPT = `
+// Shows each card's saved best record (localStorage `<game-dir>.best`, see shared/best-store) and wires the
+// reset button. Cards without a record, and environments where localStorage cannot be read, show nothing.
+// Badges are redrawn on pageshow (back/forward cache) and storage (another tab).
+const bestScript = (dirs) => `
     const readBest = ${readBest.toString()};
     const formatBest = ${formatBest.toString()};
+    const showBests = ${showBests.toString()};
+    const isBestKey = ${isBestKey.toString()};
+    const clearBests = ${clearBests.toString()};
+    const setupReset = ${setupReset.toString()};
     (() => {
       let storage = null;
       try { storage = window.localStorage; } catch { /* blocked: show nothing */ }
       if (!storage) return;
-      const year = new Date().getFullYear();
-      for (const li of document.querySelectorAll('li[data-best-key]')) {
-        const best = readBest((k) => storage.getItem(k), li.dataset.bestKey);
-        const badge = li.querySelector('.best');
-        if (best === null || !badge) continue;
-        badge.textContent = '🏆 ' + formatBest(best, year);
-        badge.hidden = false;
-      }
+      const redraw = () => showBests(document, (k) => storage.getItem(k), new Date().getFullYear());
+      redraw();
+      window.addEventListener('pageshow', redraw);
+      window.addEventListener('storage', redraw);
+      setupReset(document, () => storage, (message) => window.confirm(message), ${JSON.stringify(dirs)}, redraw);
     })();
 `;
 
@@ -362,8 +447,9 @@ ${tags.map((t) => `      <button type="button" class="chip" data-tag="${escapeHt
 /**
  * One listing page for `cards`.
  * `page` is { title, lead, link }; `link` ({ href, text } or null) is shown below the list.
+ * `resetDirs` are the games whose records the reset button removes: the games of every page.
  */
-export const pageHtml = (cards, page) => `<!doctype html>
+export const pageHtml = (cards, page, resetDirs = cards.map((card) => card.dir)) => `<!doctype html>
 <html lang="ja">
 <head>
   <meta charset="utf-8">
@@ -379,8 +465,9 @@ ${filterHtml(tagsOf(cards))}    <ul>
 ${cards.map(cardHtml).join('\n')}
     </ul>
     <p class="empty" hidden>条件に合うゲームはありません。</p>
-${page.link ? `    <p class="nav"><a href="${escapeHtml(page.link.href)}">${escapeHtml(page.link.text)}</a></p>\n` : ''}  </main>
-  <script>${BEST_SCRIPT}  </script>
+${page.link ? `    <p class="nav"><a href="${escapeHtml(page.link.href)}">${escapeHtml(page.link.text)}</a></p>\n` : ''}    <p class="danger"><button type="button" class="chip reset" hidden>記録をすべて消す</button></p>
+  </main>
+  <script>${bestScript(resetDirs)}  </script>
   <script>${SCRIPT}  </script>
 </body>
 </html>
@@ -414,8 +501,9 @@ if (out && rest.length > 0) {
     const { games, labs } = splitArgs(rest);
     mkdirSync(out, { recursive: true });
     const top = labs.length > 0 ? TOP_PAGE : { ...TOP_PAGE, link: null };
-    writeFileSync(join(out, 'index.html'), pageHtml(games.map((d) => cardOf(d)), top));
+    const all = [...games, ...labs];
+    writeFileSync(join(out, 'index.html'), pageHtml(games.map((d) => cardOf(d)), top, all));
     if (labs.length > 0) {
-        writeFileSync(join(out, 'labs.html'), pageHtml(labs.map((d) => cardOf(d)), LABS_PAGE));
+        writeFileSync(join(out, 'labs.html'), pageHtml(labs.map((d) => cardOf(d)), LABS_PAGE, all));
     }
 }
