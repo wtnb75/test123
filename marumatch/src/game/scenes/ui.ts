@@ -1,0 +1,103 @@
+import { type GameObjects, type Input, type Scene } from 'phaser';
+import { computeScreenSize, type ScreenSize } from '../logic/layout';
+import { CPU, type Owner, PLAYER } from '../logic/rules';
+import { isPrimaryButton } from '../logic/interaction';
+import { BAN_RADIUS, FINGER_SIZE, BUTTON_HEIGHT, BUTTON_WIDTH, MARK_LINE_RATIO } from '../params';
+
+export const BG_COLOR = 0x0f172a;
+export const UI_FONT = 'sans-serif';
+export const COLOR: Record<Owner, number> = { [PLAYER]: 0x38bdf8, [CPU]: 0xfb7185 };
+export const ACCENT = 0xfacc15;
+export const ACCENT_TEXT = '#facc15';
+export const TILE_COLOR = 0x1e293b;
+
+/** Logical size for the parent element; switches the canvas to it. */
+export function applyScreenSize(scene: Scene): ScreenSize {
+    const size = computeScreenSize(scene.scale.parentSize.width, scene.scale.parentSize.height);
+    scene.scale.setGameSize(size.width, size.height);
+    return size;
+}
+
+export const addLabel = (
+    scene: Scene,
+    x: number,
+    y: number,
+    text: string,
+    size: number,
+    color = '#f8fafc',
+): GameObjects.Text =>
+    scene.add.text(x, y, text, { fontFamily: UI_FONT, fontSize: `${size}px`, fontStyle: 'bold', color })
+        .setOrigin(0.5);
+
+/** A circle or a cross centered on (x, y). */
+export function addMark(scene: Scene, x: number, y: number, owner: Owner, radius: number): GameObjects.Graphics {
+    const g = scene.add.graphics({ x, y });
+    g.lineStyle(radius * MARK_LINE_RATIO, COLOR[owner], 1);
+    if (owner === PLAYER) {
+        g.strokeCircle(0, 0, radius);
+    } else {
+        const d = radius * 0.85;
+        g.lineBetween(-d, -d, d, d);
+        g.lineBetween(-d, d, d, -d);
+    }
+    return g;
+}
+
+/** A button that acts when a pointer pressed on it is released over it. */
+export function addButton(
+    scene: Scene,
+    x: number,
+    y: number,
+    label: string,
+    onPress: () => void,
+    accepting: () => boolean = () => true,
+): GameObjects.GameObject[] {
+    const box = scene.add.rectangle(x, y, BUTTON_WIDTH, BUTTON_HEIGHT, ACCENT)
+        .setInteractive({ useHandCursor: true });
+    const text = addLabel(scene, x, y, label, 44, '#020617');
+    let downId: number | null = null;
+    box.on('pointerdown', (p: Input.Pointer) => {
+        if (accepting() && isPrimaryButton(p)) downId = p.id;
+    });
+    box.on('pointerup', (p: Input.Pointer) => {
+        if (!isPrimaryButton(p)) return;
+        const pressed = downId === p.id;
+        downId = null;
+        if (pressed && !p.wasCanceled) onPress();
+    });
+    box.on('pointerout', () => {
+        downId = null;
+    });
+    return [box, text];
+}
+
+/** A pointing hand with the fingertip at (0, 0), hanging down to the lower right. */
+export function addFinger(scene: Scene, x: number, y: number): GameObjects.Graphics {
+    const unit = FINGER_SIZE / 110;
+    const g = scene.add.graphics({ x, y });
+    const parts: [number, number, number, number, number][] = [
+        [-12, 0, 24, 66, 12], // index finger
+        [10, 40, 20, 40, 10],
+        [28, 46, 20, 40, 10],
+        [-30, 54, 30, 22, 11], // thumb
+        [-12, 58, 60, 50, 18], // palm
+    ];
+    // Outline first, then the fill over it, so that the parts merge into one shape.
+    for (const [grow, color] of [[4, 0x020617], [0, 0xffffff]] as const) {
+        g.fillStyle(color, 1);
+        for (const [px, py, w, h, r] of parts) {
+            g.fillRoundedRect((px - grow) * unit, (py - grow) * unit, (w + grow * 2) * unit, (h + grow * 2) * unit,
+                (r + grow) * unit);
+        }
+    }
+    return g.setAngle(-25);
+}
+
+/** "No swapping back": a circle with a slash. */
+export function addBanMark(scene: Scene, x: number, y: number): GameObjects.Graphics {
+    const g = scene.add.graphics({ x, y });
+    const reach = BAN_RADIUS * Math.SQRT1_2;
+    g.fillStyle(0x020617, 0.9).fillCircle(0, 0, BAN_RADIUS);
+    g.lineStyle(6, 0xe2e8f0, 1).strokeCircle(0, 0, BAN_RADIUS).lineBetween(-reach, reach, reach, -reach);
+    return g;
+}
