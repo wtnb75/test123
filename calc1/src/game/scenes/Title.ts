@@ -13,6 +13,8 @@ import {
     type DemoState
 } from '../titleDemo';
 import { showGameListLink } from 'game-list-link';
+import { stageFromQuery } from 'dev-stage';
+import { DEV_MAX_LEVEL } from '../logic';
 
 const CENTER_X = 240;
 const HEADER_LINE_GAP = 24;
@@ -185,6 +187,9 @@ export class Title extends Scene {
             return;
         }
 
-        this.scene.start('Game');
+        // Dev only: `?stage=N` picks the first level (shared/dev-stage). Data is always passed, because
+        // Phaser keeps a Scene's previous start data when given none.
+        const level = import.meta.env.DEV ? stageFromQuery(window.location.search, DEV_MAX_LEVEL) : null;
+        this.scene.start('Game', level === null ? {} : { level });
     }
 }

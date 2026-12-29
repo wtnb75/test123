@@ -89,6 +89,9 @@ importers:
       best-store:
         specifier: workspace:*
         version: link:../shared/best-store
+      dev-stage:
+        specifier: workspace:*
+        version: link:../shared/dev-stage
       game-list-link:
         specifier: workspace:*
         version: link:../shared/game-list-link
@@ -178,6 +181,9 @@ importers:
       best-store:
         specifier: workspace:*
         version: link:../shared/best-store
+      dev-stage:
+        specifier: workspace:*
+        version: link:../shared/dev-stage
       game-list-link:
         specifier: workspace:*
         version: link:../shared/game-list-link
@@ -295,6 +301,9 @@ importers:
       best-store:
         specifier: workspace:*
         version: link:../shared/best-store
+      dev-stage:
+        specifier: workspace:*
+        version: link:../shared/dev-stage
       game-list-link:
         specifier: workspace:*
         version: link:../shared/game-list-link
@@ -338,6 +347,9 @@ importers:
       best-store:
         specifier: workspace:*
         version: link:../shared/best-store
+      dev-stage:
+        specifier: workspace:*
+        version: link:../shared/dev-stage
       game-list-link:
         specifier: workspace:*
         version: link:../shared/game-list-link
@@ -467,6 +479,9 @@ importers:
       best-store:
         specifier: workspace:*
         version: link:../shared/best-store
+      dev-stage:
+        specifier: workspace:*
+        version: link:../shared/dev-stage
       game-list-link:
         specifier: workspace:*
         version: link:../shared/game-list-link
@@ -510,6 +525,9 @@ importers:
       best-store:
         specifier: workspace:*
         version: link:../shared/best-store
+      dev-stage:
+        specifier: workspace:*
+        version: link:../shared/dev-stage
       game-list-link:
         specifier: workspace:*
         version: link:../shared/game-list-link
@@ -550,6 +568,9 @@ importers:
       best-store:
         specifier: workspace:*
         version: link:../shared/best-store
+      dev-stage:
+        specifier: workspace:*
+        version: link:../shared/dev-stage
       game-list-link:
         specifier: workspace:*
         version: link:../shared/game-list-link
@@ -931,6 +952,9 @@ importers:
       best-store:
         specifier: workspace:*
         version: link:../shared/best-store
+      dev-stage:
+        specifier: workspace:*
+        version: link:../shared/dev-stage
       game-list-link:
         specifier: workspace:*
         version: link:../shared/game-list-link

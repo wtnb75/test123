@@ -6,6 +6,8 @@ export type StageStart = 'start' | 'next' | 'again' | 'title';
 
 /** The first stage, and the one every START from the Title begins with. */
 export const FIRST_STAGE = 1;
+/** Highest stage the dev stage selection accepts (the game itself has no last stage). */
+export const DEV_MAX_STAGE = 99;
 
 /** The stage number the Game that `how` starts has, given the stage that was being played (or just cleared). */
 export function stageAfter(how: StageStart, current: number): number {

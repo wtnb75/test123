@@ -302,6 +302,7 @@ Scene は `Title`・`Help`・`Game`・`Result` の4つ（遊びの流れは `Tit
 
 ## 技術要件
 
+- dev 専用の段階選択（`shared/dev-stage`。`import.meta.env.DEV` が真のときだけ。画面にボタンは出さず、本番の bundle に残さない）: URL の `?stage=N` を `Title` の Start で読み、ステージを選ぶ（選んだステージから始まる）。`window.__qa.gotoStage(n)` は、そのステージで `Game` を作り直す。上限は `stageCount`（超える値は上限、1 未満・整数でない値は無視）。ルールと記録の保存は変えない。
 - Phaser 4 + Vite + TypeScript。描画は Phaser の Graphics とテキストのみ（画像・音声アセットを使わない。スキャフォールドの未使用アセットは残さない）。
 - 静的サイトとして `npm run build` と共有ビルドの両方で動作すること（AGENTS.md 4.3）。
 - ESLint エラー 0、Vitest のカバレッジは文・分岐・関数・行すべて 90% 以上。

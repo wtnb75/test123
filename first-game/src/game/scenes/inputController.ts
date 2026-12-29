@@ -37,8 +37,6 @@ import {
 import type { KeyValueStore } from '../core/highScore';
 import type { Position, Stage } from '../core/types';
 
-/** The STAGE button (and its prompt) exists only on the dev server, never in the production build. */
-export const STAGE_BUTTON_ENABLED = import.meta.env.DEV;
 
 const INPUT_LOCK_MS = 100;
 const SCROLL_THRESHOLD = 8;
@@ -102,7 +100,6 @@ export type InputActions = {
     stopRun(): void;
     startTravel(cells: Position[]): void;
     showMap(): void;
-    promptAndStartStage(): void;
     enterGrave(): void;
     doRestart(choice: RestartChoice): void;
     refreshHud(message: string): void;
@@ -137,9 +134,6 @@ export class InputController
     private flagBg?: Phaser.GameObjects.Ellipse;
     private flagLabel?: Phaser.GameObjects.Text;
     private flagHitArea?: Phaser.Geom.Circle;
-    private stageSelectBg?: Phaser.GameObjects.Rectangle;
-    private stageSelectLabel?: Phaser.GameObjects.Text;
-    private stageSelectHitArea?: Phaser.Geom.Rectangle;
     /** Whether FLAG mode is on (the FLAG button switches it). */
     private flagModeOn = false;
     /** The board press in progress: when it started (its length decides a long press or a short tap). */
@@ -176,12 +170,6 @@ export class InputController
     get flagMode (): boolean
     {
         return this.flagModeOn;
-    }
-
-    /** Where the STAGE button is (the HUD keeps its rows left of it); undefined when there is no STAGE button. */
-    get stageSelectArea (): Phaser.Geom.Rectangle | undefined
-    {
-        return this.stageSelectHitArea;
     }
 
     /** Places the virtual controls again for the current screen size, with the current pad and FLAG state. */
@@ -226,16 +214,6 @@ export class InputController
             this.mapBg.setPosition(controls.map.x, controls.map.y).setSize(controls.map.size, controls.map.size);
             this.mapLabel.setPosition(controls.map.x, controls.map.y);
             this.mapHitArea = new Phaser.Geom.Circle(controls.map.x, controls.map.y, controls.map.hitRadius);
-        }
-
-        if (this.stageSelectBg && this.stageSelectLabel) {
-            const stageW = compact ? 82 : 90;
-            const stageH = compact ? 30 : 34;
-            const stageX = W - margin - stageW / 2;
-            const stageY = margin + stageH / 2;
-            this.stageSelectBg.setPosition(stageX, stageY).setSize(stageW, stageH);
-            this.stageSelectLabel.setPosition(stageX, stageY).setFontSize(compact ? 11 : 12);
-            this.stageSelectHitArea = new Phaser.Geom.Rectangle(stageX - stageW / 2, stageY - stageH / 2, stageW, stageH);
         }
 
         // The FLAG circle (its frame is inside it), the pad colours and the lit sector follow the new layout.
@@ -303,9 +281,6 @@ export class InputController
         this.mapBg = undefined;
         this.mapLabel = undefined;
         this.mapHitArea = undefined;
-        this.stageSelectBg = undefined;
-        this.stageSelectLabel = undefined;
-        this.stageSelectHitArea = undefined;
         this.padSectorGraphics = undefined;
         this.joystickState = { active: false, pointerId: -1, startX: 0, startY: 0 };
         this.cancelJoystickRepeat();
@@ -371,26 +346,6 @@ export class InputController
         this.virtualControlLayer.add(this.flagLabel);
         this.virtualControlLayer.add(this.mapBg);
         this.virtualControlLayer.add(this.mapLabel);
-
-        if (STAGE_BUTTON_ENABLED) {
-            this.stageSelectBg = this.scene.add.rectangle(0, 0, 90, 34, 0x071a33, 0.88)
-                .setStrokeStyle(2, 0xf59e0b, 0.95)
-                .setScrollFactor(0)
-                .setDepth(31);
-
-            this.stageSelectLabel = this.scene.add.text(0, 0, 'STAGE', {
-                fontFamily: 'monospace',
-                fontSize: 12,
-                fontStyle: 'bold',
-                color: '#fbbf24',
-                stroke: '#0b1220',
-                strokeThickness: 3,
-                align: 'center'
-            }).setOrigin(0.5).setScrollFactor(0).setDepth(32);
-
-            this.virtualControlLayer.add(this.stageSelectBg);
-            this.virtualControlLayer.add(this.stageSelectLabel);
-        }
     }
 
     private updateFlagButtonVisual (): void
@@ -749,14 +704,6 @@ export class InputController
     private onPointerDown (pointer: Phaser.Input.Pointer): void
     {
         sessionInputKind = inputKindOfPointer(pointer.wasTouch);
-        if (this.stageSelectHitArea && Phaser.Geom.Rectangle.Contains(this.stageSelectHitArea, pointer.x, pointer.y)) {
-            // STAGE is always accepted: it stops a run or a tap walk too.
-            this.actions.stopRun();
-            this.presses.begin(pointer.id, 'button');
-            this.actions.promptAndStartStage();
-            return;
-        }
-
         // MAP button (docs/spec/floor-map.md): taken in play and while a corridor is walked; FLAG's circle goes first.
         const onFlag = this.flagHitArea !== undefined && Phaser.Geom.Circle.Contains(this.flagHitArea, pointer.x, pointer.y);
         if (

@@ -236,6 +236,7 @@ status_polish: done
 - ボタンの表示文字列は掛け算は×、それ以外は半角記号を使用する（例: +1, -2, ×5, /2, x², ⇄）。抽選・重複なし・スキップの扱いはレベルによらない。
 
 ## 技術要件（Phaser/Vite/ESLint/Vitest での実装方針）
+- dev 専用の段階選択（`shared/dev-stage`。`import.meta.env.DEV` が真のときだけ。画面にボタンは出さず、本番の bundle に残さない）: URL の `?stage=N` を `Title` の Start で読み、レベルを選ぶ（選んだレベルから始まる）。`window.__qa.gotoStage(n)` は、そのレベルで `Game` を作り直す。上限は 99（超える値は上限、1 未満・整数でない値は無視）。ルールと記録の保存は変えない。
 - Phaser 4 + TypeScript で実装する。
 - ゲーム状態（初期値、現在値、目標値、手ごとの選択、全体タイマー状態、レベル）を Scene 内で明示管理する。
 - 毎フレーム更新を最小化し、タイマーは Phaser Time Event を使用する。

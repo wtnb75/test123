@@ -292,6 +292,7 @@ Game と Demo（Title の背後）の Pop（モグラ・ネコ・金のモグラ
 
 ## 技術要件
 
+- dev 専用の段階選択（`shared/dev-stage`。`import.meta.env.DEV` が真のときだけ。画面にボタンは出さず、本番の bundle に残さない）: URL の `?stage=N` を `Title` の Start で読み、ステージを選ぶ（選んだステージから始まる）。`window.__qa.gotoStage(n)` は、そのステージで `Game` を作り直す。上限は `stageBoards` の数（超える値は上限、1 未満・整数でない値は無視）。ルールと記録の保存は変えない。
 - Phaser 4 / TypeScript / Vite。ESLint エラー 0、Vitest のカバレッジ 90% 以上（ステートメント・分岐・関数・行）。
 - 画像・音声アセットを使わない。テンプレートに付いてきた未使用の `public/assets` などは削除する。
 - Scene は Title / Game / StageClear / Result の 4 つに、`Title` の背後で動く `Demo`（`Game` を継承）を加えた 5 つ。`preload`・`create`・`update` の責務を分け、入力リスナーは Scene 終了時に解除する。ゲーム状態は Scene のインスタンスに持ち、グローバルに置かない。

@@ -39,6 +39,7 @@ import {
     STOPPER_Y,
     SPECIAL_STAR_R,
     W,
+    STAGE_COUNT,
 } from '../params';
 import { bindPauseTriggers, createPauseOverlay, type PauseState } from 'pause';
 import { InputRouter, type PointerState } from '../logic/input';
@@ -48,6 +49,7 @@ import { ballAt, ballCount, blockRect, flipperTip, WALLS } from '../logic/physic
 import { GameSession, type FrameInput, type ResultData } from '../logic/session';
 import { GameEffects } from './effects';
 import { addLabel, BG_COLOR, DEPTH, fadeInScene, RotateGuard, SceneExit, UI_FONT } from './ui';
+import { resolveStage } from 'dev-stage';
 
 const WALL_COLOR = 0x5566aa;
 /** The dark colour of the star on a special block, and the inner radius of its points relative to the outer. */
@@ -98,8 +100,8 @@ export class Game extends Scene {
         super(key);
     }
 
-    create() {
-        this.session = new GameSession();
+    create(data?: { stage?: number }) {
+        this.session = new GameSession(data?.stage);
         this.router = new InputRouter();
         this.pause = createPause();
         this.keys.clear();
@@ -152,6 +154,10 @@ export class Game extends Scene {
                         // Puts the first ball at (x, y) moving (vx, vy) with the given chain (to reach a chain popup quickly).
                         setBall: (x: number, y: number, vx: number, vy: number, chain: number) =>
                             Object.assign(s.world.ball, { x, y, vx, vy, chain }),
+                        gotoStage: (n: unknown) => {
+                            const stage = resolveStage(n, STAGE_COUNT);
+                            if (stage !== null) this.scene.restart({ stage });
+                        },
                         // Breaks every block but the first `keep` (reaches a stage clear without minutes of play).
                         breakBlocks: (keep: number) => {
                             s.world.blocks.forEach((b, i) => (b.alive = i < keep));

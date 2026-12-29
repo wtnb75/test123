@@ -505,3 +505,12 @@ describe('Run: a whole set from the real generator', () => {
         for (let s = 0; s < 5; s++) expect(nextSet[s]).not.toEqual(a[s]);
     });
 });
+
+describe('a run started at a later stage (dev stage selection)', () => {
+    it('plays that stage with its time limit', () => {
+        const run = new Run({ date: 1, setNo: 1, makeStage: fakeStage, firstStage: 3 });
+        expect(run.stageNo).toBe(3);
+        expect(run.stage.stage).toBe(3);
+        expect(run.timeLeft).toBe(PARAMS.timeLimits[2]);
+    });
+});

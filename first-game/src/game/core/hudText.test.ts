@@ -9,13 +9,10 @@ import {
     hudBandHeight,
     flagMessage,
     flagModeMessage,
-    hudLegendTop,
     hudRowWidth,
     initialInputKind,
     inputKindOfKey,
     inputKindOfPointer,
-    invalidStageMessage,
-    jumpMessage,
     resultMessage,
     stageStartMessage,
     statusLine
@@ -79,8 +76,6 @@ describe('fixed sentences', () => {
     });
 
     it('formats the stage jump, the invalid stage and the flag mode', () => {
-        expect(jumpMessage(12)).toBe('You jump to B12F.');
-        expect(invalidStageMessage(100)).toBe('Stage must be 1-100.');
         expect(flagModeMessage(true)).toBe('Flag mode on.');
         expect(flagModeMessage(false)).toBe('Flag mode off.');
     });
@@ -128,16 +123,10 @@ describe('fitFontSize', () => {
 });
 
 describe('hudRowWidth', () => {
-    it('leaves room for the STAGE button, the right margin and the gap', () => {
-        expect(hudRowWidth(390, 82)).toBe(260);
-        expect(hudRowWidth(1280, 90)).toBe(1142);
-        expect(hudRowWidth(320, 82)).toBe(190);
-    });
-
-    it('uses the whole width minus both side margins when there is no STAGE button (production)', () => {
-        expect(hudRowWidth(390, null)).toBe(350);
-        expect(hudRowWidth(1280, null)).toBe(1240);
-        expect(hudRowWidth(320, null)).toBe(280);
+    it('leaves the left margin on both sides', () => {
+        expect(hudRowWidth(390)).toBe(350);
+        expect(hudRowWidth(1280)).toBe(1240);
+        expect(hudRowWidth(320)).toBe(280);
     });
 });
 
@@ -177,14 +166,3 @@ describe('hudBandHeight', () => {
     });
 });
 
-describe('hudLegendTop', () => {
-    it('is below the status row when there is no STAGE button (production)', () => {
-        expect(hudLegendTop(50, null, 2)).toBe(52);
-    });
-
-    it('is below whichever is lower, the status row or the STAGE button (dev)', () => {
-        expect(hudLegendTop(50, 54, 2)).toBe(56);
-        expect(hudLegendTop(70, 54, 2)).toBe(72);
-        expect(hudLegendTop(54, 52, 2)).toBe(56);
-    });
-});

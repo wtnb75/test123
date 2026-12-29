@@ -49,7 +49,7 @@ export class Result extends Scene {
     }
 
     private retry() {
-        if (!this.guard.active) this.exit.to('Game');
+        if (!this.guard.active) this.exit.to('Game', {});
     }
 
     private toTitle() {

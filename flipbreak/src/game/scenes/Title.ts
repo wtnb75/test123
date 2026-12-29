@@ -11,12 +11,14 @@ import {
     TITLE_FONT_SIZE,
     TITLE_VEIL_ALPHA,
     W,
+    STAGE_COUNT,
 } from '../params';
 import { formatBest } from '../logic/best';
 import { DEMO_RUN_GAME, DEMO_RUN_OPTIONS } from '../logic/demoRun';
 import type { DemoData } from './DemoGame';
 import { addButton, addLabel, bestStore, fadeInScene, onKeyPress, RotateGuard, SceneExit } from './ui';
 import { showGameListLink } from 'game-list-link';
+import { stageFromQuery } from 'dev-stage';
 
 // Region layout of the Title (logical px): name on top, best below it, START in the lower third, help under it.
 const NAME_Y = 140;
@@ -119,6 +121,8 @@ export class Title extends Scene {
         if (this.guard.active) return;
         if (this.runner === null || !this.runner.requestStart()) return;
         this.scene.stop('Demo');
-        this.exit.to('Game');
+        // Dev only: `?stage=N` picks the first stage (shared/dev-stage).
+        const stage = import.meta.env.DEV ? stageFromQuery(window.location.search, STAGE_COUNT) : null;
+        this.exit.to('Game', stage === null ? {} : { stage });
     }
 }

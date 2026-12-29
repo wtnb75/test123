@@ -373,6 +373,7 @@ status_publish: done
 
 ## 技術要件
 
+- dev 専用の段階選択（`shared/dev-stage`。`import.meta.env.DEV` が真のときだけ。画面にボタンは出さず、本番の bundle に残さない）: URL の `?stage=N` を `Title` の Start で読み、ウェーブ（マップは `Title` で選んだもののまま）を選ぶ（選んだウェーブから始まる）。`window.__qa.gotoStage(n)` は、そのウェーブで `Game` を作り直す。上限は `WAVE_MAX`（超える値は上限、1 未満・整数でない値は無視）。ルールと記録の保存は変えない。
 - フレームワーク: Phaser 4.x（TypeScript）、Vite でビルド（静的サイト）
 - lint: ESLint（エラー 0 件）
 - テスト: Vitest（カバレッジ 90% 以上）

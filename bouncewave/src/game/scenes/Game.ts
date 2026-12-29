@@ -17,6 +17,7 @@ import {
     SCREEN_WIDTH,
     SHAKE_DURATION,
     SHAKE_INTENSITY,
+    DEV_MAX_WAVE,
 } from '../params';
 import { shouldHideHint } from '../logic/hud';
 import { paddleWidth } from '../logic/items';
@@ -45,6 +46,7 @@ import {
     SHAKE_BLEED,
     UI_FONT,
 } from './ui';
+import { resolveStage } from 'dev-stage';
 
 export class Game extends Scene {
     private run!: Run;
@@ -82,10 +84,10 @@ export class Game extends Scene {
         super('Game');
     }
 
-    create() {
+    create(data?: { wave?: number }) {
         const { height } = applyScreenSize(this);
         makeTextures(this);
-        this.run = createRun(height);
+        this.run = createRun(height, undefined, data?.wave);
         this.paddleX = SCREEN_WIDTH / 2;
         this.pointerX = null;
         this.ballSprites.clear();
@@ -338,6 +340,12 @@ export class Game extends Scene {
             Object.defineProperty(window, '__qa', {
                 configurable: true,
                 get: () => ({
+                    scene: 'Game',
+                    stage: this.run.wave,
+                    gotoStage: (n: unknown) => {
+                        const wave = resolveStage(n, DEV_MAX_WAVE);
+                        if (wave !== null) this.scene.restart({ wave });
+                    },
                     phase: this.run.phase,
                     wave: this.run.wave,
                     score: this.run.score,

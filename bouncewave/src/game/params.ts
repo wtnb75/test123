@@ -151,3 +151,6 @@ export const PAUSE_HINT_FONT_SIZE = 18;
 /** Centres of the two texts, from the middle of the screen. */
 export const PAUSE_TITLE_OFFSET_Y = -30;
 export const PAUSE_HINT_OFFSET_Y = 20;
+
+/** Highest wave the dev stage selection accepts (the game itself has no last wave). */
+export const DEV_MAX_WAVE = 99;

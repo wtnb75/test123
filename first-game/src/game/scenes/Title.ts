@@ -13,6 +13,8 @@ import {
 } from '../core/titleDemo';
 import { BoardView } from './boardView';
 import { showGameListLink } from 'game-list-link';
+import { stageFromQuery } from 'dev-stage';
+import { STAGE_MAX } from '../core/startStage';
 
 const BACKGROUND_COLOR = 0x0a1f2f;
 const GAME_NAME = 'Minefield Rogue';
@@ -232,6 +234,9 @@ export class Title extends Scene
         if (!this.gate.start()) {
             return;
         }
-        this.scene.start('Game');
+        // Dev only: `?stage=N` picks the first floor (shared/dev-stage). Data is always passed, because
+        // Phaser keeps a Scene's previous start data when given none.
+        const stage = import.meta.env.DEV ? stageFromQuery(window.location.search, STAGE_MAX) : null;
+        this.scene.start('Game', stage === null ? {} : { stage });
     }
 }

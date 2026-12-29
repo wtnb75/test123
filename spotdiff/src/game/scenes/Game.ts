@@ -24,11 +24,14 @@ import { ZoomControl } from '../logic/zoomGesture';
 import { PARAMS } from '../params';
 import { PanelFrame, UI_FONT, drawBackdrop, drawPanel, strokeCross, strokeMark } from './draw';
 import { bindOrientation } from './orientation';
+import { resolveStage } from 'dev-stage';
 
 interface GameData {
     date: number;
     setNo: number;
     mode?: GameMode;
+    /** The first stage (dev stage selection). */
+    stage?: number;
 }
 
 const PHASE_MESSAGES: Record<Exclude<Phase, 'paused'>, string> = { play: '', clear: 'CLEAR!', won: 'ALL CLEAR!', over: 'TIME UP' };
@@ -125,12 +128,13 @@ export class Game extends Scene {
     }
 
     create() {
-        const { date, setNo, mode = 'still' } = this.startData;
+        const { date, setNo, mode = 'still', stage } = this.startData;
         this.run = new Run({
             date,
             setNo,
             mode,
             makeStage: makeStageFor(date, setNo, mode),
+            firstStage: stage,
             startHidden: document.hidden,
         });
         this.hudSet = this.hudStage = this.hudFound = this.hudTotal = this.hudSeconds = -1;
@@ -216,6 +220,11 @@ export class Game extends Scene {
                     motionMs: r.motionMs,
                     phase: r.phase,
                     stageNo: r.stageNo,
+                    stage: r.stageNo,
+                    gotoStage: (n: unknown) => {
+                        const to = resolveStage(n, PARAMS.stageCount);
+                        if (to !== null) this.scene.restart({ ...this.startData, stage: to });
+                    },
                     timeLeft: r.timeLeft,
                     found: r.found.size,
                     total: r.stage.diffs.length,

@@ -646,3 +646,13 @@ describe('a bot playing whole games (seeded)', () => {
         expect(s.score).toBeGreaterThanOrEqual(SCORE_BLOCK);
     });
 });
+
+describe('a session started at a later stage (dev stage selection)', () => {
+    it('loads that stage', () => {
+        const later = new GameSession();
+        startStage(later, 3);
+        const s = new GameSession(3);
+        expect(s.stage).toBe(3);
+        expect(s.world.blocks).toEqual(later.world.blocks);
+    });
+});

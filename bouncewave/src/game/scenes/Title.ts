@@ -1,6 +1,6 @@
 import { Scale, Scene } from 'phaser';
 import { TitleDemoRunner } from 'title-demo';
-import { HUD_FONT_SIZE, TITLE_FONT_SIZE } from '../params';
+import { HUD_FONT_SIZE, TITLE_FONT_SIZE, DEV_MAX_WAVE } from '../params';
 import { formatBest } from '../logic/best';
 import {
     createDemoState,
@@ -27,6 +27,7 @@ import {
     screenSizeChanged,
 } from './ui';
 import { showGameListLink } from 'game-list-link';
+import { stageFromQuery } from 'dev-stage';
 
 const newSeed = (): number => Math.floor(Math.random() * 0x100000000);
 
@@ -112,6 +113,9 @@ export class Title extends Scene {
     }
 
     private start() {
-        if (!this.guard.active && this.runner.requestStart()) this.exit.to('Game');
+        if (this.guard.active || !this.runner.requestStart()) return;
+        // Dev only: `?stage=N` picks the first wave (shared/dev-stage).
+        const wave = import.meta.env.DEV ? stageFromQuery(window.location.search, DEV_MAX_WAVE) : null;
+        this.exit.to('Game', wave === null ? {} : { wave });
     }
 }

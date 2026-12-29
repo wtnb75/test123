@@ -13,6 +13,7 @@ import { PARAMS } from '../params';
 import { MENU_HUE, PanelFrame, UI_FONT, drawBackdrop, drawPanel, strokeMark } from './draw';
 import { bindOrientation } from './orientation';
 import { showGameListLink } from 'game-list-link';
+import { stageFromQuery } from 'dev-stage';
 
 const DEPTH = { backdrop: 0, panels: 1, marks: 2, ring: 3, text: 4 } as const;
 
@@ -98,7 +99,12 @@ export class Title extends Scene {
             if (!this.gate.start()) return;
             const target = titleTapTarget(this.layout.kind, pointer.x, pointer.y);
             if (target === 'help') this.scene.start('Help');
-            else this.scene.start('Game', firstSet(this.date, target === 'motion' ? 'motion' : 'still'));
+            else {
+                // Dev only: `?stage=N` picks the first stage (shared/dev-stage).
+                const stage = import.meta.env.DEV ? stageFromQuery(window.location.search, PARAMS.stageCount) : null;
+                const set = firstSet(this.date, target === 'motion' ? 'motion' : 'still');
+                this.scene.start('Game', stage === null ? set : { ...set, stage });
+            }
         });
     }
 

@@ -125,7 +125,7 @@ export function scoreForBoss(wave: number, tier: number): number {
 }
 
 /** `rng` picks the boss's column and the enemy kinds (and, in stepRun, the shooter and the shot's direction). */
-export function createRun(height: number, rng: Rng = Math.random): Run {
+export function createRun(height: number, rng: Rng = Math.random, firstWave = 1): Run {
     const paddleY = height - PADDLE_BOTTOM_MARGIN;
     const dangerY = paddleY - DANGER_MARGIN;
     const run: Run = {
@@ -133,7 +133,7 @@ export function createRun(height: number, rng: Rng = Math.random): Run {
         paddleY,
         dangerY,
         phase: 'playing',
-        wave: 0,
+        wave: firstWave - 1,
         score: 0,
         lives: LIVES,
         formation: { enemies: [], fallen: [], offsetX: 0, dir: 1, total: 0, drop: 0 }, // replaced by startWave below

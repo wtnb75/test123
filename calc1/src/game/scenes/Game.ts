@@ -23,6 +23,7 @@ import {
     canUseHint,
     takeHint,
     hintMessage,
+    DEV_MAX_LEVEL,
 } from '../logic';
 import { C, FONT } from '../palette';
 import {
@@ -35,6 +36,7 @@ import {
     TIMER_TEXT_RIGHT_X, TOP_TEXT_SIZE, TOP_TEXT_Y, tableMetrics, VALUE_PAIR_GAP, valuePairScale,
     HINT_BUTTON_WIDTH, HINT_BUTTON_X, HINT_USED_TEXT_X, hintTapArea, type HintTapArea, valueFitScale,
 } from '../layout';
+import { resolveStage } from 'dev-stage';
 
 /** 'leaving' is set once the player has chosen to go back to `Title`, so no later input reaches this Scene. */
 type SceneMode = 'playing' | 'result' | 'leaving';
@@ -83,12 +85,12 @@ export class Game extends Scene {
         super('Game');
     }
 
-    create(): void {
+    create(data?: { level?: number }): void {
         this.cameras.main.setBackgroundColor(C.BG);
         this.pause = createPause();
         this.clock.reset(this.game.loop.time);
         this.statusPop = undefined;
-        this.level = START_LEVEL;
+        this.level = data?.level ?? START_LEVEL;
         this.reachedLevel = this.level;
 
         const height = this.scale.height;
@@ -277,7 +279,13 @@ export class Game extends Scene {
 
         if (import.meta.env.DEV) {
             // QA only: the time left in the round (never part of the production bundle).
-            (window as unknown as { __qa?: unknown }).__qa = { scene: 'Game', mode: this.mode, level: this.level, restMs, paused: this.pause.isPaused };
+            (window as unknown as { __qa?: unknown }).__qa = {
+                scene: 'Game', mode: this.mode, level: this.level, stage: this.level, restMs, paused: this.pause.isPaused,
+                gotoStage: (n: unknown) => {
+                    const level = resolveStage(n, DEV_MAX_LEVEL);
+                    if (level !== null) this.scene.restart({ level });
+                },
+            };
         }
         const restSec = (restMs / 1000).toFixed(1);
         this.refreshHintButton(restMs);
