@@ -118,6 +118,9 @@ treat them as limits on the delta.
   text stay clear of the link's area (top-left, a 24px pill with a 44px tap area, inside the
   safe area). `task newgame` already adds the dependency (`base.json`);
   `game-check` fails a Title that does not call it.
+- On screens AGENTS.md 4.7 covers, every on-screen string is one it allows
+  or one the spec gives an exception for. Don't copy instruction texts or
+  pause / retry hints (e.g. `PAUSE_HINT`) from existing games.
 - Prefer what Phaser (or another library already in use) provides over
   hand-rolling the same behavior — camera shake, tweens, timers, text
   metrics. Keep only the game's own decisions (when, how much) in pure,

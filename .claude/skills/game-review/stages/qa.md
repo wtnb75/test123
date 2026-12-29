@@ -7,6 +7,11 @@
   wording only, with the one-line reason), and was the matching set re-shot
   — everything for shared parts; the changed states plus one shot per Scene
   on both viewports plus the reachable regression items for a local change?
+- For a new game (not yet published) or a newly added screen: was a fresh
+  subagent given only copies of the screenshots and frame bursts (no spec,
+  README, code or game name from you; told not to read the repository) and
+  asked what to touch first, what the goal is and how to retry? Is every
+  wrong or unsure answer fixed or raised with the user (AGENTS.md 4.7)?
 - For each screenshot, can you say which spec rule/Scene it confirms?
 - Is each 完了条件 in the spec (spec.md and its linked files, including
   split files' regression conditions) checked by either a screenshot or

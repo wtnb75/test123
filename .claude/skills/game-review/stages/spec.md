@@ -12,6 +12,9 @@ approves a spec that has already been through review.
 
 - **Required items**: all items listed in AGENTS.md 2.4 are present, with no
   "TBD", "未定", empty section or placeholder one-liner.
+- **Wordless UI** (screens AGENTS.md 4.7 covers): each
+  operation, the goal and the failure has a stated non-text cue, and every
+  on-screen string is allowed there or has its exception written.
 - **Implementer dry run** (the core check): for each Scene, mentally write
   its `create` and `update` from the spec alone. List every value or
   behavior you would have to invent. Each one must be either stated in the

@@ -32,7 +32,7 @@ end = true
 [states.spec_lite]
 prompt = """Write the body of `{{arg.package}}/docs/spec.md` below the existing frontmatter (do not touch the `status_*` keys by hand). Only these five items: ゲーム名 / コンセプト（1-3行） / コアループ / 操作仕様 / パラメータ表.
 Start the body with this line: `> spec-lite: プロトタイプ用の下書き。`game-spec` が完全版に仕上げる。`
-Pull concept, core loop and input from the `game-idea` conversation. The パラメータ表 only needs reasonable initial values (`game-spec` \"パラメータ表 and 実装裁量\"). Keep it to a page. Don't ask the user to approve it: it is a working note."""
+Pull concept, core loop and input from the `game-idea` conversation. In 操作仕様, say for each operation, the goal and the failure how the screen conveys it without sentences (AGENTS.md 4.7). The パラメータ表 only needs reasonable initial values (`game-spec` \"パラメータ表 and 実装裁量\"). Keep it to a page. Don't ask the user to approve it: it is a working note."""
 goto = "build"
 
 [states.build]
@@ -42,6 +42,7 @@ Rules for the code:
 - Every number from the パラメータ表 lives in `src/proto/params.ts`, and the spec-lite table matches it.
 - Keep game rules in pure functions in `src/proto/logic.ts` (no Phaser imports): hit tests, scoring, spawn tables, win/lose conditions.
 - Prefer what Phaser provides (tweens, timers, camera effects) over hand-rolling.
+- No instruction sentences on screen (AGENTS.md 4.7): try the non-text cue here, roughly drawn, so the playtest shows whether it works.
 - Not required here: Scene responsibility split, tests, coverage, lint-clean code, effects/polish."""
 goto = "serve"
 

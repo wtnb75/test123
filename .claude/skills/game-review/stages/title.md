@@ -7,6 +7,8 @@ Before summarizing the agreed Title and demo to the user:
 - Was the method chosen from the three offered with their cost (replay-style
   demo / the real game in the background / Title without demo), and is the
   reason stated?
+- Does the Title show the controls without sentences (icons, motion, the
+  demo), with only the strings AGENTS.md 4.7 allows?
 - Was it checked how the screen size is decided and whether the game's
   Scene uses `this.time.now`? Is "the time after START is unchanged, however
   long the Title was shown" in the must-not-change list?

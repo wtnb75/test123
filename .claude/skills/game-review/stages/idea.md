@@ -2,6 +2,9 @@
 
 Before summarizing the concept to the user:
 
+- Can the first action and the goal be conveyed without sentences
+  (AGENTS.md 4.7)? If not, was the idea simplified or the exception agreed?
+  The MVP does not list an operation text (操作説明) as a feature.
 - Does the concept fit in 1-3 lines, or is it several ideas stitched
   together?
 - Is the MVP a single core loop, not multiple independent systems?

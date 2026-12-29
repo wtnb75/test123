@@ -104,7 +104,7 @@ prompt = """Develop the idea: ask the user, one question at a time, about:
 - コンセプト（1-3行で言える程度に絞る）
 - ターゲットプレイヤー
 - コアループ（プレイ中に繰り返す行動）
-- 操作仕様（キーボード／タッチのどちらを主にするか）
+- 操作仕様（キーボード／タッチのどちらを主にするか。説明文なしで最初の操作と目的が伝わるか: AGENTS.md 4.7）
 - MVP範囲と非MVP範囲（最初のバージョンで作らないものを明確にする）
 Start from what the memo/card already says: confirm it and ask only for what is missing.
 Push back on scope creep: an idea that bundles multiple independent systems should be trimmed to a single core loop. What is trimmed away and worth keeping goes back into Inbox as its own line (or a separate 候補 card).

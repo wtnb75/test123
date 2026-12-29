@@ -10,7 +10,8 @@
 - Do effects leave input responsive, and are emitters/tweens/texts created
   once rather than per frame?
 - Can a first-time player tell what to touch first and how to retry,
-  from the screenshots alone?
+  from the screenshots and frame bursts alone? For a screen AGENTS.md 4.7 covers, does
+  that hold without any instruction sentence?
 - Are `<title>` and `favicon.png` this game's own?
 - Did QA pass again on the polished version, and did the user confirm the
   look with before/after screenshots?
