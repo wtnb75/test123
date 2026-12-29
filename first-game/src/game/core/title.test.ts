@@ -196,10 +196,11 @@ describe('Title regression (docs/spec/title.md, title-demo.md: no storage, demo 
     expect(offenders).toEqual(['./titleDemo.ts']);
   });
 
-  it('never reads the start stage or the query', () => {
-    const offenders = Object.entries(sources)
-      .filter(([, text]) => /URLSearchParams|location\.search|START_STAGE|minefield-rogue/.test(text))
+  it('never reads a saved start stage, and reads the query only for the dev stage selection', () => {
+    const matching = (pattern: RegExp) => Object.entries(sources)
+      .filter(([, text]) => pattern.test(text))
       .map(([file]) => file);
-    expect(offenders).toEqual([]);
+    expect(matching(/URLSearchParams|START_STAGE|minefield-rogue/)).toEqual([]);
+    expect(matching(/location\.search/)).toEqual(['../scenes/Title.ts']);
   });
 });

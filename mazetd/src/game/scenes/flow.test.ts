@@ -130,7 +130,7 @@ function openResult(data: ResultData = result) {
 }
 
 beforeEach(() => {
-    vi.stubGlobal('window', {});
+    vi.stubGlobal('window', { location: { search: '' } });
 });
 
 afterEach(() => {

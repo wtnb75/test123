@@ -844,3 +844,12 @@ describe('stepRun: seeded plays keep the rules invariant', () => {
         expect(tieredKills).toBeGreaterThan(0);
     });
 });
+
+describe('a run started at a later wave (dev stage selection)', () => {
+    it('spawns that wave first', () => {
+        const run = createRun(H, never, 5);
+        expect(run.wave).toBe(5);
+        expect(run.phase).toBe('playing');
+        expect(run.formation.enemies.length).toBeGreaterThan(0);
+    });
+});

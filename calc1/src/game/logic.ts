@@ -75,6 +75,8 @@ export const ROUND_TIME_MS = 60000;
 export const OPTION_COUNT = 4;
 /** Every fresh start begins here; the level is never saved. */
 export const START_LEVEL = 1;
+/** Highest level the dev stage selection accepts (the game itself has no last level). */
+export const DEV_MAX_LEVEL = 99;
 
 export function getDifficulty(level: number): DifficultyLevel {
     const idx = Math.min(level - 1, DIFFICULTY_TABLE.length - 1);

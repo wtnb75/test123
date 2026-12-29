@@ -80,6 +80,7 @@ import {
 import { BOARD_COLOR } from './palette';
 import { RotateGuard } from './rotateGuard';
 import { createPause } from '../logic/pause';
+import { resolveStage } from 'dev-stage';
 
 export interface ResultData {
     cleared: boolean;
@@ -219,9 +220,10 @@ export class Game extends Scene {
         super('Game');
     }
 
-    create(data: { mapId?: string }) {
+    create(data: { mapId?: string; wave?: number }) {
         this.mapId = mapById(data?.mapId).id;
         this.state = createMapGame(this.mapId);
+        if (import.meta.env.DEV && data?.wave !== undefined) this.state.wave = data.wave;
         this.initEffects();
         // Ignore every tap for a short moment (spec: 操作仕様), so a burst of taps on Title's START can't reach the board.
         this.inputBlocked = true;
@@ -301,6 +303,13 @@ export class Game extends Scene {
                 },
                 get wave() {
                     return state.wave;
+                },
+                get stage() {
+                    return state.wave;
+                },
+                gotoStage: (n: unknown) => {
+                    const wave = resolveStage(n, WAVE_MAX);
+                    if (wave !== null) this.scene.restart({ mapId, wave });
                 },
                 get speed() {
                     return state.speed;

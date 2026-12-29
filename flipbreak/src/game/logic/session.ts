@@ -114,8 +114,8 @@ export class GameSession {
         },
     };
 
-    constructor() {
-        this.startStage(1);
+    constructor(firstStage = 1) {
+        this.startStage(firstStage);
     }
 
     /** The only ball on the table sits in the lane, ready to be launched. */

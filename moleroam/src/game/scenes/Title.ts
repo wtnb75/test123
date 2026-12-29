@@ -8,6 +8,7 @@ import { computeTitleLayout } from '../logic/titleLayout';
 import type { DemoData } from './DemoGame';
 import { addButton, addLabel, applyLayout, fadeInScene } from './ui';
 import { showGameListLink } from 'game-list-link';
+import { stageFromQuery } from 'dev-stage';
 
 const DEPTH_VEIL = 0;
 const DEPTH_CURTAIN = 1;
@@ -100,6 +101,8 @@ export class Title extends Scene {
     private begin() {
         if (this.runner === null || !this.runner.requestStart()) return;
         this.scene.stop('Demo');
-        this.scene.start('Game', newRun());
+        // Dev only: `?stage=N` picks the first stage (shared/dev-stage).
+        const stage = import.meta.env.DEV ? stageFromQuery(window.location.search, PARAMS.stageBoards.length) : null;
+        this.scene.start('Game', stage === null ? newRun() : { ...newRun(), stage });
     }
 }

@@ -15,13 +15,14 @@ import { YELLOW_ARROW_COLOR, arrowStyle, changeLabel, judgeStrike, popState, sho
 import { holeLook } from '../logic/popShape';
 import { displaySeconds, isLowTime, remainingMs, timePulseScale } from '../logic/run';
 import { PointerTracker } from '../logic/pointers';
-import { afterClear, isTargetReached, runFrom, stageBoard, stageRules, startPlay, timeUpResult } from '../logic/stage';
+import { afterClear, isTargetReached, newRun, runFrom, stageBoard, stageRules, startPlay, timeUpResult } from '../logic/stage';
 import { combineScrollIn, edgeDelta, keyDelta } from '../logic/scroll';
 import { firstSpawnAt, isSpawnDue, rollDecoys, stepSpawn } from '../logic/spawn';
 import { PopView } from './PopView';
 import { resolveStrike } from '../logic/streak';
 import { createCatVeil, playBombHit, playCatHit, playMiss, playMoleHit, playStreakAnnounce } from './fx';
 import { DEPTH, UI_FONT, applyLayout, fadeInScene } from './ui';
+import { resolveStage } from 'dev-stage';
 
 // 36 px stays 14 px or more on screen at the smallest view (AGENTS.md 4.6)
 const HUD_STYLE = { fontFamily: UI_FONT, fontSize: '36px', color: '#ffffff', stroke: '#000000', strokeThickness: 4 };
@@ -210,6 +211,13 @@ export class Game extends Scene {
             Object.defineProperty(window, key, {
                 configurable: true,
                 get: () => ({
+                    ...(key === '__qa' ? {
+                        scene: 'Game',
+                        gotoStage: (n: unknown) => {
+                            const stage = resolveStage(n, PARAMS.stageBoards.length);
+                            if (stage !== null) this.scene.restart({ ...newRun(), stage });
+                        },
+                    } : {}),
                     phase: this.phase,
                     stage: this.stage,
                     target: stageRules(this.stage).targetScore,

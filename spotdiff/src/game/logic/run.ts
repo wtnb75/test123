@@ -16,6 +16,8 @@ export interface RunOptions {
     setNo: number;
     makeStage: (stage: number) => Stage;
     mode?: GameMode;
+    /** The stage the set starts on (dev stage selection); 1 when missing. */
+    firstStage?: number;
     /** The page is already hidden when the run starts: begin in `paused`. */
     startHidden?: boolean;
 }
@@ -67,8 +69,9 @@ export class Run {
         this.setNo = opts.setNo;
         this.mode = opts.mode ?? 'still';
         this.makeStage = opts.makeStage;
-        this.stage = this.makeStage(1);
-        this.timeLeft = PARAMS.timeLimits[0];
+        this.stageNo = opts.firstStage ?? 1;
+        this.stage = this.makeStage(this.stageNo);
+        this.timeLeft = PARAMS.timeLimits[this.stageNo - 1];
         if (opts.startHidden) this.hide();
     }
 

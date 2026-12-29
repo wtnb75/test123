@@ -2,13 +2,14 @@ import { Scene, type GameObjects } from 'phaser';
 import { P } from '../params';
 import { START_KEYS, wasPressed } from '../logic/input';
 import { DemoRunClock } from '../logic/demoRun';
-import { FIRST_STAGE, stageAfter } from '../logic/stage';
+import { DEV_MAX_STAGE, FIRST_STAGE, stageAfter } from '../logic/stage';
 import { DEMO_WINDOW, TITLE_LAYOUT as L } from '../logic/titleLayout';
 import { titleBestText } from '../logic/best';
 import { bestStore } from './bestStore';
 import type { Demo } from './Demo';
 import { SceneInput } from './SceneInput';
 import { showGameListLink } from 'game-list-link';
+import { stageFromQuery } from 'dev-stage';
 
 const DEPTH_CURTAIN = 1;
 const DEPTH_UI = 2;
@@ -78,7 +79,9 @@ export class Title extends Scene {
         // Presses (a key, a tap anywhere) are latched by SceneInput, so even a very short one counts.
         if (wasPressed(this.controls!.read(), START_KEYS) && this.clock.requestStart()) {
             this.scene.stop('Demo');
-            this.scene.start('Game', { stage: stageAfter('start', FIRST_STAGE) });
+            // Dev only: `?stage=N` picks the first stage (shared/dev-stage).
+            const picked = import.meta.env.DEV ? stageFromQuery(window.location.search, DEV_MAX_STAGE) : null;
+            this.scene.start('Game', { stage: picked ?? stageAfter('start', FIRST_STAGE) });
             return;
         }
 

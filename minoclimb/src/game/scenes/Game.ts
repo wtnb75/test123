@@ -8,12 +8,13 @@ import {
 import type { MoveInput } from '../logic/player';
 import { Round } from '../logic/round';
 import { risingEnabled } from '../logic/rising';
-import { FIRST_STAGE } from '../logic/stage';
+import { DEV_MAX_STAGE, FIRST_STAGE } from '../logic/stage';
 import { recordRun } from '../logic/best';
 import { BoardView, type BoardViewOptions } from './BoardView';
 import { bestStore } from './bestStore';
 import type { ResultData } from './Result';
 import { SceneInput } from './SceneInput';
+import { resolveStage } from 'dev-stage';
 
 type Phase = 'playing' | 'ended';
 
@@ -162,6 +163,12 @@ export class Game extends Scene {
             player: { x: this.round.player.x, y: this.round.player.y },
             round: this.round,
             paused: this.pause.isPaused,
+            ...(this.isDemo ? {} : {
+                gotoStage: (n: unknown) => {
+                    const stage = resolveStage(n, DEV_MAX_STAGE);
+                    if (stage !== null) this.scene.restart({ stage });
+                },
+            }),
         };
     }
 

@@ -14,11 +14,6 @@ export const HUD_MESSAGE_Y = 8;
 export const HUD_GAP = 2;
 export const HUD_MESSAGE_FONT = 14;
 export const HUD_LEGEND_FONT = 12;
-/** Right margin of the STAGE button and the gap kept between it and the text rows. */
-export const HUD_BUTTON_MARGIN = 20;
-export const HUD_BUTTON_GAP = 8;
-/** STAGE button width used until the button is laid out. */
-export const DEFAULT_STAGE_BUTTON_WIDTH = 90;
 /** The band behind the HUD rows (docs/spec.md パラメータ表): padding in px, colour, opacity. */
 export const HUD_BAND_PADDING = 6;
 export const HUD_BAND_COLOR = 0x0a1f2f;
@@ -45,10 +40,6 @@ const mines = (k: number): string => `${k} ${k === 1 ? 'mine' : 'mines'}`;
 
 export const stageStartMessage = (input: InputKind, stageNo: number): string =>
     input === 'keys' ? KEY_HINT : `You enter ${floorLabel(stageNo)}.`;
-
-export const jumpMessage = (stageNo: number): string => `You jump to ${floorLabel(stageNo)}.`;
-
-export const invalidStageMessage = (stageMax: number): string => `Stage must be 1-${stageMax}.`;
 
 export const diedMessage = (input: InputKind): string =>
     input === 'keys' ? 'You died. [R]etry [T]itle' : 'You died.';
@@ -135,15 +126,5 @@ export const fitFontSize = (
 export const hudBandHeight = (rowBottoms: number[], padding: number = HUD_BAND_PADDING): number =>
     rowBottoms.length === 0 ? 0 : Math.max(...rowBottoms) + padding;
 
-/** Top of the legend row: below the status row, and below the STAGE button when there is one (dev). */
-export const hudLegendTop = (statusBottom: number, stageButtonBottom: number | null, gap: number = HUD_GAP): number =>
-    Math.max(statusBottom + gap, stageButtonBottom === null ? 0 : stageButtonBottom + gap);
-
-/**
- * Width the message and status rows may use: left of the STAGE button (its width + right margin + gap), or
- * the whole width minus both side margins when there is no STAGE button (the production build).
- */
-export const hudRowWidth = (screenWidth: number, stageButtonWidth: number | null): number =>
-    stageButtonWidth === null
-        ? screenWidth - 2 * HUD_LEFT
-        : screenWidth - HUD_LEFT - (stageButtonWidth + HUD_BUTTON_MARGIN + HUD_BUTTON_GAP);
+/** Wrap width of the message and status rows: the screen minus the same margin on both sides. */
+export const hudRowWidth = (screenWidth: number): number => screenWidth - 2 * HUD_LEFT;

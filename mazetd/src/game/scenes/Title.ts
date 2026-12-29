@@ -1,10 +1,11 @@
 import { GameObjects, Input, Scene } from 'phaser';
 import { showGameListLink } from 'game-list-link';
-import { BG_COLOR, CANVAS_W, GRID_COLS, GRID_ROWS } from '../logic/config';
+import { BG_COLOR, CANVAS_W, GRID_COLS, GRID_ROWS, WAVE_MAX } from '../logic/config';
 import { MAPS, mapById, type MapDef, type MapId } from '../logic/maps';
 import { MAP_CARDS, TITLE_START, titleActionAt } from '../logic/menu';
 import { BOARD_COLOR } from './palette';
 import { RotateGuard } from './rotateGuard';
+import { stageFromQuery } from 'dev-stage';
 
 const FONT = 'sans-serif';
 const NAME_Y = 150;
@@ -79,7 +80,9 @@ export class Title extends Scene {
             this.drawCards();
         } else if (action?.type === 'start') {
             this.started = true;
-            this.scene.start('Game', { mapId: this.selected });
+            // Dev only: `?stage=N` picks the first wave (shared/dev-stage).
+            const wave = import.meta.env.DEV ? stageFromQuery(window.location.search, WAVE_MAX) : null;
+            this.scene.start('Game', { mapId: this.selected, ...(wave === null ? {} : { wave }) });
         }
     }
 

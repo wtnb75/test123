@@ -291,6 +291,7 @@ status_publish: done
 
 ## 技術要件
 
+- dev 専用の段階選択（`shared/dev-stage`。`import.meta.env.DEV` が真のときだけ。画面にボタンは出さず、本番の bundle に残さない）: URL の `?stage=N` を `Title` の Start で読み、ステージを選ぶ（選んだステージから始まる）。`window.__qa.gotoStage(n)` は、そのステージで `Game` を作り直す。上限は ステージ数（`STAGE_COUNT`）（超える値は上限、1 未満・整数でない値は無視）。ルールと記録の保存は変えない。
 - Phaser 4 + Vite + TypeScript（リポジトリ共通のスキャフォールド）。ESLint のエラー 0、Vitest のカバレッジ 90% 以上（ステートメント・分岐・関数・行）
 - 物理エンジン（Arcade・Matter など）は使わず、玉の移動と当たりは下の純粋なロジックで計算する（フリッパーの面の速度を反射に足すため）。1 フレームの時間は `PHYSICS_DT` 刻みに分けて進める（時間が余ったら次のフレームに持ち越す）
 - 次の規則は Phaser に依存しない純粋なモジュールに置き、単体テストする:
