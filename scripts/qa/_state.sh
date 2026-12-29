@@ -109,7 +109,7 @@ qa_unlock() {
 qa_owns() {
   [ -n "$1" ] && [ -n "$2" ] || return 1
   ps -ww -o command= -p "$1" 2>/dev/null \
-    | grep -Eq -- "(--port[ =]|http\.server |--url http://(localhost|127\.0\.0\.1):)$2([^0-9]|\$)"
+    | grep -Eq -- "(--port[ =]|--url http://(localhost|127\.0\.0\.1):)$2([^0-9]|\$)"
 }
 
 qa_tree() {

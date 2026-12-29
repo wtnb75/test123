@@ -83,7 +83,7 @@ chmod +x "$T/bin/docker" "$T/bin/npm" "$T/bin/node" "$T/bin/cloudflared"
 
 for co in co1 co2; do
   mkdir -p "$T/$co/scripts/qa" "$T/$co/alpha" "$T/$co/beta" "$T/$co/gamma"
-  cp "$SRC"/*.sh "$SRC"/lib.mjs "$SRC"/check-browser.mjs "$T/$co/scripts/qa/"
+  cp "$SRC"/*.sh "$SRC"/lib.mjs "$SRC"/check-browser.mjs "$SRC"/serve.mjs "$T/$co/scripts/qa/"
   echo 'process.exit(0);' >"$T/$co/scripts/vendor-phaser.mjs"
 done
 QA1="$T/co1/scripts/qa" QA2="$T/co2/scripts/qa"
@@ -233,6 +233,8 @@ check "--shared starts" test "$?" = 0
 url="$(run_url "$QA1" alpha)"
 check "--shared run.sh gets the sub path" test "${url%/alpha/}" != "$url"
 check "--shared serves the build" serves "$url" "$T/co1/alpha"
+check "--shared does not serve files outside the site" \
+  test "$(curl -s -o /dev/null -w '%{http_code}' --path-as-is "${url}..%2f..%2f..%2f..%2fetc%2fhostname")" = 404
 "$QA1/down.sh" alpha >/dev/null 2>&1
 check "--shared down.sh succeeds" test "$?" = 0
 check "--shared server is stopped" test "$(curl -s --max-time 2 "${url:-http://127.0.0.1:1/}")" = ""
@@ -294,7 +296,7 @@ check "local: a rerun drops the files of earlier runs" test ! -e "$work/title-ca
 flag no-browser
 "$QA1/up.sh" alpha >"$T/n6.log" 2>&1
 check "local: a missing browser is an error" test "$?" != 0
-check "local: the install command is shown" grep -q 'npx playwright@1\.56\.0 install chromium' "$T/n6.log"
+check "local: the install command is shown" grep -q 'npx playwright@1\.66\.1 install chromium' "$T/n6.log"
 check "local: a missing browser leaves no server" test "$(servers_in "$T/co1/alpha")" = 0
 "$QA1/run.sh" alpha "$T/scenario.mjs" "$T/shots" >/dev/null 2>&1
 check "local: run.sh fails after a failed rerun" test "$?" != 0

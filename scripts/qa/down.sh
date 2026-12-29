@@ -38,7 +38,7 @@ if [ -n "$ARG_PORT" ]; then
   pattern="cloudflared tunnel .*--url http://(localhost|127\.0\.0\.1):${ARG_PORT}( |\$)"
   pattern="${pattern}|npm run dev( --)? --port ${ARG_PORT}( |\$)"
   pattern="${pattern}|vite.js --config vite/config.dev.mjs --port ${ARG_PORT}( |\$)"
-  pattern="${pattern}|http.server ${ARG_PORT} --bind"
+  pattern="${pattern}|qa/serve\.mjs --port ${ARG_PORT}( |\$)"
   pkill -f "$pattern" 2>/dev/null || true
   sleep 1
   if pgrep -f "$pattern" >/dev/null 2>&1; then

@@ -28,6 +28,7 @@ scripts/qa/share.sh <game-dir> [port]                   # dev サーバーを Cl
 |---|---|
 | `up.sh` | 実行モードを選び、dev サーバーを空きポート（5191 から順。`<port>` を指定したらそのポートで、使用中ならエラー）で起動し（全インターフェースには公開しない）、ブラウザ側に `playwright` を用意する。モード、接続先 URL、UTC 日付を表示する。`--shared` では、そのゲームを `SHARED_VENDOR=1` でビルドして `output/` と同じ並び（`<repo>/<game>/` と `<repo>/vendor/`）にし、`/<repo>/<game>/` で静的配信する |
 | `run.sh` | スクリプトと追加ファイルを作業場所（コンテナへは `docker cp`、`local` はコピー）に置いて実行し、画面を回収する（実行のたびに空にする） |
+| `serve.mjs` | `--shared` の静的配信（`node` のみ。Playwright の新しいイメージには `python3` が無い） |
 | `check-browser.mjs` | `local` モードで Chromium が起動できるかを、サーバーを起動する前に確かめる |
 | `down.sh` | このチェックアウトが記録した、そのゲームのコンテナの削除とサーバー・トンネルの停止（dev サーバーも `--shared` の静的サーバーも `share.sh` のトンネルも）。残っていればエラーにする。`<port>` を足すと、そのポートの QA サーバー・トンネルも止める（状態を失ったとき用。他の実行のものも止まる） |
 | `share.sh` | `cloudflared tunnel --url` で dev サーバーを `https://*.trycloudflare.com` に公開し、URL を最後の行に出す。`127.0.0.1` で dev サーバーを起動する（ポートの選び方は `up.sh` と同じ）。このチェックアウトで `share.sh` が起動したサーバーが残っていれば使い回す。`cloudflared` が無ければエラーで止まる |

@@ -14,7 +14,8 @@
 #
 # Usage: scripts/qa/up.sh <game-dir> [port] [--shared]
 #        Leave the port out: the first free one from 5191 is used. A given port that is taken is an error.
-# Env:   PLAYWRIGHT_TAG (default v1.56.0-noble)
+# Env:   PLAYWRIGHT_TAG (default v1.66.1-noble). Keep it at 1.60 or later: older `playwright install` hangs while
+#        unpacking Chromium on Node 24.16 and later.
 #
 # Parallel runs from other checkouts, or for other games, do not collide: the container name and the state files are
 # keyed by this host and checkout. Running it again for the same game replaces the previous server and container.
@@ -32,7 +33,7 @@ for a in "$@"; do
 done
 GAME="${ARGS[0]:?usage: up.sh <game-dir> [port] [--shared]}"
 WANT_PORT="${ARGS[1]:-}"
-TAG="${PLAYWRIGHT_TAG:-v1.56.0-noble}"
+TAG="${PLAYWRIGHT_TAG:-v1.66.1-noble}"
 PW_VERSION="${TAG#v}"
 PW_VERSION="${PW_VERSION%%-*}"
 
@@ -71,7 +72,7 @@ fi
 # exec + redirects: the backgrounded subshell must not keep this script's stdout (a pipe) open
 qa_launch() {
   if [ "$SHARED" = 1 ]; then
-    (cd "$SITE" && exec nohup python3 -m http.server "$1" --bind "$BIND" >"$LOG" 2>&1 </dev/null) &
+    (cd "$SITE" && exec nohup node "$ROOT/scripts/qa/serve.mjs" --port "$1" --host "$BIND" >"$LOG" 2>&1 </dev/null) &
   else
     # --strictPort: without it vite moves to the next port and the URL would point at someone else's server
     # QA_HOST_DOCKER lets the dev server accept the Host header host.docker.internal (scaffold/vite/config.dev.mjs)
@@ -126,6 +127,7 @@ start_local() {
       *"Executable doesn't exist"*)
         echo "Chromium for Playwright ${PW_VERSION} is not installed. Install it by hand, then run up.sh again:" >&2
         echo "  npx playwright@${PW_VERSION} install chromium" >&2
+        echo "Do not run npm install in this repository, even if Playwright suggests it (it uses pnpm)." >&2
         ;;
       *"shared libraries"* | *"missing dependencies"*)
         printf '%s\n' "$out" >&2
