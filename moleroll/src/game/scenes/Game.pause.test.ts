@@ -104,6 +104,15 @@ describe('Game auto-pause', () => {
         expect(veil.setVisible).toHaveBeenLastCalledWith(false);
     });
 
+    it('does not resume on a right or middle click', () => {
+        const { game, pointer, frame, pauseNow } = setup();
+        pauseNow();
+        game.onDown({ ...pointer(), wasTouch: false, button: 2 });
+        game.onDown({ ...pointer(), wasTouch: false, button: 1 });
+        frame();
+        expect(game.pause.isPaused).toBe(true);
+    });
+
     it('does not whack when a finger already down is lifted after the trigger', () => {
         const { game, doTap, pointer } = setup();
         const p = pointer();

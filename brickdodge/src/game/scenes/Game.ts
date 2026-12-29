@@ -314,8 +314,12 @@ export class Game extends Scene {
         if (isForPage(event)) return;
         const control = isControlKey(event.code);
         if (control || event.code === 'Enter') event.preventDefault();
-        // While paused the pause takes the key: a fresh Space or Enter only resumes.
-        if (!this.pause.keyDown(event.keyCode, event.repeat)) return;
+        // While paused the pause takes the key: a fresh Space or Enter only resumes. A move key newly pressed
+        // meanwhile is still remembered, so holding it through the resume moves the player.
+        if (!this.pause.keyDown(event.keyCode, event.repeat)) {
+            if (!event.repeat && (event.code === 'ArrowLeft' || event.code === 'ArrowRight')) this.controls.keyDown(event.code);
+            return;
+        }
         // A repeat is a key that was already held, possibly since an earlier screen.
         if (event.repeat) return;
         if (!this.state.result) {

@@ -111,6 +111,23 @@ describe('Game auto-pause', () => {
         expect(game.controls.read().jump).toBe(false);
     });
 
+    it('moves with an arrow key pressed while paused and still held after the resume', () => {
+        const { game, frame, pauseNow, key } = setup();
+        pauseNow();
+        game.onKeyDown(key('ArrowRight', 39));
+        frame();
+        game.onKeyDown(key('Space', 32));
+        frame();
+        expect(game.controls.read()).toEqual({ left: false, right: true, jump: false });
+    });
+
+    it('does not move with the auto-repeat of an arrow key held from before the pause', () => {
+        const { game, pauseNow, key } = setup();
+        pauseNow();
+        game.onKeyDown({ ...key('ArrowRight', 39), repeat: true });
+        expect(game.controls.read().right).toBe(false);
+    });
+
     it('gives a key press to the player while running', () => {
         const { game, key } = setup();
         game.onKeyDown(key('Space', 32));

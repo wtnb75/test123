@@ -214,9 +214,9 @@ export class Game extends Scene {
 
     private onDown(p: Input.Pointer) {
         // Before the phase check: a pause during the ending is resumed by a tap too.
+        if (!p.wasTouch && p.button !== 0) return; // the mouse: left button only
         if (this.pause.pointerDown()) return;
         if (this.run.phase !== 'playing') return;
-        if (!p.wasTouch && p.button !== 0) return; // the mouse: left button only
         this.tracker.down(p.id, p.x, p.y, this.kindOf(p), this.pressed);
     }
 
