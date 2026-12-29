@@ -43,6 +43,7 @@
   },
   "dependencies": {
     "phaser": "catalog:",
+    "scene": "workspace:*",
     "terser": "catalog:",
     "best-store": "workspace:*",
     "dev-stage": "workspace:*",

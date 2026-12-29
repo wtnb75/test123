@@ -1,10 +1,12 @@
 import { showGameListLink } from 'game-list-link';
 import { Scale, Scene } from 'phaser';
+import { onKeyDown } from 'input';
+import { SceneExit } from 'scene';
 import type { CpuLevel } from '../logic/cpu';
 import { rectCenter, titleLayout } from '../logic/layout';
 import { CPU_LEVEL_KEY, levelAfterKey, parseLevel } from '../logic/level';
 import { FONT_SUB, FONT_TITLE, MOVE_LIMIT } from '../params';
-import { addButton, addChoice, addLabel, applyScreenSize, COLOR, onKeyDown, RotateGuard, SceneExit, screenSizeChanged } from './ui';
+import { addButton, addChoice, addLabel, applyScreenSize, COLOR, RotateGuard, screenSizeChanged } from './ui';
 
 const HELP_LINES = [
     '将棋の駒を動かして、相手の駒を取ろう',
@@ -53,7 +55,7 @@ export class Title extends Scene {
                 const next = levelAfterKey(current, key);
                 if (next !== current) this.choose(next);
             }
-        });
+        }, { raw: true });
         // Rotating the device on Title re-decides the logical size (the Scene is rebuilt at the new size).
         this.scale.on(Scale.Events.RESIZE, this.onResize, this);
         this.events.once('shutdown', () => this.scale.off(Scale.Events.RESIZE, this.onResize, this));

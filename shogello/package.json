@@ -43,6 +43,7 @@
   },
   "dependencies": {
     "phaser": "catalog:",
+    "scene": "workspace:*",
     "terser": "catalog:",
     "input": "workspace:*",
     "game-list-link": "workspace:*",

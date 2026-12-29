@@ -1,5 +1,7 @@
 import { Scene, type GameObjects } from 'phaser';
 import { TitleDemoRunner } from 'title-demo';
+import { onKeyPress } from 'input';
+import { SceneExit } from 'scene';
 import {
     BEST_FONT_SIZE,
     BUTTON_H,
@@ -16,7 +18,7 @@ import {
 import { formatBest } from '../logic/best';
 import { DEMO_RUN_GAME, DEMO_RUN_OPTIONS } from '../logic/demoRun';
 import type { DemoData } from './DemoGame';
-import { addButton, addLabel, bestStore, fadeInScene, onKeyPress, RotateGuard, SceneExit } from './ui';
+import { addButton, addLabel, bestStore, fadeInScene, RotateGuard } from './ui';
 import { showGameListLink } from 'game-list-link';
 import { stageFromQuery } from 'dev-stage';
 

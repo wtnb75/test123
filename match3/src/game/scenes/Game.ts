@@ -1,5 +1,7 @@
 import { Scene, type GameObjects, type Input, type Time, type Tweens } from 'phaser';
 import { resolveStage } from 'dev-stage';
+import { onKeyDown } from 'input';
+import { SceneExit } from 'scene';
 import {
     CELL,
     CLEAR_MS,
@@ -61,9 +63,7 @@ import {
     BG_COLOR,
     COLOR,
     DEPTH,
-    onKeyDown,
     RotateGuard,
-    SceneExit,
     setClockPaused,
     STYLE,
     UI_FONT,

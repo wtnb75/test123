@@ -1,4 +1,4 @@
-/** The parts of a KeyboardEvent the game reads. */
+/** The parts of a KeyboardEvent the games read. */
 export interface KeyLike {
     key: string;
     code: string;
@@ -31,7 +31,7 @@ export const isImeCommitKey = (name: string, isComposing: boolean): boolean =>
 /**
  * The key a press means: `e.key` as reported, so letters follow the keyboard layout. While a Japanese IME is
  * on the browser reports `Process` instead; then the physical key (`e.code`) stands in for the letters,
- * Enter, Space, Escape and the arrows the game uses.
+ * Enter, Space, Escape, Backspace and the arrows the games use.
  */
 export function keyName(e: KeyLike): string {
     if (!IME_KEYS.has(e.key)) return e.key;
@@ -44,6 +44,7 @@ export function keyName(e: KeyLike): string {
         case 'Space':
             return ' ';
         case 'Escape':
+        case 'Backspace':
         case 'ArrowUp':
         case 'ArrowDown':
         case 'ArrowLeft':

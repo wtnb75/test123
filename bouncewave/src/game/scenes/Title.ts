@@ -1,5 +1,7 @@
 import { Scale, Scene } from 'phaser';
 import { TitleDemoRunner } from 'title-demo';
+import { onKeyPress } from 'input';
+import { SceneExit } from 'scene';
 import { HUD_FONT_SIZE, TITLE_FONT_SIZE, DEV_MAX_WAVE } from '../params';
 import { formatBest } from '../logic/best';
 import {
@@ -21,9 +23,7 @@ import {
     applyScreenSize,
     bestStore,
     makeTextures,
-    onKeyPress,
     RotateGuard,
-    SceneExit,
     screenSizeChanged,
 } from './ui';
 import { showGameListLink } from 'game-list-link';

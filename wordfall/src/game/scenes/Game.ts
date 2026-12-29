@@ -1,5 +1,7 @@
 import { Scenes, Scene, type GameObjects, type Input, type Time, type Tweens } from 'phaser';
 import { bindPauseTriggers, createPauseOverlay } from 'pause';
+import { onKeyDown } from 'input';
+import { SceneExit } from 'scene';
 import {
     COLUMNS,
     COMPLETE_FLASH_MS,
@@ -85,10 +87,8 @@ import {
     COLOR,
     DEPTH,
     MONO_FONT,
-    onKeyDown,
     POP_STROKE_WIDTH,
     RotateGuard,
-    SceneExit,
     SLOT_STROKE,
     UI_FONT,
     wordbook,

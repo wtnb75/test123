@@ -1,5 +1,6 @@
 // Post-game review Scene (docs/spec/review.md): replay a finished game and try other moves as a branch.
 import { type GameObjects, type Input as PhaserInput, Scale, Scene } from 'phaser';
+import { SceneExit } from 'scene';
 import {
     advanceBlunderAnalysis,
     analysisDone,
@@ -38,7 +39,7 @@ import {
 import { type GameState, newGame } from '../logic/rules';
 import { BOARD_SIZE, CELL, FONT_BUTTON, FONT_MAIN, FONT_PIECE, FONT_SUB, STONE_STOCK } from '../params';
 import { paintPiece } from './pieceView';
-import { addLabel, applyScreenSize, COLOR, RotateGuard, SceneExit, screenSizeChanged, UI_FONT } from './ui';
+import { addLabel, applyScreenSize, COLOR, RotateGuard, screenSizeChanged, UI_FONT } from './ui';
 
 export interface ReviewData {
     /** The finished game Result showed; handed back to Result unchanged. */

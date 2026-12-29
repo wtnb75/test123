@@ -1,5 +1,6 @@
-import { resultInputReady } from 'input';
+import { onKeyDown, resultInputReady } from 'input';
 import { type GameObjects, Scale, Scene } from 'phaser';
+import { SceneExit } from 'scene';
 import { copyText } from '../logic/clipboard';
 import { formatKifu } from '../logic/kifu';
 import { rectCenter, resultLayout } from '../logic/layout';
@@ -9,7 +10,7 @@ import type { Move } from '../logic/moves';
 import type { GameState } from '../logic/rules';
 import { FONT_BUTTON, FONT_RESULT_INFO, FONT_RESULT_WINNER } from '../params';
 import { isKifuOverlayOpen, showKifuOverlay } from './kifuOverlay';
-import { addButton, addLabel, applyScreenSize, COLOR, onKeyDown, RotateGuard, SceneExit, screenSizeChanged } from './ui';
+import { addButton, addLabel, applyScreenSize, COLOR, RotateGuard, screenSizeChanged } from './ui';
 
 export interface ResultData {
     /** The finished game (its `outcome` is set). */
@@ -66,7 +67,7 @@ export class Result extends Scene {
             if (key === 'Enter') this.again();
             else if (key === 'Escape') this.toTitle();
             else if (key === 'c' || key === 'C') void this.copy();
-        });
+        }, { raw: true });
         this.alive = true;
         this.scale.on(Scale.Events.RESIZE, this.onResize, this);
         this.events.once('shutdown', () => {

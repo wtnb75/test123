@@ -2,7 +2,6 @@ import { BestStore } from 'best-store';
 import { Scale, type GameObjects, type Input, type Scene } from 'phaser';
 import { BUTTON_H, BUTTON_W, FONT_BUTTON, PRIMARY_BUTTON, SECONDARY_BUTTON } from '../params';
 import { ButtonPress, buttonLook } from '../logic/buttons';
-import { firstTimeOnly, isImeCommitKey, keyName } from '../logic/keys';
 import {
     computeScreenSize,
     promptFontSize,
@@ -240,41 +239,4 @@ export class RotateGuard {
             this.onChange?.(next);
         }
     }
-}
-
-/**
- * Leaves the Scene for another at most once: a second input in the same frame would otherwise queue two
- * Scene starts and leave both running.
- */
-export class SceneExit {
-    private left = false;
-
-    constructor(private readonly scene: Scene) {}
-
-    to(key: string, data: object = {}): void {
-        if (this.left) return;
-        this.left = true;
-        // Always pass data: Phaser keeps a Scene's previous start data when given none.
-        this.scene.scene.start(key, data);
-    }
-}
-
-/**
- * Runs `handler` with the key's name (see `keyName`: IME-safe) on a keydown, ignoring auto-repeat and
- * Ctrl / Alt / Meta combinations; removed on Scene shutdown.
- */
-export function onKeyDown(scene: Scene, handler: (key: string) => void): void {
-    const kb = scene.input.keyboard;
-    if (!kb) return;
-    const isNew = firstTimeOnly<KeyboardEvent>();
-    const listener = (event: KeyboardEvent) => {
-        if (!isNew(event)) return; // Phaser re-delivers earlier events when keys arrive within one frame
-        if (event.ctrlKey || event.metaKey || event.altKey) return; // browser shortcuts, not play
-        if (event.repeat) return;
-        const key = keyName(event);
-        if (isImeCommitKey(key, event.isComposing)) return; // confirming IME text, not a game key
-        handler(key);
-    };
-    kb.on('keydown', listener);
-    scene.events.once('shutdown', () => kb.off('keydown', listener));
 }

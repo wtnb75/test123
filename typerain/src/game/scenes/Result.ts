@@ -1,5 +1,6 @@
 import { resultInputReady } from 'input';
 import { type GameObjects, Scale, Scene } from 'phaser';
+import { SceneExit } from 'scene';
 import {
     FONT_RESULT,
     FONT_RESULT_SCORE,
@@ -18,7 +19,6 @@ import {
     COLOR,
     onEnter,
     RotateGuard,
-    SceneExit,
 } from './ui';
 import { typingInput } from './typingInput';
 import { logicalSize, RenderScaleSync } from './render';

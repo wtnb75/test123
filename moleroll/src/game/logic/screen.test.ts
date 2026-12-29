@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { shouldHandleKey } from './guard';
 import { computeScreenSize } from './screen';
 
 describe('computeScreenSize', () => {
@@ -25,12 +24,5 @@ describe('computeScreenSize', () => {
     it('is a square while the viewport size is unknown (0)', () => {
         expect(computeScreenSize(0, 800)).toEqual({ width: 540, height: 540 });
         expect(computeScreenSize(800, 0)).toEqual({ width: 540, height: 540 });
-    });
-});
-
-describe('shouldHandleKey', () => {
-    it('counts a fresh key press but not an auto-repeat', () => {
-        expect(shouldHandleKey(false)).toBe(true);
-        expect(shouldHandleKey(true)).toBe(false);
     });
 });

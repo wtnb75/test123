@@ -35,6 +35,7 @@
     "best-store": "workspace:*",
     "dev-stage": "workspace:*",
     "game-list-link": "workspace:*",
+    "scene": "workspace:*",
     "screen": "workspace:*",
     "phaser": "catalog:",
     "terser": "catalog:",

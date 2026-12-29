@@ -2,7 +2,6 @@
 import type { GameObjects, Input, Scene } from 'phaser';
 import { BUTTON_HEIGHT_PX, BUTTON_WIDTH_PX, SCENE_FADE_SEC } from '../params';
 import { BestRecords } from '../logic/best';
-import { shouldHandleKey } from '../logic/guard';
 import { computeScreenSize, type ScreenSize } from '../logic/screen';
 import type { Point } from '../logic/math';
 
@@ -96,34 +95,4 @@ export function addButton(
         if (!p.wasCanceled && enabled()) onPress();
     });
     return box;
-}
-
-/**
- * Leaves the Scene for another at most once: two inputs in the same frame (Enter plus a button release)
- * would otherwise queue two Scene starts.
- */
-export class SceneExit {
-    private left = false;
-
-    constructor(private readonly scene: Scene) {}
-
-    to(key: string, data: object = {}): void {
-        if (this.left) return;
-        this.left = true;
-        // Always pass data: Phaser keeps a Scene's previous start data when given none.
-        this.scene.scene.start(key, data);
-    }
-}
-
-/** Runs `handler` on a fresh key press (auto-repeat ignored: a key held from the previous Scene does nothing). */
-export function onKeyPress(scene: Scene, keys: string[], handler: () => void): void {
-    const kb = scene.input.keyboard;
-    if (!kb) return;
-    const listener = (event: KeyboardEvent) => {
-        if (shouldHandleKey(event.repeat)) handler();
-    };
-    for (const k of keys) kb.on(`keydown-${k}`, listener);
-    scene.events.once('shutdown', () => {
-        for (const k of keys) kb.off(`keydown-${k}`, listener);
-    });
 }

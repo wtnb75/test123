@@ -2,6 +2,7 @@ import { Scene, type Input, type Types } from 'phaser';
 import { resolveStage } from 'dev-stage';
 import { bindPauseTriggers, createPauseOverlay } from 'pause';
 import { FreshPressGate } from 'input';
+import { SceneExit } from 'scene';
 import {
     BANNER_FONT_PX,
     CAT_PENALTY,
@@ -34,7 +35,7 @@ import { dragRotation, isFacing, type Point } from '../logic/math';
 import type { Shape } from '../logic/shape';
 import { ShapeView } from './ShapeView';
 import { floatText, hitRing, shakeForCat } from './effects';
-import { addLabel, applyScreenSize, DEPTH, fadeInScene, SceneExit, UI_FONT } from './ui';
+import { addLabel, applyScreenSize, DEPTH, fadeInScene, UI_FONT } from './ui';
 
 export interface ResultData {
     /** The stage that was played (1-based). */

@@ -1,5 +1,6 @@
 import { type GameObjects, Scenes, Scale, Scene, type Time, type Types } from 'phaser';
 import { bindPauseTriggers, createPauseOverlay } from 'pause';
+import { SceneExit } from 'scene';
 import {
     CLEAR_POP_MS,
     CLEAR_POP_SCALE,
@@ -52,7 +53,7 @@ import {
 import { Round, type Word } from '../logic/round';
 import { fallDistanceFor, floorYFor, wordYFor } from '../logic/screen';
 import { StageBanner, stageText } from '../logic/stage';
-import { COLOR, DEPTH, MONO_FONT, RotateGuard, SceneExit, UI_FONT } from './ui';
+import { COLOR, DEPTH, MONO_FONT, RotateGuard, UI_FONT } from './ui';
 import { typingInput } from './typingInput';
 import { addText, glyphHeight, logicalHeight, logicalSize, RenderScaleSync, setGlyphOrigin, shake } from './render';
 import type { ResultData } from './Result';

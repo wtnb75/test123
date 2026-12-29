@@ -1,4 +1,6 @@
 import { Scale, Scene, type Cameras, type GameObjects, type Input } from 'phaser';
+import { onKeyDown } from 'input';
+import { SceneExit } from 'scene';
 import {
     BUTTON_W,
     FONT_RESULT,
@@ -20,9 +22,7 @@ import {
     type ButtonHandle,
     COLOR,
     MONO_FONT,
-    onKeyDown,
     RotateGuard,
-    SceneExit,
     screenSizeChanged,
     wordbook,
 } from './ui';
@@ -92,7 +92,9 @@ export class Wordbook extends Scene {
                 () => !this.guard.active,
             ),
         );
-        onKeyDown(this, (key) => {
+        onKeyDown(this, (key, event) => {
+            // Escape has not closed the word book while an IME is on (the browser reports Process then).
+            if (key === 'Escape' && event.key !== 'Escape') return;
             if (key === ' ' || key === 'Enter' || key === 'Escape') this.back();
         });
         onKeyDown(
@@ -102,7 +104,7 @@ export class Wordbook extends Scene {
                 if (key === 'ArrowUp') this.scrollBy(-RESULT_ROW_H);
                 if (key === 'ArrowDown') this.scrollBy(RESULT_ROW_H);
             },
-            true,
+            { allowRepeat: true },
         );
         this.input.on('pointerdown', this.onPointerDown, this);
         this.input.on('pointermove', this.onPointerMove, this);

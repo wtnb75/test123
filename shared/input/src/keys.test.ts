@@ -53,6 +53,7 @@ describe('isImeCommitKey (Enter / Space that confirm or convert IME text must no
     it('is false for letters even while composing (the first letter of a word starts composition)', () => {
         expect(isImeCommitKey('A', true)).toBe(false);
         expect(isImeCommitKey('Escape', true)).toBe(false);
+        expect(isImeCommitKey('Backspace', true)).toBe(false);
     });
 });
 
@@ -63,6 +64,7 @@ describe('keyName', () => {
         expect(keyName({ key: 'Enter', code: 'Enter' })).toBe('Enter');
         expect(keyName({ key: ' ', code: 'Space' })).toBe(' ');
         expect(keyName({ key: 'Escape', code: 'Escape' })).toBe('Escape');
+        expect(keyName({ key: 'Backspace', code: 'Backspace' })).toBe('Backspace');
         expect(keyName({ key: 'ArrowUp', code: 'ArrowUp' })).toBe('ArrowUp');
     });
 
@@ -81,6 +83,7 @@ describe('keyName', () => {
         expect(keyName({ key: 'Process', code: 'NumpadEnter' })).toBe('Enter');
         expect(keyName({ key: 'Process', code: 'Space' })).toBe(' ');
         expect(keyName({ key: 'Process', code: 'Escape' })).toBe('Escape');
+        expect(keyName({ key: 'Process', code: 'Backspace' })).toBe('Backspace');
         for (const arrow of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) {
             expect(keyName({ key: 'Process', code: arrow })).toBe(arrow);
         }

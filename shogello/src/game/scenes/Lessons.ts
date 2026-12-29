@@ -1,9 +1,10 @@
 // Practice lesson menu (docs/spec/lessons.md): choose one of the three lessons, or go back to Title.
 import { Scale, Scene } from 'phaser';
+import { SceneExit } from 'scene';
 import { lessonsLayout, rectCenter } from '../logic/layout';
 import { LESSONS } from '../logic/lessons';
 import { FONT_SUB, FONT_TITLE } from '../params';
-import { addButton, addLabel, applyScreenSize, COLOR, RotateGuard, SceneExit, screenSizeChanged } from './ui';
+import { addButton, addLabel, applyScreenSize, COLOR, RotateGuard, screenSizeChanged } from './ui';
 
 export class Lessons extends Scene {
     private guard!: RotateGuard;

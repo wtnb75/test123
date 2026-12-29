@@ -1,5 +1,6 @@
-import { resultInputReady } from 'input';
+import { onKeyDown, resultInputReady } from 'input';
 import { Scene, type GameObjects } from 'phaser';
+import { SceneExit } from 'scene';
 import {
     BEST_BLINK_ALPHA,
     BEST_BLINK_COUNT,
@@ -20,9 +21,7 @@ import {
     bestStore,
     type ButtonHandle,
     COLOR,
-    onKeyDown,
     RotateGuard,
-    SceneExit,
     setClockPaused,
 } from './ui';
 
