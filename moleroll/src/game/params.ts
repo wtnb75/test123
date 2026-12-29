@@ -73,7 +73,6 @@ export const DRAG_RAD_PER_PX = 0.01;
 export const DRAG_THRESHOLD_PX = 10;
 export const KEY_ROTATE_RAD_PER_SEC = 2;
 export const MAX_TOUCH_POINTERS = 4;
-export const RESULT_INPUT_GUARD_SEC = 0.3;
 
 // Direction arrows
 export const ARROW_RING_PX = 242;

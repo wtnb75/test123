@@ -303,7 +303,7 @@ export const addLabel = (scene: Scene, x: number, y: number, text: string, size:
  * A finger already down when the Scene started (one that was steering the paddle) never pressed it here, so
  * releasing it does nothing.
  */
-export function addButton(scene: Scene, x: number, y: number, label: string, onPress: () => void): GameObjects.Rectangle {
+export function addButton(scene: Scene, x: number, y: number, label: string, onPress: () => void, accepting: () => boolean = () => true): GameObjects.Rectangle {
     const box = scene.add
         .rectangle(x, y, BUTTON_WIDTH, BUTTON_HEIGHT, 0x2f6fd6)
         .setStrokeStyle(3, 0xffffff)
@@ -311,7 +311,9 @@ export function addButton(scene: Scene, x: number, y: number, label: string, onP
     addLabel(scene, x, y, label, HUD_FONT_SIZE);
     // The pointer (finger or mouse) that pressed this button; -1 when none.
     let armedBy = -1;
-    box.on('pointerdown', (p: Input.Pointer) => (armedBy = p.id));
+    box.on('pointerdown', (p: Input.Pointer) => {
+        if (accepting()) armedBy = p.id;
+    });
     // That same pointer released anywhere else, on the canvas or off it: forget the press. Other fingers
     // lifting don't count. Phaser emits the button's own pointerup before the scene-level one.
     const disarm = (p: Input.Pointer) => {

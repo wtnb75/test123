@@ -1,3 +1,4 @@
+import { resultInputReady } from 'input';
 import { Scene } from 'phaser';
 import type { GameConfig, KogoEntry } from '../logic/types';
 import {
@@ -32,6 +33,8 @@ export class Result extends Scene {
     private config!: GameConfig;
     private isRetry = false;
     private rotateGuard!: RotateGuard;
+    /** Milliseconds since Result started, summed from the frame deltas. */
+    private shownMs = 0;
 
     constructor() {
         super('Result');
@@ -48,6 +51,7 @@ export class Result extends Scene {
     }
 
     create() {
+        this.shownMs = 0;
         applyScreenSize(this);
         const { width, height: screenHeight } = this.cameras.main;
         // The layout is for 540 x 960; a taller screen gets the spare height split above and below
@@ -93,6 +97,7 @@ export class Result extends Scene {
             fontSize: '20px',
         }).setOrigin(0.5);
         reviewBtn.on('pointerdown', () => {
+            if (!resultInputReady(this.shownMs)) return;
             this.scene.start('Review', {
                 wrongEntries: this.wrongEntries,
                 correctEntries: this.correctEntries,
@@ -114,6 +119,7 @@ export class Result extends Scene {
                 wordWrap: { width: retryWidth - 24, useAdvancedWrap: true },
             }).setOrigin(0.5);
             retryRoundBtn.on('pointerdown', () => {
+                if (!resultInputReady(this.shownMs)) return;
                 const data: RetryGameData = { ...this.config, retryEntries: missedEntries };
                 this.scene.start('Game', data);
             });
@@ -130,6 +136,7 @@ export class Result extends Scene {
             fontStyle: 'bold',
         }).setOrigin(0.5);
         retryBtn.on('pointerdown', () => {
+            if (!resultInputReady(this.shownMs)) return;
             this.scene.start('Game', this.config);
         });
 
@@ -141,6 +148,7 @@ export class Result extends Scene {
             fontSize: '22px',
         }).setOrigin(0.5);
         titleBtn.on('pointerdown', () => {
+            if (!resultInputReady(this.shownMs)) return;
             this.scene.start('Title');
         });
         this.rotateGuard = new RotateGuard(this);
@@ -155,5 +163,9 @@ export class Result extends Scene {
                 delete (window as unknown as Record<string, unknown>).__qa;
             });
         }
+    }
+
+    update(_time: number, delta: number) {
+        this.shownMs += delta;
     }
 }

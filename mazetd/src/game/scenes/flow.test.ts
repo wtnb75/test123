@@ -1,6 +1,7 @@
 // The Title -> Game -> Result flow, driven through the real Scenes with Phaser replaced by a stand-in.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CANVAS_H, CANVAS_W, CELL, COINS_START, RESULT_INPUT_DELAY, START_INPUT_DELAY } from '../logic/config';
+import { CANVAS_H, CANVAS_W, CELL, COINS_START, START_INPUT_DELAY } from '../logic/config';
+import { RESULT_INPUT_MS } from 'input';
 import { getCell, getTowerLevel, setCell } from '../logic/board';
 import { MAPS, createMapGame, DEFAULT_MAP_ID } from '../logic/maps';
 import { MAP_CARDS, RESULT_BUTTONS, TITLE_START } from '../logic/menu';
@@ -91,6 +92,8 @@ function mount(scene: object, texts?: string[]): Harness {
         emit: (event) => gameListeners.get(event)?.(),
         tap: (r) => [...listeners.values()].forEach((fn) => fn({ x: r.x + r.w / 2, y: r.y + r.h / 2 })),
         advance: (ms) => {
+            // Result counts its own time in update().
+            if (scene instanceof Result) scene.update(0, ms);
             for (const t of timers.splice(0)) {
                 if (t.ms <= ms) t.fn();
                 else timers.push({ ms: t.ms - ms, fn: t.fn });
@@ -288,7 +291,7 @@ describe('Game start tap guard', () => {
 });
 
 describe('Result', () => {
-    const delay = RESULT_INPUT_DELAY * 1000;
+    const delay = RESULT_INPUT_MS;
 
     it('retries the same map', () => {
         const scene = openResult();
@@ -308,7 +311,7 @@ describe('Result', () => {
         expect(title.start).toHaveBeenCalledExactlyOnceWith('Game', { mapId: MAPS[2].id });
     });
 
-    it.each(['retry', 'title'] as const)('ignores the %s button until RESULT_INPUT_DELAY has passed', (button) => {
+    it.each(['retry', 'title'] as const)('ignores the %s button until RESULT_INPUT_MS has passed', (button) => {
         const scene = openResult();
         scene.tap(RESULT_BUTTONS[button]);
         scene.advance(delay - 1);
@@ -420,7 +423,7 @@ describe('Rotate notice', () => {
         harness.resize(667, 310);
         scene.create(result);
         expect(guardActive()).toBe(true);
-        harness.advance(RESULT_INPUT_DELAY * 1000);
+        harness.advance(RESULT_INPUT_MS);
         harness.tap(RESULT_BUTTONS.retry);
         harness.tap(RESULT_BUTTONS.title);
         expect(harness.start).not.toHaveBeenCalled();

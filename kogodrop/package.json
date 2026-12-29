@@ -28,6 +28,7 @@
     "vitest": "catalog:"
   },
   "dependencies": {
+    "input": "workspace:*",
     "game-list-link": "workspace:*",
     "screen": "workspace:*",
     "phaser": "catalog:",

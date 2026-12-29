@@ -146,10 +146,6 @@ export class Flow {
     }
 }
 
-/** Result's input guard: input counts only after `guardMs` since the Scene was entered. */
-export const guardOpen = (enteredAt: number, now: number, guardMs: number = PARAMS.resultGuardMs): boolean =>
-    now - enteredAt >= guardMs;
-
 /**
  * The two-tap Quit button: the first press arms it, a second press within `windowMs` confirms.
  * Time is passed in. Other actions do not disarm it; only the window running out (or `reset`) does.

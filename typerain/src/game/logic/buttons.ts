@@ -45,28 +45,3 @@ export function buttonLook(pressed: boolean, hover: boolean, accepting: boolean)
     if (pressed) return 'pressed';
     return hover ? 'hover' : 'normal';
 }
-
-/** Result's guard: buttons and Enter are ignored until RESULT_INPUT_GUARD_MS after the Scene started. */
-export const guardOver = (sinceStartMs: number, guardMs: number): boolean => sinceStartMs >= guardMs;
-
-/**
- * Counts the time since a Scene started by summing the frame deltas. (Phaser's Scene clock `now` is not updated
- * when a Scene starts, so reading it in `create` gives a stale value and the guard would end at once.)
- */
-export class GuardTimer {
-    private ms = 0;
-
-    /** Add one frame's delta (milliseconds). */
-    tick(deltaMs: number): void {
-        this.ms += deltaMs;
-    }
-
-    /** Start counting from 0 again (the Scene started). */
-    reset(): void {
-        this.ms = 0;
-    }
-
-    isOver(guardMs: number): boolean {
-        return guardOver(this.ms, guardMs);
-    }
-}

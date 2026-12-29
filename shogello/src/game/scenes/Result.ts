@@ -1,3 +1,4 @@
+import { resultInputReady } from 'input';
 import { type GameObjects, Scale, Scene } from 'phaser';
 import { copyText } from '../logic/clipboard';
 import { formatKifu } from '../logic/kifu';
@@ -26,6 +27,8 @@ export class Result extends Scene {
     private data0!: ResultData;
     private copyStatus!: GameObjects.Text;
     private kifu = '';
+    /** Milliseconds since Result started, summed from the frame deltas. */
+    private shownMs = 0;
     /** False once the Scene has shut down: a copy that finishes later must not touch its objects. */
     private alive = false;
 
@@ -38,6 +41,7 @@ export class Result extends Scene {
     }
 
     create() {
+        this.shownMs = 0;
         const { width, height } = applyScreenSize(this);
         const layout = resultLayout(height);
         const level = parseLevel(this.registry.get(CPU_LEVEL_KEY));
@@ -52,7 +56,7 @@ export class Result extends Scene {
         this.exit = new SceneExit(this);
         this.kifu = formatKifu(this.data0.record);
         this.copyStatus = addLabel(this, cx, layout.copyStatusY, '', FONT_BUTTON, COLOR.accent);
-        const accepting = () => !this.guard.active && !isKifuOverlayOpen();
+        const accepting = () => !this.guard.active && !isKifuOverlayOpen() && resultInputReady(this.shownMs);
         addButton(this, layout.review, '感想戦', () => this.review(), accepting);
         addButton(this, layout.copy, '棋譜をコピー', () => void this.copy(), accepting);
         addButton(this, layout.again, 'もう一度', () => this.again(), accepting);
@@ -90,6 +94,10 @@ export class Result extends Scene {
             });
             (window as unknown as { __qa: unknown }).__qa = qa;
         }
+    }
+
+    update(_time: number, delta: number) {
+        this.shownMs += delta;
     }
 
     private onResize() {

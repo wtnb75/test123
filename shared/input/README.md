@@ -27,4 +27,10 @@ this.gate.requireFreshPress();
 const left = this.gate.isHeld(this.cursors.left);
 ```
 
+## 結果画面の入力ガード
+
+結果画面に入ってから `RESULT_INPUT_MS`（500 ms）の間は、ボタン・タップ・キーを受け付けません（終わりの瞬間の連打で、結果を読む前に次へ進まないため）。
+
+`resultInputReady(経過ミリ秒)` は、499 ms では `false`、500 ms 以上で `true` です。経過の測り方（Scene の `update` の `delta`・ゲームループの時計・`performance.now`）は、ゲームごとに決めます。Scene の時計 `this.time.now` は `create()` の時点では古いので、起点にしません。
+
 使うゲームは `package.json` に `"input": "workspace:*"` と宣言する。

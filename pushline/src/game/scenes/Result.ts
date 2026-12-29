@@ -1,7 +1,7 @@
+import { resultInputReady } from 'input';
 import { Scene, type GameObjects } from 'phaser';
 import { PARAMS } from '../params';
 import { bestLabel, type BestRow } from '../logic/best';
-import { guardOpen } from '../logic/flow';
 import { resultBestY, type Layout } from '../logic/layout';
 import { addLabel, applyLayout, COLORS, createButton, DEPTH, FONT_SIZE, watchOrientation, type ButtonView } from './ui';
 
@@ -78,7 +78,7 @@ export class Result extends Scene {
     }
 
     private go(scene: 'Game' | 'Title') {
-        if (this.leaving || !guardOpen(this.enteredAt, performance.now())) return;
+        if (this.leaving || !resultInputReady(performance.now() - this.enteredAt)) return;
         this.leaving = true;
         this.scene.start(scene);
     }

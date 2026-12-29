@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildResultList, clampScroll, isDragLive, maxScroll, resultInputBlocked, wheelStep } from './results';
+import { buildResultList, clampScroll, isDragLive, maxScroll, wheelStep } from './results';
 
 const w = (en: string, ja: string) => ({ en, ja });
 
@@ -68,13 +68,5 @@ describe('wheelStep', () => {
 
     it('does not move for a wheel event with no vertical delta', () => {
         expect(wheelStep(0)).toBe(0);
-    });
-});
-
-describe('resultInputBlocked', () => {
-    it('ignores input for 500 ms and accepts it from exactly 500 ms', () => {
-        expect(resultInputBlocked(0, 500)).toBe(true);
-        expect(resultInputBlocked(499, 500)).toBe(true);
-        expect(resultInputBlocked(500, 500)).toBe(false);
     });
 });

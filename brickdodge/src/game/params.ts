@@ -49,7 +49,6 @@ export const ANCHOR_REACH = 24;
 export const SWIPE_UP = 50;
 export const TAP_MS = 220;
 export const JUMP_BUFFER = 0.12;
-export const RETRY_DELAY = 0.6;
 export const POPUP_MS = 700;
 export const POPUP_RISE = 60;
 export const POPUP_STACK = 44;

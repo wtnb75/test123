@@ -171,7 +171,6 @@ export const SHOT_FLASH = 0.08;
 export const SPLASH_FLASH = 0.3;
 export const INVALID_FLASH = 0.3;
 export const DT_MAX = 0.1;
-export const RESULT_INPUT_DELAY = 0.5;
 /** Taps are ignored for this long after the Game starts, so a second tap on Title's START can't reach the board. */
 export const START_INPUT_DELAY = 0.4;
 

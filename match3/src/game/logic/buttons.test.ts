@@ -1,14 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ButtonPress, buttonLook, resultInputBlocked } from './buttons';
-
-describe('resultInputBlocked (docs/spec.md "入力ガード": RESULT_INPUT_GUARD_MS = 500)', () => {
-    it('refuses input before the guard time ends and accepts it from exactly the guard time', () => {
-        expect(resultInputBlocked(0, 500)).toBe(true);
-        expect(resultInputBlocked(499, 500)).toBe(true);
-        expect(resultInputBlocked(500, 500)).toBe(false);
-        expect(resultInputBlocked(900, 500)).toBe(false);
-    });
-});
+import { ButtonPress, buttonLook } from './buttons';
 
 describe('ButtonPress (docs/spec.md "押しの登録")', () => {
     it('acts when a registered pointer is released over the button', () => {

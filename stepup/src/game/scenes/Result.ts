@@ -1,7 +1,8 @@
+import { resultInputReady } from 'input';
 import { Scene } from 'phaser';
 import { FONT_RESULT, FONT_RESULT_TITLE } from '../params';
 import { recordRun } from '../logic/best';
-import { resultInputOpen, resultLayout, resultTexts } from '../logic/layout';
+import { resultLayout, resultTexts } from '../logic/layout';
 import type { HitCause, Outcome } from '../logic/sim';
 import { resultPlan, stageDef } from '../logic/stages';
 import { addButton, addLabel, BG_CSS, bestStore, type ButtonHandle, COLOR, onKeyDown, RotateGuard, SceneExit } from './ui';
@@ -30,7 +31,8 @@ export class Result extends Scene {
         const cause = data.cause ?? 'bullet';
         const { width, height } = this.scale.gameSize;
         this.cameras.main.setBackgroundColor(BG_CSS);
-        this.startedAt = this.time.now;
+        // The game loop's clock: in create() `this.time.now` still holds the Scene's previous frame.
+        this.startedAt = this.game.loop.time;
         const cx = width / 2;
         const layout = resultLayout(height);
         const stage = stageDef(data.stage);
@@ -47,7 +49,7 @@ export class Result extends Scene {
         const buttons: ButtonHandle[] = [];
         this.guard = new RotateGuard(this, () => buttons.forEach((b) => b.reset()));
         this.exit = new SceneExit(this);
-        const accepting = () => !this.guard.active && resultInputOpen(this.time.now - this.startedAt);
+        const accepting = () => !this.guard.active && resultInputReady(this.game.loop.time - this.startedAt);
         const primary = () => this.exit.to('Game', { stage: plan.nextStage });
         buttons.push(addButton(this, cx, layout.retryY, plan.label, primary, accepting));
         buttons.push(

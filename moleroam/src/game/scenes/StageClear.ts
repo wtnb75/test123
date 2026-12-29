@@ -1,5 +1,5 @@
+import { resultInputReady } from 'input';
 import { Input, Scene } from 'phaser';
-import { PARAMS } from '../params';
 import { verticalOffset } from '../logic/layout';
 import { runFrom, stageRules, type Run } from '../logic/stage';
 import { addButton, addLabel, applyLayout, drawBackdrop, fadeInScene } from './ui';
@@ -13,7 +13,10 @@ const POSITIONS = {
 /** Between two stages: a tap, a click, Enter or Space goes on to the next one. */
 export class StageClear extends Scene {
     private run!: Run;
-    private ready = false;
+    /** Milliseconds since this screen came up, summed from the frame deltas. */
+    private shownMs = 0;
+    /** Set once the next stage is on its way, so it starts only once. */
+    private leaving = false;
     /** Pointers pressed on this screen: a finger still held from the Game does not move on when it lifts. */
     private readonly pressed = new Set<number>();
 
@@ -30,9 +33,9 @@ export class StageClear extends Scene {
         const pos = layout.viewH > layout.viewW ? POSITIONS.portrait : POSITIONS.landscape;
         const cx = layout.viewW / 2;
         const dy = verticalOffset(layout);
-        this.ready = false;
+        this.shownMs = 0;
+        this.leaving = false;
         this.pressed.clear();
-        this.time.delayedCall(PARAMS.inputGuardMs, () => (this.ready = true));
         fadeInScene(this);
         drawBackdrop(this, layout);
         addLabel(this, cx, pos.title + dy, `ステージ ${this.run.stage - 1} クリア！`, 64);
@@ -53,8 +56,12 @@ export class StageClear extends Scene {
         });
     }
 
+    update(_time: number, delta: number) {
+        this.shownMs += delta;
+    }
+
     private onDown(p: Input.Pointer) {
-        if (this.ready && (p.wasTouch || p.button === 0)) this.pressed.add(p.id);
+        if (resultInputReady(this.shownMs) && (p.wasTouch || p.button === 0)) this.pressed.add(p.id);
     }
 
     private onUp(p: Input.Pointer) {
@@ -68,8 +75,8 @@ export class StageClear extends Scene {
     }
 
     private proceed() {
-        if (!this.ready) return;
-        this.ready = false;
+        if (this.leaving || !resultInputReady(this.shownMs)) return;
+        this.leaving = true;
         this.scene.start('Game', this.run);
     }
 }

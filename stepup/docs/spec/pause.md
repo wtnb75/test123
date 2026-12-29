@@ -18,7 +18,7 @@
 
 ## 画面・Scene構成（追加・変更分）
 
-Scene は増えない。Game に「一時停止中かどうか」を持たせる。一時停止は Game の `playing`・`ending` のどちらでも起き、再開すると止まったときと同じ状態の続きから進む。Title・Result では一時停止しない（Title は何も進まず、Result はボタンの受け付けない時間 `RESULT_INPUT_GUARD_MS` があるため）。
+Scene は増えない。Game に「一時停止中かどうか」を持たせる。一時停止は Game の `playing`・`ending` のどちらでも起き、再開すると止まったときと同じ状態の続きから進む。Title・Result では一時停止しない（Title は何も進まず、Result はボタンの受け付けない時間 `RESULT_INPUT_MS` があるため）。
 
 停止のきっかけは `shared/pause` の `bindPauseTriggers`（Phaser の `HIDDEN`・`BLUR`）で受け、幕は `createPauseOverlay` で作る。
 

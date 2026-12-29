@@ -17,7 +17,7 @@
 | Title → Game（常にステージ 1） | START ボタン | Enter／Space |
 
 - Result の主ボタンは 1 つで、Result の種類（下表）によって文言と行き先が変わる。位置は、これまでの「もう一度」と同じ（「画面・Scene構成」の配置）。
-- 入力を受け付けない時間（`resultInputGuardSec`）、ボタンを押して離したときに発火する規則は、[`../spec.md`](../spec.md) の「操作仕様」のまま。
+- 入力を受け付けない時間（`RESULT_INPUT_MS`）、ボタンを押して離したときに発火する規則は、[`../spec.md`](../spec.md) の「操作仕様」のまま。
 
 ## 画面・Scene構成
 

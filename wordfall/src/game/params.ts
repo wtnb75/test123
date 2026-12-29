@@ -60,7 +60,6 @@ export const LETTER_HIT_SIZE = 50;
 
 // Timing and effects
 export const RESULT_DELAY = 0.8; // seconds
-export const RESULT_INPUT_GUARD_MS = 500;
 export const COMPLETE_FLASH_MS = 120;
 export const FULL_SHAKE_MS = 80;
 export const FULL_SHAKE_INTENSITY = 0.004;

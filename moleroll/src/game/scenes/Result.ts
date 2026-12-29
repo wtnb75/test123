@@ -1,5 +1,5 @@
+import { resultInputReady } from 'input';
 import { Scene } from 'phaser';
-import { resultInputOpen } from '../logic/guard';
 import { displaySeconds } from '../logic/run';
 import { normalizeStage, primaryStage, PRIMARY_LABEL, resultKind, stageParams } from '../logic/stage';
 import type { ResultData } from './Game';
@@ -57,7 +57,7 @@ export class Result extends Scene {
         addLabel(this, o.x, o.y + BEST_DY, best.text, BEST_FONT_PX, best.isNew ? NEW_BEST_COLOR : BEST_COLOR);
 
         // The primary button (and Enter / Space): next stage, the same stage again, or stage 1 again.
-        const open = () => resultInputOpen((this.game.loop.time - this.openedAtMs) / 1000);
+        const open = () => resultInputReady(this.game.loop.time - this.openedAtMs);
         const primary = () => this.exit.to('Game', { stage: primaryStage(stage, outcome) });
         addButton(this, o.x, o.y + RETRY_DY, PRIMARY_LABEL[kind], primary, open);
         addButton(this, o.x, o.y + TITLE_DY, 'タイトルへ', () => this.exit.to('Title'), open);

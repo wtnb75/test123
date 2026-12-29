@@ -1,3 +1,4 @@
+import { resultInputReady } from 'input';
 import { BestStore } from 'best-store';
 import { GameObjects, Input, Scene } from 'phaser';
 import { GAME_ID, recordScore } from '../logic/best';
@@ -13,7 +14,6 @@ import { bindOrientation } from './orientation';
 
 export class Result extends Scene {
     private summary!: RunSummary;
-    private lockMs = 0;
     private shownMs = 0;
     private faded = false;
     private leaving = false;
@@ -31,7 +31,6 @@ export class Result extends Scene {
 
     init(data: RunSummary) {
         this.summary = data;
-        this.lockMs = PARAMS.resultInputLockMs;
         this.shownMs = 0;
         this.faded = false;
         this.leaving = false;
@@ -77,7 +76,6 @@ export class Result extends Scene {
     }
 
     update(_time: number, delta: number) {
-        if (this.lockMs > 0) this.lockMs -= delta;
         // texts fade in; the prompt additionally breathes (the product of both factors)
         const fade = fadeAlpha(this.shownMs);
         const last = this.lines.length - 1;
@@ -92,7 +90,7 @@ export class Result extends Scene {
     }
 
     private onPointerDown(pointer: Input.Pointer) {
-        if (this.lockMs > 0 || this.leaving) return; // the first request wins
+        if (!resultInputReady(this.shownMs) || this.leaving) return; // the first request wins
         this.leaving = true;
         if (resultTapTarget(this.layout.center, pointer.x, pointer.y) === 'title') {
             this.scene.start('Title');

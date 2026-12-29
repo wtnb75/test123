@@ -1,7 +1,8 @@
+import { resultInputReady } from 'input';
 import { GameObjects, Scene } from 'phaser';
 import { confettiPiece, headingScale } from '../logic/effects';
 import type { LoseReason } from '../logic/round';
-import { lockoutOver, resultAction, RESULT_TITLE_RECT } from '../logic/resultInput';
+import { resultAction, RESULT_TITLE_RECT } from '../logic/resultInput';
 import {
     clearHeading, fitFontSize, FIRST_STAGE, HEADING_MAX_SIZE, HEADING_MAX_WIDTH, resultPrompt, stageAfter,
 } from '../logic/stage';
@@ -97,7 +98,7 @@ export class Result extends Scene {
         // Runs during the lockout too: it is only a picture and takes no input.
         this.celebrate();
         // Presses are always consumed, so one made during the lockout can't fire an action afterwards.
-        const accepting = lockoutOver(this.elapsed);
+        const accepting = resultInputReady(this.elapsed * 1000);
         const action = resultAction(this.controls.read(), accepting, this.outcome.status === 'cleared');
         if (!accepting) return;
         this.retryHint.setVisible(true);

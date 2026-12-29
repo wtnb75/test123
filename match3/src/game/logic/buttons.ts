@@ -36,8 +36,6 @@ export class ButtonPress {
     }
 }
 
-/** Result ignores buttons and keys until `guardMs` have passed since it started (exactly `guardMs` is accepted). */
-export const resultInputBlocked = (sinceStartMs: number, guardMs: number): boolean => sinceStartMs < guardMs;
 
 /**
  * How a button looks: pressed beats hover beats normal; while the Scene isn't accepting input (guard time,

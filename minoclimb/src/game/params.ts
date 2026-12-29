@@ -54,7 +54,6 @@ export const P = {
     TAP_MAX_TIME: 0.25,
     TAP_SLOP: 10,
     TAP_JUMP_HOLD: 0.1,
-    RETRY_LOCKOUT: 0.5,
     // The Result Scene's "back to Title" button (center and size, logical px).
     RESULT_TITLE_X: 180,
     RESULT_TITLE_Y: 600,

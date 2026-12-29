@@ -1,3 +1,4 @@
+import { resultInputReady } from 'input';
 import { Scene, type Cameras, type GameObjects, type Input } from 'phaser';
 import {
     COUNT_UP_MS,
@@ -7,7 +8,6 @@ import {
     RESULT_BUTTON_FROM_BOTTOM,
     RESULT_BUTTON_GAP,
     RESULT_BUTTON_W,
-    RESULT_INPUT_GUARD_MS,
     RESULT_LIST_BOTTOM_MARGIN,
     RESULT_LIST_TOP,
     RESULT_ROW_H,
@@ -17,7 +17,7 @@ import { formatBest, recordBest } from '../logic/best';
 import { blinkTween, countUpValue } from '../logic/effects';
 import { modeOf, type Mode } from '../logic/mode';
 import { WORDS } from '../logic/words';
-import { clampScroll, isDragLive, resultInputBlocked, wheelStep, type ResultRow } from '../logic/results';
+import { clampScroll, isDragLive, wheelStep, type ResultRow } from '../logic/results';
 import {
     addButton,
     addLabel,
@@ -145,7 +145,7 @@ export class Result extends Scene {
 
     /** Buttons and keys do nothing while the rotate notice shows or just after Result started. */
     private blocked(): boolean {
-        return this.guard.active || resultInputBlocked(this.sinceStartMs, RESULT_INPUT_GUARD_MS);
+        return this.guard.active || !resultInputReady(this.sinceStartMs);
     }
 
     update(_time: number, delta: number) {

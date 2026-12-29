@@ -35,6 +35,7 @@
     "best-store": "workspace:*",
     "game-list-link": "workspace:*",
     "screen": "workspace:*",
+    "input": "workspace:*",
     "pause": "workspace:*",
     "title-demo": "workspace:*",
     "phaser": "catalog:",

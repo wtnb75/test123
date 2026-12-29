@@ -75,7 +75,6 @@ export const RESULT_DELAY_MS = 800;
 /** The notice `STAGE n CLEAR!` and then the next stage's `STAGE n+1` / `GOAL x` (docs/spec/stages.md). */
 export const STAGE_CLEAR_MS = 1000;
 export const STAGE_START_MS = 900;
-export const RESULT_INPUT_GUARD_MS = 500;
 export const COUNT_UP_MS = 600;
 export const BEST_BLINK_MS = 300;
 export const BEST_BLINK_ALPHA = 0.2;

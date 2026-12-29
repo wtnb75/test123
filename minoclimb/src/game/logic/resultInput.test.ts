@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HEIGHT, P, WIDTH } from '../params';
 import type { PointerState, RawInput } from './input';
-import { lockoutOver, onTitleButton, RESULT_TITLE_RECT, resultAction } from './resultInput';
+import { onTitleButton, RESULT_TITLE_RECT, resultAction } from './resultInput';
 
 /** The latched presses of one frame: keys pressed (by `KeyboardEvent.code`) and where each press began. */
 const frame = (keys: string[] = [], presses: [number, number][] = []): RawInput => ({
@@ -75,16 +75,11 @@ describe('resultAction (docs/spec.md テスト観点 "結果画面の入力の�
         expect(resultAction(frame(), true)).toBeNull();
     });
 
-    it('starts accepting exactly when the lockout is over (RETRY_LOCKOUT 0.5 s: 0.49 s no, 0.5 s yes)', () => {
-        expect(P.RETRY_LOCKOUT).toBe(0.5);
-        expect(lockoutOver(0)).toBe(false);
-        expect(lockoutOver(0.49)).toBe(false);
-        expect(lockoutOver(0.5)).toBe(true);
-        expect(lockoutOver(0.51)).toBe(true);
-        expect(resultAction(frame(['KeyT']), lockoutOver(0.49))).toBeNull();
-        expect(resultAction(frame(['KeyT']), lockoutOver(0.5))).toBe('title');
-        expect(resultAction(frame([], [[10, 10]]), lockoutOver(0.49))).toBeNull();
-        expect(resultAction(frame([], [[10, 10]]), lockoutOver(0.5))).toBe('retry');
+    it('acts only when the caller says the screen accepts input', () => {
+        expect(resultAction(frame(['KeyT']), false)).toBeNull();
+        expect(resultAction(frame(['KeyT']), true)).toBe('title');
+        expect(resultAction(frame([], [[10, 10]]), false)).toBeNull();
+        expect(resultAction(frame([], [[10, 10]]), true)).toBe('retry');
     });
 
     it('looks only at where a press began: a finger that has moved since (current position elsewhere) does not change the action', () => {
