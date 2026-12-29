@@ -84,6 +84,11 @@ path = "moleroam"
 test = "pnpm install --frozen-lockfile && pnpm run test:coverage"
 lint = "pnpm install --frozen-lockfile && pnpm run lint"
 
+[modules.matchello]
+path = "matchello"
+test = "pnpm install --frozen-lockfile && pnpm run test:coverage"
+lint = "pnpm install --frozen-lockfile && pnpm run lint"
+
 [modules.marumatch]
 path = "marumatch"
 test = "pnpm install --frozen-lockfile && pnpm run test:coverage"

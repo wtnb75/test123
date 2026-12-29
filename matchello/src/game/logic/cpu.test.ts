@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import { chooseCpuMove, scoreMove } from './cpu';
+import { at, board, stateOf } from './fixtures';
+import { BLACK, initialState, legalMoves, Move } from './rules';
+
+const place = (cell: number): Move => ({ type: 'place', at: cell });
+
+describe('scoreMove', () => {
+    it('counts the flipped stones but not the placed one', () => {
+        expect(scoreMove(stateOf(board('BWW')), place(at(3, 0)))).toBe(2);
+    });
+
+    it('subtracts the stones lost by a swap', () => {
+        const state = stateOf(board('.BWWB', '.B', '.B', '.W'));
+        expect(scoreMove(state, { type: 'swap', from: at(1, 0), to: at(2, 0) })).toBe(-1);
+    });
+
+    it.each([
+        ['top left', board('.WB'), at(0, 0)],
+        ['top right', board('.....BW'), at(7, 0)],
+        ['bottom left', board('', '', '', '', '', '', '', '.WB'), at(0, 7)],
+        ['bottom right', board('', '', '', '', '', '', '', '.....BW'), at(7, 7)],
+    ])('adds the bonus for the %s corner', (_name, cells, corner) => {
+        expect(scoreMove(stateOf(cells), place(corner))).toBe(9);
+    });
+
+    it('judges the corner of a swap by where the own stone goes', () => {
+        // Neither swap flips anything, so the score is the bonus alone.
+        expect(scoreMove(stateOf(board('WB')), { type: 'swap', from: at(1, 0), to: at(0, 0) })).toBe(8);
+        expect(scoreMove(stateOf(board('BW')), { type: 'swap', from: at(0, 0), to: at(1, 0) })).toBe(0);
+    });
+});
+
+describe('chooseCpuMove', () => {
+    it('takes the move with the highest score', () => {
+        // Placing at (3, 0) flips two stones, placing at (2, 2) flips one.
+        const state = stateOf(board('BWW', '', 'BW'));
+        expect(chooseCpuMove(state, () => 0.99)).toEqual(place(at(3, 0)));
+    });
+
+    it('picks among equal moves with the injected random number', () => {
+        expect(chooseCpuMove(initialState(), () => 0)).toEqual(place(at(3, 2)));
+        expect(chooseCpuMove(initialState(), () => 0.99)).toEqual(place(at(4, 5)));
+    });
+
+    it('still returns a move when every legal move scores below zero', () => {
+        // A late position in which the only move gains less than it loses.
+        const state = stateOf(
+            board('BB.BBBBB', 'WWBBBBBB', 'WWWBBBBB', 'WWWBWWBW', 'WWWWBBBW', 'WWWBWWBW', 'WWWWBBBW', 'WWWWWWWW'),
+            BLACK,
+            [0, 8, 10, 11, 12, 13, 14, 18, 19, 20, 21, 22, 27, 28, 29, 30, 31, 35, 37, 38, 40, 41, 42, 43, 44, 45, 46,
+                50, 51, 52, 53, 54, 61, 62],
+        );
+        const only: Move = { type: 'swap', from: 1, to: 9 };
+        expect(legalMoves(state.board, BLACK, state.used)).toEqual([only]);
+        expect(scoreMove(state, only)).toBe(-1);
+        expect(chooseCpuMove(state, () => 0)).toEqual(only);
+    });
+
+    it('uses Math.random by default', () => {
+        expect(chooseCpuMove(initialState()).type).toBe('place');
+    });
+});

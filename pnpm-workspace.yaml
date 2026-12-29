@@ -1,4 +1,5 @@
 packages:
+- 'matchello'
 - 'marumatch'
 - 'brickdodge'
 - 'shogello'
