@@ -31,6 +31,12 @@ import {
     PAUSE_TITLE_FONT_SIZE,
     PAUSE_TITLE_Y,
     SPECIAL_COLOR,
+    STOPPER_COLOR,
+    STOPPER_MARK_COLOR,
+    STOPPER_MARK_R,
+    STOPPER_R,
+    STOPPER_X,
+    STOPPER_Y,
     SPECIAL_STAR_R,
     W,
 } from '../params';
@@ -129,6 +135,8 @@ export class Game extends Scene {
                         score: s.score,
                         ready: s.ready,
                         charge: s.charge,
+                        stopperTimer: s.stopperTimer,
+                        stopper: s.world.stopper === true,
                         ball: { ...s.world.ball },
                         balls: ballCount(s.world),
                         blocksLeft: s.world.blocks.filter((b) => b.alive).length,
@@ -393,6 +401,10 @@ export class Game extends Scene {
             g.fillCircle(f.px, f.py, FLIPPER_R);
             g.fillCircle(tx, ty, FLIPPER_R);
         }
+        if (world.stopper) {
+            g.fillStyle(STOPPER_COLOR, 1);
+            g.fillCircle(STOPPER_X, STOPPER_Y, STOPPER_R);
+        }
 
         // The bar and its mark are touched only while charging, and once more to hide them.
         const charging = s.charge > 0;
@@ -410,7 +422,7 @@ export class Game extends Scene {
     /** Redraws the HUD from the session; the demo draws no HUD. */
     protected drawHud(): void {
         const s = this.session;
-        this.hint.setVisible(s.phase === 'playing' && s.ready);
+        this.hint.setVisible(s.phase === 'playing' && s.ready && !s.world.stopper);
         this.setText(this.scoreLabel, scoreText(s.score));
         this.scoreLabel.setScale(this.effects.scoreScale);
         this.setText(this.ballLabel, ballText(s.lives, this.effects.ghost));
@@ -446,13 +458,21 @@ export class Game extends Scene {
             const r = blockRect(block);
             let color = ROW_COLORS[block.row % ROW_COLORS.length];
             if (block.special) color = SPECIAL_COLOR;
+            else if (block.stopper) color = STOPPER_COLOR;
             else if (block.hard) {
                 color = (block.hitsLeft ?? 1) < HARD_BLOCK_HITS ? HARD_DAMAGED_COLOR : HARD_COLOR;
             }
             b.fillStyle(color, 1);
             b.fillRect(r.x, r.y, r.w, r.h);
             if (block.special) this.drawStar(r.x + r.w / 2, r.y + r.h / 2);
+            else if (block.stopper) this.drawStopperMark(r.x + r.w / 2, r.y + r.h / 2);
         }
+    }
+
+    /** The "●" mark of a stopper block: a dark dot. */
+    private drawStopperMark(cx: number, cy: number) {
+        this.blocksGfx.fillStyle(STOPPER_MARK_COLOR, 1);
+        this.blocksGfx.fillCircle(cx, cy, STOPPER_MARK_R);
     }
 
     /** The "★" mark of a special block: a five-pointed star of outer radius SPECIAL_STAR_R, in a dark colour. */

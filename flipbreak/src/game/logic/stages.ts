@@ -1,5 +1,6 @@
 // The ten hand-made stages (docs/spec.md "面"). '#' is a block, '*' a special block (docs/spec/multiball.md),
-// 'H' a hard block (docs/spec.md "ルール" 硬いブロック), '.' is empty; 8 columns per row.
+// 'S' a stopper block (docs/spec/stopper.md), 'H' a hard block (docs/spec.md "ルール" 硬いブロック),
+// '.' is empty; 8 columns per row.
 import { BLOCK_COLS, HARD_BLOCK_HITS } from '../params';
 
 /** A sling's triangle: the kicking face (ax, ay)-(bx, by) and the third vertex (cx, cy). */
@@ -32,6 +33,8 @@ export interface Block {
     alive: boolean;
     /** Breaking it adds a ball (docs/spec/multiball.md). */
     special?: boolean;
+    /** Breaking it puts out the stopper pin for a while (docs/spec/stopper.md). */
+    stopper?: boolean;
     /** A hard block takes HARD_BLOCK_HITS hits (docs/spec.md "ルール" 硬いブロック). */
     hard?: boolean;
     /** Remaining hits of a hard block (absent counts as 1). */
@@ -45,7 +48,7 @@ export interface Bumper {
 
 export const STAGES: readonly StageDef[] = [
     {
-        rows: ['*######*', '########', '########'],
+        rows: ['########', '########', '##*#S*##'],
         bumpers: [
             [95, 300],
             [235, 300],
@@ -56,7 +59,7 @@ export const STAGES: readonly StageDef[] = [
         ],
     },
     {
-        rows: ['*.#.H.#.', '.#.#.#.*', '#.H.#.#.', '.#.#.#.#'],
+        rows: ['#.#.H.#.', '.#.#.#.#', '#.H.#.#.', '.#.*.*.S'],
         bumpers: [
             [165, 225],
             [95, 280],
@@ -68,7 +71,7 @@ export const STAGES: readonly StageDef[] = [
         ],
     },
     {
-        rows: ['*#H##H#*', '#......#', '#.#H##.#', '#......#', '########'],
+        rows: ['##H##H##', '#......#', '#.#H##.#', '#......#', '##*S#*##'],
         bumpers: [
             [165, 230],
             [120, 310],
@@ -80,7 +83,7 @@ export const STAGES: readonly StageDef[] = [
         ],
     },
     {
-        rows: ['...*#...', '..###*..', '.######.', '########'],
+        rows: ['...##...', '..####..', '.######.', '##*S#*##'],
         bumpers: [
             [165, 260],
             [85, 340],
@@ -92,7 +95,7 @@ export const STAGES: readonly StageDef[] = [
         ],
     },
     {
-        rows: ['*######*', '##.##.##', '########', '.##..##.', '########'],
+        rows: ['########', '##.##.##', '########', '.##..##.', '##*#S*##'],
         bumpers: [
             [165, 250],
             [70, 300],
@@ -105,7 +108,7 @@ export const STAGES: readonly StageDef[] = [
         ],
     },
     {
-        rows: ['*######*', '##.##.##', '.######.', '..####..'],
+        rows: ['########', '##.##.##', '.######.', '..*#S*..'],
         bumpers: [
             [165, 230],
             [95, 290],
@@ -117,7 +120,7 @@ export const STAGES: readonly StageDef[] = [
         ],
     },
     {
-        rows: ['..*##*..', '.######.', '##.##.##', '.######.', '..####..'],
+        rows: ['..####..', '.######.', '##.##.##', '.######.', '..*S#*..'],
         bumpers: [
             [165, 250],
             [110, 310],
@@ -129,7 +132,7 @@ export const STAGES: readonly StageDef[] = [
         ],
     },
     {
-        rows: ['#*#..#*#', '#.#..#.#', '#......#', '.######.', '..####..'],
+        rows: ['###..###', '#.#..#.#', '#......#', '.######.', '..*S#*..'],
         bumpers: [
             [165, 215],
             [75, 285],
@@ -142,7 +145,7 @@ export const STAGES: readonly StageDef[] = [
         ],
     },
     {
-        rows: ['...**...', '..####..', '.##..##.', '##....##', '.#....#.'],
+        rows: ['...##...', '..####..', '.##..S#.', '##....##', '.*....*.'],
         bumpers: [
             [165, 240],
             [105, 315],
@@ -154,7 +157,7 @@ export const STAGES: readonly StageDef[] = [
         ],
     },
     {
-        rows: ['*######*', '##.##.##', '########', '.##..##.', '..####..'],
+        rows: ['########', '##.##.##', '########', '.##..##.', '..*#S*..'],
         bumpers: [
             [165, 245],
             [90, 305],
@@ -175,6 +178,7 @@ export function loadBlocks(stage: number): Block[] {
         for (let c = 0; c < BLOCK_COLS; c++) {
             if (row[c] === '#') blocks.push({ col: c, row: r, alive: true });
             else if (row[c] === '*') blocks.push({ col: c, row: r, alive: true, special: true });
+            else if (row[c] === 'S') blocks.push({ col: c, row: r, alive: true, stopper: true });
             else if (row[c] === 'H') blocks.push({ col: c, row: r, alive: true, hard: true, hitsLeft: HARD_BLOCK_HITS });
         }
     });

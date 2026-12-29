@@ -39,6 +39,10 @@ import {
     SCORE_BLOCK,
     SLING_E,
     SLING_MIN_OUT,
+    STOPPER_KICK,
+    STOPPER_R,
+    STOPPER_X,
+    STOPPER_Y,
     W,
     WALL_E,
 } from '../params';
@@ -88,6 +92,8 @@ export interface World {
     bumpers: Bumper[];
     slings: Sling[];
     blocks: Block[];
+    /** Whether the stopper pin is out (docs/spec/stopper.md). */
+    stopper?: boolean;
 }
 
 export interface StepEvents {
@@ -325,6 +331,34 @@ export function collideSling(ball: Ball, sl: Sling): boolean {
     return kicked;
 }
 
+/**
+ * Bounce off the stopper pin: push the ball out, and when it is heading in, send it back along the normal at
+ * STOPPER_KICK at least (the speed along the surface is kept). Returns whether they overlapped.
+ */
+export function collideStopper(ball: Ball): boolean {
+    let dx = ball.x - STOPPER_X;
+    let dy = ball.y - STOPPER_Y;
+    const dist = Math.hypot(dx, dy);
+    const minD = BALL_R + STOPPER_R;
+    if (dist >= minD) return false;
+    if (dist < 1e-6) {
+        dx = 0;
+        dy = -1;
+    } else {
+        dx /= dist;
+        dy /= dist;
+    }
+    ball.x = STOPPER_X + dx * minD;
+    ball.y = STOPPER_Y + dy * minD;
+    const vn = ball.vx * dx + ball.vy * dy;
+    if (vn < 0) {
+        const out = Math.max(-vn, STOPPER_KICK);
+        ball.vx += (out - vn) * dx;
+        ball.vy += (out - vn) * dy;
+    }
+    return true;
+}
+
 /** The drawn (and hit) rectangle of a block: its grid cell, one px smaller on every side. */
 export function blockRect(b: Block): Rect {
     return {
@@ -438,7 +472,7 @@ function settleBalls(w: World, ev: StepEvents): void {
 
 /**
  * One fixed physics step: flippers swing once, then each ball moves under gravity and walls, slings, flippers,
- * bumpers and blocks push and reflect it (in that order). Balls do not touch each other. Afterwards balls are added,
+ * the stopper, bumpers and blocks push and reflect it (in that order). Balls do not touch each other. Afterwards balls are added,
  * removed and the lane is checked (docs/spec/multiball.md).
  */
 export function stepWorld(w: World, left: boolean, right: boolean, dt: number, sink?: StepSink): StepEvents {
@@ -453,7 +487,7 @@ export function stepWorld(w: World, left: boolean, right: boolean, dt: number, s
     return ev;
 }
 
-/** One ball's share of a physics step (gravity, then walls, slings, flippers, bumpers and blocks). */
+/** One ball's share of a physics step (gravity, then walls, slings, flippers, stopper, bumpers and blocks). */
 function stepBall(w: World, ball: Ball, dt: number, ev: StepEvents, sink?: StepSink): void {
     ball.vy += GRAVITY * dt;
     ball.x += ball.vx * dt;
@@ -487,6 +521,7 @@ function stepBall(w: World, ball: Ball, dt: number, ev: StepEvents, sink?: StepS
             ball.bumperHits = 0;
         }
     }
+    if (w.stopper) collideStopper(ball);
     for (let i = 0; i < w.bumpers.length; i++) {
         if (collideBumper(ball, w.bumpers[i])) {
             ev.bumpers += 1;

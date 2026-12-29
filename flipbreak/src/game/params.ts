@@ -80,6 +80,15 @@ export const MULTI_BALL_MAX = 3; // balls on the table at once
 export const MULTI_SIDE_VX = 120; // px/s: sideways speed of an added ball when the breaking ball has no vx
 export const SPECIAL_COLOR = 0x4df0ff;
 export const SPECIAL_STAR_R = 6; // outer radius of the star mark (px)
+// Stopper block and pin (docs/spec/stopper.md)
+export const STOPPER_TIME = 8; // s
+export const STOPPER_X = 165; // middle of the two flippers
+export const STOPPER_Y = 600;
+export const STOPPER_R = 6;
+export const STOPPER_KICK = 500; // px/s: minimum speed along the normal after a hit (a passive pin traps the ball)
+export const STOPPER_COLOR = 0xff7ae0;
+export const STOPPER_MARK_COLOR = 0x4a0f3a;
+export const STOPPER_MARK_R = 5; // radius of the dot mark on the block (px)
 export const STALL_SPEED = 15; // px/s
 export const STALL_TIME = 5; // s
 
@@ -133,10 +142,10 @@ export const DEMO_FADE_SECONDS = 0.5; // s: the curtain closing / opening at a r
 export const TITLE_VEIL_ALPHA = 0.35; // dark veil between the demo and the Title texts
 /** The bot's aim for each run (run number mod 4): the plunger charge 0..1 and the ball height (y) it flips at. */
 export const DEMO_VARIANTS = [
-    { charge: 0.85, strikeHeight: 545 },
-    { charge: 0.9, strikeHeight: 515 },
-    { charge: 0.95, strikeHeight: 530 },
-    { charge: 1, strikeHeight: 515 },
+    { charge: 0.9, strikeHeight: 540 },
+    { charge: 0.93, strikeHeight: 515 },
+    { charge: 0.88, strikeHeight: 545 },
+    { charge: 0.95, strikeHeight: 520 },
 ] as const;
 /**
  * How the demo bot plays each strike, used in turn: `dy` shifts the strike height (negative is early), `delay` is
