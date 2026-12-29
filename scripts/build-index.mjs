@@ -401,7 +401,10 @@ const SCRIPT = `
       const fromHash = () => {
         const m = /^#tag=(.*)$/.exec(location.hash);
         selected.clear();
-        if (m) decodeURIComponent(m[1]).split(',').filter((t) => known.has(t)).forEach((t) => selected.add(t));
+        if (!m) return;
+        let value = '';
+        try { value = decodeURIComponent(m[1]); } catch { /* unreadable (hand-edited or cut off): no filter */ }
+        value.split(',').filter((t) => known.has(t)).forEach((t) => selected.add(t));
       };
       const render = () => {
         let shown = 0;
