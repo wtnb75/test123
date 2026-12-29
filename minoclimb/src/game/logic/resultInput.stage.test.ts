@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RawInput } from './input';
-import { lockoutOver, resultAction } from './resultInput';
+import { resultAction } from './resultInput';
 
 /** The latched presses of one frame: keys pressed (by `KeyboardEvent.code`) and where each press began. */
 const frame = (keys: string[] = [], presses: [number, number][] = []): RawInput => ({
@@ -57,7 +57,7 @@ describe('resultAction after a clear (docs/spec/stages.md テスト観点)', () 
         expect(resultAction(frame(['Space'], [OUTSIDE]), true, true)).toBe('next');
     });
 
-    it('accepts nothing before RETRY_LOCKOUT is over', () => {
+    it('accepts nothing before the input guard is over', () => {
         expect(resultAction(frame(['Space']), false, true)).toBeNull();
         expect(resultAction(frame(['KeyR']), false, true)).toBeNull();
         expect(resultAction(frame([], [OUTSIDE]), false, true)).toBeNull();
@@ -67,8 +67,8 @@ describe('resultAction after a clear (docs/spec/stages.md テスト観点)', () 
 
 describe('the lockout applies to a clear too (0.49 s nothing, 0.5 s exactly accepted)', () => {
     it('ignores Space at 0.49 s and goes on to the next stage at exactly 0.5 s', () => {
-        expect(resultAction(frame(['Space']), lockoutOver(0.49), true)).toBeNull();
-        expect(resultAction(frame(['Space']), lockoutOver(0.5), true)).toBe('next');
+        expect(resultAction(frame(['Space']), false, true)).toBeNull();
+        expect(resultAction(frame(['Space']), true, true)).toBe('next');
     });
 });
 

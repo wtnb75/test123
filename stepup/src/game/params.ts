@@ -238,7 +238,6 @@ export const SWIPE_RADIUS = 28;
 
 // Scenes
 export const RESULT_DELAY = 0.8;
-export const RESULT_INPUT_GUARD_MS = 500;
 export const BUTTON_W = 200;
 export const BUTTON_H = 56;
 export const TITLE_BUTTON_FROM_BOTTOM = 130;

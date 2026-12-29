@@ -1,3 +1,4 @@
+import { resultInputReady } from 'input';
 import * as Phaser from 'phaser';
 const { Scene } = Phaser;
 import { BestStore } from 'best-store';
@@ -11,6 +12,8 @@ export const bestStore = new BestStore('shoot1');
 export class GameOver extends Scene {
     private rotateGuard!: RotateGuard;
     private leaving = false;
+    /** Milliseconds since GameOver started, summed from the frame deltas. */
+    private shownMs = 0;
 
     constructor() {
         super('GameOver');
@@ -61,8 +64,9 @@ export class GameOver extends Scene {
         // The rotate notice is above everything and takes input while it shows (docs/spec.md 画面の大きさと回転の案内).
         this.rotateGuard = new RotateGuard(this);
         this.leaving = false;
+        this.shownMs = 0;
         const retry = () => {
-            if (this.rotateGuard.active || this.leaving) return;
+            if (this.rotateGuard.active || this.leaving || !resultInputReady(this.shownMs)) return;
             this.leaving = true;
             this.scene.start('Game');
         };
@@ -90,5 +94,9 @@ export class GameOver extends Scene {
                 delete (window as unknown as Record<string, unknown>).__qa;
             });
         }
+    }
+
+    update(_time: number, delta: number) {
+        this.shownMs += delta;
     }
 }

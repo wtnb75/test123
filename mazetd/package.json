@@ -34,6 +34,7 @@
     "dev-stage": "workspace:*",
     "best-store": "workspace:*",
     "game-list-link": "workspace:*",
+    "input": "workspace:*",
     "pause": "workspace:*",
     "screen": "workspace:*",
     "phaser": "catalog:",

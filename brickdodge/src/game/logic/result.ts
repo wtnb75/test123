@@ -1,12 +1,12 @@
 // Input while the result is on screen (pure; no Phaser).
-import { RETRY_DELAY } from '../params';
+import { resultInputReady } from 'input';
 import { inBox, RESULT_TITLE_BUTTON } from './layout';
 
 export type ResultAction = 'retry' | 'title' | null;
 
 /** Only presses made after the result has been up for a moment count. */
 export function accepting(age: number): boolean {
-    return age >= RETRY_DELAY;
+    return resultInputReady(age * 1000);
 }
 
 export function pressAction(age: number, x: number, y: number): ResultAction {

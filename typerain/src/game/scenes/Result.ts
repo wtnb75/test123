@@ -1,14 +1,13 @@
+import { resultInputReady } from 'input';
 import { type GameObjects, Scale, Scene } from 'phaser';
 import {
     FONT_RESULT,
     FONT_RESULT_SCORE,
     FONT_RESULT_TITLE,
     RESULT_BUTTON_W,
-    RESULT_INPUT_GUARD_MS,
     SCREEN_WIDTH,
 } from '../params';
 import { formatBest, recordBest } from '../logic/best';
-import { GuardTimer } from '../logic/buttons';
 import { resultLayout } from '../logic/layout';
 import { formatAccuracy, formatMaxCombo } from '../logic/result';
 import {
@@ -52,7 +51,7 @@ export class Result extends Scene {
     private hits = 0;
     private keystrokes = 0;
     /** Milliseconds since this Scene started, summed from the frame deltas (the Scene clock is stale in `create`). */
-    private readonly sinceStart = new GuardTimer();
+    private sinceStartMs = 0;
     private wasOver = false;
 
     constructor() {
@@ -69,7 +68,7 @@ export class Result extends Scene {
 
     create() {
         // Scene instances are reused: forget everything the previous run left behind (destroyed buttons, labels).
-        this.sinceStart.reset();
+        this.sinceStartMs = 0;
         this.wasOver = false;
         this.retry = null;
         this.toTitle = null;
@@ -87,7 +86,7 @@ export class Result extends Scene {
             accuracy: addLabel(this, 0, 0, formatAccuracy(this.hits, this.keystrokes), FONT_RESULT),
             newBest: isNew ? addLabel(this, cx, 0, 'NEW BEST!', FONT_RESULT, COLOR.accent) : undefined,
         };
-        const accepting = () => !this.guard.active && this.sinceStart.isOver(RESULT_INPUT_GUARD_MS);
+        const accepting = () => !this.guard.active && resultInputReady(this.sinceStartMs);
         // The notice first: it reports to the buttons below when it appears or goes away.
         this.guard = new RotateGuard(this, () => {
             this.retry?.reset();
@@ -119,7 +118,7 @@ export class Result extends Scene {
     }
 
     update(_time: number, delta: number) {
-        this.sinceStart.tick(delta);
+        this.sinceStartMs += delta;
         // Once the guard time has passed, a mouse resting on a button shows hover.
         if (this.guardJustOver()) {
             this.retry?.refresh();
@@ -128,7 +127,7 @@ export class Result extends Scene {
     }
 
     private guardJustOver(): boolean {
-        const over = this.sinceStart.isOver(RESULT_INPUT_GUARD_MS);
+        const over = resultInputReady(this.sinceStartMs);
         const changed = over && !this.wasOver;
         this.wasOver = over;
         return changed;

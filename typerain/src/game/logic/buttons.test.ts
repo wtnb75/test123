@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ButtonPress, buttonLook, GuardTimer, guardOver } from './buttons';
+import { ButtonPress, buttonLook } from './buttons';
 
 describe('ButtonPress', () => {
     it('acts when a pointer that went down on the button is released over it', () => {
@@ -74,35 +74,5 @@ describe('buttonLook', () => {
     it('stays normal while input is not accepted', () => {
         expect(buttonLook(true, true, false)).toBe('normal');
         expect(buttonLook(false, true, false)).toBe('normal');
-    });
-});
-
-describe('GuardTimer', () => {
-    it('starts closed whatever the wall clock says, and opens only after the summed frame deltas reach the guard time', () => {
-        const t = new GuardTimer();
-        expect(t.isOver(500)).toBe(false);
-        for (let i = 0; i < 30; i++) t.tick(16); // 480 ms
-        expect(t.isOver(500)).toBe(false);
-        t.tick(16); // 496 ms
-        expect(t.isOver(500)).toBe(false);
-        t.tick(4); // exactly 500 ms
-        expect(t.isOver(500)).toBe(true);
-    });
-
-    it('closes again after reset (a new Scene start), so a previous run does not leak into the next', () => {
-        const t = new GuardTimer();
-        t.tick(2000);
-        expect(t.isOver(500)).toBe(true);
-        t.reset();
-        expect(t.isOver(500)).toBe(false);
-    });
-});
-
-describe('guardOver', () => {
-    it('ignores input until exactly the guard time has passed (499 ms no, 500 ms yes)', () => {
-        expect(guardOver(0, 500)).toBe(false);
-        expect(guardOver(499, 500)).toBe(false);
-        expect(guardOver(500, 500)).toBe(true);
-        expect(guardOver(5000, 500)).toBe(true);
     });
 });

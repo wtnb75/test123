@@ -7,7 +7,6 @@ import {
     RESULT_BUTTON1_FROM_BOTTOM,
     RESULT_BUTTON2_FROM_BOTTOM,
     RESULT_HEIGHT_Y,
-    RESULT_INPUT_GUARD_MS,
     RESULT_REASON_Y,
     RESULT_STAGE_Y,
     RESULT_TITLE_Y,
@@ -93,6 +92,3 @@ export function resultTexts(
     if (isLastStage(stage)) return { title: '全クリア！', reason: `${stage.number} つのステージをクリア！`, height };
     return { title: 'クリア！', reason: 'ゴールにとうたつ！', height };
 }
-
-/** Result accepts buttons and keys only from RESULT_INPUT_GUARD_MS after it started. */
-export const resultInputOpen = (elapsedMs: number): boolean => elapsedMs >= RESULT_INPUT_GUARD_MS;

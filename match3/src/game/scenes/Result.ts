@@ -1,3 +1,4 @@
+import { resultInputReady } from 'input';
 import { Scene, type GameObjects } from 'phaser';
 import {
     BEST_BLINK_ALPHA,
@@ -9,9 +10,7 @@ import {
     FONT_RESULT_SCORE,
     FONT_RESULT_TITLE,
     RESULT_BUTTON_W,
-    RESULT_INPUT_GUARD_MS,
 } from '../params';
-import { resultInputBlocked } from '../logic/buttons';
 import { resultLayout } from '../logic/layout';
 import { bestLabel, countUpValue, formatBest, isNewBest } from '../logic/score';
 import {
@@ -106,7 +105,7 @@ export class Result extends Scene {
 
     /** Buttons and keys do nothing while the rotate notice shows or just after Result started. */
     private blocked(): boolean {
-        return this.guard.active || resultInputBlocked(this.sinceStartMs, RESULT_INPUT_GUARD_MS);
+        return this.guard.active || !resultInputReady(this.sinceStartMs);
     }
 
     update(_time: number, delta: number) {

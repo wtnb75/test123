@@ -56,7 +56,6 @@ export const PARAMS = {
 
     // flow
     endingMs: 500,
-    resultGuardMs: 400,
 
     // effects
     playerRadiusRatio: 0.3,

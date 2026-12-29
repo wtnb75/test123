@@ -49,6 +49,7 @@ export function addButton(
     onPress: () => void,
     width = BUTTON_W,
     depth = 0,
+    accepting: () => boolean = () => true,
 ): GameObjects.Rectangle {
     const box = scene.add
         .rectangle(x, y, width, BUTTON_H, 0x2f6fd6)
@@ -59,7 +60,9 @@ export function addButton(
     box.setData('label', addLabel(scene, x, y, label, RESULT_FONT_SIZE).setDepth(depth));
     // The pointer (finger or mouse) that pressed this button; -1 when none.
     let armedBy = -1;
-    box.on('pointerdown', (p: Input.Pointer) => (armedBy = p.id));
+    box.on('pointerdown', (p: Input.Pointer) => {
+        if (accepting()) armedBy = p.id;
+    });
     // That same pointer released anywhere else, on the canvas or off it: forget the press.
     const disarm = (p: Input.Pointer) => {
         if (p.id === armedBy) armedBy = -1;

@@ -1,3 +1,4 @@
+import { RESULT_INPUT_MS } from 'input';
 // The clear celebration as the Result scene drives it. Phaser is replaced by recording stubs.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RawInput } from '../logic/input';
@@ -100,7 +101,7 @@ describe('Result: clear celebration', () => {
     it('moves on during the retry lockout', () => {
         const t = setup();
         t.open('cleared');
-        t.run(P.RETRY_LOCKOUT / 2);
+        t.run(RESULT_INPUT_MS / 1000 / 2);
 
         expect(t.heading().scale).toBeGreaterThan(P.CLEAR_POP_FROM);
     });
@@ -131,7 +132,7 @@ describe('Result: clear celebration', () => {
         (key, target) => {
             const t = setup();
             t.open('cleared');
-            t.run(P.RETRY_LOCKOUT);
+            t.run(RESULT_INPUT_MS / 1000);
             input.keys.add(key);
             t.run(0.01);
             // Starting a scene from the Result shuts the Result down, and its display list with it.

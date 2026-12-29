@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Flow, guardOpen, QuitConfirm } from './flow';
+import { Flow, QuitConfirm } from './flow';
 import { LANDSCAPE, PORTRAIT } from './layout';
 
 // Portrait layout: board (40..440, 110..590), Undo button x 30..230 / Quit x 250..450, both y 660..740.
@@ -234,20 +234,6 @@ describe('Flow: idle ticks', () => {
         const ended = f.tick(500);
         expect(ended).toEqual({ walkStep: null, ended: true });
         expect(f.tick(600)).not.toBe(ended);
-    });
-});
-
-describe('guardOpen', () => {
-    it('is closed for 400 ms after entering and open from then on', () => {
-        expect(guardOpen(1000, 1000)).toBe(false);
-        expect(guardOpen(1000, 1399)).toBe(false);
-        expect(guardOpen(1000, 1400)).toBe(true);
-        expect(guardOpen(1000, 5000)).toBe(true);
-    });
-
-    it('takes the guard time as an argument', () => {
-        expect(guardOpen(0, 99, 100)).toBe(false);
-        expect(guardOpen(0, 100, 100)).toBe(true);
     });
 });
 

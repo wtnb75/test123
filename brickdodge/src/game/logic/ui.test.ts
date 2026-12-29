@@ -241,11 +241,11 @@ describe('controls', () => {
 describe('result input', () => {
     const middle = { x: RESULT_TITLE_BUTTON.x + 1, y: RESULT_TITLE_BUTTON.y + 1 };
 
-    it('accepts nothing before 0.6 s', () => {
-        expect(accepting(0.59)).toBe(false);
-        expect(accepting(0.6)).toBe(true);
-        expect(pressAction(0.5, 0, 0)).toBeNull();
-        expect(keyAction(0.5, 'Space')).toBeNull();
+    it('accepts nothing before 500 ms', () => {
+        expect(accepting(0.499)).toBe(false);
+        expect(accepting(0.5)).toBe(true);
+        expect(pressAction(0.499, 0, 0)).toBeNull();
+        expect(keyAction(0.499, 'Space')).toBeNull();
     });
 
     it('goes to the title from its button and retries from anywhere else', () => {

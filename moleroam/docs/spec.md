@@ -37,7 +37,7 @@ status_publish: done
 | マウス | ドラッグ、または矢印キー、またはカーソルを画面端に寄せる（端スクロール） | クリック（ドラッグ量が `dragThresholdPx` 未満）、または Space |
 | キーボードのみ | 矢印キー | Space |
 
-ステージのクリア画面（StageClear）は、タップ・クリック・Enter・Space で次へ進む（[2 ステージ制](spec/stages.md)）。Title と Result はキーボードでも進められる: Title は Enter／Space でスタート、Result は Enter／Space で「もう一度」、Esc で「タイトルへ」。Result のキー・ボタンは `inputGuardMs` の間は無視する。
+ステージのクリア画面（StageClear）は、タップ・クリック・Enter・Space で次へ進む（[2 ステージ制](spec/stages.md)）。Title と Result はキーボードでも進められる: Title は Enter／Space でスタート、Result は Enter／Space で「もう一度」、Esc で「タイトルへ」。Result のキー・ボタンは `RESULT_INPUT_MS` の間は無視する。
 
 - **叩く位置**: タップ／クリックは離した位置。Space は、最後に観測したマウスカーソルがキャンバス内にあればその位置、なければ（マウスを一度も動かしていない、タッチ操作中、キャンバス外に出た後）画面中央（画面中央には常に白い照準リングを表示する）。Space は keydown の 1 回につき 1 回だけ叩く（キーの自動リピートは無視する）。Title／Result で押した Space や Enter は、遷移先の Game では叩きとして数えない。
 - **ドラッグ**: 左ボタン（またはタッチ）のみ。押した位置からの移動量が `dragThresholdPx` 以上（ちょうど 10px もドラッグ）になったらスクロール開始（複数の指のときは、下の「複数の指」の規則でスクロールする指になったとき）。以降の移動分だけ盤面が指（カーソル）に追従する（盤面が指と同じ向きに動く＝視点は逆向きに動く）。ドラッグだった操作は離しても叩かない。キャンバスの外で離したときも叩かない。盤面の端でカメラが止まっている間の指の移動は捨てる（溜めない）。
@@ -246,7 +246,7 @@ Game と Demo（Title の背後）の Pop（モグラ・ネコ・金のモグラ
 | edgeScrollZonePx | 90 px | マウスの端スクロールの帯の幅 |
 | edgeScrollSpeed | 600 px/s | 端スクロールの最大速度（画面の端で最大、帯の内側の境界で 0） |
 | endingMs | 500 | `ending`（時間切れ・クリア）から次の Scene（Result または StageClear）へ進むまでの時間 |
-| inputGuardMs | 300 | Result に入ってからボタンを受け付けない時間 |
+| RESULT_INPUT_MS | 500 | Result と StageClear に入ってから入力を受け付けない時間（`shared/input` の値。全ゲーム共通） |
 | hitShakeMs | 70 | モグラを叩いたときの画面揺れの長さ |
 | hitShakeIntensity | 0.003 | モグラを叩いたときの画面揺れの強さ（Phaser のカメラ shake の intensity） |
 | catFlashMs | 180 | ネコを叩いたときの赤い面が消えるまでの長さ |

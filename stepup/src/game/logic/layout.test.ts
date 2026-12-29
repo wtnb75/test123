@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HELP_LINES, HINT_LINES, hudText, resultInputOpen, resultLayout, resultTexts, titleLayout } from './layout';
+import { HELP_LINES, HINT_LINES, hudText, resultLayout, resultTexts, titleLayout } from './layout';
 
 describe('titleLayout (centre y; H = 528 example from the spec)', () => {
     it('places the name, sub, stage, 5 help lines 24 apart, and START 130 from the bottom', () => {
@@ -94,13 +94,5 @@ describe('texts', () => {
             reason: '下に取り残された',
             height: '高さ 12 / 200 m',
         });
-    });
-});
-
-describe('resultInputOpen (guard of 500 ms)', () => {
-    it('is closed before 500 ms and open from exactly 500 ms', () => {
-        expect(resultInputOpen(0)).toBe(false);
-        expect(resultInputOpen(499)).toBe(false);
-        expect(resultInputOpen(500)).toBe(true);
     });
 });

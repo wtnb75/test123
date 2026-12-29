@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resultInputOpen, shouldHandleKey } from './guard';
+import { shouldHandleKey } from './guard';
 import { computeScreenSize } from './screen';
 
 describe('computeScreenSize', () => {
@@ -32,14 +32,5 @@ describe('shouldHandleKey', () => {
     it('counts a fresh key press but not an auto-repeat', () => {
         expect(shouldHandleKey(false)).toBe(true);
         expect(shouldHandleKey(true)).toBe(false);
-    });
-});
-
-describe('resultInputOpen', () => {
-    it('stays closed for the first 0.3 s and opens at exactly 0.3 s', () => {
-        expect(resultInputOpen(0)).toBe(false);
-        expect(resultInputOpen(0.299)).toBe(false);
-        expect(resultInputOpen(0.3)).toBe(true);
-        expect(resultInputOpen(5)).toBe(true);
     });
 });

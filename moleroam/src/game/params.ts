@@ -97,7 +97,6 @@ export const PARAMS = {
     edgeScrollZonePx: 90,
     edgeScrollSpeed: 600,
     endingMs: 500,
-    inputGuardMs: 300,
     hitShakeMs: 70,
     hitShakeIntensity: 0.003,
     catFlashMs: 180,

@@ -165,6 +165,7 @@ status_publish: done
 
 - 上から順に: 見出し（ゲームオーバーなら「GAME OVER」、全面クリアなら「ALL CLEAR」。`RESULT_TITLE_FONT_SIZE`）、`SCORE 1200`、到達した面（`STAGE 3`。全面クリアなら `STAGE 10`）、自己ベスト（`BEST 1500（STAGE 4）`。今回更新したら、その下に「NEW BEST!」）、ボタン 2 つ（「もう一度」「タイトルへ」。横に並べ、画面の下 1/3 に置く。各 `BUTTON_W` / 2 以上 × `BUTTON_H`）。文字は `RESULT_FONT_SIZE`。
 - 「もう一度」は Game を最初から（面 1・スコア 0・残機 `LIVES`）。「タイトルへ」は Title へ。
+- Result に入ってから `RESULT_INPUT_MS`（500 ms。`shared/input` の値で全ゲーム共通）の間は、ボタン・タップ・キーを受け付けない（終わりの瞬間の連打で、結果を読む前に次へ進まないため）。
 
 ## ルール
 

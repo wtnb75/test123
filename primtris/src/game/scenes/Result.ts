@@ -1,3 +1,4 @@
+import { resultInputReady } from 'input';
 import { Input, Scene } from 'phaser';
 
 import { BEST_FONT_PX, RESULT_BEST_Y_RATIO, bestBoard, resultBestText } from '../logic/best';
@@ -28,6 +29,8 @@ export class Result extends Scene
     private streakBonus = 0;
     private digitCount = 2;
     private finalExpression = '';
+    /** Milliseconds since Result started, summed from the frame deltas. */
+    private shownMs = 0;
 
     constructor ()
     {
@@ -47,6 +50,7 @@ export class Result extends Scene
     create ()
     {
         const { width, height } = this.cameras.main;
+        this.shownMs = 0;
 
         this.cameras.main.setBackgroundColor('#2b2d42');
 
@@ -118,20 +122,27 @@ export class Result extends Scene
         // The first request wins: a second input in the same frame is ignored.
         let leaving = false;
         const leave = (exit: ResultExit) => {
-            if (leaving) return;
+            if (leaving || !resultInputReady(this.shownMs)) return;
             leaving = true;
             if (exit === 'title') this.scene.start('Title');
             else this.scene.start('Game', { digitCount: this.digitCount });
         };
 
-        this.input.once('pointerdown', (pointer: Input.Pointer) => {
+        const onTap = (pointer: Input.Pointer) => {
             leave(resultTapExit(width, height, pointer.x, pointer.y));
-        });
+        };
+        this.input.on('pointerdown', onTap);
+        this.events.once('shutdown', () => this.input.off('pointerdown', onTap));
         const onKey = (event: KeyboardEvent) => {
             const exit = resultKeyExit(event.code);
             if (exit) leave(exit);
         };
         this.input.keyboard?.on('keydown', onKey);
         this.events.once('shutdown', () => this.input.keyboard?.off('keydown', onKey));
+    }
+
+    update (_time: number, delta: number)
+    {
+        this.shownMs += delta;
     }
 }

@@ -51,7 +51,6 @@ export const COMBO_MULT_CAP = 3;
 
 // Timing and effects
 export const RESULT_DELAY = 0.8; // seconds
-export const RESULT_INPUT_GUARD_MS = 500;
 export const MISS_SHAKE_MS = 80;
 export const MISS_SHAKE_INTENSITY = 0.004;
 export const FLOOR_SHAKE_MS = 150;

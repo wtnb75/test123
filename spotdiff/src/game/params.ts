@@ -117,7 +117,6 @@ export const PARAMS = {
     regenMax: 50,
     stageClearPauseMs: 900,
     resultRevealMs: 1500,
-    resultInputLockMs: 500,
     pauseOverlayAlpha: 1,
     resumeInputLockMs: 300,
     missShakeMs: 120,

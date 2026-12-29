@@ -1,6 +1,7 @@
+import { resultInputReady } from 'input';
 import { Input, Scene } from 'phaser';
 import { NEW_BEST_LABEL, bestBoard, formatBest } from '../logic/best';
-import { BG_COLOR, CANVAS_W, FADE_TIME, RESULT_INPUT_DELAY, WAVE_MAX } from '../logic/config';
+import { BG_COLOR, CANVAS_W, FADE_TIME, WAVE_MAX } from '../logic/config';
 import { RESULT_BUTTONS, resultActionAt, type ResultAction } from '../logic/menu';
 import { computeScore } from '../logic/wave';
 import type { ResultData } from './Game';
@@ -17,6 +18,8 @@ const NEW_BEST_Y = 600;
 
 export class Result extends Scene {
     private guard!: RotateGuard;
+    /** Milliseconds since Result started, summed from the frame deltas. */
+    private shownMs = 0;
 
     constructor() {
         super('Result');
@@ -24,6 +27,7 @@ export class Result extends Scene {
 
     create(data: ResultData) {
         const cx = CANVAS_W / 2;
+        this.shownMs = 0;
         const score = computeScore(data.kills, data.lives, data.cleared, data.bossKills);
         // Record once when Result starts, for both a clear and a game over.
         const best = bestBoard.record(data.mapId, score);
@@ -54,14 +58,14 @@ export class Result extends Scene {
 
         this.guard = new RotateGuard(this);
         const onPointerDown = (pointer: Input.Pointer) => {
-            if (this.guard.active) return;
+            // Ignore taps right after the switch so a burst of taps during the wave doesn't act instantly.
+            if (this.guard.active || !resultInputReady(this.shownMs)) return;
             const action = resultActionAt(pointer.x, pointer.y);
             if (!action) return;
             this.input.off('pointerdown', onPointerDown);
             this.scene.start(action === 'retry' ? 'Game' : 'Title', { mapId: data.mapId });
         };
-        // Ignore taps right after the switch so a burst of taps during the wave doesn't act instantly.
-        this.time.delayedCall(RESULT_INPUT_DELAY * 1000, () => this.input.on('pointerdown', onPointerDown));
+        this.input.on('pointerdown', onPointerDown);
         this.events.once('shutdown', () => this.input.off('pointerdown', onPointerDown));
 
         // Dev-only QA hook (not in the production bundle).
@@ -74,5 +78,9 @@ export class Result extends Scene {
                 }
             };
         }
+    }
+
+    update(_time: number, delta: number) {
+        this.shownMs += delta;
     }
 }

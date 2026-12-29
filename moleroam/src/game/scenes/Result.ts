@@ -1,6 +1,6 @@
+import { resultInputReady } from 'input';
 import { BestStore } from 'best-store';
 import { Scene } from 'phaser';
-import { PARAMS } from '../params';
 import { GAME_ID, recordScore } from '../logic/best';
 import { verticalOffset } from '../logic/layout';
 import { newRun, type ResultData } from '../logic/stage';
@@ -14,7 +14,8 @@ const POSITIONS = {
 
 export class Result extends Scene {
     private result: ResultData = { stage: 1, score: 0, allClear: false };
-    private ready = false;
+    /** Milliseconds since this screen came up, summed from the frame deltas. */
+    private shownMs = 0;
     // A field, not created in create(): without storage the best lives in this instance across retries.
     private readonly bestStore = new BestStore(GAME_ID);
 
@@ -32,8 +33,7 @@ export class Result extends Scene {
         const cx = layout.viewW / 2;
         const dy = verticalOffset(layout);
         // Ignore buttons and keys right after arriving, so the last whack does not trigger a retry.
-        this.ready = false;
-        this.time.delayedCall(PARAMS.inputGuardMs, () => (this.ready = true));
+        this.shownMs = 0;
         fadeInScene(this);
         drawBackdrop(this, layout);
         addLabel(this, cx, pos.title + dy, this.result.allClear ? '全クリア！' : 'タイムアップ！', 64);
@@ -54,6 +54,10 @@ export class Result extends Scene {
         });
     }
 
+    update(_time: number, delta: number) {
+        this.shownMs += delta;
+    }
+
     private onRetryKey(event: KeyboardEvent) {
         if (!event.repeat) this.retry();
     }
@@ -63,10 +67,10 @@ export class Result extends Scene {
     }
 
     private retry() {
-        if (this.ready) this.scene.start('Game', newRun());
+        if (resultInputReady(this.shownMs)) this.scene.start('Game', newRun());
     }
 
     private toTitle() {
-        if (this.ready) this.scene.start('Title');
+        if (resultInputReady(this.shownMs)) this.scene.start('Title');
     }
 }

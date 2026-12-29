@@ -32,6 +32,7 @@
   },
   "dependencies": {
     "best-store": "workspace:*",
+    "input": "workspace:*",
     "pause": "workspace:*",
     "screen": "workspace:*",
     "phaser": "catalog:",

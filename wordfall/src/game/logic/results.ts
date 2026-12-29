@@ -44,5 +44,3 @@ export const isDragLive = (dragId: number, pointers: readonly { id: number; isDo
  */
 export const wheelStep = (dy: number): number => Math.sign(dy) * RESULT_WHEEL_ROWS * RESULT_ROW_H;
 
-/** Whether input is still ignored `elapsedMs` after Result started. */
-export const resultInputBlocked = (elapsedMs: number, guardMs: number): boolean => elapsedMs < guardMs;

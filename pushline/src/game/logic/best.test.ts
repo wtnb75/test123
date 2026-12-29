@@ -280,6 +280,5 @@ describe('Result layout with the best row (docs/spec.md "Result" table)', () => 
         expect([PORTRAIT.resultRetry.y + PORTRAIT.resultRetry.h / 2, PORTRAIT.resultToTitle.y + PORTRAIT.resultToTitle.h / 2]).toEqual([480, 600]);
         expect([LANDSCAPE.resultLines.y - PARAMS.resultCaptionGap, LANDSCAPE.resultLines.y, LANDSCAPE.resultLines.y + PARAMS.resultShortestGap]).toEqual([80, 150, 210]);
         expect([LANDSCAPE.resultRetry.y + LANDSCAPE.resultRetry.h / 2, LANDSCAPE.resultToTitle.y + LANDSCAPE.resultToTitle.h / 2]).toEqual([330, 440]);
-        expect(PARAMS.resultGuardMs).toBe(400);
     });
 });

@@ -19,9 +19,13 @@ const fakeObject = (text = ''): { text: string } => {
     return proxy;
 };
 
+type Tap = (pointer: { x: number; y: number }) => void;
+
 const fakeScene = () => {
     const texts: { text: string }[] = [];
     const keys = new Map<string, (event?: { code: string }) => void>();
+    const taps = new Map<string, Tap>();
+    const start = vi.fn();
     const scene = {
         cameras: { main: { width: 540, height: 960, setBackgroundColor: () => undefined } },
         add: {
@@ -33,14 +37,15 @@ const fakeScene = () => {
             rectangle: () => fakeObject()
         },
         input: {
-            once: () => undefined,
+            on: (name: string, handler: Tap) => taps.set(name, handler),
+            off: () => undefined,
             keyboard: { on: (name: string, handler: (event?: { code: string }) => void) => keys.set(name, handler), off: () => undefined }
         },
         events: { once: () => undefined },
         time: { delayedCall: () => undefined },
-        scene: { start: () => undefined }
+        scene: { start }
     };
-    return { scene, texts, keys, shown: () => texts.map((object) => object.text) };
+    return { scene, texts, keys, taps, start, shown: () => texts.map((object) => object.text) };
 };
 
 const data = new Map<string, string>();
@@ -72,6 +77,25 @@ describe('Result', () => {
 
         fake.keys.get('keydown')?.({ code: 'Enter' });
         expect(setItem).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe('Result input guard', () => {
+    it('ignores taps and keys for 500 ms, then a tap still leaves', async () => {
+        const { Result } = await import('./Result');
+        const fake = fakeScene();
+        const result = Object.assign(new Result(), fake.scene);
+        result.init({ score: 1, digitCount: 2 });
+        result.create();
+
+        result.update(0, 499);
+        fake.taps.get('pointerdown')?.({ x: 0, y: 0 });
+        fake.keys.get('keydown')?.({ code: 'Enter' });
+        expect(fake.start).not.toHaveBeenCalled();
+
+        result.update(0, 1);
+        fake.taps.get('pointerdown')?.({ x: 0, y: 0 });
+        expect(fake.start).toHaveBeenCalledExactlyOnceWith('Game', { digitCount: 2 });
     });
 });
 
