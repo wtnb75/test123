@@ -1,6 +1,15 @@
 // High scores per map (docs/spec.md "スコア"). The value shape and the storage guards come from the shared
-// `best-store` package; the per-map keys live here because `BestStore` handles only one `<game-dir>.best` key.
-import { bestKey, browserStorage, localDateString, parseBest, type Best, type KeyValueStorage } from 'best-store';
+// `best-store` package: each map is a mode of `BestStore`. The overall record is written here because it keeps the
+// date of the map record it copies.
+import {
+    BestStore,
+    bestKey,
+    browserStorage,
+    localDateString,
+    parseBest,
+    type Best,
+    type KeyValueStorage
+} from 'best-store';
 import { MAPS, type MapId, mapById } from './maps';
 
 /** The game directory name: the overall record the index page shows is `mazetd.best`. */
@@ -10,7 +19,7 @@ export const GAME_ID = 'mazetd';
 export const OVERALL_KEY = bestKey(GAME_ID);
 
 /** A map's key, `<game-dir>.best.<map id>` (e.g. `mazetd.best.meadow`). */
-export const mapBestKey = (mapId: MapId): string => `${OVERALL_KEY}.${mapId}`;
+export const mapBestKey = (mapId: MapId): string => bestKey(GAME_ID, mapId);
 
 /** The label saved with a record: the map name and the score, shown as-is on the index page. */
 export const bestLabel = (mapId: MapId, score: number): string => `${mapById(mapId).name} ${score}`;
@@ -40,25 +49,26 @@ export const createBestBoard = (
     storage: () => KeyValueStorage | null = browserStorage,
     today: () => string = localDateString
 ): BestBoard => {
-    // Holds records the storage could not keep (lives for this page only).
-    const memory = new Map<string, Best>();
+    const stores = new Map(MAPS.map((map) => [map.id, new BestStore(GAME_ID, storage, today, map.id)]));
+    const storeOf = (mapId: MapId): BestStore => stores.get(mapId)!;
+    // The overall record the storage could not keep (lives for this page only).
+    let overallMemory: Best | null = null;
 
-    const loadKey = (key: string): Best | null => {
+    const loadOverall = (): Best | null => {
         let stored: Best | null;
         try {
-            stored = parseBest(storage()?.getItem(key) ?? null);
+            stored = parseBest(storage()?.getItem(OVERALL_KEY) ?? null);
         } catch {
             stored = null;
         }
-        const kept = memory.get(key);
-        if (kept && (!stored || kept.score > stored.score)) return kept;
+        if (overallMemory && (!stored || overallMemory.score > stored.score)) return overallMemory;
         return stored;
     };
 
-    const writeKey = (key: string, value: Best): void => {
-        memory.set(key, value);
+    const writeOverall = (value: Best): void => {
+        overallMemory = value;
         try {
-            storage()?.setItem(key, JSON.stringify(value));
+            storage()?.setItem(OVERALL_KEY, JSON.stringify(value));
         } catch {
             // Storage unavailable or full: the in-memory copy keeps the record for this page.
         }
@@ -69,31 +79,25 @@ export const createBestBoard = (
         let top = best;
         let topId = mapId;
         for (const map of MAPS) {
-            const other = loadKey(mapBestKey(map.id));
+            const other = storeOf(map.id).load();
             if (other && other.score > top.score) {
                 top = other;
                 topId = map.id;
             }
         }
-        const current = loadKey(OVERALL_KEY);
+        const current = loadOverall();
         if (current && top.score <= current.score) return;
-        writeKey(OVERALL_KEY, { score: top.score, label: bestLabel(topId, top.score), date: top.date });
+        writeOverall({ score: top.score, label: bestLabel(topId, top.score), date: top.date });
     };
 
     return {
-        load: (mapId) => loadKey(mapBestKey(mapId)),
+        load: (mapId) => storeOf(mapId).load(),
         record: (mapId, score) => {
-            const key = mapBestKey(mapId);
-            const previous = loadKey(key);
-            if (!Number.isFinite(score)) return { best: previous, isNew: false };
-            if (previous && score <= previous.score) {
-                syncOverall(mapId, previous);
-                return { best: previous, isNew: false };
-            }
-            const best: Best = { score, label: bestLabel(mapId, score), date: today() };
-            writeKey(key, best);
-            syncOverall(mapId, best);
-            return { best, isNew: true };
+            const result = storeOf(mapId).record(score, bestLabel(mapId, score));
+            // Null: a score that is not finite, which changes nothing.
+            if (!result) return { best: storeOf(mapId).load(), isNew: false };
+            syncOverall(mapId, result.best);
+            return result;
         }
     };
 };

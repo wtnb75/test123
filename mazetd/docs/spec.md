@@ -387,7 +387,7 @@ status_publish: done
   - 砲台・範囲砲の標的選択・攻撃間隔・ダメージ、範囲砲の巻き込み（着弾点からの距離）、減速塔の射程内の判定
   - 1 フレームの更新（上記「1 フレームの処理順」）とフェーズ遷移
   - スコア計算
-  - ハイスコアの判定と保存（`src/game/logic/best.ts`）。保存の形式・読み書きの部品は共有パッケージ `shared/best-store`（`browserStorage`・`parseBest`・`<game-dir>.best` の形の約束）を使い、`shared/best-store` は変えない。ストレージは引数で注入できるようにする。`mazetd/package.json` に `"best-store": "workspace:*"` を宣言する
+  - ハイスコアの判定と保存（`src/game/logic/best.ts`）。保存の形式・読み書きの部品は共有パッケージ `shared/best-store`を使う。マップ別の記録はモード別の `BestStore`（キー `<game-dir>.best.<mode>`。モードはマップの識別子）で読み書きし、代表の `mazetd.best` は元の記録の日付を保つため `best.ts` が書く（`browserStorage`・`parseBest` を使う）。ストレージは引数で注入できるようにする。`mazetd/package.json` に `"best-store": "workspace:*"` を宣言する
 - Scene はロジックの呼び出し、入力の受け渡し、描画のみを担当する。時間（`dt`）はロジックの更新関数へ引数で渡す（ロジック内で `Date.now()` や Phaser の時計を直接読まない）。乱数は使わない
 - 盤面座標とマス座標の変換（タップ位置 → マス、マス → 中心座標）も純粋関数にしてテストする
 - 演出（撃破の輪と文字、ゴール時の光、クリア表示、ボタンの光、射程円）はルールのロジックに混ぜない。ロジックは 1 フレームで起きた出来事（撃破した敵の位置、ゴールに着いた敵の数）を Scene が読める形で残し、Scene がそれを見て演出する。演出の残り時間の管理は純粋ロジックに切り出してテストしてよい（実装裁量）

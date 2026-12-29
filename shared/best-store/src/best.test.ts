@@ -252,3 +252,33 @@ describe('BestStore.record with minScore', () => {
         expect(make(memoryStorage()).record(0, 'SCORE 0')?.isNew).toBe(true);
     });
 });
+
+describe('records per mode', () => {
+    const make = (storage: KeyValueStorage, mode?: string) => new BestStore('g', () => storage, () => TODAY, mode);
+
+    it('uses "<game-dir>.best.<mode>" as the key of a mode', () => {
+        expect(bestKey('g', 'hard')).toBe('g.best.hard');
+        expect(make(memoryStorage(), 'hard').key).toBe('g.best.hard');
+        expect(make(memoryStorage()).key).toBe('g.best');
+    });
+
+    it('keeps each mode and the plain record apart', () => {
+        const storage = memoryStorage();
+        make(storage, 'easy').record(5, 'easy 5');
+        make(storage, 'hard').record(9, 'hard 9');
+        expect(make(storage, 'easy').load()?.score).toBe(5);
+        expect(make(storage, 'hard').load()?.score).toBe(9);
+        expect(make(storage).load()).toBeNull();
+        expect(Object.keys(storage.data).sort()).toEqual(['g.best.easy', 'g.best.hard']);
+
+        make(storage).record(7, 'plain 7');
+        expect(make(storage).load()?.score).toBe(7);
+        expect(make(storage, 'easy').load()?.score).toBe(5);
+        expect(make(storage, 'hard').load()?.score).toBe(9);
+    });
+
+    it('reads a record already saved under the mode key', () => {
+        const storage = memoryStorage({ 'g.best.easy': '{"score":7,"label":"old"}' });
+        expect(make(storage, 'easy').record(6, 'x')).toEqual({ best: { score: 7, label: 'old' }, isNew: false });
+    });
+});
