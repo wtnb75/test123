@@ -20,6 +20,9 @@ spec from it, not from scratch:
   `## プレイテストで固まったこと` and `## 見送ったこと` sections (the latter
   becomes backlog items, below). The spec describes the current
   game, not how it got there.
+- 操作仕様 says what on screen conveys each operation, the goal and the
+  failure without sentences (AGENTS.md 4.7). Keep the cues the playtests
+  showed to work; ask the user about any that didn't.
 - Technical requirements name which game rules are pure logic (hit tests,
   scoring, spawn rules, win/lose conditions) by their role, the way any
   spec does. Don't refer to `src/proto/` or its files — the spec has to

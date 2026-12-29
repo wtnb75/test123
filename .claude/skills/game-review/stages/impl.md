@@ -20,6 +20,9 @@ check.
 - **Invented behavior**: any player-visible behavior decided in code that
   the spec neither states nor delegates in 実装裁量 → blocker (route to a
   spec revision, don't just accept it).
+- **On-screen text** (screens AGENTS.md 4.7 covers): is every string drawn
+  by the code allowed there or given an exception in the spec? Otherwise
+  blocker.
 - **Parameters**: values from the パラメータ表 live in one place (constants
   / config), not scattered literals, so game-balance can tune them.
 - **Testability for game-test**: game logic is separable from Scenes (pure

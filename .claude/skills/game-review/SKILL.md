@@ -29,6 +29,9 @@ checklist asks "can someone implement this without inventing anything?").
 | `spec`, `impl`, `test` | **Fresh subagent** (see below) | The output is consumed by the next stage; the author fills gaps from conversation context without noticing |
 | `idea`, `title`, `init`, `proto`, `check`, `codereview`, `qa`, `polish`, `balance`, `publish` | Self-review against the checklist | Mechanically verifiable, or the user's subjective call — a subagent would only re-derive context (`codereview` already ran its own independent reviewer) |
 
+One exception: `qa` of a new game or newly added screen also asks a fresh
+subagent to read the screenshots cold (`stages/qa.md`, AGENTS.md 4.7).
+
 ### Running a subagent review
 
 Launch one `general-purpose` agent (Agent tool). Give it **only**:

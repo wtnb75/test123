@@ -69,7 +69,7 @@ goto = "method"
 prompt = """Choose the method. Offer these three with their cost and a recommendation, and let the user choose:
 - **Replay-style demo** (a reduced board redrawn by the Title, a bot picking moves; first-game, pushline, spotdiff, primtris, digdle, calc1): needs a bot over the game's pure logic and a drawing of the board in the Title; cost S-M; the demo's look is its own drawing.
 - **The real game in the background** (a `Game` subclass played by a bot; absorb): needs hooks in the `Game` Scene and a bot over the World; cost M-L; the look is exactly the game's. Only for real-time games whose Scene can run without input.
-- **Title without demo**: just the Title (name, START, controls); cost S. Right when the game is a tool, or the demo would cost more than it shows.
+- **Title without demo**: just the Title (name, START, controls shown by icons or motion, not sentences: AGENTS.md 4.7); cost S. Right when the game is a tool, or the demo would cost more than it shows.
 If the game has no Title, say that the new Title and the demo are one change here (as digdle, calc1 and absorb were), unless the Title alone is already worth a PR; ask which. The step ends at the user's answer."""
 gate = true
 goto = "layout"

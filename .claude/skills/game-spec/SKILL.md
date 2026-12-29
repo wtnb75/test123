@@ -31,6 +31,10 @@ Run this skill as a step-by-step flow:
 非MVP範囲 / 技術要件（Phaser/Vite/ESLint/Vitest） / テスト観点 / 完了条件 /
 実装裁量
 
+For a screen AGENTS.md 4.7 covers, 操作仕様 also says, for each operation, the goal and the
+failure, what on screen conveys it without sentences, and every on-screen
+string is one AGENTS.md 4.7 allows.
+
 **First write of a new game** (`status_spec` was `pending`; the file holds
 the spec-lite from `game-proto`): read `first-write.md` next to this file
 first — how to build the full spec from the spec-lite, and the backlog that

@@ -39,8 +39,9 @@ In scope:
   doesn't.
 - **Flow (動線)**: how the player gets from title → play → result → retry,
   and how many taps it takes; a first-time player knows what to do within a
-  few seconds without reading the README (a one-line hint, a demo motion, a
-  highlighted first target).
+  few seconds without reading the README (a demo motion, a highlighted first
+  target, a ghost finger or key showing the input). On screens AGENTS.md
+  4.7 covers, don't solve it with a sentence.
 - **Readability**: HUD placement and size, contrast, text size on a phone
   screen, touch targets ≥ 44 CSS px, color never the only signal. The
   measurable checks (real text size after FIT, clipping, how much of the
