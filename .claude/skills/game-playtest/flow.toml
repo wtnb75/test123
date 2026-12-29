@@ -114,6 +114,7 @@ goto = "check_state"
 [states.publish]
 prompt = """Publish: run `scripts/qa/share.sh <game-dir>`; its last stdout line is the URL. Give the user:
 - the URL;
+- a QR code of the URL for opening it on a phone (the user may not see the command output): if `qrencode` is installed, run `qrencode -t UTF8 -m 2 <URL>` and copy its output unchanged into a code block in the message; if the user says it does not scan, write a PNG with `qrencode -o <scratchpad file>.png <URL>` and offer to open it. Without `qrencode`, give the URL only;
 - one line on what the PR changes;
 - a short checklist of what to try: the new element; the 「変えないもの」 from the spec / PR body, so regressions get noticed; small-screen layout if the UI changed;
 - what the PR left open (「未対応の指摘」 and unconfirmed points in the body, open `(manual)` conditions, and for a `solo/<ID>` PR `docs/solo/rejected/<ID>.md`) as things to look at, and say that any of them can be kept as a backlog item after the merge.

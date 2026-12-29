@@ -88,4 +88,9 @@ done
 [ -n "$URL" ] || { echo "no tunnel URL after 30s; see $TUNNEL_LOG" >&2; exit 1; }
 
 echo "public on port ${PORT}: the dev server has no authentication; stop it with scripts/qa/down.sh ${GAME}" >&2
+# QR code for opening the URL on a phone; stderr, so that the URL stays the last line of stdout. Optional: a failure
+# here must not fail the script, the tunnel is already up
+if command -v qrencode >/dev/null 2>&1; then
+  qrencode -t ANSIUTF8 "$URL" >&2 || true
+fi
 echo "$URL"

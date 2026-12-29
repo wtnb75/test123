@@ -60,6 +60,7 @@ scripts/qa/down.sh <game-dir>          # 終わったら必ず止める
 ```
 
 - `cloudflared` を事前に入れておく（アカウント不要）。URL は実行のたびに変わる
+- `qrencode` があれば、URL の QR コードも標準エラーに表示する（スマホのカメラで読み取って開く）。無ければ URL だけを出す
 - dev サーバーに認証は無く、URL を知る人は誰でも開ける。短時間だけ公開し、URL は見せたい相手にだけ渡す
 - `.trycloudflare.com` の Host を許可するのは、`share.sh` が環境変数 `SHARE_TUNNEL=1` で起動した dev サーバーだけ（`scaffold/vite/config.dev.mjs`）。そのため、普通の `npm run dev` や `up.sh` で起動済みのサーバーは使い回さない（ポートを省略すれば、別の空きポートで起動する）。他のサービスのドメインを使うときは許可に足す
 - ログは状態ディレクトリ（下記）に出る
