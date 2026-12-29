@@ -292,3 +292,62 @@ test('the record script embedded in the page runs on its own and redraws on page
         assert.equal(badges[0].hidden, true, type);
     }
 });
+
+/** Runs the filter script of a page with two cards (tags x / y) against a minimal fake DOM, opened at `hash`. */
+const runFilter = (hash) => {
+    const html = pageHtml([card('a', ['x']), card('b', ['y'])], TOP_PAGE);
+    const script = html.split('<script>').map((part) => part.split('</script>')[0]).find((t) => t.includes('fromHash'));
+    const chip = (tag) => {
+        const el = { dataset: tag === undefined ? {} : { tag }, pressed: null, setAttribute: (_, v) => (el.pressed = v) };
+        el.closest = () => el;
+        return el;
+    };
+    const all = chip(undefined);
+    const chips = [chip('x'), chip('y')];
+    let onClick = null;
+    const bar = {
+        hidden: true,
+        querySelectorAll: () => chips,
+        querySelector: () => all,
+        addEventListener: (_, fn) => (onClick = fn),
+    };
+    const items = [['x'], ['y']].map((tags) => ({ dataset: { tags: JSON.stringify(tags) }, hidden: false }));
+    const doc = {
+        querySelector: (selector) => (selector === '.filter' ? bar : { hidden: true }),
+        querySelectorAll: () => items,
+    };
+    const location = { hash, pathname: '/', search: '' };
+    const listeners = {};
+    const win = { addEventListener: (type, fn) => (listeners[type] = fn) };
+    const history = { replaceState: () => {} };
+    new Function('document', 'window', 'location', 'history', script)(doc, win, location, history);
+    return {
+        bar,
+        shown: () => items.map((li) => !li.hidden),
+        allPressed: () => all.pressed,
+        click: (i) => onClick({ target: chips[i] }),
+        goTo: (next) => {
+            location.hash = next;
+            listeners.hashchange();
+        },
+    };
+};
+
+test('the filter shows every card for an unreadable #tag= and stays usable', () => {
+    for (const hash of ['#tag=%E0%A4%A', '#tag=%']) {
+        const page = runFilter(hash);
+        assert.equal(page.bar.hidden, false, hash);
+        assert.deepEqual(page.shown(), [true, true], hash);
+        assert.equal(page.allPressed(), 'true', hash);
+        page.click(1);
+        assert.deepEqual(page.shown(), [false, true], hash);
+    }
+});
+
+test('the filter drops the selection when the hash changes to an unreadable value', () => {
+    const page = runFilter('#tag=x');
+    assert.deepEqual(page.shown(), [true, false]);
+    page.goTo('#tag=%');
+    assert.deepEqual(page.shown(), [true, true]);
+    assert.equal(page.allPressed(), 'true');
+});
