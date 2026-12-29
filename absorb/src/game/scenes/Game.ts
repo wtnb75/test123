@@ -16,6 +16,7 @@ import {
 } from '../logic/constants';
 import { chainBarFraction, chainColor, chainLabel, chainLayout, chainVisible } from '../logic/chain';
 import { bindPauseTriggers, createPauseOverlay } from 'pause';
+import { FreshPressGate } from 'input';
 import { createPause } from '../logic/pause';
 import {
     StartEffects, chargeRadius, digitAlpha, digitLabel, digitScale, digitTime, goAlpha, goProgress, goScale, hudAlpha,
@@ -159,6 +160,8 @@ type Keys = Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd' | 'x
 export class Game extends Scene {
     protected world: World;
     private keys: Keys;
+    /** Movement keys held through a pause count only once pressed again. */
+    private gate = new FreshPressGate();
     private gfx: GameObjects.Graphics;
     private hudGfx: GameObjects.Graphics;
     private scoreText: GameObjects.Text;
@@ -395,6 +398,10 @@ export class Game extends Scene {
             up: K.UP, down: K.DOWN, left: K.LEFT, right: K.RIGHT,
             w: K.W, a: K.A, s: K.S, d: K.D, x: K.X, enter: K.ENTER, space: K.SPACE, z: K.Z
         }) as Keys;
+        this.gate = new FreshPressGate(); // a restart reuses the Scene
+        const noteKey = (event: KeyboardEvent) => this.gate.noteKeyDown(event.keyCode, event.repeat);
+        this.input.keyboard!.on('keydown', noteKey);
+        this.events.once('shutdown', () => this.input.keyboard?.off('keydown', noteKey));
         // Queue the release on the key's down event rather than polling JustDown in update():
         // a tap shorter than one frame is released before update() runs, and Phaser clears the
         // just-down flag on key up, so polling would drop it.
@@ -541,6 +548,7 @@ export class Game extends Scene {
         this.touchHalfPressQueued = false;
         this.input_.dragX = this.input_.dragY = 0;
         this.input.keyboard?.resetKeys();
+        this.gate.requireFreshPress();
         // Cut a running release shake so the veil doesn't sit on a shifted view.
         this.cameras.main.shakeEffect.reset();
     }
@@ -566,8 +574,9 @@ export class Game extends Scene {
     private readKeys() {
         const k = this.keys;
         const i = this.input_;
-        i.moveX = (k.right.isDown || k.d.isDown ? 1 : 0) - (k.left.isDown || k.a.isDown ? 1 : 0);
-        i.moveY = (k.down.isDown || k.s.isDown ? 1 : 0) - (k.up.isDown || k.w.isDown ? 1 : 0);
+        const held = (key: Input.Keyboard.Key) => this.gate.isHeld(key);
+        i.moveX = (held(k.right) || held(k.d) ? 1 : 0) - (held(k.left) || held(k.a) ? 1 : 0);
+        i.moveY = (held(k.down) || held(k.s) ? 1 : 0) - (held(k.up) || held(k.w) ? 1 : 0);
         i.release = this.releaseQueued;
         this.releaseQueued = false;
         i.half = this.halfQueued;

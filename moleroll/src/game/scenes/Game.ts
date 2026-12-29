@@ -1,6 +1,7 @@
 import { Scene, type Input, type Types } from 'phaser';
 import { resolveStage } from 'dev-stage';
 import { bindPauseTriggers, createPauseOverlay } from 'pause';
+import { FreshPressGate } from 'input';
 import {
     BANNER_FONT_PX,
     CAT_PENALTY,
@@ -73,6 +74,8 @@ export class Game extends Scene {
     private shownSeconds = -1;
     /** Reused every update. */
     private readonly keys: KeyDir = { x: 0, y: 0 };
+    /** Arrows held through a pause count only once pressed again. */
+    private gate = new FreshPressGate();
 
     constructor() {
         super('Game');
@@ -158,6 +161,7 @@ export class Game extends Scene {
         const need = 1 + MAX_TOUCH_POINTERS - this.input.manager.pointers.length;
         if (need > 0) this.input.addPointer(need);
         this.cursors = this.input.keyboard!.createCursorKeys();
+        this.gate = new FreshPressGate(); // a restart reuses the Scene
         this.input.keyboard!.on('keydown', this.onKey, this);
 
         const up = (p: Input.Pointer) => this.onUp(p, true);
@@ -207,6 +211,7 @@ export class Game extends Scene {
 
     /** A fresh Space whacks the centre; while paused, Space or Enter only resumes. */
     private onKey(event: { keyCode: number; repeat: boolean }) {
+        this.gate.noteKeyDown(event.keyCode, event.repeat);
         if (this.pause.acceptKeyDown(event.keyCode, event.repeat) && event.keyCode === SPACE_KEY_CODE) {
             this.doTap(this.origin.x, this.origin.y);
         }
@@ -265,6 +270,7 @@ export class Game extends Scene {
         if (!paused) return;
         this.tracker.reset();
         this.input.keyboard?.resetKeys();
+        this.gate.requireFreshPress();
         this.cameras.main.shakeEffect.reset();
     }
 
@@ -273,8 +279,9 @@ export class Game extends Scene {
         this.syncPause();
         if (this.pause.isPaused) return; // the last frame stays on screen under the veil
         const keys = this.keys;
-        keys.x = (this.cursors.right.isDown ? 1 : 0) - (this.cursors.left.isDown ? 1 : 0);
-        keys.y = (this.cursors.down.isDown ? 1 : 0) - (this.cursors.up.isDown ? 1 : 0);
+        const { left, right, up, down } = this.cursors;
+        keys.x = (this.gate.isHeld(right) ? 1 : 0) - (this.gate.isHeld(left) ? 1 : 0);
+        keys.y = (this.gate.isHeld(down) ? 1 : 0) - (this.gate.isHeld(up) ? 1 : 0);
         const event = step(this.run, dt, keys, this.shape, Math.random);
         if (event === 'ended') this.beginEnding();
         else if (event === 'finished') {
