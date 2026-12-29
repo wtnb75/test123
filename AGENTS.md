@@ -21,7 +21,7 @@
 - 既存ゲームはこの構成方針の参照実装として扱う
 - 新規ゲームも同様に、ゲーム単位のディレクトリを作って追加する
 - 各ゲームの依存関係・設定・テストは原則としてそのゲームのディレクトリ内で閉じる
-- 複数のゲームが使う、ゲーム以外の共有パッケージ（Phaser に依存しない純粋なロジックなど）は `shared/<name>` に置き、`pnpm-workspace.yaml` の `packages:` に `'shared/<name>'` として登録する。`/` を含む項目はゲームとして扱わない（`Taskfile.yml` の `ALL_GAMES`・公開の一覧・`task game:*` の対象外）。使うゲームは `package.json` に `"<name>": "workspace:*"` と宣言する。新設・変更は、使うすべてのゲームのテストを通す。`shared/game-list-link`（Title に「← ゲーム一覧」のリンクを出す）は全ゲームの Title が使い、`base.json` 経由で `task newgame` が依存を入れる（4.6 節）
+- 複数のゲームが使う、ゲーム以外の共有パッケージ（Phaser に依存しない判定と、必要ならその Scene への結線。何を共有にし、どこに置くかの基準は `shared/README.md`）は `shared/<name>` に置き、`pnpm-workspace.yaml` の `packages:` に `'shared/<name>'` として登録する。`/` を含む項目はゲームとして扱わない（`Taskfile.yml` の `ALL_GAMES`・公開の一覧・`task game:*` の対象外）。使うゲームは `package.json` に `"<name>": "workspace:*"` と宣言する。新設・変更は、使うすべてのゲームのテストを通す。`shared/game-list-link`（Title に「← ゲーム一覧」のリンクを出す）は全ゲームの Title が使い、`base.json` 経由で `task newgame` が依存を入れる（4.6 節）
 
 ### 2.2 ゲームディレクトリ作成コマンド
 
