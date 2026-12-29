@@ -1,4 +1,5 @@
-// Best record shared by every game: one localStorage key per game, one value shape, and a store that never throws.
+// Best record shared by every game: one localStorage key per game (or per mode of a game), one value shape, and a
+// store that never throws.
 // Pure logic: the storage is injected, so nothing here touches the browser directly except `browserStorage`.
 
 /** What is saved and what the index page can show as-is. */
@@ -25,9 +26,9 @@ export interface KeyValueStorage {
     setItem(key: string, value: string): void;
 }
 
-/** The storage key of a game's best record: `<game-dir>.best`. */
-export function bestKey(game: string): string {
-    return `${game}.best`;
+/** The storage key of a game's best record: `<game-dir>.best`, or `<game-dir>.best.<mode>` for one mode of it. */
+export function bestKey(game: string, mode?: string): string {
+    return mode === undefined ? `${game}.best` : `${game}.best.${mode}`;
 }
 
 /** Reads a stored value; anything that is not `{ score: finite number, label: string }` is "no record". */
@@ -74,13 +75,15 @@ export class BestStore {
     /**
      * `storage` is read on every call, so a storage that appears or disappears later is handled.
      * `today` gives the date written with a new record (injectable for tests).
+     * `mode` keeps a separate record for one mode of the game.
      */
     constructor(
         game: string,
         private readonly storage: () => KeyValueStorage | null = browserStorage,
-        private readonly today: () => string = localDateString
+        private readonly today: () => string = localDateString,
+        mode?: string
     ) {
-        this.key = bestKey(game);
+        this.key = bestKey(game, mode);
     }
 
     /** The best so far (saved or kept in memory), or null when there is none. Never throws. */
