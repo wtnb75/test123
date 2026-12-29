@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Test that parallel QA runs do not collide (scripts/qa/up.sh, run.sh, down.sh, share.sh).
 # docker, npm and cloudflared are replaced by stubs on PATH; the scripts under test are copied into temporary
-# checkouts, so nothing here touches the real containers or QA state. Linux only (uses /proc). Work files stay in
-# the temporary directory.
+# checkouts, so nothing here touches the real containers or QA state. Runs on Linux and macOS (macOS needs lsof).
+# Work files stay in the temporary directory.
 #
 # Usage: bash scripts/qa/test-isolation.sh
 set -uo pipefail
 
 SRC="$(cd "$(dirname "$0")" && pwd -P)"
-T="$(mktemp -d)"
+# resolved: on macOS mktemp returns a path through a symlink, while servers report the real one
+T="$(cd "$(mktemp -d)" && pwd -P)"
 export REAL_NODE="$(command -v node)"
 export TMPDIR="$T/tmp" STUB="$T/stub" PATH="$T/bin:$PATH"
 export QA_PORT_BASE=$((20000 + RANDOM % 20000))
@@ -110,9 +111,19 @@ container_of() { sed -n 's/.* container=\([^ ]*\).*/\1/p' "$1"; }
 port_of() { url_of "$1" | sed -n 's|^http://[^:]*:\([0-9]*\).*|\1|p'; }
 run_url() { "$1/run.sh" "$2" "$T/scenario.mjs" "$T/shots" 2>/dev/null | sed -n 's/^QA_BASE_URL=//p'; }
 serves() { [ "$(curl -s --max-time 2 "$1")" = "$2" ]; }
+cwd_of() { # <pid>: its working directory (macOS has no /proc)
+  if [ -d /proc/self ]; then
+    readlink "/proc/$1/cwd"
+  else
+    lsof -a -p "$1" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p'
+  fi
+}
+# macOS: pgrep has no -c, and its -a does not print command lines
+count_procs() { pgrep -f "$1" | wc -l | tr -d ' '; }
+commands_of() { local p; for p in $(pgrep -f "$1"); do ps -ww -o command= -p "$p"; done; }
 servers_in() {
   local n=0 p
-  for p in $(pgrep -f "$T/bin/npm run dev"); do [ "$(readlink "/proc/$p/cwd")" = "$1" ] && n=$((n + 1)); done
+  for p in $(pgrep -f "$T/bin/npm run dev"); do [ "$(cwd_of "$p")" = "$1" ] && n=$((n + 1)); done
   echo "$n"
 }
 other_server() { # <port>: a server that belongs to nobody in this test
@@ -149,7 +160,7 @@ wait "$pb"; rb=$?
 check "two checkouts start at once" test "$ra$rb" = 00
 check "two checkouts get different ports" test "$(port_of "$T/c1.log")" != "$(port_of "$T/c2.log")"
 check "two checkouts get different containers" test "$(container_of "$T/c1.log")" != "$(container_of "$T/c2.log")"
-check "two checkouts keep separate state files" test "$(find "$TMPDIR" -name alpha.env | wc -l)" = 2
+check "two checkouts keep separate state files" test "$(find "$TMPDIR" -name alpha.env | wc -l)" -eq 2
 "$QA1/down.sh" alpha >/dev/null 2>&1
 check "down.sh stops its own server" test "$(servers_in "$T/co1/alpha")" = 0
 check "down.sh keeps the other server" serves "$(url_of "$T/c2.log")" "$T/co2/alpha"
@@ -242,12 +253,12 @@ check "--shared server is stopped" test "$(curl -s --max-time 2 "${url:-http://1
 # share.sh
 "$QA1/share.sh" alpha >"$T/h.log" 2>&1
 check "share.sh prints the URL last" test "$(tail -n 1 "$T/h.log")" = "https://stub-tunnel.trycloudflare.com"
-check "share.sh starts a server and a tunnel" test "$(servers_in "$T/co1/alpha")$(pgrep -fc "$T/bin/cloudflared")" = 11
+check "share.sh starts a server and a tunnel" test "$(servers_in "$T/co1/alpha")$(count_procs "$T/bin/cloudflared")" = 11
 # "localhost" may resolve to ::1, where a server of someone else can listen on the same port
 check "the tunnel points at the address the server is bound to" \
-  test "$(pgrep -af "$T/bin/cloudflared" | grep -c -- '--url http://127\.0\.0\.1:')" = 1
+  test "$(commands_of "$T/bin/cloudflared" | grep -c -- '--url http://127\.0\.0\.1:')" = 1
 "$QA1/down.sh" alpha >/dev/null 2>&1
-check "down.sh without port stops the tunnel" test "$(pgrep -fc "$T/bin/cloudflared")" = 0
+check "down.sh without port stops the tunnel" test "$(count_procs "$T/bin/cloudflared")" = 0
 check "down.sh without port stops the shared server" test "$(servers_in "$T/co1/alpha")" = 0
 
 # mode selection
@@ -266,7 +277,7 @@ round_trip() {
   "$QA1/down.sh" alpha >/dev/null 2>&1
   check "$1: down.sh succeeds" test "$?" = 0
   check "$1: server is stopped" test "$(servers_in "$T/co1/alpha")" = 0
-  check "$1: no container is left" test "$(containers)" = 0
+  check "$1: no container is left" test "$(containers)" -eq 0
 }
 
 round_trip "session container" docker "$T/n1.log"
