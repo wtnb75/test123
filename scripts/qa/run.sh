@@ -16,7 +16,7 @@ OUT="${3:?out-dir missing}"
 shift 3
 
 qa_check_game "$GAME"
-ENV_FILE="$(qa_state_dir)/${GAME}.env"
+ENV_FILE="$(qa_run_dir "$(cd "$(dirname "$0")/../.." && pwd -P)")/${GAME}.env"
 [ -f "$ENV_FILE" ] || { echo "run scripts/qa/up.sh ${GAME} first" >&2; exit 1; }
 qa_load_env "$ENV_FILE" || { echo "run scripts/qa/up.sh ${GAME} again" >&2; exit 1; }
 

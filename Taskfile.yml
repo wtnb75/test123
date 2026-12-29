@@ -201,15 +201,15 @@ tasks:
     preconditions:
     - "test -d {{ .PACKAGE }}"
     vars:
-      PORT: '{{ .PORT | default 5191 }}'
+      PORT: '{{ .PORT }}'
     cmds:
-    - defer: ./scripts/qa/down.sh {{ .PACKAGE }} {{ .PORT }}
+    - defer: ./scripts/qa/down.sh {{ .PACKAGE }}
     - ./scripts/qa/share.sh {{ .PACKAGE }} {{ .PORT }}
     - sleep infinity
   share:branch:
     desc: pick a remote branch, find the game it changes, and share it from a temporary worktree (BRANCH= optional)
     vars:
-      PORT: '{{ .PORT | default 5191 }}'
+      PORT: '{{ .PORT }}'
     env:
       ALL_GAMES: '{{ .ALL_GAMES | replace "\n" " " }}'
       PORT: '{{ .PORT }}'

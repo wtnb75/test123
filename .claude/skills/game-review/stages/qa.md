@@ -13,7 +13,7 @@
   an earlier stage (test/check)? List any that nothing checked.
 - Was feel (speed, hit detection, transition timing) judged against the
   spec, not just "it rendered"?
-- Was the shared build (`scripts/qa/up.sh <game-dir> <port> --shared`) served
+- Was the shared build (`scripts/qa/up.sh <game-dir> --shared`) served
   under the sub-path and smoke-tested (no console errors / failed requests),
   and were its screenshots looked at?
 - In autopilot (`<game-dir>/.autopilot.md` exists): were the states where the
