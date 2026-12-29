@@ -172,7 +172,7 @@ export class Game extends Scene {
 
     private onPointerDown(p: Input.Pointer) {
         // Under the rotate notice nothing is offered to the pause: the notice takes all input.
-        const taken = !this.guard.active && this.pause.pointerDown();
+        const taken = !this.guard.active && !this.pause.acceptPointerDown();
         // A mouse steers by hovering, so only its resuming click is ignored; a finger waits until it is lifted.
         // Under the notice the pause takes nothing, yet a finger put down while paused still waits.
         if (p.wasTouch) this.touches.press(p.id, taken || this.pause.isPaused);
@@ -189,7 +189,7 @@ export class Game extends Scene {
 
     private onKeyDown(event: KeyboardEvent) {
         // Game has no key that acts on a press (the arrows are polled), so only the pause listens.
-        if (!this.guard.active) this.pause.keyDown(event.keyCode, event.repeat);
+        if (!this.guard.active) this.pause.acceptKeyDown(event.keyCode, event.repeat);
     }
 
     private createPauseLayer(height: number) {

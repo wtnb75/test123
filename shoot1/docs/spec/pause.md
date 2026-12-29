@@ -48,7 +48,7 @@ Scene は増えない。`Game` に「一時停止中かどうか」を持つ。�
 - 演出（爆発の円とカメラの揺れ・爆破の点のポップアップ・地雷の輪と点滅・被弾と自機の痕跡・死因の文字）と、ゲームオーバー画面へ移るまでの待ち（800ms）
 - 一時停止していた時間は、どの時間にも数えない。再開したフレームは、通常のフレームと同じくそのフレームの経過時間（上限 `MAX_DT` つき）だけ進める
 - 回転の案内が出ている間も同じく一切進まない。案内が消えても（縦に戻しても）、再開の操作をするまで止まったまま
-- 実装方針: 一時停止の状態は Phaser 非依存の純粋なクラス（共有パッケージ `shared/pause` の `PauseState`。`src/game/core/pause.ts` の `createPause` が上限 `MAX_DT` と再開キー Space・Enter を渡して作る）にし、そのフレームに使う経過時間（一時停止中は 0、それ以外は上限つきの delta）を返す。`HIDDEN`・`BLUR` の結線と幕の表示は `shared/pause` の `bindPauseTriggers` / `createPauseOverlay` を使う。回転の案内が出たときの一時停止のきっかけと、案内が出ている間の入力の遮断は `src/game/core/pause.ts` の純関数（`rotatePromptChanged`・`pauseKeyDown`・`gameKeyDown`・`pausePointerDown`）で行い、案内の描画と変化の通知は Scene 側（`RotateGuard`）が持つ。Scene はその 1 つの値をゲームの更新と経過時間の累積に渡す。テストはこの値に対して書く
+- 実装方針: 一時停止の状態は Phaser 非依存の純粋なクラス（共有パッケージ `shared/pause` の `PauseState`。`src/game/core/pause.ts` の `createPause` が上限 `MAX_DT` と再開キー Space・Enter を渡して作る）にし、そのフレームに使う経過時間（一時停止中は 0、それ以外は上限つきの delta）を返す。`HIDDEN`・`BLUR` の結線と幕の表示は `shared/pause` の `bindPauseTriggers` / `createPauseOverlay` を使う。回転の案内が出たときの一時停止のきっかけと、案内が出ている間の入力の遮断は `src/game/core/pause.ts` の純関数（`rotatePromptChanged`・`pauseKeyDown`・`gameKeyDown`・`acceptPointerDown`）で行い、案内の描画と変化の通知は Scene 側（`RotateGuard`）が持つ。Scene はその 1 つの値をゲームの更新と経過時間の累積に渡す。テストはこの値に対して書く
 - 一時停止が始まったときに画面の揺れ（カメラのシェイク）が途中なら打ち切る（幕の下の画面が止まったままずれないように）。再開後に揺れの続きは出ない
 
 ### 入力の後始末

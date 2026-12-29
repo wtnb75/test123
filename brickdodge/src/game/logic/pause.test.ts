@@ -13,7 +13,7 @@ describe('createPause', () => {
         let over = false;
         const pause = createPause(() => over);
         expect(paused(pause)).toBe(true);
-        pause.pointerDown();
+        pause.acceptPointerDown();
         pause.frame(16);
         over = true;
         expect(paused(pause)).toBe(false);
@@ -26,15 +26,15 @@ describe('createPause', () => {
     it.each([32, 13])('resumes on a fresh press of key code %i', (code) => {
         const pause = createPause(() => false);
         paused(pause);
-        pause.keyDown(code, false);
+        pause.acceptKeyDown(code, false);
         expect(pause.frame(16)).toBeCloseTo(0.016, 9);
     });
 
     it('does not resume on a move key or auto-repeat', () => {
         const pause = createPause(() => false);
         paused(pause);
-        for (const code of [37, 38, 39]) pause.keyDown(code, false);
-        pause.keyDown(32, true);
+        for (const code of [37, 38, 39]) pause.acceptKeyDown(code, false);
+        pause.acceptKeyDown(32, true);
         expect(pause.frame(16)).toBe(0);
     });
 });

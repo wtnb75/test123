@@ -184,10 +184,10 @@ describe('best text and saving (docs/spec.md "自己ベスト")', () => {
 
     it('is saved under the key match3.best as { score, label }', () => {
         const data = new Map<string, string>();
-        const store = new BestStore(GAME_ID, () => ({
+        const store = new BestStore(GAME_ID, { storage: () => ({
             getItem: (k) => data.get(k) ?? null,
             setItem: (k, v) => void data.set(k, v),
-        }));
+        }) });
         store.record(1230, bestLabel(1230));
         expect(JSON.parse(data.get('match3.best') as string)).toEqual({ score: 1230, label: '1230点', date: expect.any(String) });
         expect(store.load()).toEqual({ score: 1230, label: '1230点', date: expect.any(String) });

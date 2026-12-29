@@ -15,7 +15,7 @@ function memoryStorage(initial: Record<string, string> = {}): KeyValueStorage & 
     };
 }
 
-const storeOf = (storage: () => KeyValueStorage | null) => new BestStore('minoclimb', storage, () => TODAY);
+const storeOf = (storage: () => KeyValueStorage | null) => new BestStore('minoclimb', { storage, today: () => TODAY });
 
 const stored = (storage: { data: Record<string, string> }) => JSON.parse(storage.data['minoclimb.best']);
 

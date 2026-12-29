@@ -103,12 +103,12 @@ describe('browserStorage', () => {
 
 describe('BestStore', () => {
     it('has no best before anything is recorded', () => {
-        expect(new BestStore('g', () => memoryStorage(), () => TODAY).load()).toBeNull();
+        expect(new BestStore('g', { storage: () => memoryStorage(), today: () => TODAY }).load()).toBeNull();
     });
 
     it('saves the first play as a new best under <game>.best', () => {
         const storage = memoryStorage();
-        const store = new BestStore('g', () => storage, () => TODAY);
+        const store = new BestStore('g', { storage: () => storage, today: () => TODAY });
         expect(store.record(5, 'WAVE 5')).toEqual({ best: { score: 5, label: 'WAVE 5', date: TODAY }, isNew: true });
         expect(JSON.parse(storage.data['g.best'])).toEqual({ score: 5, label: 'WAVE 5', date: TODAY });
         expect(store.key).toBe('g.best');
@@ -116,7 +116,7 @@ describe('BestStore', () => {
 
     it('replaces the best only with a strictly higher score', () => {
         const storage = memoryStorage();
-        const store = new BestStore('g', () => storage, () => TODAY);
+        const store = new BestStore('g', { storage: () => storage, today: () => TODAY });
         store.record(5, 'a');
         expect(store.record(5, 'b')).toEqual({ best: { score: 5, label: 'a', date: TODAY }, isNew: false });
         expect(store.record(3, 'c')).toEqual({ best: { score: 5, label: 'a', date: TODAY }, isNew: false });
@@ -126,7 +126,7 @@ describe('BestStore', () => {
 
     it('beats a record saved by an earlier page', () => {
         const storage = memoryStorage({ 'g.best': '{"score":7,"label":"old"}' });
-        const store = new BestStore('g', () => storage, () => TODAY);
+        const store = new BestStore('g', { storage: () => storage, today: () => TODAY });
         expect(store.load()).toEqual({ score: 7, label: 'old' });
         expect(store.record(6, 'x')?.isNew).toBe(false);
         expect(store.record(8, 'new')?.isNew).toBe(true);
@@ -134,7 +134,7 @@ describe('BestStore', () => {
 
     it('treats a corrupted saved value as no record and overwrites it', () => {
         const storage = memoryStorage({ 'g.best': 'garbage' });
-        const store = new BestStore('g', () => storage, () => TODAY);
+        const store = new BestStore('g', { storage: () => storage, today: () => TODAY });
         expect(store.load()).toBeNull();
         expect(store.record(1, 'x')?.isNew).toBe(true);
         expect(parseBest(storage.data['g.best'])).toEqual({ score: 1, label: 'x', date: TODAY });
@@ -142,14 +142,14 @@ describe('BestStore', () => {
 
     it('ignores a score that is not a finite number', () => {
         const storage = memoryStorage();
-        const store = new BestStore('g', () => storage, () => TODAY);
+        const store = new BestStore('g', { storage: () => storage, today: () => TODAY });
         expect(store.record(Number.NaN, 'x')).toBeNull();
         expect(store.record(Infinity, 'x')).toBeNull();
         expect(storage.data).toEqual({});
     });
 
     it('keeps the best in memory when the storage cannot be written', () => {
-        const store = new BestStore('g', () => throwing, () => TODAY);
+        const store = new BestStore('g', { storage: () => throwing, today: () => TODAY });
         expect(store.load()).toBeNull();
         expect(store.record(4, 'a')).toEqual({ best: { score: 4, label: 'a', date: TODAY }, isNew: true });
         expect(store.load()).toEqual({ score: 4, label: 'a', date: TODAY });
@@ -158,14 +158,14 @@ describe('BestStore', () => {
     });
 
     it('works without any storage (in memory only)', () => {
-        const store = new BestStore('g', () => null, () => TODAY);
+        const store = new BestStore('g', { storage: () => null, today: () => TODAY });
         expect(store.record(3, 'a')?.isNew).toBe(true);
         expect(store.load()).toEqual({ score: 3, label: 'a', date: TODAY });
     });
 
     it('prefers the saved best over a lower in-memory one', () => {
         let storage: KeyValueStorage | null = throwing;
-        const store = new BestStore('g', () => storage, () => TODAY);
+        const store = new BestStore('g', { storage: () => storage, today: () => TODAY });
         store.record(4, 'mem');
         storage = memoryStorage({ 'g.best': '{"score":10,"label":"saved"}' });
         expect(store.load()).toEqual({ score: 10, label: 'saved' });
@@ -174,7 +174,7 @@ describe('BestStore', () => {
     it('keeps the date of the first play that set the record when a later play ties or falls short', () => {
         const storage = memoryStorage();
         let day = '2026-11-01';
-        const store = new BestStore('g', () => storage, () => day);
+        const store = new BestStore('g', { storage: () => storage, today: () => day });
         store.record(5, 'a');
         day = '2026-11-02';
         expect(store.record(5, 'b')?.best.date).toBe('2026-11-01');
@@ -185,7 +185,7 @@ describe('BestStore', () => {
 
     it('reads a record saved before the date existed and replaces it with a dated one', () => {
         const storage = memoryStorage({ 'g.best': '{"score":7,"label":"old"}' });
-        const store = new BestStore('g', () => storage, () => TODAY);
+        const store = new BestStore('g', { storage: () => storage, today: () => TODAY });
         expect(store.load()).toEqual({ score: 7, label: 'old' });
         expect(store.record(8, 'new')?.best).toEqual({ score: 8, label: 'new', date: TODAY });
     });
@@ -214,7 +214,7 @@ describe('localDateString', () => {
 });
 
 describe('BestStore.record with minScore', () => {
-    const make = (storage: KeyValueStorage) => new BestStore('game', () => storage, () => TODAY);
+    const make = (storage: KeyValueStorage) => new BestStore('game', { storage: () => storage, today: () => TODAY });
 
     it('writes nothing below the minimum and returns null without a record', () => {
         const storage = memoryStorage();
@@ -254,7 +254,7 @@ describe('BestStore.record with minScore', () => {
 });
 
 describe('records per mode', () => {
-    const make = (storage: KeyValueStorage, mode?: string) => new BestStore('g', () => storage, () => TODAY, mode);
+    const make = (storage: KeyValueStorage, mode?: string) => new BestStore('g', { storage: () => storage, today: () => TODAY, mode });
 
     it('uses "<game-dir>.best.<mode>" as the key of a mode', () => {
         expect(bestKey('g', 'hard')).toBe('g.best.hard');

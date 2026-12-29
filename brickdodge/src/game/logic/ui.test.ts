@@ -16,7 +16,7 @@ describe('best score', () => {
 
     it('saves the first run and then only higher totals', () => {
         const storage = memory();
-        const store = new BestStore('brickdodge', () => storage);
+        const store = new BestStore('brickdodge', { storage: () => storage });
         expect(loadBest(store)).toBeNull();
         expect(saveBest(120, store)).toBe(true);
         expect(saveBest(120, store)).toBe(false);
@@ -31,14 +31,14 @@ describe('best score', () => {
         ['hit', 1, 1070],
         ['clear', 3, 3070],
     ] as const)('saves the total of a run that ended in %s with %s stages cleared', (result, escapes, total) => {
-        const store = new BestStore('brickdodge', () => memory());
+        const store = new BestStore('brickdodge', { storage: () => memory() });
         const state = Object.assign(createState(), { steps: 240, stomps: 1, escapes, result });
         expect(settle(state, store)).toMatchObject({ points: { total }, isNew: true });
         expect(loadBest(store)).toBe(total);
     });
 
     it('keeps the best in memory when storage is unavailable', () => {
-        const store = new BestStore('brickdodge', () => null);
+        const store = new BestStore('brickdodge', { storage: () => null });
         expect(saveBest(70, store)).toBe(true);
         expect(loadBest(store)).toBe(70);
     });

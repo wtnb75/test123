@@ -45,16 +45,16 @@ export function createPause(): PauseState {
  */
 export function keyAction(pause: PauseState, keyCode: number, repeat: boolean): GameAction | null {
     if (pause.takesInput) {
-        pause.keyDown(keyCode, repeat);
+        pause.acceptKeyDown(keyCode, repeat);
         return null;
     }
 
     return KEY_ACTIONS[keyCode] ?? null;
 }
 
-/** Offers a pointerdown to the pause first; true when the pause takes the tap (resume or consumed). */
-export function pausePointerDown(pause: PauseState): boolean {
-    return pause.pointerDown();
+/** Offers a pointerdown to the pause first; true when the game handles it (the pause did not take it). */
+export function acceptPointerDown(pause: PauseState): boolean {
+    return pause.acceptPointerDown();
 }
 
 /**

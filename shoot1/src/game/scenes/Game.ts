@@ -15,7 +15,7 @@ import {
     HUD_FONT_PX, BOMB_LABEL_FONT_PX
 } from '../core/constants';
 import { bindPauseTriggers, createPauseOverlay } from 'pause';
-import { createPause, gameKeyDown, pauseKeyDown, pausePointerDown, rotatePromptChanged } from '../core/pause';
+import { createPause, gameKeyDown, pauseKeyDown, acceptPointerDown, rotatePromptChanged } from '../core/pause';
 import { RotateGuard } from './rotateGuard';
 import { MoveKeys, TouchControls, type Direction } from '../core/input';
 import { advanceStar, backdropColorOf, ENEMY_SHAPE, PLAYER_SHAPE, TOUGH_SHAPE } from '../core/look';
@@ -398,7 +398,7 @@ export class Game extends Scene {
 
     private onPointerDown(pointer: Phaser.Input.Pointer) {
         // a resume tap neither places a mine nor drags; the rotate notice takes the tap without resuming
-        if (pausePointerDown(this.pause, this.rotateGuard.active)) return;
+        if (!acceptPointerDown(this.pause, this.rotateGuard.active)) return;
         if (!this.isTouchDevice) return;
 
         const bx = GAME_WIDTH - 80;

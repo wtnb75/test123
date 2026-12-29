@@ -10,9 +10,9 @@ describe('createPause', () => {
         const pause = createPause();
         pause.trigger();
         pause.frame(16);
-        pause.keyDown(code, true);
+        pause.acceptKeyDown(code, true);
         expect(pause.frame(16)).toBe(0);
-        pause.keyDown(code, false);
+        pause.acceptKeyDown(code, false);
         expect(pause.frame(16)).toBeCloseTo(0.016, 9);
     });
 
@@ -20,7 +20,7 @@ describe('createPause', () => {
         const pause = createPause();
         pause.trigger();
         pause.frame(16);
-        for (const code of [37, 38, 39, 40, 88]) pause.keyDown(code, false);
+        for (const code of [37, 38, 39, 40, 88]) pause.acceptKeyDown(code, false);
         expect(pause.frame(16)).toBe(0);
     });
 });

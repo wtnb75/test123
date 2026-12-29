@@ -490,7 +490,7 @@ export class Game extends Scene {
     private onPointerDown(pointer: Input.Pointer) {
         if (this.guard.active) return;
         // The resume tap does nothing else.
-        if (this.pause.pointerDown()) return;
+        if (!this.pause.acceptPointerDown()) return;
         if (this.ending || this.inputBlocked) return;
         const button = buttonAt(pointer.x, pointer.y, this.state.selected !== null);
         if (button === 'start') {

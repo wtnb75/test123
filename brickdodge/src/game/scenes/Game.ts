@@ -293,7 +293,7 @@ export class Game extends Scene {
 
     private onPointerDown(id: number, x: number, y: number, now: number) {
         // The resume tap does nothing else.
-        if (this.pause.pointerDown()) return;
+        if (!this.pause.acceptPointerDown()) return;
         if (!this.state.result) {
             this.controls.pointerDown(id, x, y, now);
             return;
@@ -316,7 +316,7 @@ export class Game extends Scene {
         if (control || event.code === 'Enter') event.preventDefault();
         // While paused the pause takes the key: a fresh Space or Enter only resumes. A move key newly pressed
         // meanwhile is still remembered, so holding it through the resume moves the player.
-        if (!this.pause.keyDown(event.keyCode, event.repeat)) {
+        if (!this.pause.acceptKeyDown(event.keyCode, event.repeat)) {
             if (!event.repeat && (event.code === 'ArrowLeft' || event.code === 'ArrowRight')) this.controls.keyDown(event.code);
             return;
         }

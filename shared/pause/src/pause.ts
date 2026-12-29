@@ -49,22 +49,25 @@ export class PauseState {
     }
 
     /**
-     * A keydown of a resume key; returns true when the game should treat it as a normal press. While paused
-     * (or after a trigger not yet applied) the pause takes the key, and only a fresh press resumes.
+     * A keydown; returns true when the game should handle it as a normal press. While paused (or after a
+     * trigger not yet applied) the pause takes the key, and only a fresh press of a resume key resumes.
      * Auto-repeat never counts: Phaser forgets held keys on blur, so a key held through a pause comes back
      * as repeats.
      */
-    keyDown(keyCode: number, repeat: boolean): boolean {
+    acceptKeyDown(keyCode: number, repeat: boolean): boolean {
         if (!this.takesInput) return !repeat;
         if (this.paused && !repeat && this.resumeKeyCodes.includes(keyCode)) this.resumePressed = true;
         return false;
     }
 
-    /** A click or touch start. Returns true when the pause takes it (it must not act or drag). */
-    pointerDown(): boolean {
-        if (!this.takesInput) return false;
+    /**
+     * A click or touch start; returns true when the game should handle it. False means the pause took it
+     * (it must not act or drag), and while paused it also resumes.
+     */
+    acceptPointerDown(): boolean {
+        if (!this.takesInput) return true;
         if (this.paused) this.resumePressed = true;
-        return true;
+        return false;
     }
 
     /** Seconds to advance the game this frame, given the frame's delta in milliseconds. */

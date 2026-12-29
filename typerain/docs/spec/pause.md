@@ -100,7 +100,7 @@ Scene は増えない。`Game` に「一時停止中かどうか」を持たせ�
 
 ## テスト観点
 
-- 一時停止の状態と入換（`src/game/logic/pause.ts` の `createPause`・`keyCodeOf`・`isResumePress`・`pauseKeyDown`・`pausePointerDown`・`acceptChar`。純粋なクラスと関数）
+- 一時停止の状態と入換（`src/game/logic/pause.ts` の `createPause`・`keyCodeOf`・`isResumePress`・`pauseKeyDown`・`acceptPointerDown`・`acceptChar`。純粋なクラスと関数）
   - 停止のきっかけ（見えなくなった・フォーカスを失った）で一時停止中になり、フレームの経過時間が 0 のままである。動作中はフレームの時間だけ進む（`DT_MAX_SEC` で上限）
   - 一時停止中に新しく押し下げた Space・Enter、クリック・タップで再開する。文字キー（A〜Z）・Backspace・矢印キー・その他のキー、自動リピートのキー入力では再開しない。停止の前から押していたキーは、離して押し直すと再開する
   - 停止のきっかけと同じフレーム（またはそれより前）に届いた操作、停止のきっかけを受けたあと一時停止になる前のフレームに届いた操作では再開しない。同じフレームに複数の再開の操作が届いても 1 回の再開

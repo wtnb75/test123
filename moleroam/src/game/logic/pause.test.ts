@@ -50,7 +50,7 @@ describe('pause with the remaining time and pops', () => {
         expect(remainingMs(elapsedMs)).toBeCloseTo(58000, 9);
         expect(popState(mole, elapsedMs)).toBe('up');
 
-        expect(pause.pointerDown()).toBe(true); // the tap resumes, not a strike
+        expect(pause.acceptPointerDown()).toBe(false); // the tap resumes, not a strike
         step(FRAME_MS);
         expect(pause.isPaused).toBe(false);
         expect(elapsedMs).toBeCloseTo(2016, 9);
@@ -73,7 +73,7 @@ describe('pause with the remaining time and pops', () => {
         expect(elapsedMs).toBeCloseTo(2800, 9);
         expect(popState(mole, elapsedMs)).toBe('up');
 
-        expect(pause.keyDown(SPACE, false)).toBe(false); // Space resumes, it does not strike
+        expect(pause.acceptKeyDown(SPACE, false)).toBe(false); // Space resumes, it does not strike
         step(FRAME_MS);
         expect(elapsedMs).toBeCloseTo(2816, 9);
         for (let i = 0; i < 62; i++) step(FRAME_MS); // 992 ms more: 3.808 s
@@ -85,7 +85,7 @@ describe('pause with the remaining time and pops', () => {
         const pause = createPause();
         pause.trigger();
         pause.frame(FRAME_MS);
-        pause.pointerDown();
+        pause.acceptPointerDown();
         expect(pause.frame(1000)).toBe(MAX_DT);
     });
 });
@@ -95,18 +95,18 @@ describe('pause and keys / scroll in flight', () => {
         const pause = createPause();
         pause.trigger();
         pause.frame(FRAME_MS);
-        expect(pause.keyDown(SPACE, false)).toBe(false); // taken to resume, no whack
+        expect(pause.acceptKeyDown(SPACE, false)).toBe(false); // taken to resume, no whack
         expect(pause.frame(FRAME_MS)).toBeCloseTo(0.016, 9);
         expect(pause.isPaused).toBe(false);
-        expect(pause.keyDown(SPACE, true)).toBe(false); // a held key's auto-repeat
-        expect(pause.keyDown(SPACE, false)).toBe(true); // a fresh press whacks as before
+        expect(pause.acceptKeyDown(SPACE, true)).toBe(false); // a held key's auto-repeat
+        expect(pause.acceptKeyDown(SPACE, false)).toBe(true); // a fresh press whacks as before
     });
 
     it('resumes on Enter as well', () => {
         const pause = createPause();
         pause.trigger();
         pause.frame(FRAME_MS);
-        expect(pause.keyDown(ENTER, false)).toBe(false);
+        expect(pause.acceptKeyDown(ENTER, false)).toBe(false);
         expect(pause.frame(FRAME_MS)).toBeCloseTo(0.016, 9);
         expect(pause.isPaused).toBe(false);
     });
@@ -122,7 +122,7 @@ describe('pause and keys / scroll in flight', () => {
         const pause = createPause();
         pause.trigger();
         pause.frame(FRAME_MS);
-        expect(pause.keyDown(code, false)).toBe(false);
+        expect(pause.acceptKeyDown(code, false)).toBe(false);
         expect(pause.frame(FRAME_MS)).toBe(0);
         expect(pause.isPaused).toBe(true);
     });
@@ -140,7 +140,7 @@ describe('pause and keys / scroll in flight', () => {
         for (let i = 0; i < 30; i++) scrollStep(FRAME_MS, true); // a held arrow while paused
         expect(at).toEqual({ x: 500, y: 500 });
 
-        expect(pause.keyDown(SPACE, false)).toBe(false);
+        expect(pause.acceptKeyDown(SPACE, false)).toBe(false);
         scrollStep(FRAME_MS, false);
         expect(at).toEqual({ x: 500, y: 500 });
 

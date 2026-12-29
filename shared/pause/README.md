@@ -11,8 +11,8 @@
 | 項目 | 内容 |
 |---|---|
 | 停止のきっかけ | `trigger()`。`HIDDEN` と `BLUR` のどちらが先でも、両方でも 1 回の停止。次の `frame()` から止まる |
-| 再開 | 停止中に押し下げた再開キー（`keyDown(code, false)`）か、`pointerDown()`。自動リピート（`repeat: true`）と、停止のきっかけより前（同じフレームを含む）に届いた操作では再開しない |
-| 再開に使った操作 | ゲームに渡さない（`keyDown` は `false`、`pointerDown` は `true` を返す） |
+| 再開 | 停止中に押し下げた再開キー（`acceptKeyDown(code, false)`）か、`acceptPointerDown()`。自動リピート（`repeat: true`）と、停止のきっかけより前（同じフレームを含む）に届いた操作では再開しない |
+| 再開に使った操作 | ゲームに渡さない（`acceptKeyDown` も `acceptPointerDown` も `false` を返す。`true` はゲームが扱ってよい操作） |
 | 時間 | `frame(deltaMs)` が、そのフレームで進める秒数を返す。停止中は 0、それ以外は `maxDt` で切り詰めた delta（再開したフレームも） |
 
 ## 使い方
@@ -31,10 +31,10 @@ const veil = createPauseOverlay(this, {
     hint: { x: width / 2, y: height / 2 + 20, text: 'タップで再開', style: { fontSize: '18px' } },
 });
 
-// keydown: act only when keyDown returns true
-if (pause.keyDown(event.keyCode, event.repeat)) doAction();
+// keydown: act only when the game may handle the key
+if (pause.acceptKeyDown(event.keyCode, event.repeat)) doAction();
 // pointerdown: return when the pause takes the tap
-if (pause.pointerDown()) return;
+if (!pause.acceptPointerDown()) return;
 
 // Scene.update
 const dt = pause.frame(delta); // seconds; 0 while paused
@@ -48,7 +48,7 @@ if (pause.isPaused) return;
 ## API
 
 - `new PauseState({ maxDt?, resumeKeyCodes? })` — 既定は `maxDt = 0.05`（秒）、`resumeKeyCodes = [32, 88, 13]`（Space・X・Enter）。
-- `trigger()` / `keyDown(keyCode, repeat)` / `pointerDown()` / `frame(deltaMs)`
+- `trigger()` / `acceptKeyDown(keyCode, repeat)` / `acceptPointerDown()`（どちらも、ゲームが扱ってよいときに `true`） / `frame(deltaMs)`
 - `bindPauseTriggers(scene, pause)` — `hidden` と `blur` で `pause.trigger()` を呼び、Scene の `shutdown` で外す。`create()` のたびに 1 回呼ぶ。
 - `createPauseOverlay(scene, { width, height, dimAlpha, depth, title, hint })` — 黒い幕と 2 行の文字（中心が `x`・`y`）をまとめた `Container`。非表示で、画面に固定（`setScrollFactor(0)`）。
 - `isPaused` — 停止中か。`pausedThisFrame` — 停止が始まったフレームだけ `true`（飛行中の入力を捨てるのに使う）。`takesInput` — 入力が一時停止に取られる状態か（停止中、または停止のきっかけを受けてから次の `frame()` まで）。

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DT_MAX } from '../params';
-import { createPause, keyCodeOf, pauseKeyDown, pausePointerDown } from './pause';
+import { createPause, keyCodeOf, pauseKeyDown, acceptPointerDown } from './pause';
 
 const SPACE = ' ';
 
@@ -82,16 +82,16 @@ describe('pauseKeyDown', () => {
     });
 });
 
-describe('pausePointerDown', () => {
+describe('acceptPointerDown', () => {
     it('does not take a tap while running', () => {
-        expect(pausePointerDown(createPause(), false)).toBe(false);
+        expect(acceptPointerDown(createPause(), false)).toBe(true);
     });
 
     it('takes a tap while paused and resumes on the next frame', () => {
         const pause = createPause();
         pause.trigger();
         pause.frame(16);
-        expect(pausePointerDown(pause, false)).toBe(true);
+        expect(acceptPointerDown(pause, false)).toBe(false);
         expect(pause.frame(16)).toBeGreaterThan(0);
     });
 
@@ -99,10 +99,10 @@ describe('pausePointerDown', () => {
         const pause = createPause();
         pause.trigger();
         pause.frame(16);
-        expect(pausePointerDown(pause, true)).toBe(false);
+        expect(acceptPointerDown(pause, true)).toBe(true);
         expect(pause.frame(16)).toBe(0);
         // The notice is gone; only the pause is left: the next tap resumes.
-        expect(pausePointerDown(pause, false)).toBe(true);
+        expect(acceptPointerDown(pause, false)).toBe(false);
         expect(pause.frame(16)).toBeGreaterThan(0);
     });
 
@@ -110,7 +110,7 @@ describe('pausePointerDown', () => {
         const pause = createPause();
         pause.trigger();
         pause.frame(16);
-        pausePointerDown(pause, true);
+        acceptPointerDown(pause, true);
         expect(pause.frame(16)).toBe(0);
         expect(pause.frame(16)).toBe(0);
         expect(pause.isPaused).toBe(true);

@@ -43,7 +43,7 @@ export class KeyTracker {
 
     private readonly onDown = (event: KeyboardEvent): void => {
         // The pause decides: a key it takes (to resume, or any key while paused) or an auto-repeat is not a press.
-        if (this.pause && !this.pause.keyDown(event.keyCode, event.repeat)) return;
+        if (this.pause && !this.pause.acceptKeyDown(event.keyCode, event.repeat)) return;
         if (event.repeat) return;
         this.down.add(event.code);
         this.pressed.add(event.code);

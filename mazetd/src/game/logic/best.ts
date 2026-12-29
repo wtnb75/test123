@@ -49,7 +49,7 @@ export const createBestBoard = (
     storage: () => KeyValueStorage | null = browserStorage,
     today: () => string = localDateString
 ): BestBoard => {
-    const stores = new Map(MAPS.map((map) => [map.id, new BestStore(GAME_ID, storage, today, map.id)]));
+    const stores = new Map(MAPS.map((map) => [map.id, new BestStore(GAME_ID, { storage, today, mode: map.id })]));
     const storeOf = (mapId: MapId): BestStore => stores.get(mapId)!;
     // The overall record the storage could not keep (lives for this page only).
     let overallMemory: Best | null = null;

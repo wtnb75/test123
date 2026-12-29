@@ -16,11 +16,7 @@ const memoryStore = () => {
         getItem: (k: string) => data.get(k) ?? null,
         setItem: (k: string, v: string) => void data.set(k, v),
     };
-    const store = new BestStore(
-        'stepup',
-        () => storage,
-        () => '2026-12-23',
-    );
+    const store = new BestStore('stepup', { storage: () => storage, today: () => '2026-12-23' });
     return { data, store };
 };
 

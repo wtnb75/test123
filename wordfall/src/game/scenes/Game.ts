@@ -69,7 +69,7 @@ import {
     PAUSE_TITLE_OFFSET_Y,
     PAUSE_TITLE_SIZE,
     pauseKeyDown,
-    pausePointerDown,
+    acceptPointerDown,
 } from '../logic/pause';
 import { columnX, fieldGeometry, panelBandW, panelX, traySlotAt, traySlotRect, type FieldGeometry } from '../logic/layout';
 import { buildResultList } from '../logic/results';
@@ -354,7 +354,7 @@ export class Game extends Scene {
     // ---- input -------------------------------------------------------------------------------------
 
     private onPointer(p: Input.Pointer) {
-        if (pausePointerDown(this.pause, this.guard.active)) return; // a resume tap neither picks nor discards
+        if (!acceptPointerDown(this.pause, this.guard.active)) return; // a resume tap neither picks nor discards
         if (this.guard.active || this.round.phase !== 'playing') return;
         const slot = traySlotAt(p.x, p.y, this.height);
         if (slot >= 0) {

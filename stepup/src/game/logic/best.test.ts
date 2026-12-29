@@ -17,7 +17,7 @@ class MapStorage implements KeyValueStorage {
 }
 
 const KEY = 'stepup.best';
-const newStore = (s: KeyValueStorage | null = new MapStorage()) => new BestStore('stepup', () => s, () => '2026-01-02');
+const newStore = (s: KeyValueStorage | null = new MapStorage()) => new BestStore('stepup', { storage: () => s, today: () => '2026-01-02' });
 
 describe('runRecord (what a run saves; docs/spec.md "自己ベスト（記録）")', () => {
     it('saves a failed run as its height, labelled "<h> m"', () => {

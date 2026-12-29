@@ -48,7 +48,7 @@ describe('createPause', () => {
             const p = createPause();
             p.trigger();
             p.frame(FRAME_MS);
-            p.keyDown(code, false);
+            p.acceptKeyDown(code, false);
             return p.frame(FRAME_MS) > 0;
         };
         for (const code of [KEY.space, KEY.enter, KEY.down, KEY.left, KEY.right, KEY.z, KEY.slash]) {
@@ -62,11 +62,11 @@ describe('createPause', () => {
     it('does not resume on a tap made before the trigger, nor on auto-repeat', () => {
         const p = createPause();
         p.trigger();
-        p.pointerDown(); // same frame as the trigger
+        p.acceptPointerDown(); // same frame as the trigger
         expect(p.frame(FRAME_MS)).toBe(0);
-        p.keyDown(KEY.space, true);
+        p.acceptKeyDown(KEY.space, true);
         expect(p.frame(FRAME_MS)).toBe(0);
-        p.pointerDown();
+        p.acceptPointerDown();
         expect(p.frame(FRAME_MS)).toBeGreaterThan(0);
     });
 });
@@ -80,7 +80,7 @@ describe('applyPause', () => {
         rig.pause.trigger();
         expect(gate()).toEqual({ dt: 0, paused: true, started: true });
         expect(gate()).toEqual({ dt: 0, paused: true, started: false });
-        rig.pause.pointerDown();
+        rig.pause.acceptPointerDown();
         expect(gate(1000)).toEqual({ dt: FRAME_DT_MAX, paused: false, started: false });
     });
 
@@ -120,7 +120,7 @@ describe('time stands still while paused', () => {
         rig.run(2000, 1000); // a long time away
         expect(rig.session.stage).toBe(stage);
         expect(rig.session.phase).toBe('stageClear');
-        rig.pause.pointerDown();
+        rig.pause.acceptPointerDown();
         rig.run(Math.ceil((CLEAR_PAUSE * 0.5) / (FRAME_MS / 1000)) + 2);
         expect(rig.session.stage).toBe(stage + 1);
     });
@@ -135,7 +135,7 @@ describe('time stands still while paused', () => {
         rig.pause.trigger();
         rig.run(2000, 1000);
         expect(rig.result).toBeNull();
-        rig.pause.pointerDown();
+        rig.pause.acceptPointerDown();
         rig.run(Math.ceil((RESULT_DELAY * 0.5) / (FRAME_MS / 1000)) + 2);
         expect(rig.result).not.toBeNull();
     });
@@ -151,7 +151,7 @@ describe('charge and held fingers', () => {
         rig.step();
         expect(rig.session.charge).toBe(0);
         rig.pointers.length = 0; // the finger lifted during the pause
-        rig.pause.pointerDown();
+        rig.pause.acceptPointerDown();
         rig.run(5);
         expect(rig.session.ready).toBe(true); // nothing was launched
         expect(rig.session.world.ball.y).toBeGreaterThan(600); // still on the lane floor
@@ -163,7 +163,7 @@ describe('charge and held fingers', () => {
         rig.step();
         // The finger touches during the pause: it is the tap that resumes.
         rig.pointers.push({ id: 2, x: 340 });
-        rig.pause.pointerDown();
+        rig.pause.acceptPointerDown();
         rig.step(); // the resuming frame
         expect(rig.pause.isPaused).toBe(false);
         expect(rig.last).toEqual({ left: false, right: false, charge: false });
@@ -182,7 +182,7 @@ describe('charge and held fingers', () => {
         rig.step();
         rig.step();
         rig.pointers.push({ id: 3, x: 40 });
-        rig.pause.pointerDown(); // down and resumed within one frame
+        rig.pause.acceptPointerDown(); // down and resumed within one frame
         rig.step();
         expect(rig.last.left).toBe(false);
         rig.run(3);
@@ -198,7 +198,7 @@ describe('charge and held fingers', () => {
         expect(rig.last.left).toBe(true);
         rig.pause.trigger();
         rig.step();
-        rig.pause.pointerDown();
+        rig.pause.acceptPointerDown();
         rig.step();
         expect(rig.last.left).toBe(false); // held through the pause
         rig.pointers.length = 0;

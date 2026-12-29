@@ -67,23 +67,26 @@ export interface RecordOptions {
     minScore?: number;
 }
 
+export interface BestStoreOptions {
+    /** Keeps a separate record for one mode of the game. */
+    mode?: string;
+    /** Read on every call, so a storage that appears or disappears later is handled. */
+    storage?: () => KeyValueStorage | null;
+    /** The date written with a new record (injectable for tests). */
+    today?: () => string;
+}
+
 export class BestStore {
     readonly key: string;
     /** Holds the best when the storage can't be written (lives for this page only). */
     private memory: Best | null = null;
+    private readonly storage: () => KeyValueStorage | null;
+    private readonly today: () => string;
 
-    /**
-     * `storage` is read on every call, so a storage that appears or disappears later is handled.
-     * `today` gives the date written with a new record (injectable for tests).
-     * `mode` keeps a separate record for one mode of the game.
-     */
-    constructor(
-        game: string,
-        private readonly storage: () => KeyValueStorage | null = browserStorage,
-        private readonly today: () => string = localDateString,
-        mode?: string
-    ) {
-        this.key = bestKey(game, mode);
+    constructor(game: string, options: BestStoreOptions = {}) {
+        this.key = bestKey(game, options.mode);
+        this.storage = options.storage ?? browserStorage;
+        this.today = options.today ?? localDateString;
     }
 
     /** The best so far (saved or kept in memory), or null when there is none. Never throws. */

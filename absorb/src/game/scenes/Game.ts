@@ -401,14 +401,14 @@ export class Game extends Scene {
         // The pause decides: a key taken to resume, or auto-repeat, never releases. (Repeats also reach a new
         // run from a key held on the game-over screen; they arrive during ready, which ignores release anyway.)
         const queueRelease = (_key: Input.Keyboard.Key, event: KeyboardEvent) => {
-            if (this.pause.keyDown(event.keyCode, event.repeat)) this.releaseQueued = true;
+            if (this.pause.acceptKeyDown(event.keyCode, event.repeat)) this.releaseQueued = true;
         };
         this.keys.x.on('down', queueRelease);
         this.keys.enter.on('down', queueRelease);
         this.keys.space.on('down', queueRelease);
         // Half release: Z is not a resume key, so while paused the pause takes it (and starts nothing).
         this.keys.z.on('down', (_key: Input.Keyboard.Key, event: KeyboardEvent) => {
-            if (this.pause.keyDown(event.keyCode, event.repeat)) this.halfQueued = true;
+            if (this.pause.acceptKeyDown(event.keyCode, event.repeat)) this.halfQueued = true;
         });
         // Destroying the keys also removes their listeners.
         this.events.once('shutdown', () => this.input.keyboard?.removeAllKeys(true));
@@ -434,7 +434,7 @@ export class Game extends Scene {
 
     private onPointerDown(p: Input.Pointer) {
         const role = this.touchRoles.down(p.id, p.x, p.y, {
-            paused: this.pause.pointerDown(), // a resume tap neither releases nor drags
+            paused: !this.pause.acceptPointerDown(), // a resume tap neither releases nor drags
             touchUi: this.touchUi,
             buttonX: this.buttonX,
             buttonY: this.buttonY,

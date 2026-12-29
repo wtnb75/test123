@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RESULT_DELAY, SPAWN_INTERVAL_MS } from '../params';
 import { fallDistance, stepSpawn } from './falling';
-import { createPause, keyCodeOf, pauseKeyDown, pausePointerDown } from './pause';
+import { createPause, keyCodeOf, pauseKeyDown, acceptPointerDown } from './pause';
 import { Round } from './round';
 import { seeded } from './testing';
 
@@ -46,9 +46,9 @@ describe('createPause', () => {
         const pause = createPause();
         pause.trigger();
         pause.frame(FRAME_MS);
-        pause.keyDown(keyCodeOf(SPACE), true); // auto-repeat: not a fresh press
+        pause.acceptKeyDown(keyCodeOf(SPACE), true); // auto-repeat: not a fresh press
         expect(pause.frame(FRAME_MS)).toBe(0);
-        pause.keyDown(keyCodeOf(SPACE), false);
+        pause.acceptKeyDown(keyCodeOf(SPACE), false);
         expect(pause.frame(FRAME_MS)).toBeGreaterThan(0);
     });
 });
@@ -100,16 +100,16 @@ describe('pauseKeyDown', () => {
     });
 });
 
-describe('pausePointerDown', () => {
+describe('acceptPointerDown', () => {
     it('does not take a tap while running', () => {
-        expect(pausePointerDown(createPause(), false)).toBe(false);
+        expect(acceptPointerDown(createPause(), false)).toBe(true);
     });
 
     it('takes a tap while paused and resumes on the next frame', () => {
         const pause = createPause();
         pause.trigger();
         pause.frame(FRAME_MS);
-        expect(pausePointerDown(pause, false)).toBe(true);
+        expect(acceptPointerDown(pause, false)).toBe(false);
         expect(pause.frame(FRAME_MS)).toBeGreaterThan(0);
         expect(pause.isPaused).toBe(false);
     });
@@ -118,9 +118,9 @@ describe('pausePointerDown', () => {
         const pause = createPause();
         pause.trigger();
         pause.frame(FRAME_MS);
-        expect(pausePointerDown(pause, true)).toBe(false);
+        expect(acceptPointerDown(pause, true)).toBe(true);
         expect(pause.frame(FRAME_MS)).toBe(0);
-        expect(pausePointerDown(pause, false)).toBe(true);
+        expect(acceptPointerDown(pause, false)).toBe(false);
         expect(pause.frame(FRAME_MS)).toBeGreaterThan(0);
     });
 
@@ -128,7 +128,7 @@ describe('pausePointerDown', () => {
         const pause = createPause();
         pause.trigger();
         pause.frame(FRAME_MS);
-        pausePointerDown(pause, true);
+        acceptPointerDown(pause, true);
         expect(pause.frame(FRAME_MS)).toBe(0);
         expect(pause.frame(FRAME_MS)).toBe(0);
         expect(pause.isPaused).toBe(true);
@@ -187,7 +187,7 @@ describe('a play with auto-pause', () => {
         pause.trigger();
         for (let i = 0; i < 120; i++) step();
         expect(endElapsed).toBeCloseTo(0.48, 9); // still not at the Result switch
-        expect(pausePointerDown(pause, false)).toBe(true);
+        expect(acceptPointerDown(pause, false)).toBe(false);
         for (let i = 0; i < 20; i++) step(); // 0.32 s more: reaches the delay on resume frames
         expect(endElapsed).toBeCloseTo(0.8, 9);
     });
@@ -211,7 +211,7 @@ describe('a play with auto-pause', () => {
         expect(round.elapsed).toBe(before.elapsed);
         expect(fallY).toBe(before.fallY);
 
-        expect(pausePointerDown(pause, false)).toBe(true); // resume tap
+        expect(acceptPointerDown(pause, false)).toBe(false); // resume tap
         step();
         expect(round.timeLeft).toBeCloseTo(before.timeLeft - FRAME_MS / 1000, 9);
         expect(round.elapsed).toBeCloseTo(before.elapsed + FRAME_MS / 1000, 9);
@@ -225,7 +225,7 @@ describe('a play with auto-pause', () => {
         // Pause in the middle, resume by tap; pause again in ending? (here: still playing) resume by Space.
         const paused = run(playedFrames, (i, pause) => {
             if (i === 90) pause.trigger();
-            if (i === 300) pausePointerDown(pause, false);
+            if (i === 300) acceptPointerDown(pause, false);
             if (i === 420) pause.trigger();
             if (i === 480) pauseKeyDown(pause, SPACE, false);
         });
@@ -241,11 +241,11 @@ describe('a play with auto-pause', () => {
         const pause = createPause();
         // Scene-like input path: the pause decides before the game's pick / discard runs.
         const tapLetter = () => {
-            if (pausePointerDown(pause, false)) return;
+            if (!acceptPointerDown(pause, false)) return;
             round.pick('A');
         };
         const tapTray = () => {
-            if (pausePointerDown(pause, false)) return;
+            if (!acceptPointerDown(pause, false)) return;
             round.discardAt(0);
         };
         const pressKey = (key: string) => {

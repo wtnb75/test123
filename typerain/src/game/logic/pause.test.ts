@@ -10,7 +10,7 @@ import {
     PAUSE_HINT,
     PAUSE_TITLE,
     pauseKeyDown,
-    pausePointerDown,
+    acceptPointerDown,
 } from './pause';
 import { Round, type Word } from './round';
 import { fallDistanceFor } from './screen';
@@ -228,7 +228,7 @@ describe('createPause and the pause keys', () => {
         const pause = paused();
         expect(pauseKeyDown(pause, SPACE, false, false)).toBe(false);
         expect(pauseKeyDown(pause, ENTER, false, false)).toBe(false);
-        expect(pausePointerDown(pause, false)).toBe(true);
+        expect(acceptPointerDown(pause, false)).toBe(false);
         expect(pause.frame(FRAME_MS)).toBeGreaterThan(0);
         expect(pause.isPaused).toBe(false);
         expect(pause.frame(FRAME_MS)).toBeGreaterThan(0);
@@ -237,7 +237,7 @@ describe('createPause and the pause keys', () => {
     it('takes input in the frame of the trigger, and it does not resume the pause', () => {
         const pause = createPause();
         pause.trigger();
-        expect(pausePointerDown(pause, false)).toBe(true);
+        expect(acceptPointerDown(pause, false)).toBe(false);
         expect(pauseKeyDown(pause, SPACE, false, false)).toBe(false);
         expect(pause.frame(FRAME_MS)).toBe(0);
         expect(pause.frame(FRAME_MS)).toBe(0); // that input was from before the pause
@@ -247,7 +247,7 @@ describe('createPause and the pause keys', () => {
     it('does not resume under the rotate notice; the notice going away does not resume either', () => {
         const pause = paused();
         expect(pauseKeyDown(pause, SPACE, false, true)).toBe(false); // the notice takes it, not a normal press
-        expect(pausePointerDown(pause, true)).toBe(false); // the notice takes it, not the pause
+        expect(acceptPointerDown(pause, true)).toBe(true); // the notice takes it, not the pause
         expect(pause.frame(FRAME_MS)).toBe(0);
         expect(pause.frame(FRAME_MS)).toBe(0); // the notice disappeared: still paused
         expect(pause.isPaused).toBe(true);
@@ -277,16 +277,16 @@ describe('createPause and the pause keys', () => {
     });
 });
 
-describe('pausePointerDown and acceptChar', () => {
+describe('acceptPointerDown and acceptChar', () => {
     it('does not take a tap while running, and takes a tap while paused to resume', () => {
         const pause = createPause();
-        expect(pausePointerDown(pause, false)).toBe(false); // running: the game's tap
+        expect(acceptPointerDown(pause, false)).toBe(true); // running: the game's tap
         pause.trigger();
         pause.frame(FRAME_MS);
-        expect(pausePointerDown(pause, false)).toBe(true); // resume tap
+        expect(acceptPointerDown(pause, false)).toBe(false); // resume tap
         expect(pause.frame(FRAME_MS)).toBeGreaterThan(0);
         expect(pause.isPaused).toBe(false);
-        expect(pausePointerDown(pause, false)).toBe(false); // running again
+        expect(acceptPointerDown(pause, false)).toBe(true); // running again
     });
 
     it('takes letters typed while paused or under the notice, and gives them back while running', () => {
@@ -294,7 +294,7 @@ describe('pausePointerDown and acceptChar', () => {
         expect(acceptChar(pause, 'a', false)).toBeNull();
         expect(acceptChar(pause, 'a', true)).toBeNull();
         expect(pause.frame(FRAME_MS)).toBe(0);
-        expect(pausePointerDown(pause, false)).toBe(true);
+        expect(acceptPointerDown(pause, false)).toBe(false);
         expect(pause.frame(FRAME_MS)).toBeGreaterThan(0);
         expect(acceptChar(pause, 'a', false)).toBe('a');
         expect(acceptChar(pause, 'a', true)).toBeNull();
@@ -343,7 +343,7 @@ describe('input focus does not pause by itself', () => {
 
         // The listeners are removed on shutdown.
         fake.shutdown();
-        expect(pausePointerDown(pause, false)).toBe(true);
+        expect(acceptPointerDown(pause, false)).toBe(false);
         expect(pause.frame(FRAME_MS)).toBeGreaterThan(0);
         fake.emit('blur');
         expect(pause.frame(FRAME_MS)).toBeGreaterThan(0);
@@ -359,7 +359,7 @@ describe('input focus does not pause by itself', () => {
         expect(pause.isPaused).toBe(true);
         fake.shutdown();
         fake.emit('hidden');
-        expect(pausePointerDown(pause, false)).toBe(true);
+        expect(acceptPointerDown(pause, false)).toBe(false);
         expect(pause.frame(FRAME_MS)).toBeGreaterThan(0);
         expect(pause.isPaused).toBe(false);
         fake.emit('hidden');
@@ -441,19 +441,19 @@ describe('a play with auto-pause', () => {
     it('resumes on a tap while paused, and the tap is not game input', () => {
         const pause = createPause();
         const round = roundWith(word(1, 'cat', 0.4));
-        expect(pausePointerDown(pause, false)).toBe(false); // running: the game's tap (focuses the keyboard)
+        expect(acceptPointerDown(pause, false)).toBe(true); // running: the game's tap (focuses the keyboard)
         pause.trigger();
         pause.frame(FRAME_MS);
         const before = snap(round);
 
-        expect(pausePointerDown(pause, false)).toBe(true); // the resume tap
+        expect(acceptPointerDown(pause, false)).toBe(false); // the resume tap
         const dt = pause.frame(FRAME_MS);
         expect(dt).toBeCloseTo(0.016, 9);
         expect(pause.isPaused).toBe(false);
         expect(snap(round)).toEqual(before);
         round.step(dt, D);
         expect(round.keystrokes).toBe(before.keystrokes);
-        expect(pausePointerDown(pause, false)).toBe(false); // a later tap is the game's again
+        expect(acceptPointerDown(pause, false)).toBe(true); // a later tap is the game's again
     });
 
     it('holds the ending-to-Result timer (RESULT_DELAY) through a pause too', () => {
@@ -469,7 +469,7 @@ describe('a play with auto-pause', () => {
         pause.trigger();
         for (let i = 0; i < 120; i++) step();
         expect(endElapsed).toBeCloseTo(0.48, 9);
-        expect(pausePointerDown(pause, false)).toBe(true);
+        expect(acceptPointerDown(pause, false)).toBe(false);
         for (let i = 0; i < 20; i++) step(); // 0.32 s more on resume frames
         expect(endElapsed).toBeCloseTo(0.8, 9);
     });
@@ -487,7 +487,7 @@ describe('a play with auto-pause', () => {
         const frozen = snap(round);
         for (let i = 0; i < 100; i++) expect(stepPlaying(round, pause, 1000)).toBe(0);
         expect(snap(round)).toEqual(frozen);
-        expect(pausePointerDown(pause, false)).toBe(true);
+        expect(acceptPointerDown(pause, false)).toBe(false);
         advancePlay(round, pause, 160, 40);
 
         expect(snap(round)).toEqual(snap(control));

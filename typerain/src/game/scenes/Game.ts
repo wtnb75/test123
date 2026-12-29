@@ -47,7 +47,7 @@ import {
     PAUSE_TITLE_OFFSET_Y,
     PAUSE_TITLE_SIZE,
     pauseKeyDown,
-    pausePointerDown,
+    acceptPointerDown,
 } from '../logic/pause';
 import { Round, type Word } from '../logic/round';
 import { fallDistanceFor, floorYFor, wordYFor } from '../logic/screen';
@@ -241,7 +241,7 @@ export class Game extends Scene {
 
     /** A pointer press: while paused the tap resumes and, while playing, refocuses the hidden input. */
     private onPointerDown() {
-        if (!pausePointerDown(this.pause, this.guard.active)) return;
+        if (acceptPointerDown(this.pause, this.guard.active)) return;
         if (this.pause.isPaused && this.round.phase === 'playing') typingInput().focus();
     }
 

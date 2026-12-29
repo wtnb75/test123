@@ -24,9 +24,9 @@ describe('createPause', () => {
     it('does not resume on any key, only on a tap', () => {
         const pause = createPause(() => true);
         paused(pause);
-        for (const code of [32, 88, 13]) pause.keyDown(code, false);
+        for (const code of [32, 88, 13]) pause.acceptKeyDown(code, false);
         expect(pause.frame(16)).toBe(0);
-        pause.pointerDown();
+        pause.acceptPointerDown();
         expect(pause.frame(16)).toBeCloseTo(0.016, 9);
     });
 });

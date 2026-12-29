@@ -35,6 +35,6 @@ export const cueFor = (mode: Mode, tray: readonly string[], targets: readonly Wo
 
 /** One best record per mode; the normal one is what the index page reads. */
 export const createBestStores = (storage?: () => KeyValueStorage | null): Record<Mode, BestStore> => ({
-    normal: new BestStore('wordfall', storage),
-    spell: new BestStore('wordfall-spell', storage),
+    normal: new BestStore('wordfall', { storage }),
+    spell: new BestStore('wordfall-spell', { storage }),
 });

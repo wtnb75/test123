@@ -24,7 +24,7 @@ function fakeStorage(initial: Record<string, string> = {}, opts: { failRead?: bo
 const TODAY = '2026-11-03';
 
 const stored = (score: number) => JSON.stringify({ score, label: bestLabel(score), date: TODAY });
-const storeOf = (storage: KeyValueStorage | null) => new BestStore('wordfall', () => storage, () => TODAY);
+const storeOf = (storage: KeyValueStorage | null) => new BestStore('wordfall', { storage: () => storage, today: () => TODAY });
 
 describe('recordBest (docs/spec.md "自己ベスト")', () => {
     it('starts with no record, and a score of 0 writes nothing', () => {

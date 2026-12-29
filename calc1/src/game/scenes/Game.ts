@@ -414,7 +414,7 @@ export class Game extends Scene {
             : bg;
         hit.setInteractive({ useHandCursor: true }).on('pointerdown', (_p: Phaser.Input.Pointer, _lx: number, _ly: number, e: Phaser.Types.Input.EventData) => {
             e.stopPropagation();
-            if (this.pause.pointerDown()) return;
+            if (!this.pause.acceptPointerDown()) return;
             onClick();
         });
         return { bg, txt, hit };
@@ -475,7 +475,7 @@ export class Game extends Scene {
 
                 if (interactive) {
                     bg.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
-                        if (this.pause.pointerDown()) return;
+                        if (!this.pause.acceptPointerDown()) return;
                         this.onSelect(i, op);
                     });
                 }
@@ -557,12 +557,12 @@ export class Game extends Scene {
 
     /** A key starts or resumes only through the pause check; `T` returns to Title from a result screen. */
     private readonly onGameKeyDown = (event: KeyboardEvent): void => {
-        if (!this.pause.keyDown(event.keyCode, event.repeat)) return;
+        if (!this.pause.acceptKeyDown(event.keyCode, event.repeat)) return;
         if (event.keyCode === Input.Keyboard.KeyCodes.T) this.goToTitleFromResult();
     };
 
     private readonly onResultPointerDown = (): void => {
-        if (this.pause.pointerDown()) return;
+        if (!this.pause.acceptPointerDown()) return;
         if (this.mode !== 'result') return;
         if (this.swallowNextResultClick) {
             this.swallowNextResultClick = false;

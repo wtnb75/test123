@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { bindPauseTriggers } from 'pause';
 import { JoystickInput, MoveKeys } from './input';
 import {
-    createPause, gameKeyDown, MINE_KEY_CODES, pauseKeyDown, pausePointerDown, RESUME_KEY_CODES,
+    createPause, gameKeyDown, MINE_KEY_CODES, pauseKeyDown, acceptPointerDown, RESUME_KEY_CODES,
     rotatePromptChanged
 } from './pause';
 import { GAME_HEIGHT, GAME_WIDTH, MAX_DT, PLAYER_RADIUS, PLAYER_SPEED } from './constants';
@@ -120,7 +120,7 @@ describe('createPause (docs/spec/pause.md)', () => {
         pause.trigger();
         expect(pause.frame(FRAME_MS)).toBe(0);
         expect(pause.frame(FRAME_MS)).toBe(0);
-        expect(pause.keyDown(SPACE, false)).toBe(false);
+        expect(pause.acceptKeyDown(SPACE, false)).toBe(false);
         expect(pause.frame(FRAME_MS)).toBeGreaterThan(0);
         expect(pause.isPaused).toBe(false);
     });
@@ -130,7 +130,7 @@ describe('createPause (docs/spec/pause.md)', () => {
         ['Enter', ENTER]
     ])('resumes on a fresh press of %s', (_name, code) => {
         const pause = paused();
-        expect(pause.keyDown(code, false)).toBe(false); // the pause takes it, no game action
+        expect(pause.acceptKeyDown(code, false)).toBe(false); // the pause takes it, no game action
         expect(pause.isPaused).toBe(true); // from the next frame
         expect(pause.frame(FRAME_MS)).toBeCloseTo(0.016, 9);
         expect(pause.isPaused).toBe(false);
@@ -150,44 +150,44 @@ describe('createPause (docs/spec/pause.md)', () => {
         ['R', R]
     ])('does not resume on %s', (_name, code) => {
         const pause = paused();
-        expect(pause.keyDown(code, false)).toBe(false);
+        expect(pause.acceptKeyDown(code, false)).toBe(false);
         expect(pause.frame(FRAME_MS)).toBe(0);
         expect(pause.isPaused).toBe(true);
     });
 
     it('does not resume on an auto-repeat of Space or Enter', () => {
         const pause = paused();
-        pause.keyDown(SPACE, true);
-        pause.keyDown(ENTER, true);
+        pause.acceptKeyDown(SPACE, true);
+        pause.acceptKeyDown(ENTER, true);
         expect(pause.frame(FRAME_MS)).toBe(0);
         expect(pause.isPaused).toBe(true);
     });
 
     it('does not resume on a key held from before the pause; releasing and pressing again does', () => {
         const pause = createPause();
-        expect(pause.keyDown(SPACE, false)).toBe(true); // held before the pause
+        expect(pause.acceptKeyDown(SPACE, false)).toBe(true); // held before the pause
         pause.trigger();
         expect(pause.frame(FRAME_MS)).toBe(0);
         expect(pause.isPaused).toBe(true);
-        pause.keyDown(SPACE, true); // auto-repeat of the held key
+        pause.acceptKeyDown(SPACE, true); // auto-repeat of the held key
         expect(pause.frame(FRAME_MS)).toBe(0);
         expect(pause.isPaused).toBe(true);
-        pause.keyDown(SPACE, false); // pressed again after the pause began
+        pause.acceptKeyDown(SPACE, false); // pressed again after the pause began
         expect(pause.frame(FRAME_MS)).toBeGreaterThan(0);
         expect(pause.isPaused).toBe(false);
     });
 
     it('resumes on a tap while paused; a tap while playing is not taken', () => {
         const pause = paused();
-        expect(pause.pointerDown()).toBe(true);
+        expect(pause.acceptPointerDown()).toBe(false);
         expect(pause.frame(FRAME_MS)).toBeCloseTo(0.016, 9);
         expect(pause.isPaused).toBe(false);
-        expect(pause.pointerDown()).toBe(false);
+        expect(pause.acceptPointerDown()).toBe(true);
     });
 
     it('does not resume on a press made before the trigger or in its frame', () => {
         const before = createPause();
-        before.pointerDown();
+        before.acceptPointerDown();
         before.trigger();
         expect(before.frame(FRAME_MS)).toBe(0);
         expect(before.frame(FRAME_MS)).toBe(0);
@@ -196,7 +196,7 @@ describe('createPause (docs/spec/pause.md)', () => {
         const sameFrame = createPause();
         sameFrame.trigger();
         expect(pauseKeyDown(sameFrame, SPACE, false)).toBe(false);
-        expect(sameFrame.pointerDown()).toBe(true);
+        expect(sameFrame.acceptPointerDown()).toBe(false);
         expect(sameFrame.frame(FRAME_MS)).toBe(0);
         expect(sameFrame.frame(FRAME_MS)).toBe(0);
         expect(sameFrame.isPaused).toBe(true);
@@ -211,9 +211,9 @@ describe('createPause (docs/spec/pause.md)', () => {
 
     it('takes only one resume for several resume presses in the same frame', () => {
         const pause = paused();
-        pause.keyDown(SPACE, false);
-        pause.keyDown(ENTER, false);
-        expect(pause.pointerDown()).toBe(true);
+        pause.acceptKeyDown(SPACE, false);
+        pause.acceptKeyDown(ENTER, false);
+        expect(pause.acceptPointerDown()).toBe(false);
         expect(pause.frame(FRAME_MS)).toBeCloseTo(0.016, 9);
         expect(pause.frame(FRAME_MS)).toBeCloseTo(0.016, 9);
         expect(pause.frame(FRAME_MS)).toBeCloseTo(0.016, 9);
@@ -310,7 +310,7 @@ describe('time while paused', () => {
         expect(run.minefield.mines).toHaveLength(1);
         expect(run.minefield.mines[0].age).toBe(9.9);
 
-        run.pause.pointerDown();
+        run.pause.acceptPointerDown();
         expect(stepFrame(run)).toBeCloseTo(0.016, 9);
         expect(run.elapsedMs).toBeCloseTo(20 * 16 + 16, 6);
         expect(run.minefield.mines[0].age).toBeCloseTo(9.916, 9);
@@ -327,7 +327,7 @@ describe('time while paused', () => {
         expect(run.field.toughAttempts).toBe(0);
         expect(run.field.enemies.some((e) => e.kind === 'tough')).toBe(false);
 
-        run.pause.pointerDown();
+        run.pause.acceptPointerDown();
         expect(stepFrame(run)).toBeCloseTo(0.016, 9); // 60.006 s of play
         expect(run.field.toughAttempts).toBe(1);
         expect(run.field.enemies.filter((e) => e.kind === 'tough')).toHaveLength(1);
@@ -345,7 +345,7 @@ describe('time while paused', () => {
         let idle = 0;
         for (let i = 0; played < frames; i += 1) {
             if (i === 100 || i === 300) pausedRun.pause.trigger();
-            if (i === 250 || i === 320) expect(pausedRun.pause.pointerDown()).toBe(true);
+            if (i === 250 || i === 320) expect(pausedRun.pause.acceptPointerDown()).toBe(false);
             const before = pausedRun.elapsedMs;
             const dt = stepFrame(pausedRun);
             if (dt === 0) {
@@ -396,7 +396,7 @@ describe('input while paused (docs/spec/pause.md)', () => {
         run.stick.move(1, 180, 100);
         run.pause.trigger();
         stepFrame(run);
-        if (!run.pause.pointerDown()) run.stick.down(2, 100, 100); // the scene only starts a drag when not taken
+        if (run.pause.acceptPointerDown()) run.stick.down(2, 100, 100); // the scene only starts a drag when not taken
         expect(run.stick.active).toBe(false);
         expect(stepFrame(run)).toBeCloseTo(0.016, 9);
         expect(run.minefield.mines).toHaveLength(0);
@@ -444,7 +444,7 @@ describe('input while paused (docs/spec/pause.md)', () => {
         expect(stick.velocity(JOYSTICK_DEADZONE, JOYSTICK_RADIUS, PLAYER_SPEED)).toEqual({ x: 0, y: 0 });
 
         // Resume with a tap while the old finger is still down.
-        expect(pause.pointerDown()).toBe(true);
+        expect(pause.acceptPointerDown()).toBe(false);
         expect(pause.frame(FRAME_MS)).toBeCloseTo(0.016, 9);
         expect(stick.move(1, 160, 100)).toBe(false); // the old finger no longer steers
         keys.keyDown('right', true); // auto-repeat of the key held before the pause
@@ -463,11 +463,11 @@ describe('input while paused (docs/spec/pause.md)', () => {
         const pause = paused();
         const keys = new MoveKeys();
         const inputKey = (dir: 'left' | 'right' | 'up' | 'down', keyCode: number, repeat: boolean) => {
-            if (pause.keyDown(keyCode, repeat)) keys.keyDown(dir, repeat);
+            if (pause.acceptKeyDown(keyCode, repeat)) keys.keyDown(dir, repeat);
         };
         inputKey('left', LEFT, false); // pressed while paused: the pause takes it, and it is no resume key
         expect(keys.velocity(PLAYER_SPEED)).toEqual({ x: 0, y: 0 });
-        pause.pointerDown();
+        pause.acceptPointerDown();
         expect(pause.frame(FRAME_MS)).toBeGreaterThan(0);
         expect(keys.velocity(PLAYER_SPEED)).toEqual({ x: 0, y: 0 });
         inputKey('left', LEFT, false); // pressed again after resuming
@@ -506,7 +506,7 @@ describe('rotate notice (docs/spec/pause.md 停止のきっかけ)', () => {
         rotatePromptChanged(pause, false);
         expect(pause.frame(FRAME_MS)).toBe(0);
         expect(pause.isPaused).toBe(true);
-        expect(pausePointerDown(pause, false)).toBe(true);
+        expect(acceptPointerDown(pause, false)).toBe(false);
         expect(pause.frame(FRAME_MS)).toBeCloseTo(0.016, 9);
         expect(pause.isPaused).toBe(false);
     });
@@ -519,7 +519,7 @@ describe('rotate notice (docs/spec/pause.md 停止のきっかけ)', () => {
         expect(pauseKeyDown(pause, ENTER, false, true)).toBe(false);
         expect(pauseKeyDown(pause, Z, false, true)).toBe(false);
         expect(gameKeyDown(pause, LEFT, false, true)).toBe(false);
-        expect(pausePointerDown(pause, true)).toBe(true);
+        expect(acceptPointerDown(pause, true)).toBe(false);
         expect(pause.frame(FRAME_MS)).toBe(0);
         expect(pause.frame(FRAME_MS)).toBe(0);
         expect(pause.isPaused).toBe(true);
@@ -529,10 +529,10 @@ describe('rotate notice (docs/spec/pause.md 停止のきっかけ)', () => {
         const pause = createPause();
         rotatePromptChanged(pause, true);
         expect(pause.frame(FRAME_MS)).toBe(0);
-        expect(pausePointerDown(pause, true)).toBe(true); // the notice takes the tap
+        expect(acceptPointerDown(pause, true)).toBe(false); // the notice takes the tap
         expect(pause.frame(FRAME_MS)).toBe(0);
         expect(pause.isPaused).toBe(true);
-        expect(pausePointerDown(pause, false)).toBe(true); // the resume tap
+        expect(acceptPointerDown(pause, false)).toBe(false); // the resume tap
         expect(pause.frame(FRAME_MS)).toBeCloseTo(0.016, 9);
         expect(pause.isPaused).toBe(false);
     });
@@ -557,7 +557,7 @@ describe('rotate notice (docs/spec/pause.md 停止のきっかけ)', () => {
         expect(pauseKeyDown(pause, SPACE, false)).toBe(true);
         expect(pauseKeyDown(pause, Z, false)).toBe(true);
         expect(pauseKeyDown(pause, ENTER, false)).toBe(false);
-        expect(pausePointerDown(pause, false)).toBe(false); // a play tap is not taken
+        expect(acceptPointerDown(pause, false)).toBe(true); // a play tap is not taken
         expect(pause.isPaused).toBe(false);
     });
 });

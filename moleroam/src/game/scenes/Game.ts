@@ -444,7 +444,7 @@ export class Game extends Scene {
         // Only the left mouse button counts (also for the click that resumes).
         if (!p.wasTouch && p.button !== 0) return;
         // The pause takes the tap: while paused it resumes (also during `ending`), and it never presses or drags.
-        if (this.pause.pointerDown()) return;
+        if (!this.pause.acceptPointerDown()) return;
         if (this.phase !== 'playing') return;
         this.pointers.press(p.id, p.wasTouch, p.x, p.y);
         if (p.wasTouch) this.mouse = null;
@@ -474,13 +474,13 @@ export class Game extends Scene {
 
     /** Enter only drives the auto-pause: a fresh press resumes a paused run; the game itself has no Enter action. */
     private onEnter(event: KeyboardEvent) {
-        this.pause.keyDown(event.keyCode, event.repeat);
+        this.pause.acceptKeyDown(event.keyCode, event.repeat);
     }
 
     /** Space hits under the mouse cursor if there is one, otherwise at the screen center. */
     private onSpace(event: KeyboardEvent) {
         // The pause decides: a fresh Space while paused resumes instead of whacking; a repeat never whacks.
-        if (!this.pause.keyDown(event.keyCode, event.repeat)) return;
+        if (!this.pause.acceptKeyDown(event.keyCode, event.repeat)) return;
         if (this.phase !== 'playing') return;
         const at = this.mouse ?? { x: this.layout.viewW / 2, y: this.layout.viewH / 2 };
         this.strike(at.x, at.y);

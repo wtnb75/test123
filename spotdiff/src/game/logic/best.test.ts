@@ -26,7 +26,7 @@ function fakeStorage(initial: Record<string, string> = {}, opts: { failRead?: bo
 }
 
 const stored = (score: number) => JSON.stringify({ score, label: scoreLabel(score), date: TODAY });
-const storeOf = (storage: KeyValueStorage | null) => new BestStore(GAME_ID, () => storage, () => TODAY);
+const storeOf = (storage: KeyValueStorage | null) => new BestStore(GAME_ID, { storage: () => storage, today: () => TODAY });
 
 describe('best record (docs/spec.md "自己ベスト（記録）")', () => {
     it('uses the shared best-store key and label shape', () => {

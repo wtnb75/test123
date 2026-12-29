@@ -38,12 +38,16 @@ export const isResumePress = (key: string, repeat: boolean): boolean => !repeat 
  */
 export function pauseKeyDown(pause: PauseState, key: string, repeat: boolean, noticeActive: boolean): boolean {
     if (noticeActive) return false;
-    return pause.keyDown(keyCodeOf(key), repeat);
+    return pause.acceptKeyDown(keyCodeOf(key), repeat);
 }
 
-/** A click or tap start. Returns true when the pause takes it (a resume tap must not act on the game). */
-export function pausePointerDown(pause: PauseState, noticeActive: boolean): boolean {
-    return !noticeActive && pause.pointerDown();
+/**
+ * A click or tap start. Returns true when the game handles it, false when the pause takes it (a resume tap
+ * must not act on the game). Under the rotate
+ * notice it returns true without offering the tap to the pause: the caller checks the notice itself.
+ */
+export function acceptPointerDown(pause: PauseState, noticeActive: boolean): boolean {
+    return noticeActive || pause.acceptPointerDown();
 }
 
 /**
