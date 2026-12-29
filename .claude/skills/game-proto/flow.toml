@@ -47,7 +47,7 @@ goto = "serve"
 
 [states.serve]
 prompt = """Start the dev server in the background from `{{arg.package}}` (`npm run dev -- --host 0.0.0.0 --port <PORT>`) and give the user a URL they can actually reach (when this session runs in a container, that is the session's IP, not `localhost`: AGENTS.md section 9). Check it boots and renders without console errors before asking them to play; if you can't see the browser, say so rather than guessing it works. (A headless screenshot is fine for \"does it start\", never for \"is it fun\".)
-If they want to play on another device, offer `scripts/qa/share.sh {{arg.package}} <PORT>` (AGENTS.md 9.1) and run it only when they say yes. Stop it with `scripts/qa/down.sh` when the playtest is over."""
+If they want to play on another device, offer `scripts/qa/share.sh {{arg.package}}` (AGENTS.md 9.1) and run it only when they say yes. Stop it with `scripts/qa/down.sh` when the playtest is over."""
 goto = "feedback"
 
 [states.feedback]

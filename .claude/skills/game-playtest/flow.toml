@@ -8,7 +8,7 @@ default = ""
 always = [
   "PR number given: `{{arg.pr}}` (empty = not given). Below, `<n>` is the PR number in play and `<game-dir>` the one game it changes.",
   "The user asking for this skill is the request to publish the dev server (AGENTS.md 9.1). The tunnel URL has no authentication: give it only to the user.",
-  "Every exit (merged, not wanted, blocked) stops the tunnel and the dev server with `scripts/qa/down.sh <game-dir> [port]`, unless the user wants to keep playing.",
+  "Every exit (merged, not wanted, blocked) stops the tunnel and the dev server with `scripts/qa/down.sh <game-dir>`, unless the user wants to keep playing.",
   "The agent never runs `gh pr merge`: the user merges on GitHub (the merge button). The agent only prepares the PR and checks the result.",
   "Talk to the user in Japanese.",
 ]
@@ -112,7 +112,7 @@ prompt = "Merge `origin/main` into the PR branch, resolve the conflict, run the 
 goto = "check_state"
 
 [states.publish]
-prompt = """Publish: run `scripts/qa/share.sh <game-dir> [port]`; its last stdout line is the URL. Give the user:
+prompt = """Publish: run `scripts/qa/share.sh <game-dir>`; its last stdout line is the URL. Give the user:
 - the URL;
 - one line on what the PR changes;
 - a short checklist of what to try: the new element; the 「変えないもの」 from the spec / PR body, so regressions get noticed; small-screen layout if the UI changed;
@@ -141,7 +141,7 @@ when = "The user does not want this PR"
 goto = "not_wanted"
 
 [states.not_wanted]
-prompt = "Stop the tunnel and the dev server (`scripts/qa/down.sh <game-dir> [port]`), leave the PR open, and say what is left. Closing the PR needs its own instruction."
+prompt = "Stop the tunnel and the dev server (`scripts/qa/down.sh <game-dir>`), leave the PR open, and say what is left. Closing the PR needs its own instruction."
 end = true
 
 [states.backlog_cards]
@@ -194,7 +194,7 @@ when = "`state` is not `MERGED`"
 goto = "blocked"
 
 [states.after_merge]
-prompt = """Stop the tunnel (`scripts/qa/down.sh <game-dir> [port]`) and report the merged PR. Go through the checklist in `SKILL.md` before reporting. Then, in one line: if other game PRs are still open, name the next one (oldest first) and offer to go straight on to it; if none is left, offer `solo:loop` / `solo:refine` (next backlog item) or `game-next`."""
+prompt = """Stop the tunnel (`scripts/qa/down.sh <game-dir>`) and report the merged PR. Go through the checklist in `SKILL.md` before reporting. Then, in one line: if other game PRs are still open, name the next one (oldest first) and offer to go straight on to it; if none is left, offer `solo:loop` / `solo:refine` (next backlog item) or `game-next`."""
 
 [[states.after_merge.choices]]
 label = "next_pr"
@@ -238,9 +238,9 @@ prompt = """`game-publish` here means: commit, push to the existing branch, and 
 goto = "reload_notice"
 
 [states.reload_notice]
-prompt = """The dev server picks up the change. If the tunnel was stopped, run `scripts/qa/share.sh <game-dir> [port]` again (the URL changes). Tell the user to reload the same URL and what to look at."""
+prompt = """The dev server picks up the change. If the tunnel was stopped, run `scripts/qa/share.sh <game-dir>` again (the URL changes). Tell the user to reload the same URL and what to look at."""
 goto = "verdict"
 
 [states.blocked]
-prompt = """Stop the tunnel and the dev server (`scripts/qa/down.sh <game-dir> [port]`) unless the user wants to keep playing. Report what blocked (CI, conflict, checkout in another worktree, stopped stage, the user not merging, a PR not merged, or a head that moved after the user played: name the extra commits) and what the user can do next. Don't merge."""
+prompt = """Stop the tunnel and the dev server (`scripts/qa/down.sh <game-dir>`) unless the user wants to keep playing. Report what blocked (CI, conflict, checkout in another worktree, stopped stage, the user not merging, a PR not merged, or a head that moved after the user played: name the extra commits) and what the user can do next. Don't merge."""
 end = true

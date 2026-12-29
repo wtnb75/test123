@@ -116,7 +116,7 @@ spec.md は会話の文脈を知らない実装者がそれだけで実装でき
 - ビルドは 2 種類ある（設定は `scaffold/vite/config.prod.mjs`、切り替えは環境変数 `SHARED_VENDOR`）
 	- 単体ビルド（`npm run build`）: Phaser を含めて `dist/` に出力する。`dist/` だけで動く。ゲーム単位の確認（QA など）はこちらで行う
 	- 共有ビルド（`task build`、CI）: Phaser を含めず `dist-shared/` に出力し、ゲームは import map で `../vendor/phaser-<version>.esm.min.js` を読む。`task build` が全ゲームの Phaser を `output/vendor/` に 1 つだけ置く（バージョンが違えば別名で並ぶ）。GitHub Pages に載るのはこちら
-- 共有ビルドの成果物は `dist-shared/` 単体では動かない。確認するときは `task build` で `output/` を作り、サブパス（例 `/<repo>/`）で静的配信して開く。1ゲームだけ確認するなら `scripts/qa/up.sh <game-dir> <port> --shared`（そのゲームを `SHARED_VENDOR=1` でビルドし、`output/` と同じ並びでサブパス配信する。9節）
+- 共有ビルドの成果物は `dist-shared/` 単体では動かない。確認するときは `task build` で `output/` を作り、サブパス（例 `/<repo>/`）で静的配信して開く。1ゲームだけ確認するなら `scripts/qa/up.sh <game-dir> --shared`（そのゲームを `SHARED_VENDOR=1` でビルドし、`output/` と同じ並びでサブパス配信する。9節）
 - ビルド設定や `index.html` を触ったときは、単体ビルドと共有ビルドの両方で起動を確認する（Phaser 以外のバンドル方法を変えると、片方だけ壊れることがある）
 - セーフエリア（iOS のホーム画面 Web アプリで、半透明のステータスバーが画面の上端に重なる問題）は、`scaffold/vite/safe-area.mjs` の Vite プラグインが全ゲームに注入する（`viewport-fit=cover` と、`#app` の `env(safe-area-inset-*)` の padding・`100dvh`）。ゲームごとの `index.html` / `style.css` には書かない（`task scaffold:update-base-template` で上書きされる）。`#app` / `#game-container` を作り直すゲームは、この padding を消さない。確認は `scripts/qa/safe-area.mjs`
 	- ノッチのない iPhone は、ホーム画面モードでもインセットが 0 で、ページはステータスバーの下から始まる（iOS 27.2.1 の実機で確認）。iOS 27 のホーム画面 Web アプリでは、上端に固定要素が無いと WebKit が判断すると、OS がページの上端に暗いぼかしの帯（ステータスバーの下に約 35pt）を重ね、上端の HUD・ボタンが暗くぼやける（Safari のタブには出ない）。同じプラグインが、iOS のホーム画面モード（`navigator.standalone`）のときだけ、上端に高さ 11px の `position: fixed` の透明な要素（`#ios-blur-fix`。`background-clip: text` で何も描画しない）を置き、これを防ぐ。画面は狭くならない。`opacity: 0` / `visibility: hidden` / `display: none` で隠すと効かない。ゲームごとの対応は要らない。参考: https://qiita.com/na-trium-144/items/0add98a80ca2391e3f17
@@ -186,7 +186,7 @@ spec.md は会話の文脈を知らない実装者がそれだけで実装でき
 
 - 単体テストでは検証できない見た目・操作感（速度感、当たり判定の体感、演出）は、可能な限り実ブラウザで確認する
 - サンドボックス環境に headless Chromium の依存関係が無く直接は動かせない場合でも、`docker` が使えるなら Playwright の公式イメージ（`mcr.microsoft.com/playwright:<tag>`。Chromium 同梱、事前キャッシュされていることが多い）で代替できる
-- 手順は `scripts/qa/` にスクリプト化されている（`up.sh` で dev サーバーと QA コンテナを起動、`run.sh` でシナリオを実行して画面を回収、`down.sh` で後片付け。詳細は `scripts/qa/README.md`）。以下はその中身と、手で行う場合の注意
+- 手順は `scripts/qa/` にスクリプト化されている（`up.sh` で dev サーバーと QA コンテナを起動、`run.sh` でシナリオを実行して画面を回収、`down.sh` で後片付け。詳細は `scripts/qa/README.md`）。ポートは指定しない（空きを自動で選ぶ）。別のゲーム・別のワークツリーの QA は同時に動かせる。以下はその中身と、手で行う場合の注意
 	1. 確認したいゲームのディレクトリで dev サーバーを起動する（例: `npm run dev -- --port <PORT> --host <自セッションの IP>`。IP の調べ方は次項。`0.0.0.0` にすると全インターフェースに認証なしで公開される。`up.sh` は自セッションの IP にバインドする）
 	2. **エージェントセッション自体が Docker コンテナ内で動いている場合の注意**: QA 用コンテナに `--network host` を指定しても、それは dockerd 側ホストのネットワークを指すのであって、このセッションの `localhost` には届かない
 		- 自セッションが属する Docker ネットワークを先に調べる: `hostname` でコンテナIDを取得し、`docker inspect <そのID> --format '{{json .NetworkSettings.Networks}}'` でネットワーク名と自分の IP を確認する
@@ -199,11 +199,11 @@ spec.md は会話の文脈を知らない実装者がそれだけで実装でき
 
 ### 9.1 別の端末（スマホ等）から遊んで確認する
 
-- ユーザーが別のマシンやスマートフォンで dev サーバーの動作を見たいときは、`scripts/qa/share.sh <game-dir> [port]` で Cloudflare Quick Tunnel を張る（`cloudflared` が必要。アカウント・設定は不要で、実行のたびにランダムな `https://*.trycloudflare.com` の URL が払い出される）
-- dev サーバーに認証は無い。URL を知っていれば誰でも開けるため、エージェントが自動で公開せず、ユーザーが望んだときだけ実行して URL を渡す。確認が終わったら `scripts/qa/down.sh <game-dir> [port]` でトンネルと dev サーバーを止める
+- ユーザーが別のマシンやスマートフォンで dev サーバーの動作を見たいときは、`scripts/qa/share.sh <game-dir>` で Cloudflare Quick Tunnel を張る（`cloudflared` が必要。アカウント・設定は不要で、実行のたびにランダムな `https://*.trycloudflare.com` の URL が払い出される）
+- dev サーバーに認証は無い。URL を知っていれば誰でも開けるため、エージェントが自動で公開せず、ユーザーが望んだときだけ実行して URL を渡す。確認が終わったら `scripts/qa/down.sh <game-dir>` でトンネルと dev サーバーを止める
 - ユーザーが自分の端末で、いまのチェックアウトを変えずに、リモートのブランチ（PR）のゲームを共有したいときは `task share:branch [BRANCH=<branch>]`（一時的なワークツリーで `share.sh` を実行する。対話式で、Ctrl-C まで動き続けるので、エージェントは実行せず、ユーザーに案内する）
 - 共有せず手元で動かすだけなら `task dev:branch [BRANCH=<branch>] [PORT=<port>]`（同じくブランチを選び、一時的なワークツリーで `pnpm run dev` を実行する。localhost のみ、既定ポート 8080。Ctrl-C でワークツリーを片付ける。これも対話式なので、ユーザーに案内する）
-- `.trycloudflare.com` の Host を許可するのは、`share.sh` が起動した dev サーバー（環境変数 `SHARE_TUNNEL=1`。`scaffold/vite/config.dev.mjs` の `server.allowedHosts`）だけ。普通の `npm run dev` で起動済みのサーバーには許可が入っていないので、`share.sh` は止めて再実行するよう案内して終了する。他のトンネルサービスを使う場合は、そのドメインを許可に足す必要がある
+- `.trycloudflare.com` の Host を許可するのは、`share.sh` が起動した dev サーバー（環境変数 `SHARE_TUNNEL=1`。`scaffold/vite/config.dev.mjs` の `server.allowedHosts`）だけ。普通の `npm run dev` で起動済みのサーバーには許可が入っていないので、`share.sh` は使い回さず、空きポートで自分のサーバーを起動する。他のトンネルサービスを使う場合は、そのドメインを許可に足す必要がある
 
 ## 10. 開発ワークフロー（Claude Code スキル）
 

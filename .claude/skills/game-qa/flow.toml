@@ -53,7 +53,7 @@ when = "Wording only (README, spec text, comments)"
 goto = "up"
 
 [states.up]
-prompt = """Run `scripts/qa/up.sh {{arg.package}} [port]`: it starts the dev server on this session's Docker IP and a Playwright container on this session's Docker network, installs `playwright` in it, and prints the base URL and the container's UTC date (games that pick content by date need it)."""
+prompt = """Run `scripts/qa/up.sh {{arg.package}}` (no port: it picks a free one): it starts the dev server on this session's Docker IP and a Playwright container on this session's Docker network, installs `playwright` in it, and prints the base URL and the container's UTC date (games that pick content by date need it)."""
 goto = "shoot"
 
 [states.shoot]
@@ -64,11 +64,11 @@ If a run has produced no new file for a minute, kill the node process in the con
 goto = "down"
 
 [states.down]
-prompt = "Run `scripts/qa/down.sh {{arg.package}} [port]`: it removes the container and stops the server. Always, even if QA failed."
+prompt = "Run `scripts/qa/down.sh {{arg.package}}`: it removes the container and stops the server. Always, even if QA failed."
 goto = "shared_up"
 
 [states.shared_up]
-prompt = """Shared build check (what is actually published; done in every case): run `scripts/qa/up.sh {{arg.package}} <port> --shared` (builds with `SHARED_VENDOR=1`, lays it out like `output/`, serves it under `/<repo>/`)."""
+prompt = """Shared build check (what is actually published; done in every case): run `scripts/qa/up.sh {{arg.package}} --shared` (builds with `SHARED_VENDOR=1`, lays it out like `output/`, serves it under `/<repo>/`)."""
 goto = "shared_smoke"
 
 [states.shared_smoke]
@@ -76,7 +76,7 @@ prompt = """Run `scripts/qa/run.sh {{arg.package}} scripts/qa/smoke.mjs <out-dir
 goto = "shared_down"
 
 [states.shared_down]
-prompt = "Run `scripts/qa/down.sh {{arg.package}} <port>`."
+prompt = "Run `scripts/qa/down.sh {{arg.package}}`."
 goto = "judge"
 
 [states.judge]
