@@ -1,6 +1,17 @@
 {
   "name": "marumatch",
   "description": "○×マッチ: 3×3 の盤で石を置くか隣と入れ替えて 3 つ並べ、CPU と先に 3 点を取り合う三目並べ×3マッチ。",
+  "index": {
+    "name": "○×マッチ",
+    "title": "石「勝手に並べんといて」",
+    "summary": "置くか、隣とすり替えるか！ 3つ並べて先に3点取れ。うっかり相手を揃えて点をプレゼントするなよ？",
+    "tags": [
+      "パズル",
+      "戦略",
+      "タッチ",
+      "マウス"
+    ]
+  },
   "version": "0.1.0",
   "type": "module",
   "repository": {
@@ -33,6 +44,9 @@
   "dependencies": {
     "phaser": "catalog:",
     "terser": "catalog:",
-    "game-list-link": "workspace:*"
+    "game-list-link": "workspace:*",
+    "input": "workspace:*",
+    "scene": "workspace:*",
+    "screen": "workspace:*"
   }
 }

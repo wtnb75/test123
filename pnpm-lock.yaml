@@ -454,9 +454,18 @@ importers:
       game-list-link:
         specifier: workspace:*
         version: link:../shared/game-list-link
+      input:
+        specifier: workspace:*
+        version: link:../shared/input
       phaser:
         specifier: 'catalog:'
         version: 4.2.1
+      scene:
+        specifier: workspace:*
+        version: link:../shared/scene
+      screen:
+        specifier: workspace:*
+        version: link:../shared/screen
       terser:
         specifier: 'catalog:'
         version: 5.51.4
