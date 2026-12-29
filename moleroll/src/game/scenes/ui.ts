@@ -12,7 +12,7 @@ export const BG_COLOR = 0x1f2a44;
 const BUTTON_FONT_PX = 32;
 
 /** Depth, back to front (docs/spec.md "演出・UI" の描く順). */
-export const DEPTH = { cube: 0, hud: 10, ring: 15, float: 20, banner: 30 } as const;
+export const DEPTH = { cube: 0, hud: 10, ring: 15, float: 20, banner: 30, pause: 100 } as const;
 
 /** One best-record board per page, so records kept in memory (storage unavailable) are shared by Title and Result. */
 export const bestRecords = new BestRecords();

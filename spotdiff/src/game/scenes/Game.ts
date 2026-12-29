@@ -169,6 +169,7 @@ export class Game extends Scene {
         this.input.on('wheel', this.onWheel, this);
         this.game.events.on(Core.Events.HIDDEN, this.onHidden, this);
         this.game.events.on(Core.Events.VISIBLE, this.onVisible, this);
+        this.game.events.on(Core.Events.BLUR, this.onBlur, this);
         this.events.once('shutdown', () => {
             canvas.style.touchAction = touchAction;
             this.scale.off(Scale.Events.RESIZE, this.onScaleResize, this);
@@ -179,6 +180,7 @@ export class Game extends Scene {
             this.input.off('wheel', this.onWheel, this);
             this.game.events.off(Core.Events.HIDDEN, this.onHidden, this);
             this.game.events.off(Core.Events.VISIBLE, this.onVisible, this);
+            this.game.events.off(Core.Events.BLUR, this.onBlur, this);
         });
     }
 
@@ -742,7 +744,16 @@ export class Game extends Scene {
     }
 
     private onHidden() {
-        if (this.run.hide()) {
+        this.showPauseScreen(this.run.hide());
+    }
+
+    private onBlur() {
+        this.showPauseScreen(this.run.blur());
+    }
+
+    /** Shows the pause screen; `entered` is true when the run has just stopped, so running effects are dropped. */
+    private showPauseScreen(entered: boolean) {
+        if (entered) {
             this.cameras.main.resetFX();
             for (const cam of [...this.panelCams, this.topCam]) cam.resetFX();
             this.zoom.cancel();

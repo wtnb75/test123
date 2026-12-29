@@ -1,5 +1,6 @@
 import { Scene, type Input, type Types } from 'phaser';
 import { resolveStage } from 'dev-stage';
+import { bindPauseTriggers, createPauseOverlay } from 'pause';
 import {
     BANNER_FONT_PX,
     CAT_PENALTY,
@@ -11,6 +12,7 @@ import {
     MAX_TOUCH_POINTERS,
     STAGE_HUD_FONT_PX,
 } from '../params';
+import { createPause } from '../logic/pause';
 import { PointerTracker, type PointerKind } from '../logic/pointers';
 import {
     createRun,
@@ -31,7 +33,7 @@ import { dragRotation, isFacing, type Point } from '../logic/math';
 import type { Shape } from '../logic/shape';
 import { ShapeView } from './ShapeView';
 import { floatText, hitRing, shakeForCat } from './effects';
-import { addLabel, applyScreenSize, DEPTH, fadeInScene, onKeyPress, SceneExit, UI_FONT } from './ui';
+import { addLabel, applyScreenSize, DEPTH, fadeInScene, SceneExit, UI_FONT } from './ui';
 
 export interface ResultData {
     /** The stage that was played (1-based). */
@@ -44,6 +46,9 @@ export interface ResultData {
 const HUD_COLOR = '#ffffff';
 const LOW_TIME_COLOR = '#ff6b6b';
 const CLOCK_TEXT_COLOR = '#7fe3ff';
+const PAUSE_DIM_ALPHA = 0.6;
+/** DOM key code of Space, the key that whacks the centre. */
+const SPACE_KEY_CODE = 32;
 /** The stage label sits under the progress text (docs/spec/stages.md "Game の HUD"). */
 const STAGE_DY = 40;
 
@@ -59,6 +64,10 @@ export class Game extends Scene {
     private stage = 1;
     private banner!: Phaser.GameObjects.Text;
     private cursors!: Types.Input.Keyboard.CursorKeys;
+    /** Auto-pause (docs/spec/pause.md), its veil, and whether the effects are currently held. */
+    private pause = createPause();
+    private pauseLayer!: Phaser.GameObjects.Container;
+    private effectsHeld = false;
     /** What the HUD texts currently show (-1: nothing yet). */
     private shownProgress = -1;
     private shownSeconds = -1;
@@ -105,6 +114,7 @@ export class Game extends Scene {
             .setVisible(false);
 
         this.setupInput();
+        this.createPauseLayer(width, height);
         this.syncHud();
         if (import.meta.env.DEV) {
             // QA only, written inline so none of it reaches the production bundle.
@@ -121,6 +131,7 @@ export class Game extends Scene {
                     outcome: this.run.outcome,
                     progress: this.run.progress,
                     timeLeft: this.run.timeLeft,
+                    paused: this.pause.isPaused,
                     origin: this.origin,
                     rot: this.run.rot,
                     size: { width: this.scale.gameSize.width, height: this.scale.gameSize.height },
@@ -147,7 +158,7 @@ export class Game extends Scene {
         const need = 1 + MAX_TOUCH_POINTERS - this.input.manager.pointers.length;
         if (need > 0) this.input.addPointer(need);
         this.cursors = this.input.keyboard!.createCursorKeys();
-        onKeyPress(this, ['SPACE'], () => this.doTap(this.origin.x, this.origin.y));
+        this.input.keyboard!.on('keydown', this.onKey, this);
 
         const up = (p: Input.Pointer) => this.onUp(p, true);
         const upOutside = (p: Input.Pointer) => this.onUp(p, false);
@@ -156,6 +167,7 @@ export class Game extends Scene {
         this.input.on('pointerup', up);
         this.input.on('pointerupoutside', upOutside);
         this.events.once('shutdown', () => {
+            this.input.keyboard!.off('keydown', this.onKey, this);
             this.input.off('pointerdown', this.onDown, this);
             this.input.off('pointermove', this.onMove, this);
             this.input.off('pointerup', up);
@@ -172,14 +184,44 @@ export class Game extends Scene {
 
     private kindOf = (p: Input.Pointer): PointerKind => (p.wasTouch ? 'touch' : 'mouse');
 
+    private createPauseLayer(width: number, height: number) {
+        // The Scene instance is reused, so every start begins unpaused.
+        this.pause = createPause();
+        this.effectsHeld = false;
+        bindPauseTriggers(this, this.pause);
+        const text = (y: number, content: string, fontSize: number) => ({
+            x: width / 2,
+            y,
+            text: content,
+            style: { fontFamily: UI_FONT, fontSize: `${fontSize}px`, color: HUD_COLOR },
+        });
+        this.pauseLayer = createPauseOverlay(this, {
+            width,
+            height,
+            dimAlpha: PAUSE_DIM_ALPHA,
+            depth: DEPTH.pause,
+            title: text(height / 2 - 30, 'PAUSED', 48),
+            hint: text(height / 2 + 30, 'タップか Space / Enter で再開', 26),
+        });
+    }
+
+    /** A fresh Space whacks the centre; while paused, Space or Enter only resumes. */
+    private onKey(event: { keyCode: number; repeat: boolean }) {
+        if (this.pause.keyDown(event.keyCode, event.repeat) && event.keyCode === SPACE_KEY_CODE) {
+            this.doTap(this.origin.x, this.origin.y);
+        }
+    }
+
     private onDown(p: Input.Pointer) {
-        if (this.run.phase !== 'playing') return;
+        // Before the phase check: a pause during the ending is resumed by a tap too.
         if (!p.wasTouch && p.button !== 0) return; // the mouse: left button only
+        if (this.pause.pointerDown()) return;
+        if (this.run.phase !== 'playing') return;
         this.tracker.down(p.id, p.x, p.y, this.kindOf(p), this.pressed);
     }
 
     private onMove(p: Input.Pointer) {
-        if (this.run.phase !== 'playing') return;
+        if (this.pause.takesInput || this.run.phase !== 'playing') return;
         const drag = this.tracker.move(p.id, p.x, p.y, this.pressed);
         if (!drag) return;
         const { ay, ax } = dragRotation(drag.dx, drag.dy);
@@ -187,6 +229,7 @@ export class Game extends Scene {
     }
 
     private onUp(p: Input.Pointer, overCanvas: boolean) {
+        if (this.pause.takesInput) return;
         if (!p.wasTouch && p.button !== 0) return; // the mouse: left button only
         // A touch that began on the canvas reports its release there even when the finger left it (black bars).
         const { width, height } = this.scale.gameSize;
@@ -209,11 +252,30 @@ export class Game extends Scene {
         }
     }
 
+    /** Holds or releases the effects and drops the input in flight as the pause begins or ends. */
+    private syncPause() {
+        const paused = this.pause.isPaused;
+        this.pauseLayer.setVisible(paused);
+        if (paused === this.effectsHeld) return;
+        this.effectsHeld = paused;
+        for (const tween of this.tweens.getTweens()) {
+            if (paused) tween.pause();
+            else tween.resume();
+        }
+        if (!paused) return;
+        this.tracker.reset();
+        this.input.keyboard?.resetKeys();
+        this.cameras.main.shakeEffect.reset();
+    }
+
     update(_time: number, deltaMs: number) {
+        const dt = this.pause.frame(deltaMs);
+        this.syncPause();
+        if (this.pause.isPaused) return; // the last frame stays on screen under the veil
         const keys = this.keys;
         keys.x = (this.cursors.right.isDown ? 1 : 0) - (this.cursors.left.isDown ? 1 : 0);
         keys.y = (this.cursors.down.isDown ? 1 : 0) - (this.cursors.up.isDown ? 1 : 0);
-        const event = step(this.run, deltaMs / 1000, keys, this.shape, Math.random);
+        const event = step(this.run, dt, keys, this.shape, Math.random);
         if (event === 'ended') this.beginEnding();
         else if (event === 'finished') {
             this.exit.to('Result', {
