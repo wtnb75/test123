@@ -1,3 +1,4 @@
+import { bindPauseTriggers, createPauseOverlay, type PauseState } from 'pause';
 import { GameObjects, Input, Scene } from 'phaser';
 import {
     BANNER_FADE,
@@ -7,7 +8,6 @@ import {
     CANVAS_H,
     CANVAS_W,
     CELL,
-    DT_MAX,
     ENEMY_RADIUS,
     FADE_TIME,
     HUD_MESSAGE_FONT,
@@ -79,6 +79,7 @@ import {
 } from '../logic/world';
 import { BOARD_COLOR } from './palette';
 import { RotateGuard } from './rotateGuard';
+import { createPause } from '../logic/pause';
 
 export interface ResultData {
     cleared: boolean;
@@ -158,6 +159,10 @@ const BUTTON_LABELS: Readonly<Record<ButtonId, string>> = {
     speed: '倍速 ×1'
 };
 
+const PAUSE_DIM_ALPHA = 0.6;
+/** Over the board, HUD and effects, below the rotate notice. */
+const PAUSE_DEPTH = 500;
+
 type RangeTool = 'turret' | 'slow' | 'splash';
 const RANGE_COLOR: Readonly<Record<RangeTool, number>> = {
     turret: COLOR.range,
@@ -199,6 +204,9 @@ export class Game extends Scene {
     private rangePulse!: CellTimers;
     private popups!: PopupPool;
     private guard!: RotateGuard;
+    /** Auto-pause during a wave (docs/spec/pause.md), and its veil. */
+    private pause!: PauseState;
+    private pauseLayer!: GameObjects.Container;
     private ending = false;
     private inputBlocked = false;
     private actorsWereAnimated = false;
@@ -259,6 +267,23 @@ export class Game extends Scene {
         this.input.on('pointerdown', this.onPointerDown, this);
         this.events.once('shutdown', () => this.input.off('pointerdown', this.onPointerDown, this));
 
+        this.pause = createPause(() => this.state.phase === 'wave');
+        bindPauseTriggers(this, this.pause);
+        const text = (y: number, content: string, fontSize: number) => ({
+            x: CANVAS_W / 2,
+            y,
+            text: content,
+            style: { fontFamily: FONT, fontSize, color: '#ffffff' }
+        });
+        this.pauseLayer = createPauseOverlay(this, {
+            width: CANVAS_W,
+            height: CANVAS_H,
+            dimAlpha: PAUSE_DIM_ALPHA,
+            depth: PAUSE_DEPTH,
+            title: text(CANVAS_H / 2 - 30, 'PAUSED', 48),
+            hint: text(CANVAS_H / 2 + 30, 'タップで再開', 26)
+        });
+
         this.redrawStatic();
 
         // Dev-only QA hook (not in the production bundle): read the state and jump to a later wave to reach the boss waves.
@@ -267,6 +292,7 @@ export class Game extends Scene {
             const preview = this.previewHud;
             const mapId = this.mapId;
             const guardActive = () => this.guard.active;
+            const pause = this.pause;
             const qa = {
                 scene: 'Game',
                 map: mapId,
@@ -290,6 +316,12 @@ export class Game extends Scene {
                 },
                 get guard() {
                     return guardActive();
+                },
+                get paused() {
+                    return pause.isPaused;
+                },
+                get enemyPositions() {
+                    return state.enemies.map((e) => [e.x, e.y]);
                 },
                 get enemyKinds() {
                     return state.enemies.map((e) => `${e.kind ?? 'normal'}:${e.hp}/${e.maxHp}`);
@@ -363,8 +395,10 @@ export class Game extends Scene {
 
     update(_time: number, delta: number) {
         if (this.guard.active) return; // the rotate notice holds the whole Scene
-        // Same cap as the logic, so a slow frame can't swallow a whole effect.
-        const dt = Math.min(delta / 1000, DT_MAX);
+        // Capped like the logic (DT_MAX), so a slow frame can't swallow a whole effect; 0 while auto-paused.
+        const dt = this.pause.frame(delta);
+        this.pauseLayer.setVisible(this.pause.isPaused);
+        if (this.pause.isPaused) return;
         // Age running effects first: ones started below get their full length from this frame on.
         this.tickEffects(dt);
         // Logic is frozen while fading out; shot lines still age with the other effects.
@@ -445,7 +479,10 @@ export class Game extends Scene {
     }
 
     private onPointerDown(pointer: Input.Pointer) {
-        if (this.guard.active || this.ending || this.inputBlocked) return;
+        if (this.guard.active) return;
+        // The resume tap does nothing else.
+        if (this.pause.pointerDown()) return;
+        if (this.ending || this.inputBlocked) return;
         const button = buttonAt(pointer.x, pointer.y, this.state.selected !== null);
         if (button === 'start') {
             if (!startWave(this.state)) return;

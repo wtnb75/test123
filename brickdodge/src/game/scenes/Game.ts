@@ -1,5 +1,6 @@
 import { Math as PhaserMath, Scene } from 'phaser';
 import type { GameObjects } from 'phaser';
+import { bindPauseTriggers, createPauseOverlay, type PauseState } from 'pause';
 import { loadBest, settle } from '../logic/best';
 import { Controls, isControlKey, isForPage, releaseWasLost } from '../logic/controls';
 import { resultVisible, SHARD_EMITTER, takeBroken } from '../logic/effects';
@@ -14,6 +15,7 @@ import {
     STAGE_BANNER_Y,
     SUB_FONT,
 } from '../logic/layout';
+import { createPause } from '../logic/pause';
 import { keyAction, pressAction } from '../logic/result';
 import { blocksTop, stagePaddleColor, STAGE_COUNT } from '../logic/stages';
 import { createState, type GameEvent, type State } from '../logic/state';
@@ -24,7 +26,6 @@ import {
     BLOCK_H,
     BLOCK_W,
     FIXED_STEP,
-    MAX_FRAME,
     PADDLE_HEIGHT,
     PADDLE_WIDTH,
     PADDLE_Y,
@@ -52,6 +53,9 @@ import {
 import { addLabel, applyScreenSize, listen } from './ui';
 
 const ROW_COLORS = [0xe57373, 0xffb74d, 0xfff176, 0x81c784, 0x4fc3f7, 0x7986cb, 0xba68c8, 0x90a4ae, 0xf48fb1, 0x80cbc4];
+const PAUSE_DIM_ALPHA = 0.6;
+/** Over the board, popups and the result panel. */
+const PAUSE_DEPTH = 10;
 const POPUPS: Partial<Record<GameEvent, { text: string; color: string }>> = {
     stomp: { text: `踏み +${STOMP_POINTS}`, color: '#ffffff' },
     stepOver: { text: `またぎ +${STEP_OVER_POINTS}`, color: '#ffeb3b' },
@@ -79,6 +83,10 @@ export class Game extends Scene {
     private resultAge = 0;
     /** The finger that went down on the title button. */
     private titlePointer: number | null = null;
+    /** Auto-pause (docs/spec/pause.md), its veil, and whether the effects are currently held. */
+    private pause!: PauseState;
+    private pauseLayer!: GameObjects.Container;
+    private effectsHeld = false;
 
     constructor() {
         super('Game');
@@ -97,12 +105,17 @@ export class Game extends Scene {
             .setVisible(false);
         this.hintText = addLabel(this, SCREEN_WIDTH / 2, HINT_Y, 'ドラッグで移動・タップで跳ぶ', SUB_FONT, '#cccccc');
         this.createEffects();
+        this.createPauseLayer();
         this.listenToInput();
         this.restart();
         if (import.meta.env.DEV) {
             const state = () => this.state;
+            const paused = () => this.pause.isPaused;
             (window as unknown as { __qa: unknown }).__qa = {
                 scene: 'Game',
+                get paused() {
+                    return paused();
+                },
                 get state() {
                     return state();
                 },
@@ -112,7 +125,10 @@ export class Game extends Scene {
 
     update(_time: number, delta: number) {
         this.popupsThisFrame = 0;
-        this.pending += Math.min(delta / 1000, MAX_FRAME);
+        const dt = this.pause.frame(delta);
+        this.syncPause();
+        if (this.pause.isPaused) return; // the last frame stays on screen under the veil
+        this.pending += dt;
         while (this.pending >= FIXED_STEP) {
             this.pending -= FIXED_STEP;
             if (this.state.result) this.resultAge += FIXED_STEP;
@@ -120,6 +136,47 @@ export class Game extends Scene {
         }
         if (resultVisible(this.state.result, this.resultAge)) this.revealResult();
         this.draw();
+    }
+
+    private createPauseLayer() {
+        // One per Scene start: a retry keeps it, so the triggers stay bound to the state in use.
+        this.pause = createPause(() => Boolean(this.state?.result));
+        this.effectsHeld = false;
+        bindPauseTriggers(this, this.pause);
+        const height = this.scale.height;
+        const text = (y: number, content: string, size: number) => ({
+            x: SCREEN_WIDTH / 2,
+            y,
+            text: content,
+            style: { fontFamily: 'sans-serif', fontSize: `${size}px`, color: '#ffffff' },
+        });
+        this.pauseLayer = createPauseOverlay(this, {
+            width: SCREEN_WIDTH,
+            height,
+            dimAlpha: PAUSE_DIM_ALPHA,
+            depth: PAUSE_DEPTH,
+            title: text(height / 2 - 40, 'PAUSED', 64),
+            hint: text(height / 2 + 40, 'タップか Space / Enter で再開', 36),
+        });
+    }
+
+    /** Holds or releases the effects and drops the held input as the pause begins or ends. */
+    private syncPause() {
+        const paused = this.pause.isPaused;
+        this.pauseLayer.setVisible(paused);
+        if (paused === this.effectsHeld) return;
+        this.effectsHeld = paused;
+        for (const tween of this.tweens.getTweens()) {
+            if (paused) tween.pause();
+            else tween.resume();
+        }
+        if (!paused) {
+            this.shards.resume();
+            return;
+        }
+        this.shards.pause();
+        this.cameras.main.shakeEffect.reset();
+        this.controls.reset();
     }
 
     private createEffects() {
@@ -235,6 +292,8 @@ export class Game extends Scene {
     }
 
     private onPointerDown(id: number, x: number, y: number, now: number) {
+        // The resume tap does nothing else.
+        if (this.pause.pointerDown()) return;
         if (!this.state.result) {
             this.controls.pointerDown(id, x, y, now);
             return;
@@ -255,6 +314,8 @@ export class Game extends Scene {
         if (isForPage(event)) return;
         const control = isControlKey(event.code);
         if (control || event.code === 'Enter') event.preventDefault();
+        // While paused the pause takes the key: a fresh Space or Enter only resumes.
+        if (!this.pause.keyDown(event.keyCode, event.repeat)) return;
         // A repeat is a key that was already held, possibly since an earlier screen.
         if (event.repeat) return;
         if (!this.state.result) {

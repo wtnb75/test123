@@ -322,6 +322,51 @@ describe('Run: auto pause', () => {
         expect(run.resume()).toBe(true);
     });
 
+    it('pauses on focus loss while visible and counts the resume lock from that moment', () => {
+        const run = newRun();
+        run.tick(1000);
+        expect(run.blur()).toBe(true);
+        expect(run.phase).toBe('paused');
+        expect(run.resume()).toBe(false);
+        run.tick(299);
+        expect(run.resume()).toBe(false);
+        run.tick(1);
+        expect(run.resume()).toBe(true);
+        expect(run.timeLeft).toBe(59);
+        expect(run.found.size).toBe(0);
+    });
+
+    it('stays paused after focus loss however long it waits, until a resume', () => {
+        const run = newRun();
+        run.blur();
+        run.tick(30000);
+        expect(run.phase).toBe('paused');
+        expect(run.timeLeft).toBe(60);
+    });
+
+    it('does nothing on focus loss when already paused', () => {
+        const run = newRun();
+        run.hide();
+        expect(run.blur()).toBe(false);
+        run.tick(5000);
+        expect(run.resume()).toBe(false); // still hidden
+    });
+
+    it.each([
+        ['BLUR then HIDDEN', (run: Run) => [run.blur(), run.hide()]],
+        ['HIDDEN then BLUR', (run: Run) => [run.hide(), run.blur()]],
+    ])('locks the resume tap from VISIBLE after %s', (_order, leave) => {
+        const run = newRun();
+        leave(run);
+        run.tick(5000);
+        expect(run.resume()).toBe(false);
+        run.show();
+        run.tick(299);
+        expect(run.resume()).toBe(false);
+        run.tick(1);
+        expect(run.resume()).toBe(true);
+    });
+
     it('does not resume when it is not paused', () => {
         expect(newRun().resume()).toBe(false);
     });

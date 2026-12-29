@@ -140,6 +140,18 @@ export class Run {
         return true;
     }
 
+    /**
+     * The window lost focus. The page may stay visible (no `show` then follows), so the resume lock starts now.
+     * Returns true when this entered `paused`.
+     */
+    blur(): boolean {
+        if (this.phase === 'paused') return false;
+        this.resumeTo = this.phase;
+        this.phase = 'paused';
+        this.lockMs = PARAMS.resumeInputLockMs;
+        return true;
+    }
+
     /** The page became visible again; the resume tap is ignored for `resumeInputLockMs`. */
     show(): void {
         this.visible = true;

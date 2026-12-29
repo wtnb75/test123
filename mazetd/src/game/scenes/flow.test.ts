@@ -46,6 +46,8 @@ interface Harness {
     advance: (ms: number) => void;
     /** Changes the viewport size and fires the Scale RESIZE event, as the browser does. */
     resize: (width: number, height: number) => void;
+    /** Fires a game event such as 'hidden' or 'blur'. */
+    emit: (event: string) => void;
 }
 
 /** Gives a Scene the parts of Phaser it uses and returns handles to drive it. */
@@ -55,6 +57,7 @@ function mount(scene: object, texts?: string[]): Harness {
     const timers: { ms: number; fn: () => void }[] = [];
     const resizeListeners: { fn: () => void; context?: unknown }[] = [];
     const start = vi.fn();
+    const gameListeners = new Map<string, () => void>();
     const scale = {
         gameSize: { width: CANVAS_W, height: CANVAS_H },
         parentSize: { width: 390, height: 844 },
@@ -75,10 +78,17 @@ function mount(scene: object, texts?: string[]): Harness {
             off: (_e: string, fn: Listener) => listeners.delete(fn)
         },
         time: { paused: false, delayedCall: (ms: number, fn: () => void) => timers.push({ ms, fn }) },
-        scene: { start }
+        scene: { start },
+        game: {
+            events: {
+                on: (event: string, fn: () => void) => gameListeners.set(event, fn),
+                off: (event: string) => gameListeners.delete(event)
+            }
+        }
     });
     return {
         start,
+        emit: (event) => gameListeners.get(event)?.(),
         tap: (r) => [...listeners.values()].forEach((fn) => fn({ x: r.x + r.w / 2, y: r.y + r.h / 2 })),
         advance: (ms) => {
             for (const t of timers.splice(0)) {
@@ -419,5 +429,54 @@ describe('Rotate notice', () => {
         expect(guardActive()).toBe(false);
         harness.tap(RESULT_BUTTONS.retry);
         expect(harness.start).toHaveBeenCalledExactlyOnceWith('Game', { mapId: result.mapId });
+    });
+});
+
+describe('auto-pause', () => {
+    function startedWave() {
+        const scene = startGame({});
+        scene.advance(START_INPUT_DELAY * 1000);
+        scene.tap(BUTTONS.start);
+        const frame = () => scene.game.update(0, 16);
+        for (let i = 0; i < 30; i++) frame();
+        const enemies = () => JSON.stringify(scene.state.enemies);
+        return { ...scene, frame, enemies };
+    }
+
+    it.each(['hidden', 'blur'])('freezes the wave on %s until a tap', (event) => {
+        const { emit, frame, enemies, tap, state } = startedWave();
+        emit(event);
+        const frozen = enemies();
+        for (let i = 0; i < 100; i++) frame();
+        expect(enemies()).toBe(frozen);
+        const coins = state.coins;
+        // The resume tap is over a free cell: it must not build there.
+        tap({ x: BOARD_RECT.x, y: BOARD_RECT.y + 5 * CELL, w: CELL, h: CELL });
+        expect(state.coins).toBe(coins);
+        expect(getCell(state.board, 0, 5)).not.toBe('wall');
+        frame();
+        expect(enemies()).not.toBe(frozen);
+    });
+
+    it('does not pause while building, so the first tap builds as usual', () => {
+        const { emit, advance, tap, game, state } = startGame({});
+        advance(START_INPUT_DELAY * 1000);
+        emit('blur');
+        game.update(0, 16);
+        const coins = state.coins;
+        tap({ x: BOARD_RECT.x, y: BOARD_RECT.y + 5 * CELL, w: CELL, h: CELL });
+        expect(state.coins).toBeLessThan(coins);
+    });
+
+    it('shows the veil only while paused', () => {
+        const { emit, frame, tap, game } = startedWave();
+        const setVisible = vi.fn();
+        (game as unknown as { pauseLayer: unknown }).pauseLayer = { setVisible };
+        emit('blur');
+        frame();
+        expect(setVisible).toHaveBeenLastCalledWith(true);
+        tap(BUTTONS.start);
+        frame();
+        expect(setVisible).toHaveBeenLastCalledWith(false);
     });
 });
