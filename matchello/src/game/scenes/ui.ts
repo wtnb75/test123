@@ -1,0 +1,174 @@
+// Drawing helpers shared by the Scenes.
+import { GameObjects, Input, Scale, Scene } from 'phaser';
+import { computeScreenSize, needsRotate, type ScreenSize } from '../logic/layout';
+import { BLACK, Color, WHITE } from '../logic/rules';
+
+export const BG_COLOR = 0x1b1f2a;
+export const ACCENT = 0xffc933;
+export const STONE_COLORS: Record<Color, number> = { [BLACK]: 0x111111, [WHITE]: 0xf4f4f4 };
+export const BLACK_RIM = 0x888888;
+
+export function applyScreenSize(scene: Scene): ScreenSize {
+    const size = computeScreenSize(scene.scale.parentSize.width, scene.scale.parentSize.height);
+    scene.scale.setGameSize(size.width, size.height);
+    return size;
+}
+
+export const addLabel = (
+    scene: Scene,
+    x: number,
+    y: number,
+    text: string,
+    size: number,
+    color = '#ffffff',
+): GameObjects.Text =>
+    scene.add.text(x, y, text, { fontFamily: 'sans-serif', fontSize: `${size}px`, fontStyle: 'bold', color })
+        .setOrigin(0.5);
+
+export const addStone = (scene: Scene, x: number, y: number, radius: number, color: Color): GameObjects.Arc =>
+    scene.add.circle(x, y, radius, STONE_COLORS[color]).setStrokeStyle(color === BLACK ? 2 : 0, BLACK_RIM);
+
+/** Two opposite arrow heads around (x, y), horizontal or vertical. */
+export function drawArrows(g: GameObjects.Graphics, x: number, y: number, reach: number, vertical: boolean) {
+    const ux = vertical ? 0 : 1;
+    const uy = vertical ? 1 : 0;
+    const base = reach * 0.2;
+    const half = reach * 0.55;
+    for (const s of [1, -1]) {
+        g.fillTriangle(
+            x + s * ux * reach, y + s * uy * reach,
+            x + s * ux * base + uy * half, y + s * uy * base + ux * half,
+            x + s * ux * base - uy * half, y + s * uy * base - ux * half,
+        );
+    }
+}
+
+/** Two curved arrows round (x, y): over the top to the right, under the bottom to the left. */
+export function drawSwapArrows(g: GameObjects.Graphics, x: number, y: number, radius: number) {
+    g.lineStyle(6, ACCENT, 1).fillStyle(ACCENT, 1);
+    for (const turn of [0, Math.PI]) {
+        const from = Math.PI * 1.15 + turn;
+        const to = Math.PI * 1.75 + turn;
+        g.beginPath();
+        g.arc(x, y, radius, from, to);
+        g.strokePath();
+        // The head continues along the tangent at the end of the arc.
+        const px = x + Math.cos(to) * radius;
+        const py = y + Math.sin(to) * radius;
+        const tx = -Math.sin(to);
+        const ty = Math.cos(to);
+        g.fillTriangle(px + tx * 12, py + ty * 12, px - ty * 8, py + tx * 8, px + ty * 8, py - tx * 8);
+    }
+}
+
+/** A head and shoulders in a `size` square centred on (x, y): the player. */
+export function drawPerson(g: GameObjects.Graphics, x: number, y: number, size: number) {
+    const u = size / 32;
+    g.fillStyle(0xffffff, 1).fillCircle(x, y - 8 * u, 7 * u);
+    g.fillRoundedRect(x - 13 * u, y + 2 * u, 26 * u, 14 * u, { tl: 10 * u, tr: 10 * u, bl: 0, br: 0 });
+}
+
+/** A chip with pins in a `size` square centred on (x, y): the CPU. */
+export function drawChip(g: GameObjects.Graphics, x: number, y: number, size: number) {
+    const u = size / 32;
+    g.lineStyle(3 * u, 0xffffff, 1);
+    for (const offset of [-6 * u, 0, 6 * u]) {
+        g.lineBetween(x + offset, y - 16 * u, x + offset, y + 16 * u);
+        g.lineBetween(x - 16 * u, y + offset, x + 16 * u, y + offset);
+    }
+    g.fillStyle(0xffffff, 1).fillRoundedRect(x - 11 * u, y - 11 * u, 22 * u, 22 * u, 4 * u);
+    g.fillStyle(BG_COLOR, 1).fillRect(x - 5 * u, y - 5 * u, 10 * u, 10 * u);
+}
+
+/** A button that acts when a pointer pressed on it is released over it. */
+export function addButton(
+    scene: Scene,
+    x: number,
+    y: number,
+    size: { width: number; height: number; font: number },
+    label: string,
+    onPress: () => void,
+): GameObjects.GameObject[] {
+    const box = scene.add.rectangle(x, y, size.width, size.height, ACCENT).setInteractive({ useHandCursor: true });
+    const text = addLabel(scene, x, y, label, size.font, '#111111');
+    let downId: number | null = null;
+    box.on('pointerdown', (p: Input.Pointer) => {
+        downId = p.button === 0 ? p.id : null;
+    });
+    box.on('pointerup', (p: Input.Pointer) => {
+        const pressed = downId === p.id;
+        downId = null;
+        if (pressed && !p.wasCanceled) onPress();
+    });
+    box.on('pointerout', () => {
+        downId = null;
+    });
+    return [box, text];
+}
+
+/** A pointing hand with the fingertip at (0, 0), hanging down to the lower right. */
+export function addFinger(scene: Scene, x: number, y: number): GameObjects.Graphics {
+    const g = scene.add.graphics({ x, y });
+    const parts: [number, number, number, number, number][] = [
+        [-6, 0, 12, 34, 6], // index finger
+        [5, 20, 10, 20, 5],
+        [14, 23, 10, 20, 5],
+        [-16, 28, 16, 11, 5], // thumb
+        [-6, 30, 30, 24, 9], // palm
+    ];
+    // Outline first, then the fill over it, so that the parts merge into one shape.
+    for (const [grow, color] of [[3, 0x111111], [0, 0xffffff]] as const) {
+        g.fillStyle(color, 1);
+        for (const [px, py, w, h, r] of parts) {
+            g.fillRoundedRect(px - grow, py - grow, w + grow * 2, h + grow * 2, r + grow);
+        }
+    }
+    return g.setAngle(-20);
+}
+
+/** A phone with a turning arrow: "hold the device upright". */
+function drawRotateIcon(g: GameObjects.Graphics, x: number, y: number) {
+    g.lineStyle(10, 0xffffff, 1);
+    g.strokeRoundedRect(x - 60, y - 110, 120, 220, 18);
+    g.lineBetween(x - 15, y + 88, x + 15, y + 88);
+    g.lineStyle(10, ACCENT, 1);
+    g.beginPath();
+    g.arc(x, y, 150, Math.PI * 1.15, Math.PI * 1.45);
+    g.strokePath();
+    const tip = Math.PI * 1.45;
+    const tx = x + Math.cos(tip) * 150;
+    const ty = y + Math.sin(tip) * 150;
+    g.fillStyle(ACCENT, 1).fillTriangle(tx - 6, ty - 26, tx - 2, ty + 24, tx + 34, ty + 2);
+}
+
+export interface Overlay {
+    readonly visible: boolean;
+}
+
+/**
+ * Covers the Scene while the viewport is a small landscape one, and swallows pointer input.
+ * `onResize` runs after every check with the viewport size.
+ */
+export function addRotateOverlay(
+    scene: Scene,
+    size: ScreenSize,
+    onResize: (width: number, height: number) => void = () => undefined,
+): Overlay {
+    const cover = scene.add.rectangle(size.width / 2, size.height / 2, size.width, size.height, BG_COLOR)
+        .setDepth(100)
+        .setInteractive();
+    const icon = scene.add.graphics().setDepth(101);
+    drawRotateIcon(icon, size.width / 2, size.height / 2);
+    const state = { visible: false };
+    const update = () => {
+        const { width, height } = scene.scale.parentSize;
+        state.visible = needsRotate(width, height);
+        cover.setVisible(state.visible);
+        icon.setVisible(state.visible);
+        onResize(width, height);
+    };
+    update();
+    scene.scale.on(Scale.Events.RESIZE, update);
+    scene.events.once('shutdown', () => scene.scale.off(Scale.Events.RESIZE, update));
+    return state;
+}

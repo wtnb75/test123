@@ -33,6 +33,20 @@
   "dependencies": {
     "phaser": "catalog:",
     "terser": "catalog:",
-    "game-list-link": "workspace:*"
+    "game-list-link": "workspace:*",
+    "input": "workspace:*",
+    "scene": "workspace:*",
+    "screen": "workspace:*"
+  },
+  "index": {
+    "name": "MATCHELLO",
+    "title": "オセロ「席替えを始めます」",
+    "summary": "置けないなら入れ替えろ！ 隣の白と黒をくるっと交換して大逆転。裏返るのが相手の石だけとは限らないぞ？",
+    "tags": [
+      "ボードゲーム",
+      "戦略",
+      "オセロ",
+      "CPU対戦"
+    ]
   }
 }
