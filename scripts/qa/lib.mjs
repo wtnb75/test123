@@ -1,4 +1,4 @@
-// Helpers for browser QA scripts (see scripts/qa/README.md). Runs inside the Playwright container:
+// Helpers for browser QA scripts (see scripts/qa/README.md). Runs where up.sh put the browser (container or local):
 //   import { BASE, launch, newPage, shot, burst, tap, setHidden, waitForQa, fps, report } from './lib.mjs';
 //
 // Pitfalls this library is built around (each one cost a QA run once):
@@ -13,7 +13,7 @@
 import { chromium } from 'playwright';
 
 export const BASE = process.env.QA_BASE_URL;
-export const SHOTS = '/work/shots';
+export const SHOTS = process.env.QA_SHOTS_DIR || '/work/shots';
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Console errors/warnings, uncaught exceptions and failed (4xx/5xx) requests, tagged by page. WebGL software-rendering noise is excluded. */
@@ -38,7 +38,7 @@ export async function newPage(browser, tag, opts = {}) {
     return page;
 }
 
-/** Screenshot to /work/shots/<name>.png (run.sh copies the folder out). */
+/** Screenshot to <SHOTS>/<name>.png (run.sh copies the folder out). */
 export const shot = (page, name) => page.screenshot({ path: `${SHOTS}/${name}.png` });
 
 /** `count` screenshots `gapMs` apart, named <name>a, <name>b, ... — for effects and transitions. */

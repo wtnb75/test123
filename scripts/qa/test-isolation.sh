@@ -9,6 +9,7 @@ set -uo pipefail
 
 SRC="$(cd "$(dirname "$0")" && pwd -P)"
 T="$(mktemp -d)"
+export REAL_NODE="$(command -v node)"
 export TMPDIR="$T/tmp" STUB="$T/stub" PATH="$T/bin:$PATH"
 export QA_PORT_BASE=$((20000 + RANDOM % 20000))
 mkdir -p "$TMPDIR" "$STUB/containers" "$T/bin" "$T/out"
@@ -16,11 +17,14 @@ mkdir -p "$TMPDIR" "$STUB/containers" "$T/bin" "$T/out"
 cat >"$T/bin/docker" <<'EOF'
 #!/usr/bin/env bash
 case "$1" in
-  inspect) echo "testnet 127.0.0.1" ;;
+  inspect) [ -e "$STUB/no-session" ] && exit 1; echo "testnet 127.0.0.1" ;;
+  version) [ -e "$STUB/no-daemon" ] && exit 1 ;;
+  network) echo 127.0.0.1 ;;
   rm) rm -f "$STUB/containers/$3" ;;
-  run) [ -e "$STUB/fail-run" ] && exit 1; touch "$STUB/containers/$4" ;;
+  run) echo "$*" >>"$STUB/run-args"; [ -e "$STUB/fail-run" ] && exit 1; touch "$STUB/containers/$4" ;;
   ps) ls "$STUB/containers" ;;
-  exec) for a in "$@"; do case "$a" in *-qa-*) [ -e "$STUB/containers/$a" ] || exit 1; break ;; esac; done
+  exec) case "$*" in *"fetch("*) [ -e "$STUB/fail-probe" ] && exit 1 ;; esac
+    for a in "$@"; do case "$a" in *-qa-*) [ -e "$STUB/containers/$a" ] || exit 1; break ;; esac; done
     case "$*" in *QA_BASE_URL=*) printf '%s\n' "$@" | grep '^QA_BASE_URL=' ;; *" date "*) echo 20000101 ;; esac ;;
 esac
 exit 0
@@ -35,6 +39,13 @@ if sys.argv[1:3] == ["run", "build"]:
     os.makedirs("dist-shared", exist_ok=True)
     open("dist-shared/index.html", "w").write(here)
     sys.exit(0)
+if sys.argv[1] == "init":
+    sys.exit(0)
+if sys.argv[1] == "install":
+    name, version = sys.argv[-1].split("@")
+    os.makedirs("node_modules/" + name, exist_ok=True)
+    open("node_modules/" + name + "/package.json", "w").write('{"version": "%s"}' % version)
+    sys.exit(0)
 if os.path.exists(os.environ["STUB"] + "/fail-server"):
     sys.exit(1)
 class H(http.server.BaseHTTPRequestHandler):
@@ -44,10 +55,22 @@ class H(http.server.BaseHTTPRequestHandler):
         self.wfile.write(here.encode())
     def log_message(self, *a):
         pass
+open(os.environ["STUB"] + "/host-docker-env", "a").write(os.environ.get("QA_HOST_DOCKER", "") + "\n")
 args = sys.argv
 port = int(args[args.index("--port") + 1])
 host = args[args.index("--host") + 1]
 http.server.ThreadingHTTPServer((host, port), H).serve_forever()
+EOF
+
+# the browser check and the scenario are faked; everything else (vendor-phaser.mjs) runs on the real node
+cat >"$T/bin/node" <<'EOF'
+#!/usr/bin/env bash
+case "$1" in
+  *check-browser.mjs) if [ -e "$STUB/no-browser" ]; then echo "Executable doesn't exist at /x/chrome" >&2; exit 1; fi
+    if [ -e "$STUB/no-libs" ]; then echo "error while loading shared libraries: libnss3.so" >&2; exit 1; fi ;;
+  scenario.mjs) echo "QA_BASE_URL=$QA_BASE_URL"; : >"$QA_SHOTS_DIR/one.png" ;;
+  *) exec "$REAL_NODE" "$@" ;;
+esac
 EOF
 
 cat >"$T/bin/cloudflared" <<'EOF'
@@ -56,11 +79,11 @@ import time
 print("https://stub-tunnel.trycloudflare.com", flush=True)
 time.sleep(600)
 EOF
-chmod +x "$T/bin/docker" "$T/bin/npm" "$T/bin/cloudflared"
+chmod +x "$T/bin/docker" "$T/bin/npm" "$T/bin/node" "$T/bin/cloudflared"
 
 for co in co1 co2; do
   mkdir -p "$T/$co/scripts/qa" "$T/$co/alpha" "$T/$co/beta" "$T/$co/gamma"
-  cp "$SRC"/*.sh "$SRC"/lib.mjs "$T/$co/scripts/qa/"
+  cp "$SRC"/*.sh "$SRC"/lib.mjs "$SRC"/check-browser.mjs "$SRC"/serve.mjs "$T/$co/scripts/qa/"
   echo 'process.exit(0);' >"$T/$co/scripts/vendor-phaser.mjs"
 done
 QA1="$T/co1/scripts/qa" QA2="$T/co2/scripts/qa"
@@ -210,6 +233,8 @@ check "--shared starts" test "$?" = 0
 url="$(run_url "$QA1" alpha)"
 check "--shared run.sh gets the sub path" test "${url%/alpha/}" != "$url"
 check "--shared serves the build" serves "$url" "$T/co1/alpha"
+check "--shared does not serve files outside the site" \
+  test "$(curl -s -o /dev/null -w '%{http_code}' --path-as-is "${url}..%2f..%2f..%2f..%2fetc%2fhostname")" = 404
 "$QA1/down.sh" alpha >/dev/null 2>&1
 check "--shared down.sh succeeds" test "$?" = 0
 check "--shared server is stopped" test "$(curl -s --max-time 2 "${url:-http://127.0.0.1:1/}")" = ""
@@ -224,6 +249,73 @@ check "the tunnel points at the address the server is bound to" \
 "$QA1/down.sh" alpha >/dev/null 2>&1
 check "down.sh without port stops the tunnel" test "$(pgrep -fc "$T/bin/cloudflared")" = 0
 check "down.sh without port stops the shared server" test "$(servers_in "$T/co1/alpha")" = 0
+
+# mode selection
+mode_of() { sed -n 's/^mode: \([a-z-]*\).*/\1/p' "$1" | tail -n 1; }
+containers() { find "$STUB/containers" -type f | wc -l; }
+flag() { touch "$STUB/$1"; }
+unflag() { mv "$STUB/$1" "$STUB/$1.off"; }
+# <label> <expected mode> <log>: up, run and down all succeed in that mode and leave nothing behind
+round_trip() {
+  local url
+  "$QA1/up.sh" alpha >"$3" 2>&1
+  check "$1: up.sh succeeds" test "$?" = 0
+  check "$1: mode is $2" test "$(mode_of "$3")" = "$2"
+  url="$(run_url "$QA1" alpha)"
+  check "$1: run.sh gets the server" test -n "$url"
+  "$QA1/down.sh" alpha >/dev/null 2>&1
+  check "$1: down.sh succeeds" test "$?" = 0
+  check "$1: server is stopped" test "$(servers_in "$T/co1/alpha")" = 0
+  check "$1: no container is left" test "$(containers)" = 0
+}
+
+round_trip "session container" docker "$T/n1.log"
+
+flag no-session
+round_trip "host with docker" host-docker "$T/n2.log"
+check "host with docker: browser uses host.docker.internal" grep -q 'BASE_URL=http://host\.docker\.internal:' "$T/n2.log"
+check "host with docker: the container gets the host name" \
+  grep -q -- '--add-host=host.docker.internal:host-gateway' "$STUB/run-args"
+check "host with docker: the dev server is told to accept it" test "$(tail -n 1 "$STUB/host-docker-env")" = 1
+flag fail-probe
+round_trip "server unreachable from the container" local "$T/n3.log"
+unflag fail-probe
+
+flag no-daemon
+round_trip "docker daemon not answering" local "$T/n4.log"
+rm -f "$T/shots/one.png"
+"$QA1/up.sh" alpha >"$T/n5.log" 2>&1
+"$QA1/run.sh" alpha "$T/scenario.mjs" "$T/shots" >/dev/null 2>&1
+check "local: run.sh brings the screenshots back" test -e "$T/shots/one.png"
+"$QA1/down.sh" alpha >/dev/null 2>&1
+"$QA1/up.sh" alpha >"$T/n9.log" 2>&1
+work="$(find "$TMPDIR" -type d -name alpha-work | head -n 1)"
+: >"$work/title-cases.json"
+"$QA1/up.sh" alpha >"$T/n9.log" 2>&1
+check "local: a rerun drops the files of earlier runs" test ! -e "$work/title-cases.json"
+flag no-browser
+"$QA1/up.sh" alpha >"$T/n6.log" 2>&1
+check "local: a missing browser is an error" test "$?" != 0
+check "local: the install command is shown" grep -q 'npx playwright@1\.66\.1 install chromium' "$T/n6.log"
+check "local: a missing browser leaves no server" test "$(servers_in "$T/co1/alpha")" = 0
+"$QA1/run.sh" alpha "$T/scenario.mjs" "$T/shots" >/dev/null 2>&1
+check "local: run.sh fails after a failed rerun" test "$?" != 0
+unflag no-browser
+flag no-libs
+"$QA1/up.sh" alpha >"$T/n7.log" 2>&1
+check "local: missing system libraries are an error" test "$?" != 0
+check "local: missing system libraries are named" grep -q 'system libraries' "$T/n7.log"
+unflag no-libs
+
+mv "$T/bin/docker" "$T/bin/docker.off"
+if command -v docker >/dev/null 2>&1; then
+  echo "skip no docker command (a real docker is on PATH)"
+else
+  round_trip "no docker command" local "$T/n8.log"
+fi
+mv "$T/bin/docker.off" "$T/bin/docker"
+unflag no-daemon
+unflag no-session
 
 if [ "$FAILED" = 0 ]; then echo "all passed"; else echo "some cases failed (logs in $T)"; fi
 exit "$FAILED"

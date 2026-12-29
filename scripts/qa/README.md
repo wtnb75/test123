@@ -1,19 +1,35 @@
 # scripts/qa — ブラウザ QA の共通ヘルパー
 
-AGENTS.md 9節（Docker + Playwright でヘッドレスブラウザ確認）の手順をスクリプト化したもの。
+AGENTS.md 9節（Playwright でヘッドレスブラウザ確認）の手順をスクリプト化したもの。
 `game-qa`（と `game-polish`・`game-balance` の画面確認）から使う。
 
 ```bash
-scripts/qa/up.sh <game-dir> [port] [--shared]           # dev サーバー（--shared なら公開と同じ共有ビルドをサブパスで配信）+ Playwright コンテナ（セッションと同じ Docker ネットワーク）
+scripts/qa/up.sh <game-dir> [port] [--shared]           # dev サーバー（--shared なら公開と同じ共有ビルドをサブパスで配信）+ ブラウザ（下の実行モード）
 scripts/qa/run.sh <game-dir> <script.mjs> <out-dir> [extra files…]   # シナリオを実行して画面を <out-dir> に回収
-scripts/qa/down.sh <game-dir>                           # このチェックアウトのコンテナ・dev サーバー・トンネルを片付ける（QA が失敗しても必ず）
+scripts/qa/down.sh <game-dir>                           # このチェックアウトの（あれば）コンテナ・dev サーバー・トンネルを片付ける（QA が失敗しても必ず）
 scripts/qa/share.sh <game-dir> [port]                   # dev サーバーを Cloudflare Quick Tunnel で公開し、URL を出す（別の端末で遊ぶ用）
 ```
 
+## 実行モード
+
+`up.sh` が環境を調べて自動で選び、`mode: <名前> (<理由>)` を表示する。`run.sh` / `down.sh` は状態ファイルに記録したモードに従うので、引数はどれも同じ。
+
+| モード | 選ばれる条件 | サーバー | ブラウザ |
+|---|---|---|---|
+| `docker` | 自セッションの Docker ネットワークと IP が分かる（コンテナ内のセッション） | 自セッションの IP | 同じネットワークの Playwright コンテナ |
+| `host-docker` | 分からないが Docker が応答する（ホストで動くセッションなど） | ホストの `127.0.0.1`（Linux は bridge のゲートウェイ） | Playwright コンテナ（`host.docker.internal` で接続） |
+| `local` | Docker が無い・応答しない、またはコンテナからサーバーに届かない | `127.0.0.1` | この環境の Playwright |
+
+- `local` では Chromium を自動でダウンロードしない。無いときは `up.sh` が表示する `npx playwright@<版> install chromium` を一度だけ手で実行する
+- システムライブラリが足りず Chromium が起動しない環境では、`local` は使えない（Docker を使えるセッションか、Playwright のイメージの中で実行する）
+- 以下で「コンテナ」とあるのは `docker` / `host-docker` モードの場合。`local` モードの作業場所は状態ディレクトリの `<game-dir>-work/`
+
 | ファイル | 役割 |
 |---|---|
-| `up.sh` | dev サーバーを自セッションの Docker IP の空きポート（5191 から順。`<port>` を指定したらそのポートで、使用中ならエラー）で起動し（全インターフェースには公開しない）、自セッションと同じネットワークに Playwright コンテナを立てて `playwright` を入れる。接続先 URL とコンテナの UTC 日付を表示する。`--shared` では、そのゲームを `SHARED_VENDOR=1` でビルドして `output/` と同じ並び（`<repo>/<game>/` と `<repo>/vendor/`）にし、`/<repo>/<game>/` で静的配信する |
-| `run.sh` | スクリプトと追加ファイルを `docker cp` で渡して実行し、`/work/shots` の画面を回収する（実行のたびに空にする） |
+| `up.sh` | 実行モードを選び、dev サーバーを空きポート（5191 から順。`<port>` を指定したらそのポートで、使用中ならエラー）で起動し（全インターフェースには公開しない）、ブラウザ側に `playwright` を用意する。モード、接続先 URL、UTC 日付を表示する。`--shared` では、そのゲームを `SHARED_VENDOR=1` でビルドして `output/` と同じ並び（`<repo>/<game>/` と `<repo>/vendor/`）にし、`/<repo>/<game>/` で静的配信する |
+| `run.sh` | スクリプトと追加ファイルを作業場所（コンテナへは `docker cp`、`local` はコピー）に置いて実行し、画面を回収する（実行のたびに空にする） |
+| `serve.mjs` | `--shared` の静的配信（`node` のみ。Playwright の新しいイメージには `python3` が無い） |
+| `check-browser.mjs` | `local` モードで Chromium が起動できるかを、サーバーを起動する前に確かめる |
 | `down.sh` | このチェックアウトが記録した、そのゲームのコンテナの削除とサーバー・トンネルの停止（dev サーバーも `--shared` の静的サーバーも `share.sh` のトンネルも）。残っていればエラーにする。`<port>` を足すと、そのポートの QA サーバー・トンネルも止める（状態を失ったとき用。他の実行のものも止まる） |
 | `share.sh` | `cloudflared tunnel --url` で dev サーバーを `https://*.trycloudflare.com` に公開し、URL を最後の行に出す。`127.0.0.1` で dev サーバーを起動する（ポートの選び方は `up.sh` と同じ）。このチェックアウトで `share.sh` が起動したサーバーが残っていれば使い回す。`cloudflared` が無ければエラーで止まる |
 | `lib.mjs` | シナリオ用ヘルパー（`launch` / `newPage` / `shot` / `burst` / `tap` / `setHidden` / `waitForQa` / `fps` / `report`） |
@@ -64,7 +80,7 @@ scripts/qa/down.sh <game-dir>          # 終わったら必ず止める
 `${TMPDIR:-/tmp}/qa-<uid>/<key>/` に置く（共通処理は `_state.sh`）。
 
 - 0700 で作成し、シンボリックリンクや他ユーザー所有のディレクトリなら使わずに止まる（予測可能な `/tmp/qa-<game>.env` を他のユーザーに先回りされないため）
-- `.env` は `source` せず、`BASE_URL` / `CONTAINER` / `PORT` / `SERVER_PID` / `TUNNEL_PID` だけを検証して読む。書き換えられていても何も実行されない
+- `.env` は `source` せず、`MODE` / `BASE_URL` / `CONTAINER` / `PORT` / `SERVER_PID` / `TUNNEL_PID` だけを検証して読む。書き換えられていても何も実行されない
 - `<game-dir>` は `[A-Za-z0-9._-]`（先頭にドットを付けない）のみ、`port` は数字のみ
 
 ## シナリオを書くときのルール（どれも一度は QA を無駄にした）

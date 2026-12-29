@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Clean up after a QA run: remove the Playwright container and stop the server (dev server or the --shared static
+# Clean up after a QA run: remove the Playwright container (if one was used) and stop the server (dev server or the --shared static
 # server) started by up.sh, and the server and Cloudflare tunnel started by share.sh.
 # Run it even when QA failed (AGENTS.md section 9).
 #
@@ -38,7 +38,7 @@ if [ -n "$ARG_PORT" ]; then
   pattern="cloudflared tunnel .*--url http://(localhost|127\.0\.0\.1):${ARG_PORT}( |\$)"
   pattern="${pattern}|npm run dev( --)? --port ${ARG_PORT}( |\$)"
   pattern="${pattern}|vite.js --config vite/config.dev.mjs --port ${ARG_PORT}( |\$)"
-  pattern="${pattern}|http.server ${ARG_PORT} --bind"
+  pattern="${pattern}|qa/serve\.mjs --port ${ARG_PORT}( |\$)"
   pkill -f "$pattern" 2>/dev/null || true
   sleep 1
   if pgrep -f "$pattern" >/dev/null 2>&1; then
@@ -53,5 +53,5 @@ if docker ps -a --format '{{.Names}}' 2>/dev/null | grep -qx "$CONTAINER_NAME"; 
   status=1
 fi
 
-[ "$status" = 0 ] && echo "cleaned up: ${GAME} (container ${CONTAINER_NAME}, servers and tunnel of this checkout)"
+[ "$status" = 0 ] && echo "cleaned up: ${GAME} (servers, tunnel and any container of this checkout)"
 exit "$status"

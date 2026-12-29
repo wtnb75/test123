@@ -192,11 +192,15 @@ spec.md は会話の文脈を知らない実装者がそれだけで実装でき
 - `test:coverage`: Vitest カバレッジ実行
 - `build`: Vite ビルド（定義済み）
 
-## 9. ヘッドレスブラウザでの動作確認（Docker + Playwright）
+## 9. ヘッドレスブラウザでの動作確認（Playwright）
 
 - 単体テストでは検証できない見た目・操作感（速度感、当たり判定の体感、演出）は、可能な限り実ブラウザで確認する
-- サンドボックス環境に headless Chromium の依存関係が無く直接は動かせない場合でも、`docker` が使えるなら Playwright の公式イメージ（`mcr.microsoft.com/playwright:<tag>`。Chromium 同梱、事前キャッシュされていることが多い）で代替できる
-- 手順は `scripts/qa/` にスクリプト化されている（`up.sh` で dev サーバーと QA コンテナを起動、`run.sh` でシナリオを実行して画面を回収、`down.sh` で後片付け。詳細は `scripts/qa/README.md`）。ポートは指定しない（空きを自動で選ぶ）。別のゲーム・別のワークツリーの QA は同時に動かせる。以下はその中身と、手で行う場合の注意
+- 手順は `scripts/qa/` にスクリプト化されている（`up.sh` でサーバーとブラウザを用意、`run.sh` でシナリオを実行して画面を回収、`down.sh` で後片付け。詳細は `scripts/qa/README.md`）。ポートは指定しない（空きを自動で選ぶ）。別のゲーム・別のワークツリーの QA は同時に動かせる
+- `up.sh` は実行モードを自動で選ぶ（引数は同じ）
+	- `docker`: セッションがコンテナ内で Docker も使える。同じ Docker ネットワークに Playwright コンテナ（`mcr.microsoft.com/playwright:<tag>`）を立てる
+	- `host-docker`: Docker は使えるが、セッションが Docker ネットワーク上に無い（ホストで動く場合など）。サーバーはホストで動かし、Playwright コンテナから `host.docker.internal` で接続する
+	- `local`: Docker が使えない、またはコンテナからサーバーに届かない。この環境の Playwright を使う。Chromium は自動でダウンロードしないので、無いときは表示されるコマンドで手でインストールする
+- 以下は `docker` モードの中身と、手で行う場合の注意
 	1. 確認したいゲームのディレクトリで dev サーバーを起動する（例: `npm run dev -- --port <PORT> --host <自セッションの IP>`。IP の調べ方は次項。`0.0.0.0` にすると全インターフェースに認証なしで公開される。`up.sh` は自セッションの IP にバインドする）
 	2. **エージェントセッション自体が Docker コンテナ内で動いている場合の注意**: QA 用コンテナに `--network host` を指定しても、それは dockerd 側ホストのネットワークを指すのであって、このセッションの `localhost` には届かない
 		- 自セッションが属する Docker ネットワークを先に調べる: `hostname` でコンテナIDを取得し、`docker inspect <そのID> --format '{{json .NetworkSettings.Networks}}'` でネットワーク名と自分の IP を確認する
@@ -234,7 +238,7 @@ Claude Code を使う場合、2〜9節のゲーム開発フローは `.claude/sk
 | テスト | `game-test` | Vitest 単体テストをカバレッジ90%以上で追加（4.5節） |
 | 品質ゲート | `game-check` | lint/test/coverage/build を通す（6節） |
 | コードレビュー | `game-codereview` | `/code-review` 相当のレビュー → 指摘の採否をユーザーが決める → 修正、を指摘が出なくなるまで（最大3周。規模 S の改訂は軽いレベルで最大2周）ループする |
-| ビジュアルQA | `game-qa` | Docker + Playwright で実ブラウザの描画・操作感を確認（9節） |
+| ビジュアルQA | `game-qa` | Playwright で実ブラウザの描画・操作感を確認（9節） |
 | 見た目・UI調整 | `game-polish` | エフェクト、入力へのフィードバック、動線・操作の分かりやすさを改善する。spec→impl→test→check→codereview→qa をループする（ゲームバランスに関わる数値は扱わない） |
 | バランス調整 | `game-balance` | 実際に遊んで、仕様通りでも面白くない点を調整する。気に入るまで spec→impl→test→check→codereview→qa→polish をループする |
 | 公開 | `game-publish` | 初回は `Taskfile.yml` の `LAB_GAMES`（labs）に登録（トップページ `GAMES` は希望時のみ）し、その変更だけにスコープを絞ったPRを作成する |

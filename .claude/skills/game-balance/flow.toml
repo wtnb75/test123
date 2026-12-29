@@ -58,7 +58,7 @@ when = "The first pass: play the game"
 goto = "play"
 
 [states.play]
-prompt = """Play the game (or reuse `game-qa`'s Docker+Playwright setup to drive several playthroughs), focused on feel, not correctness: is the difficulty curve fair, is there a dead spot where nothing interesting happens, does an early failure feel like a \"wait, again?\" or like information the player can act on next time? After an extension, also judge the existing flow with the new element in play: did it flatten or spike the existing difficulty curve, or change pacing that the regression conditions said to keep?"""
+prompt = """Play the game (or reuse `game-qa`'s Playwright setup to drive several playthroughs), focused on feel, not correctness: is the difficulty curve fair, is there a dead spot where nothing interesting happens, does an early failure feel like a \"wait, again?\" or like information the player can act on next time? After an extension, also judge the existing flow with the new element in play: did it flatten or spike the existing difficulty curve, or change pacing that the regression conditions said to keep?"""
 goto = "discuss"
 
 [states.discuss]

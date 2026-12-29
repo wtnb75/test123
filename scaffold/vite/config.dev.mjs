@@ -2,6 +2,14 @@
 // their own vite/config.dev.mjs and may extend it (see kogodrop).
 import { safeArea } from './safe-area.mjs';
 
+// Extra Host headers, each only for the script that needs it, so a plain `npm run dev` keeps Vite's default check:
+// scripts/qa/share.sh (Cloudflare Quick Tunnel, random subdomain each run) sets SHARE_TUNNEL, and scripts/qa/up.sh
+// sets QA_HOST_DOCKER when its browser container connects to the host.
+const allowedHosts = [
+    ...(process.env.SHARE_TUNNEL ? ['.trycloudflare.com'] : []),
+    ...(process.env.QA_HOST_DOCKER ? ['host.docker.internal'] : [])
+];
+
 export default {
     base: './',
     plugins: [safeArea()],
@@ -16,8 +24,6 @@ export default {
     },
     server: {
         port: 8080,
-        // scripts/qa/share.sh serves the dev server through a Cloudflare Quick Tunnel (random subdomain each run).
-        // Only share.sh sets SHARE_TUNNEL, so a plain `npm run dev` keeps Vite's default host check.
-        ...(process.env.SHARE_TUNNEL ? { allowedHosts: ['.trycloudflare.com'] } : {})
+        ...(allowedHosts.length ? { allowedHosts } : {})
     }
 };

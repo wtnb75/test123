@@ -1,6 +1,6 @@
 ---
 name: game-qa
-description: Use to visually confirm a game in this monorepo actually works in a real browser — canvas rendering, input feel, clear/game-over states — via the Docker+Playwright headless-browser procedure in AGENTS.md section 9 (helpers in scripts/qa/).
+description: Use to visually confirm a game in this monorepo actually works in a real browser — canvas rendering, input feel, clear/game-over states — via the Playwright headless-browser procedure in AGENTS.md section 9 (helpers in scripts/qa/).
 allowed-tools: Bash(deskil --version), Bash(deskil flow:*)
 ---
 
@@ -70,10 +70,12 @@ Rules for scenarios (each one cost a QA run before):
 - **Keep each run short and split by viewport.** One script per viewport
   (or per scenario that waits for a state such as the Result screen), each
   under about 2 minutes. Run `scripts/qa/run.sh` in the background with a
-  `timeout`, and poll for the screenshots (`docker exec <container> ls
-  /work/shots`); `run.sh` prints nothing until it finishes. If a run has
+  `timeout`, and poll for the screenshots (in the docker modes `docker exec <container> ls
+  /work/shots`; in local mode the `shots` folder of `<game-dir>-work` in the
+  state directory); `run.sh` prints nothing until it finishes. If a run has
   produced no new file for a minute, kill the node process in the container
-  (`docker exec <container> pkill node`) and rerun only the missing part.
+  (`docker exec <container> pkill node`; in local mode stop your own `run.sh`
+  task) and rerun only the missing part.
 
 ## Added by the flow conversion
 

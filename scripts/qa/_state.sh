@@ -109,7 +109,7 @@ qa_unlock() {
 qa_owns() {
   [ -n "$1" ] && [ -n "$2" ] || return 1
   ps -ww -o command= -p "$1" 2>/dev/null \
-    | grep -Eq -- "(--port[ =]|http\.server |--url http://(localhost|127\.0\.0\.1):)$2([^0-9]|\$)"
+    | grep -Eq -- "(--port[ =]|--url http://(localhost|127\.0\.0\.1):)$2([^0-9]|\$)"
 }
 
 qa_tree() {
@@ -181,14 +181,15 @@ qa_serve() {
   exit 1
 }
 
-# qa_load_env <file>: sets BASE_URL, CONTAINER, PORT, SERVER_PID and TUNNEL_PID from <file> (KEY=VALUE lines).
+# qa_load_env <file>: sets MODE, BASE_URL, CONTAINER, PORT, SERVER_PID and TUNNEL_PID from <file> (KEY=VALUE lines).
 # Anything else is ignored. PORT is required, the others may be absent.
 # Returns 1 (with all of them empty) when a value does not look right, so a caller that must still clean up can go on.
 qa_load_env() {
   local k v
-  BASE_URL="" CONTAINER="" PORT="" SERVER_PID="" TUNNEL_PID=""
+  MODE="" BASE_URL="" CONTAINER="" PORT="" SERVER_PID="" TUNNEL_PID=""
   while IFS='=' read -r k v || [ -n "$k" ]; do
     case "$k" in
+      MODE) MODE="$v" ;;
       BASE_URL) BASE_URL="$v" ;;
       CONTAINER) CONTAINER="$v" ;;
       PORT) PORT="$v" ;;
@@ -196,14 +197,15 @@ qa_load_env() {
       TUNNEL_PID) TUNNEL_PID="$v" ;;
     esac
   done <"$1"
-  if [[ "$BASE_URL" =~ ^(http://[A-Za-z0-9.-]+:[0-9]+(/[A-Za-z0-9._/-]*)?)?$ ]] \
+  if [[ "$MODE" =~ ^(docker|host-docker|local)?$ ]] \
+    && [[ "$BASE_URL" =~ ^(http://[A-Za-z0-9.-]+:[0-9]+(/[A-Za-z0-9._/-]*)?)?$ ]] \
     && [[ "$CONTAINER" =~ ^([A-Za-z0-9][A-Za-z0-9_.-]*)?$ ]] \
     && [[ "$PORT" =~ ^[0-9]+$ ]] \
     && [[ "$SERVER_PID" =~ ^[0-9]*$ ]] \
     && [[ "$TUNNEL_PID" =~ ^[0-9]*$ ]]; then
     return 0
   fi
-  BASE_URL="" CONTAINER="" PORT="" SERVER_PID="" TUNNEL_PID=""
+  MODE="" BASE_URL="" CONTAINER="" PORT="" SERVER_PID="" TUNNEL_PID=""
   echo "unexpected content in $1" >&2
   return 1
 }
