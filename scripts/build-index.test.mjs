@@ -266,7 +266,8 @@ test('pageHtml has a hidden reset button that covers the games of every page', (
 
 test('the record script embedded in the page runs on its own and redraws on pageshow and storage', () => {
     const html = pageHtml([card('mazetd', [])], TOP_PAGE, DIRS);
-    const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((t) => t.includes('setupReset'));
+    // The page is our own output with bare <script> tags, so plain splitting is enough.
+    const script = html.split('<script>').map((part) => part.split('</script>')[0]).find((t) => t.startsWith('\n    const readBest'));
     const { doc, badges, click } = fakePage(['mazetd.best']);
     const storage = memoryStorage(['mazetd.best.meadow', 'digdle.daily']);
     storage.map.set('mazetd.best', RECORD);
