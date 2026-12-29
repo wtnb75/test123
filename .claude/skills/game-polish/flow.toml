@@ -64,7 +64,7 @@ when = "The first pass (observe, assess, propose)"
 goto = "observe"
 
 [states.observe]
-prompt = """Observe. Reuse `game-qa`'s Docker+Playwright setup (AGENTS.md 9). Screenshot every Scene and state at a desktop size and a phone-sized viewport (e.g. 390×844). For effects and transitions take a short burst (every 50-100 ms across the event) so motion can be judged. Clean up the container and dev server afterwards, as in `game-qa`."""
+prompt = """Observe. Reuse `game-qa`'s Playwright setup (AGENTS.md 9). Screenshot every Scene and state at a desktop size and a phone-sized viewport (e.g. 390×844). For effects and transitions take a short burst (every 50-100 ms across the event) so motion can be judged. Clean up with `scripts/qa/down.sh` afterwards, as in `game-qa`."""
 goto = "assess"
 
 [states.assess]
