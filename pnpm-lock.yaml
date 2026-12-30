@@ -653,6 +653,9 @@ importers:
       game-list-link:
         specifier: workspace:*
         version: link:../shared/game-list-link
+      gesture-guide:
+        specifier: workspace:*
+        version: link:../shared/gesture-guide
       input:
         specifier: workspace:*
         version: link:../shared/input
@@ -699,6 +702,9 @@ importers:
       game-list-link:
         specifier: workspace:*
         version: link:../shared/game-list-link
+      gesture-guide:
+        specifier: workspace:*
+        version: link:../shared/gesture-guide
       input:
         specifier: workspace:*
         version: link:../shared/input

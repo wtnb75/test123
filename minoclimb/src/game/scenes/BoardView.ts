@@ -1,8 +1,9 @@
 import { GameObjects, type Scene } from 'phaser';
 import { P, WIDTH, HEIGHT } from '../params';
 import { boardDangerArt, drawShapes } from '../logic/art';
-import { crumbleBlink, flashAlpha, hintAlpha } from '../logic/effects';
-import { guideFrame, guideShapes } from '../logic/guide';
+import { createGestureGuideView, type GestureGuide, type GestureGuideView } from 'gesture-guide';
+import { crumbleBlink, flashAlpha } from '../logic/effects';
+import { GUIDE, createGuide } from '../logic/guide';
 import type { StickView } from '../logic/input';
 import type { Round, RoundEvent } from '../logic/round';
 import { shapeCells, type Cell } from '../logic/pieces';
@@ -27,7 +28,6 @@ const SCORE_FONT = {
     fontFamily: 'sans-serif', fontSize: '15px', color: '#ffffff', stroke: '#000000', strokeThickness: 3,
 };
 const LABEL_FONT = { fontFamily: 'sans-serif', fontSize: '12px', color: '#ffffff' };
-const HINT_MAX_ALPHA = 0.55;
 const LOCK_FLASH_MAX_ALPHA = 0.7;
 const CLEAR_FLASH_MAX_ALPHA = 0.8;
 const CRUMBLE_MAX_ALPHA = 0.85;
@@ -63,17 +63,16 @@ export class BoardView {
     private readonly hud: GameObjects.Text;
     /** The tetris score under the HUD; null in the Demo behind the Title (no stage). */
     private readonly scoreText: GameObjects.Text | null;
-    /** The first-operation guide (a finger dragging and tapping), drawn over the labels. */
-    private readonly guide: GameObjects.Graphics;
+    /** The first-operation guide's state (null in the Demo behind the Title). */
+    private readonly guide: GestureGuide | null;
+    /** The first-operation guide's drawing (null in the Demo behind the Title). */
+    private readonly guideView: GestureGuideView | null;
     private readonly overlay: GameObjects.Graphics;
     private readonly flashes: Flash[] = [];
-    private playElapsed = 0;
 
-    private readonly hintsEnabled: boolean;
     private readonly stage: number | null;
 
     constructor(scene: Scene, options: BoardViewOptions = { hints: true }) {
-        this.hintsEnabled = options.hints;
         // The static layer never changes, so it is drawn once, below everything else.
         this.drawBackground(scene.add.graphics());
         this.board = scene.add.graphics();
@@ -85,7 +84,8 @@ export class BoardView {
             : scene.add.text(6, this.hud.y + this.hud.height + 2, '', SCORE_FONT);
         scene.add.text(WIDTH - 6, P.GOAL_ROW * P.CELL - 4, 'GOAL', { ...LABEL_FONT, color: '#ffe040' })
             .setOrigin(1, 1).setAlpha(0.9);
-        this.guide = scene.add.graphics();
+        this.guide = options.hints ? createGuide() : null;
+        this.guideView = options.hints ? createGestureGuideView(scene, GUIDE) : null;
         this.overlay = scene.add.graphics();
     }
 
@@ -208,16 +208,15 @@ export class BoardView {
         else for (const row of event.rows) this.flashes.push({ kind: 'clear', cells: [], row, hole: -1, t: 0 });
     };
 
-    /** The first-operation guide: a finger drags left and right, then taps with an up arrow (fades with HINT_TIME). */
+    /** The first-operation guide: a hand drags left and right, then taps with an up arrow (fades with HINT_TIME). */
     private drawGuide(dt: number, active: boolean): void {
-        this.guide.clear();
-        if (!this.hintsEnabled) return;
-        if (active) this.playElapsed += dt;
-        const alpha = active ? HINT_MAX_ALPHA * hintAlpha(this.playElapsed) : 0;
-        if (alpha <= 0) return;
-        const cx = WIDTH / 2;
-        const cy = HEIGHT - P.CELL * 3;
-        drawShapes(this.guide, guideShapes(guideFrame(this.playElapsed), cx, cy, alpha));
+        if (!this.guide || !this.guideView) return;
+        this.guide.advance(dt * 1000, active);
+        if (!active) {
+            this.guideView.clear();
+            return;
+        }
+        this.guideView.draw(this.guide, WIDTH / 2, HEIGHT - P.CELL * 3);
     }
 
     private drawBackground(g: GameObjects.Graphics): void {

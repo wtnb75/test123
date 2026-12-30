@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { P } from '../params';
-import { cellsAfterClear, confettiPiece, crumbleBlink, flashAlpha, headingScale, hintAlpha } from './effects';
+import { cellsAfterClear, confettiPiece, crumbleBlink, flashAlpha, headingScale } from './effects';
 
 describe('crumbleBlink (CRUMBLE_TIME 2 s, 2 Hz rising to 8 Hz)', () => {
     it('is brightest at the start of the warning', () => {
@@ -73,27 +73,6 @@ describe('flashAlpha', () => {
 
     it('treats a negative time like the start', () => {
         expect(flashAlpha(-1, P.LOCK_FLASH_TIME)).toBe(1);
-    });
-});
-
-describe('hintAlpha', () => {
-    const fadeStart = P.HINT_TIME - P.HINT_FADE;
-
-    it('stays at full opacity until HINT_TIME - HINT_FADE', () => {
-        expect(hintAlpha(0)).toBe(1);
-        expect(hintAlpha(fadeStart - 0.01)).toBe(1);
-        expect(hintAlpha(fadeStart)).toBe(1);
-    });
-
-    it('fades in a straight line to exactly 0 at HINT_TIME', () => {
-        expect(hintAlpha(fadeStart + P.HINT_FADE / 2)).toBeCloseTo(0.5, 9);
-        expect(hintAlpha(fadeStart + P.HINT_FADE / 4)).toBeCloseTo(0.75, 9);
-        expect(hintAlpha(P.HINT_TIME)).toBe(0);
-    });
-
-    it('stays at 0 afterwards', () => {
-        expect(hintAlpha(P.HINT_TIME + 0.001)).toBe(0);
-        expect(hintAlpha(60)).toBe(0);
     });
 });
 

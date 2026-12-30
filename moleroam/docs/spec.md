@@ -270,7 +270,7 @@ Game と Demo（Title の背後）の Pop（モグラ・ネコ・金のモグラ
 | guideDragMs / guideTapMs | 1200 ms / 1200 ms | 遊び始めの誘導の、ドラッグを見せる時間と叩きを見せる時間（この繰り返し） |
 | guideShowMs | 6000 ms | 遊び始めの誘導を出しておく最長の時間（先にプレイヤーが操作したら消える） |
 | guideTrackHalf / guideSlideHalf | 90 px / 60 px | 誘導のトラックの半分の長さと、指がスライドする振れ幅 |
-| guideFingerRadius / guideFingerRing | 14 px / 24 px | 誘導の指の丸の半径と、その周りの輪の半径 |
+| guideFingerRadius / guideFingerRing | 14 px / 24 px | 誘導の手の大きさ（手は指先から 4 倍の長さ）と、その周りの輪の半径 |
 | guideRingMin / guideRingMax | 26 px / 64 px | 誘導の叩きの輪の半径（タップの開始から終了まで） |
 | floatTextMargin | 24 px | 浮かぶ文字を画面の端から内側に収める余白 |
 | lowTimeSeconds | 10 | 残り時間の強調を始める表示秒（以下で強調） |
@@ -310,6 +310,7 @@ Game と Demo（Title の背後）の Pop（モグラ・ネコ・金のモグラ
 ## 技術要件
 
 - dev 専用の段階選択（`shared/dev-stage`。`import.meta.env.DEV` が真のときだけ。画面にボタンは出さず、本番の bundle に残さない）: URL の `?stage=N` を `Title` の Start で読み、ステージを選ぶ（選んだステージから始まる）。`window.__qa.gotoStage(n)` は、そのステージで `Game` を作り直す。上限は `stageBoards` の数（超える値は上限、1 未満・整数でない値は無視）。ルールと記録の保存は変えない。
+- 最初の操作の誘導の動き・出し入れ・手と目印の描画は、共有パッケージ `shared/gesture-guide`（`GestureGuide` / `guideMarks` / `createGestureGuideView`）を使う。`moleroam/package.json` に `"gesture-guide": "workspace:*"` を宣言する。
 - Phaser 4 / TypeScript / Vite。ESLint エラー 0、Vitest のカバレッジ 90% 以上（ステートメント・分岐・関数・行）。
 - 画像・音声アセットを使わない。テンプレートに付いてきた未使用の `public/assets` などは削除する。
 - Scene は Title / Game / StageClear / Result の 4 つに、`Title` の背後で動く `Demo`（`Game` を継承）を加えた 5 つ。`preload`・`create`・`update` の責務を分け、入力リスナーは Scene 終了時に解除する。ゲーム状態は Scene のインスタンスに持ち、グローバルに置かない。
@@ -332,7 +333,7 @@ Game と Demo（Title の背後）の Pop（モグラ・ネコ・金のモグラ
   - 画面の向きの判定（ウィンドウの幅と高さから横／縦／横長を返す）
   - 自己ベストの記録と Result の行（保存先を引数で受け取る。「自己ベスト（記録）」）。行の文字は数値から作り、以前の版の日本語の `label` は使わない
   - ルールの印（`Title` の 2 組と、`Demo` で各 Pop の上に出す印。Pop の種類と状態から決まる）
-  - 遊び始めの誘導の位相と動き（経過時間と、プレイヤーが操作したかから、出すか・ドラッグ／タップの別・指の位置・押し込み・輪の半径と濃さを返す）
+  - 遊び始めの誘導の位相と動き（共有パッケージ `gesture-guide` の `GestureGuide` と `guideMarks` をこのゲームの設定で使い、経過時間と、プレイヤーが操作したかから、出すか・ドラッグ／タップの別・指の位置・押し込み・輪の半径と濃さ・手と目印の位置を返す。手は指先が指の位置で大きさ `guideFingerRadius`、周りの輪は `guideFingerRing`）
   - 残り時間の表示用の秒数（切り上げ）、残り時間の強調の判定（表示秒 ≤ `lowTimeSeconds`）と拡大の倍率
   - 方向矢印の脈動の倍率（経過時間から）
   - 浮かぶ文字の出現位置の調整（文字の大きさ・浮かぶ高さ・画面の大きさ・余白から、画面内に収まる位置を返す）

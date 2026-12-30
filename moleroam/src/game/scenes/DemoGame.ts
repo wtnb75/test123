@@ -69,7 +69,7 @@ export class DemoGame extends Game {
         // The first-operation guide belongs to the real Game; the Title's demo does not show it.
     }
 
-    protected override updateGuide(): void {
+    protected override updateGuide(_dtMs: number): void {
         // See setupGuide.
     }
 
