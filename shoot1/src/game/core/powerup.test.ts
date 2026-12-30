@@ -1,12 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import {
-    addMine, advanceBarrier, advanceItemY, createBarrierState, graceAlpha, isItemGone, itemSpawnX,
-    isGraceActive, itemTouchesPlayer, mineDots, pickUpBarrier, resolveFailure, rollItemDrop, type BarrierState
+    addMine, advanceBarrier, advanceBlastBoost, advanceItemY, blastRadiusMultiplier, blastRemainingFraction,
+    createBarrierState, createBlastBoostState, graceAlpha, isItemGone, itemSpawnX,
+    isGraceActive, itemTouchesPlayer, mineDots, pickUpBarrier, pickUpBlastBoost, resolveFailure, rollItemDrop,
+    type BarrierState
 } from './powerup';
 import { createMineState, placeMine, replenishMine } from './mine';
 import {
-    BARRIER_BREAK_SEC, GAME_HEIGHT, ITEM_BARRIER_RATE, ITEM_DROP_RATE, ITEM_FALL_SPEED, ITEM_OFFSCREEN_MARGIN, ITEM_RADIUS,
-    MINE_INITIAL_COUNT, MINE_ITEM_MAX, PLAYER_RADIUS
+    BARRIER_BREAK_SEC, BLAST_ITEM_SEC, BLAST_RADIUS_MULTIPLIER, GAME_HEIGHT, ITEM_DROP_RATE, ITEM_FALL_SPEED,
+    ITEM_KIND_RATE, ITEM_OFFSCREEN_MARGIN, ITEM_RADIUS, MINE_INITIAL_COUNT, MINE_ITEM_MAX, PLAYER_RADIUS
 } from './constants';
 
 // docs/spec/power-ups.md "テスト観点". Numbers in the names are hand-worked from the spec.
@@ -26,7 +28,9 @@ function seq(values: number[]): { rand: () => number; calls: () => number } {
 describe('アイテムの値（仕様のパラメータ表）', () => {
     it('初期値が仕様どおり', () => {
         expect(ITEM_DROP_RATE).toBe(0.3);
-        expect(ITEM_BARRIER_RATE).toBe(0.4);
+        expect(ITEM_KIND_RATE).toBeCloseTo(1 / 3, 12);
+        expect(BLAST_ITEM_SEC).toBe(10);
+        expect(BLAST_RADIUS_MULTIPLIER).toBe(1.5);
         expect(ITEM_FALL_SPEED).toBe(60);
         expect(ITEM_RADIUS).toBe(10);
         expect(ITEM_OFFSCREEN_MARGIN).toBe(20);
@@ -50,10 +54,12 @@ describe('落とす判定 rollItemDrop', () => {
         }
     });
 
-    it('種類: 乱数 0.3999 はバリア、0.4 ちょうど・0.9 は地雷 +1', () => {
-        expect(rollItemDrop(seq([0, 0.3999]).rand)).toBe('barrier');
-        expect(rollItemDrop(seq([0, 0.4]).rand)).toBe('mine');
-        expect(rollItemDrop(seq([0, 0.9]).rand)).toBe('mine');
+    it('種類は 3 種が均等: 乱数 0.3332 はバリア、1/3 ちょうど・0.6666 は地雷 +1、2/3 ちょうど・0.9999 は爆風の拡大', () => {
+        expect(rollItemDrop(seq([0, 0.3332]).rand)).toBe('barrier');
+        expect(rollItemDrop(seq([0, ITEM_KIND_RATE]).rand)).toBe('mine');
+        expect(rollItemDrop(seq([0, 0.6666]).rand)).toBe('mine');
+        expect(rollItemDrop(seq([0, ITEM_KIND_RATE * 2]).rand)).toBe('blast');
+        expect(rollItemDrop(seq([0, 0.9999]).rand)).toBe('blast');
     });
 
     it('敵機が 3 機消えたとき、敵機ごとに「落とす判定 →（落とすなら）種類」の順に引く: [0.1, 0.5, 0.9, 0.2, 0.1]', () => {
@@ -250,5 +256,53 @@ describe('猶予の間の自機の不透明度 graceAlpha', () => {
         for (let i = 0; i < 6; i++) elapsed += 1 / 60;
         expect(elapsed).toBeLessThan(0.1);
         expect(graceAlpha(elapsed)).toBe(1);
+    });
+});
+
+describe('爆風の拡大の状態', () => {
+    it('取ると 1.5 倍になり、10 秒ちょうどで元に戻る（9.99 秒はまだ 1.5 倍）', () => {
+        const picked = pickUpBlastBoost(createBlastBoostState());
+        expect(blastRadiusMultiplier(picked)).toBe(1.5);
+        expect(blastRadiusMultiplier(advanceBlastBoost(picked, 9.99))).toBe(1.5);
+        expect(blastRadiusMultiplier(advanceBlastBoost(picked, BLAST_ITEM_SEC))).toBe(1);
+    });
+
+    it('取っていないときは倍率 1 のまま、進めても変わらない', () => {
+        const none = createBlastBoostState();
+        expect(blastRadiusMultiplier(none)).toBe(1);
+        expect(advanceBlastBoost(none, 5)).toBe(none);
+        expect(blastRadiusMultiplier(advanceBlastBoost(none, 5))).toBe(1);
+    });
+
+    it('持続中に再取得すると残りが 10 秒に戻り、倍率は 1.5 を超えない', () => {
+        let s = pickUpBlastBoost(createBlastBoostState());
+        s = advanceBlastBoost(s, 7);
+        expect(blastRemainingFraction(s)).toBeCloseTo(0.3, 10);
+        s = pickUpBlastBoost(s);
+        expect(s.elapsed).toBe(0);
+        expect(blastRemainingFraction(s)).toBe(1);
+        expect(blastRadiusMultiplier(s)).toBe(1.5);
+        expect(blastRadiusMultiplier(advanceBlastBoost(s, 9.99))).toBe(1.5);
+        expect(blastRadiusMultiplier(advanceBlastBoost(s, 10))).toBe(1);
+    });
+
+    it('1/60 秒のフレームを 600 回足した 10 秒（誤差を含む）で終わり、599 回までは続く', () => {
+        let s = pickUpBlastBoost(createBlastBoostState());
+        for (let i = 1; i <= 599; i++) {
+            s = advanceBlastBoost(s, 1 / 60);
+            expect(s.elapsed).not.toBeNull();
+        }
+        s = advanceBlastBoost(s, 1 / 60);
+        expect(s.elapsed).toBeNull();
+        expect(blastRadiusMultiplier(s)).toBe(1);
+    });
+
+    it('HUD バーの残り割合: 取った瞬間 1、5 秒で 0.5、10 秒で消える（割合 0）', () => {
+        expect(blastRemainingFraction(createBlastBoostState())).toBe(0);
+        const picked = pickUpBlastBoost(createBlastBoostState());
+        expect(blastRemainingFraction(picked)).toBe(1);
+        expect(blastRemainingFraction(advanceBlastBoost(picked, 5))).toBe(0.5);
+        expect(blastRemainingFraction(advanceBlastBoost(picked, 10))).toBe(0);
+        expect(blastRemainingFraction(advanceBlastBoost(picked, 12))).toBe(0);
     });
 });

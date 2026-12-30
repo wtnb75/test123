@@ -110,6 +110,13 @@ describe('countdownRingRadius', () => {
     it('時間が進むほど半径は小さくなる', () => {
         expect(countdownRingRadius(8)!).toBeGreaterThan(countdownRingRadius(9)!);
     });
+
+    it('爆風の拡大中（倍率 1.5）は半径 180 から縮む: 経過 7 秒で 180、8.5 秒で 96、10 秒で 12', () => {
+        expect(countdownRingRadius(7, 1.5)).toBeCloseTo(180, 10);
+        expect(countdownRingRadius(8.5, 1.5)).toBeCloseTo(96, 10);
+        expect(countdownRingRadius(10, 1.5)).toBeCloseTo(12, 10);
+        expect(countdownRingRadius(6.99, 1.5)).toBeNull();
+    });
 });
 
 describe('isInBlastWarning', () => {
@@ -136,6 +143,13 @@ describe('isInBlastWarning', () => {
 
     it('地雷と同じ位置にいれば警告輪が出る', () => {
         expect(isInBlastWarning(50, 60, 50, 60)).toBe(true);
+    });
+
+    it('爆風の拡大中（倍率 1.5）は半径 180 + 12 = 192: 191.99 は出る、192 は出ない', () => {
+        expect(isInBlastWarning(100, 100, 100 + 191.99, 100, 1.5)).toBe(true);
+        expect(isInBlastWarning(100, 100, 100 + 192, 100, 1.5)).toBe(false);
+        expect(isInBlastWarning(100, 100, 100 + 140, 100, 1.5)).toBe(true);
+        expect(isInBlastWarning(100, 100, 100 + 191.99, 100)).toBe(false);
     });
 });
 

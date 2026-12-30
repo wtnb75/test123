@@ -1,6 +1,7 @@
 import {
-    BARRIER_BLINK_SEC, BARRIER_BREAK_SEC, GAME_HEIGHT, GAME_WIDTH,
-    ITEM_BARRIER_RATE, ITEM_DROP_RATE, ITEM_FALL_SPEED, ITEM_OFFSCREEN_MARGIN, ITEM_RADIUS,
+    BARRIER_BLINK_SEC, BARRIER_BREAK_SEC, BLAST_ITEM_SEC, BLAST_RADIUS_MULTIPLIER,
+    GAME_HEIGHT, GAME_WIDTH,
+    ITEM_DROP_RATE, ITEM_FALL_SPEED, ITEM_KIND_RATE, ITEM_OFFSCREEN_MARGIN, ITEM_RADIUS,
     MINE_INITIAL_COUNT, MINE_ITEM_MAX, PLAYER_RADIUS
 } from './constants';
 import { circlesOverlap } from './physics';
@@ -8,15 +9,18 @@ import type { MineState } from './mine';
 
 // Items and the barrier (docs/spec/power-ups.md). Pure logic: the Scene draws and moves the objects.
 
-export type ItemKind = 'mine' | 'barrier';
+export type ItemKind = 'mine' | 'barrier' | 'blast';
 
 /**
  * The drop roll for one enemy a mine explosion removed: one draw decides whether it drops (below
- * `ITEM_DROP_RATE`), and only a drop draws again for the kind (below `ITEM_BARRIER_RATE` is a barrier).
+ * `ITEM_DROP_RATE`), and only a drop draws again for the kind (three equal thirds: barrier, mine +1, blast boost).
  */
 export function rollItemDrop(rand: () => number): ItemKind | null {
     if (rand() >= ITEM_DROP_RATE) return null;
-    return rand() < ITEM_BARRIER_RATE ? 'barrier' : 'mine';
+    const kind = rand();
+    if (kind < ITEM_KIND_RATE) return 'barrier';
+    if (kind < ITEM_KIND_RATE * 2) return 'mine';
+    return 'blast';
 }
 
 /** Spawn x for an item dropped at `x`: kept inside the screen by the item's radius. */
@@ -97,4 +101,36 @@ export function resolveFailure(state: BarrierState): { state: BarrierState; outc
 export function graceAlpha(graceElapsed: number | null): number {
     if (graceElapsed === null) return 1;
     return Math.floor(graceElapsed / BARRIER_BLINK_SEC + TIME_EPSILON) % 2 === 0 ? 0.4 : 1;
+}
+
+export type BlastBoostState = {
+    /** Seconds since the blast boost was picked up, or null when it is not running. */
+    elapsed: number | null;
+};
+
+export function createBlastBoostState(): BlastBoostState {
+    return { elapsed: null };
+}
+
+/** Picking a blast boost up: it runs for `BLAST_ITEM_SEC` from now; picking one up again restarts the time. */
+export function pickUpBlastBoost(_state: BlastBoostState): BlastBoostState {
+    return { elapsed: 0 };
+}
+
+/** Advances the blast boost by `dt`; it ends once the elapsed time reaches `BLAST_ITEM_SEC`. */
+export function advanceBlastBoost(state: BlastBoostState, dt: number): BlastBoostState {
+    if (state.elapsed === null) return state;
+    const elapsed = state.elapsed + dt;
+    return { elapsed: elapsed + TIME_EPSILON >= BLAST_ITEM_SEC ? null : elapsed };
+}
+
+/** Blast radius multiplier now: 1 outside the boost, `BLAST_RADIUS_MULTIPLIER` (1.5) while it runs. */
+export function blastRadiusMultiplier(state: BlastBoostState): number {
+    return state.elapsed === null ? 1 : BLAST_RADIUS_MULTIPLIER;
+}
+
+/** Fraction of the boost left for the HUD bar (1 at pickup, 0 outside the boost or at its end). */
+export function blastRemainingFraction(state: BlastBoostState): number {
+    if (state.elapsed === null) return 0;
+    return Math.max(0, 1 - state.elapsed / BLAST_ITEM_SEC);
 }

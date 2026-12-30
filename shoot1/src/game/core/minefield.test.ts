@@ -371,6 +371,61 @@ describe('stepMinefield: the blast on the player', () => {
     });
 });
 
+describe('stepMinefield: blast boost multiplier', () => {
+    it('sweeps at radius 180 (120 x 1.5): 180 px is swept, 180.01 is left', () => {
+        const inside = stepMinefield(
+            minefieldOf([200, 300, 10]), fieldOf([enemy(1, 380, 300)]), { dt: 0, playerX: 20, playerY: 700, blastMultiplier: 1.5 }, hooks()
+        );
+        expect(inside.explosions.map(summary)).toEqual([[1, 0, 180]]);
+        expect(inside.explosions[0].removedEnemies.map((e) => e.id)).toEqual([1]);
+
+        const outside = stepMinefield(
+            minefieldOf([200, 300, 10]), fieldOf([enemy(1, 380.01, 300)]), { dt: 0, playerX: 20, playerY: 700, blastMultiplier: 1.5 }, hooks()
+        );
+        expect(outside.explosions[0].removedEnemies).toEqual([]);
+        expect(outside.explosions.map(summary)).toEqual([[1, 0, 180]]);
+    });
+
+    it('expands the chain reach and the chained radius: 179.99 px chains, 180.01 does not; chain 1 is 270', () => {
+        const chained = stepMinefield(
+            minefieldOf([200, 300, 10], [200, 479.99, 0]), fieldOf(),
+            { dt: 0, playerX: 20, playerY: 700, blastMultiplier: 1.5 }, hooks()
+        );
+        expect(chained.explosions.map(summary)).toEqual([[1, 0, 180], [2, 1, 270]]);
+
+        const apart = stepMinefield(
+            minefieldOf([200, 300, 10], [200, 480.01, 0]), fieldOf(),
+            { dt: 0, playerX: 20, playerY: 700, blastMultiplier: 1.5 }, hooks()
+        );
+        expect(apart.explosions.map(summary)).toEqual([[1, 0, 180]]);
+    });
+
+    it('reaches the player closer than 192 px (180 + 12), not at exactly 192', () => {
+        const hit = stepMinefield(
+            minefieldOf([200, 300, 10]), fieldOf(),
+            { dt: 0, playerX: 200, playerY: 491.99, blastMultiplier: 1.5 }, hooks()
+        );
+        expect(hit.playerHit).toBe(true);
+        expect(hit.explosions[0].hitsPlayer).toBe(true);
+
+        const edge = stepMinefield(
+            minefieldOf([200, 300, 10]), fieldOf(),
+            { dt: 0, playerX: 200, playerY: 492, blastMultiplier: 1.5 }, hooks()
+        );
+        expect(edge.playerHit).toBe(false);
+        expect(edge.explosions[0].hitsPlayer).toBe(false);
+    });
+
+    it('uses the multiplier for a mine the player touches too', () => {
+        const m = minefieldOf([200, 300, 1]);
+        const f = fieldOf([enemy(1, 379.99, 300)]);
+        const h = hooks();
+        stepMinefield(m, f, { dt: 0, playerX: 200, playerY: 300, blastMultiplier: 1.5 }, h);
+        expect(h.bursts.map((b) => b.map(summary))).toEqual([[[1, 0, 180]]]);
+        expect(h.bursts[0][0].removedEnemies.map((e) => e.id)).toEqual([1]);
+    });
+});
+
 describe('stepMinefield: tough enemies', () => {
     it('kills a formation, rush and stop enemy in one blast as before', () => {
         const f = fieldOf([

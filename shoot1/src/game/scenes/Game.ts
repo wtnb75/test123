@@ -33,9 +33,10 @@ import {
 import { addMineAt, createMinefield, stepMinefield, type Explosion, type MineBody } from '../core/minefield';
 import { canPlaceMine, placeMine, replenishMine, createMineState, type MineState } from '../core/mine';
 import {
-    addMine, advanceBarrier, advanceItemY, createBarrierState, graceAlpha, isGraceActive, isItemGone, itemSpawnX,
-    itemTouchesPlayer, mineDots, pickUpBarrier, resolveFailure, rollItemDrop,
-    type BarrierState, type ItemKind
+    addMine, advanceBarrier, advanceBlastBoost, advanceItemY, blastRadiusMultiplier, blastRemainingFraction,
+    createBarrierState, createBlastBoostState, graceAlpha, isGraceActive, isItemGone, itemSpawnX,
+    itemTouchesPlayer, mineDots, pickUpBarrier, pickUpBlastBoost, resolveFailure, rollItemDrop,
+    type BarrierState, type BlastBoostState, type ItemKind
 } from '../core/powerup';
 import { rushTouchesPlayer } from '../core/soloEnemy';
 
@@ -67,6 +68,11 @@ const BARRIER_RING_DEPTH = 0.5;
 const KILL_POPUP_DEPTH = 23; // above the virtual controller
 const CAUSE_TEXT_DEPTH = 24; // a popup must not hide the cause of death
 const BARRIER_COLOR = 0x00e5ff;
+const BLAST_COLOR = 0xff8800;
+const BLAST_BAR_X = 100;
+const BLAST_BAR_Y = 99;
+const BLAST_BAR_WIDTH = 140;
+const BLAST_BAR_HEIGHT = 10;
 
 // Auto-pause veil (docs/spec/pause.md): above the HUD (10), the virtual controller (20, 21),
 // the kill popups (23) and the death cause text (24).
@@ -116,6 +122,7 @@ export class Game extends Scene {
     // 状態
     protected mineState!: MineState;
     private barrier: BarrierState = createBarrierState();
+    private blastBoost: BlastBoostState = createBlastBoostState();
     private scoreState = createScoreState();
     private framePopups: Point[] = []; // popups placed this update, so later ones keep off them
     protected elapsedMs = 0;
@@ -147,6 +154,9 @@ export class Game extends Scene {
     private mineText!: Phaser.GameObjects.Text;
     private barrierText!: Phaser.GameObjects.Text;
     private barrierRing!: Phaser.GameObjects.Arc;
+    private blastText!: Phaser.GameObjects.Text;
+    private blastBarBg!: Phaser.GameObjects.Rectangle;
+    private blastBar!: Phaser.GameObjects.Rectangle;
 
     // 仮想コントローラ
     private isTouchDevice = false;
@@ -176,6 +186,7 @@ export class Game extends Scene {
         this.mineViews = new Map();
         this.items = [];
         this.barrier = createBarrierState();
+        this.blastBoost = createBlastBoostState();
         this.scoreState = createScoreState();
         this.mineState = createMineState(MINE_INITIAL_COUNT);
         this.elapsedMs = 0;
@@ -236,6 +247,13 @@ export class Game extends Scene {
         this.barrierText = this.add.text(10, 62, 'BARRIER', {
             fontFamily: 'monospace', fontSize: HUD_FONT_PX, color: '#00e5ff'
         }).setDepth(10).setVisible(false);
+        this.blastText = this.add.text(10, 88, 'BLAST', {
+            fontFamily: 'monospace', fontSize: HUD_FONT_PX, color: '#ff8800'
+        }).setDepth(10).setVisible(false);
+        this.blastBarBg = this.add.rectangle(BLAST_BAR_X, BLAST_BAR_Y, BLAST_BAR_WIDTH, BLAST_BAR_HEIGHT, 0x553300)
+            .setOrigin(0, 0.5).setDepth(10).setVisible(false);
+        this.blastBar = this.add.rectangle(BLAST_BAR_X, BLAST_BAR_Y, BLAST_BAR_WIDTH, BLAST_BAR_HEIGHT, BLAST_COLOR)
+            .setOrigin(0, 0.5).setDepth(10).setVisible(false);
 
         // タッチデバイス判定
         this.isTouchDevice = this.sys.game.device.input.touch;
@@ -280,11 +298,16 @@ export class Game extends Scene {
                         py: this.py,
                         mineStock: this.mineState.count,
                         barrier: { ...this.barrier },
+                        blast: { ...this.blastBoost },
                         items: this.items.map((i) => ({ kind: i.kind, x: i.x, y: i.y })),
                         enemies: this.field.enemies.map((e) => ({ kind: e.kind, x: e.x, y: e.y })),
                         bullets: this.field.bullets.length,
                         mines: this.minefield.mines.map((m) => ({ x: m.x, y: m.y, age: m.age })),
-                        hud: { mine: this.mineText.text, barrierShown: this.barrierText.visible, ringShown: this.barrierRing.visible, playerAlpha: this.playerGfx.alpha }
+                        hud: {
+                            mine: this.mineText.text, barrierShown: this.barrierText.visible,
+                            ringShown: this.barrierRing.visible, playerAlpha: this.playerGfx.alpha,
+                            blastShown: this.blastText.visible
+                        }
                     };
                     return {
                         ...snapshot,
@@ -299,6 +322,7 @@ export class Game extends Scene {
                             py: snapshot.py,
                             mineStock: snapshot.mineStock,
                             barrier: snapshot.barrier,
+                            blast: snapshot.blast,
                             items: snapshot.items,
                             enemies: snapshot.enemies,
                             bullets: snapshot.bullets,
@@ -524,17 +548,20 @@ export class Game extends Scene {
             view.ripple = null;
         }
 
-        const countdownRadius = countdownRingRadius(mine.age);
+        const blastMultiplier = blastRadiusMultiplier(this.blastBoost);
+        const blastRadius = MINE_EXPLODE_RADIUS * blastMultiplier;
+        const countdownRadius = countdownRingRadius(mine.age, blastMultiplier);
         if (countdownRadius !== null) {
             view.countdown ??= this.add.circle(mine.x, mine.y, countdownRadius)
                 .setStrokeStyle(2, 0xffee99, 0.7).setDepth(MINE_RING_DEPTH);
             view.countdown.setRadius(countdownRadius);
         }
 
-        const inBlast = isInBlastWarning(mine.x, mine.y, this.px, this.py);
+        const inBlast = isInBlastWarning(mine.x, mine.y, this.px, this.py, blastMultiplier);
         if (inBlast) {
-            view.warning ??= this.add.circle(mine.x, mine.y, MINE_EXPLODE_RADIUS)
+            view.warning ??= this.add.circle(mine.x, mine.y, blastRadius)
                 .setStrokeStyle(3, 0xff3333, 0.85).setDepth(MINE_RING_DEPTH + 0.1);
+            view.warning.setRadius(blastRadius);
         }
         view.warning?.setVisible(inBlast);
     }
@@ -696,9 +723,14 @@ export class Game extends Scene {
             const arm = ITEM_RADIUS * 0.6;
             gfx.lineBetween(-arm, 0, arm, 0);
             gfx.lineBetween(0, -arm, 0, arm);
-        } else {
+        } else if (kind === 'barrier') {
             gfx.lineStyle(3, BARRIER_COLOR, 1);
             gfx.strokeCircle(0, 0, ITEM_RADIUS);
+        } else {
+            gfx.fillStyle(BLAST_COLOR, 1);
+            gfx.fillCircle(0, 0, ITEM_RADIUS);
+            gfx.fillStyle(0xffffff, 1);
+            gfx.fillCircle(0, 0, ITEM_RADIUS * 0.35);
         }
         this.items.push({ kind, x: ix, y, gfx });
     }
@@ -713,7 +745,8 @@ export class Game extends Scene {
                 item.gfx.destroy();
             } else if (itemTouchesPlayer(item.x, item.y, this.px, this.py)) {
                 if (item.kind === 'mine') this.mineState = addMine(this.mineState);
-                else this.barrier = pickUpBarrier(this.barrier);
+                else if (item.kind === 'barrier') this.barrier = pickUpBarrier(this.barrier);
+                else this.blastBoost = pickUpBlastBoost(this.blastBoost);
                 item.gfx.destroy();
             } else {
                 item.gfx.setPosition(item.x, item.y);
@@ -804,6 +837,7 @@ export class Game extends Scene {
         this.elapsedMs += dt * 1000;
         const elapsedSec = this.elapsedMs / 1000;
         this.barrier = advanceBarrier(this.barrier, dt);
+        this.blastBoost = advanceBlastBoost(this.blastBoost, dt);
 
         // --- 背景（段階が変わったときだけ下地色を変える。星は流す）---
         const stage = backdropColorOf(elapsedSec);
@@ -841,7 +875,9 @@ export class Game extends Scene {
         if (stepped.aborted) return;
 
         // --- 地雷更新（core）: ages, who is due, touch and chained explosions. The Scene draws what it reports ---
-        const mineStep = stepMinefield(this.minefield, this.field, { dt, playerX: this.px, playerY: this.py }, {
+        const mineStep = stepMinefield(this.minefield, this.field, {
+            dt, playerX: this.px, playerY: this.py, blastMultiplier: blastRadiusMultiplier(this.blastBoost)
+        }, {
             // (touching a mine does nothing while the barrier's grace window runs)
             playerTouchActive: () => !isGraceActive(this.barrier),
             onTouchBurst: (explosions) => {
@@ -873,5 +909,10 @@ export class Game extends Scene {
         this.hudText.setText(`SCORE: ${score}`);
         this.mineText.setText(`MINE: ${mineDots(this.mineState.count)}`);
         this.barrierText.setVisible(this.barrier.owned);
+        const blastOn = this.blastBoost.elapsed !== null;
+        this.blastText.setVisible(blastOn);
+        this.blastBarBg.setVisible(blastOn);
+        this.blastBar.setVisible(blastOn);
+        if (blastOn) this.blastBar.setScale(blastRemainingFraction(this.blastBoost), 1);
     }
 }
