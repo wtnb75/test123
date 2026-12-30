@@ -100,8 +100,16 @@ export const chooseDemoMove = (
     const r2 = rng();
 
     let box = pick(pool, r2);
-    if (!validSet.has(box) && resolvePlacement(value, box, boxes, capacity).gameOver && correct.length > 0) {
-        box = pick(correct, r2);
+    if (!validSet.has(box) && resolvePlacement(value, box, boxes, capacity).gameOver) {
+        // A forced miss still has to miss when another wrong box can hold the digits.
+        const fittingWrong = forcedMiss === true
+            ? wrong.filter((candidate) => !resolvePlacement(value, candidate, boxes, capacity).gameOver)
+            : [];
+        if (fittingWrong.length > 0) {
+            box = pick(fittingWrong, r2);
+        } else if (correct.length > 0) {
+            box = pick(correct, r2);
+        }
     }
 
     const hesitate = rng() < hesitateRate;

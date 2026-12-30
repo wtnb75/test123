@@ -52,8 +52,18 @@ try {
         await page.keyboard.press('Space');
         await waitForQa(page, () => window.__qa?.read().paused === false);
 
-        // Drop every number into P (right three times): composites leave 4 digits there, so two of them end the run.
-        for (let i = 0; i < 6; i += 1) {
+        // Drop the first number into P (right three times): the guide must be gone after the first drop.
+        await page.keyboard.press('ArrowRight');
+        await page.keyboard.press('ArrowRight');
+        await page.keyboard.press('ArrowRight');
+        await page.keyboard.press('Enter');
+        await waitForQa(page, () => window.__qa?.read().ready === true, undefined, 9000);
+        await waitForQa(page, () => window.__qa?.read().guide === 'none');
+        await sleep(120);
+        await shot(page, `${name}-05-guide-gone`);
+
+        // Drop more numbers into P: composites leave 4 digits there, so the next one ends the run.
+        for (let i = 1; i < 6; i += 1) {
             await page.keyboard.press('ArrowRight');
             await page.keyboard.press('ArrowRight');
             await page.keyboard.press('ArrowRight');
@@ -65,7 +75,7 @@ try {
             }
         }
         await sleep(2600);
-        await shot(page, `${name}-05-result`);
+        await shot(page, `${name}-06-result`);
         await page.context().close();
     }
 } finally {

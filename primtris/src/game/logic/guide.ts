@@ -159,14 +159,16 @@ export function playGuideShapes(
     alpha: number = 1
 ): GuideShape[] {
     const strength = alpha * (0.35 + 0.65 * playGuidePulse(elapsedMs));
-    const clampX = (x: number): number =>
-        Math.min(geometry.width - PLAY_GUIDE_EDGE_MARGIN, Math.max(PLAY_GUIDE_EDGE_MARGIN, x));
+    const clampX = (x: number, margin: number = PLAY_GUIDE_EDGE_MARGIN): number =>
+        Math.min(geometry.width - margin, Math.max(margin, x));
 
     if (kind === 'move') {
-        const left = clampX(geometry.centerX - PLAY_GUIDE_SIDE_OFFSET);
-        const right = clampX(geometry.centerX + PLAY_GUIDE_SIDE_OFFSET);
         const half = 9;
         const reach = 14;
+        // Keep the tips (the base ± reach), not only the bases, inside the edge margin.
+        const baseMargin = PLAY_GUIDE_EDGE_MARGIN + reach;
+        const left = clampX(geometry.centerX - PLAY_GUIDE_SIDE_OFFSET, baseMargin);
+        const right = clampX(geometry.centerX + PLAY_GUIDE_SIDE_OFFSET, baseMargin);
         return [
             { kind: 'triangle', points: [left - reach, geometry.centerY, left, geometry.centerY - half, left, geometry.centerY + half], color: GUIDE_COLOR, alpha: strength },
             { kind: 'triangle', points: [right + reach, geometry.centerY, right, geometry.centerY + half, right, geometry.centerY - half], color: GUIDE_COLOR, alpha: strength }

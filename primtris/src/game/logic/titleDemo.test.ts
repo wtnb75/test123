@@ -71,6 +71,24 @@ describe('chooseDemoMove', () => {
         expect(chooseDemoMove(3003, 4, full, 12, scripted([0, 0.99, 0.9])).box).toBe('P');
     });
 
+    it('a forced miss that would overflow picks another wrong box with the same second draw', () => {
+        // 3003 = 3 * 7 * 11 * 13: correct [x3, x7], wrong [x2, x5, xN, P]; x2 holds 4 digits -> adding 4 > 7
+        const full = createEmptyBoxes();
+        full.x2 = [1, 1, 1, 1];
+        const rng = scripted([0.5, 0.0, 0.9]);
+        // r2 = 0.0 first picks x2 (overflow); the fitting wrong boxes are [x5, xN, P], 0th is x5
+        expect(chooseDemoMove(3003, 4, full, 7, rng, 0.2, 0.35, true)).toEqual({ box: 'x5', decoy: null });
+        expect(rng.used()).toBe(3);
+        // without the forced miss the same draw switches to the correct box x3
+        expect(chooseDemoMove(3003, 4, full, 7, scripted([0.5, 0.0, 0.9])).box).toBe('x3');
+        // every wrong box overflowing falls back to the correct box
+        const allFull = createEmptyBoxes();
+        for (const key of ['x2', 'x5', 'xN', 'P'] as const) {
+            allFull[key] = [1, 1, 1, 1, 1, 1, 1];
+        }
+        expect(chooseDemoMove(3003, 4, allFull, 7, scripted([0.5, 0.0, 0.9]), 0.2, 0.35, true).box).toBe('x3');
+    });
+
     it('a first draw exactly at the miss rate is not a miss; just under it is', () => {
         expect(chooseDemoMove(30, 2, empty, 12, scripted([0.2, 0.5, 0.9])).box).toBe('x3');
         expect(chooseDemoMove(30, 2, empty, 12, scripted([0.19999, 0.5, 0.9])).box).toBe('P');
@@ -241,7 +259,7 @@ describe('the demo game on the shared DemoDirector', () => {
 
     it('shows a correct drop and a miss in every run of every digit count, then again after the rebuild', () => {
         for (const digits of [2, 3, 4]) {
-            for (const seed of [1, 2, 3, 4, 5]) {
+            for (let seed = 1; seed <= 30; seed += 1) {
                 const game = createTitleDemoGame(digits, seeded(seed));
                 const director = new DemoDirector(game, TITLE_DEMO_OPTIONS, 0);
                 const details: TitleDemoDetail[] = [];
@@ -257,6 +275,7 @@ describe('the demo game on the shared DemoDirector', () => {
                 // The rebuilt run shows both again.
                 expect(details[DEMO_ROUNDS].isCorrect).toBe(true);
                 expect(details[DEMO_ROUNDS + 2].isCorrect).toBe(false);
+                expect(details[DEMO_ROUNDS + 2].boxes[details[DEMO_ROUNDS + 2].box].length).toBeGreaterThan(0);
                 expect(details.some((detail) => detail.isCorrect)).toBe(true);
                 expect(details.some((detail) => !detail.isCorrect)).toBe(true);
             }

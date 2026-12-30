@@ -123,12 +123,23 @@ describe('playGuideShapes', () => {
         expect(playGuideShapes('move', 0, geometry)[0].alpha).toBeCloseTo(0.35, 6);
     });
 
-    it('keeps the move arrows inside the screen when the number is at an edge', () => {
-        const shapes = playGuideShapes('move', 0, { ...geometry, centerX: 0 });
-        expect(Math.min(...allX(shapes))).toBeGreaterThanOrEqual(0);
+    it('keeps the move arrow bases and tips the edge margin inside the screen when the number is at an edge', () => {
+        const leftEdge = playGuideShapes('move', 0, { ...geometry, centerX: 0 });
+        expect(Math.min(...allX(leftEdge))).toBe(PLAY_GUIDE_EDGE_MARGIN);
+        expect(leftEdge[0].kind === 'triangle' && leftEdge[0].points[0]).toBe(PLAY_GUIDE_EDGE_MARGIN);
         const rightEdge = playGuideShapes('move', 0, { ...geometry, centerX: 540 });
-        expect(Math.max(...allX(rightEdge))).toBeLessThanOrEqual(540);
-        expect(rightEdge[1].kind === 'triangle' && rightEdge[1].points[2]).toBe(540 - PLAY_GUIDE_EDGE_MARGIN);
+        expect(Math.max(...allX(rightEdge))).toBe(540 - PLAY_GUIDE_EDGE_MARGIN);
+        expect(rightEdge[1].kind === 'triangle' && rightEdge[1].points[0]).toBe(540 - PLAY_GUIDE_EDGE_MARGIN);
+        // the bases stay inside the margin too
+        expect(rightEdge[1].kind === 'triangle' && rightEdge[1].points[2]).toBe(540 - PLAY_GUIDE_EDGE_MARGIN - 14);
+    });
+
+    it('never lets a move arrow cross the edge margin for any position on the screen', () => {
+        for (let centerX = -20; centerX <= 560; centerX += 20) {
+            const shapes = playGuideShapes('move', 0, { ...geometry, centerX });
+            expect(Math.min(...allX(shapes))).toBeGreaterThanOrEqual(PLAY_GUIDE_EDGE_MARGIN);
+            expect(Math.max(...allX(shapes))).toBeLessThanOrEqual(540 - PLAY_GUIDE_EDGE_MARGIN);
+        }
     });
 
     it('draws a pulsing downward arrow below the number for release', () => {
