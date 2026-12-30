@@ -28,6 +28,7 @@
     "vitest": "catalog:"
   },
   "dependencies": {
+    "best-store": "workspace:*",
     "input": "workspace:*",
     "game-list-link": "workspace:*",
     "screen": "workspace:*",
