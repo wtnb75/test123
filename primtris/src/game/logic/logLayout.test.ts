@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { DEMO_HINT_FONT_PX, DEMO_HINT_Y_RATIO } from './titleDemo';
+import {
+    TITLE_GUIDE_MOVE_MS,
+    TITLE_GUIDE_RELEASE_MS,
+    titleGuideFrame,
+    titleGuideShapes,
+    type GuideShape
+} from './guide';
+import { DEMO_HINT_Y_RATIO } from './titleDemo';
 import {
     LOG_BOX_GAP,
     LOG_FONT_PX,
@@ -30,9 +37,7 @@ describe('text sizes on the smallest phone', () => {
         expect(LOG_FONT_PX * SE_SCALE).toBeGreaterThanOrEqual(11);
     });
 
-    it('the Title hint is at least 11 px after FIT and keeps its position ratio', () => {
-        expect(DEMO_HINT_FONT_PX).toBe(20);
-        expect(DEMO_HINT_FONT_PX * SE_SCALE).toBeGreaterThanOrEqual(11);
+    it('the Title hint guide keeps its position ratio and fits the smallest screen', () => {
         expect(DEMO_HINT_Y_RATIO).toBe(0.92);
     });
 
@@ -47,11 +52,28 @@ describe('log placement', () => {
         expect(LOG_LINE_SPACING).toBe(8);
     });
 
-    it('the Title hint stays clear of START (bottom 842) at 20 px', () => {
-        const hintCenter = Math.round(DEMO_HINT_Y_RATIO * H);
-        const startBottom = 0.84 * H + 36;
-
-        expect(hintCenter - (DEMO_HINT_FONT_PX * 1.15) / 2).toBeGreaterThan(startBottom);
+    it('the Title hint guide stays clear of START and inside the screen at every height', () => {
+        const heightOf = (shapes: GuideShape[]): number[] => shapes.flatMap((shape) => {
+            if (shape.kind === 'line') return [shape.y1, shape.y2];
+            if (shape.kind === 'circle' || shape.kind === 'ring') return [shape.y - shape.r, shape.y + shape.r];
+            return [shape.points[1], shape.points[3], shape.points[5]];
+        });
+        const sampleTimes = [
+            0,
+            TITLE_GUIDE_MOVE_MS / 4,
+            TITLE_GUIDE_MOVE_MS,
+            TITLE_GUIDE_MOVE_MS + TITLE_GUIDE_RELEASE_MS / 2,
+            TITLE_GUIDE_MOVE_MS + TITLE_GUIDE_RELEASE_MS - 1
+        ];
+        for (const height of [880, 960, 1170]) {
+            const hintCenter = Math.round(DEMO_HINT_Y_RATIO * height);
+            const startBottom = 0.84 * height + 36;
+            for (const time of sampleTimes) {
+                const ys = heightOf(titleGuideShapes(titleGuideFrame(time), 270, hintCenter));
+                expect(Math.min(...ys)).toBeGreaterThan(startBottom);
+                expect(Math.max(...ys)).toBeLessThanOrEqual(height);
+            }
+        }
     });
 
     it('starts at y = 584 on the 960-high canvas', () => {

@@ -1,4 +1,4 @@
-// Layout and tap routing of the Result screen's buttons (docs/spec.md "Result の操作", パラメータ表).
+// Layout and tap routing of the Result screen's buttons (docs/spec.md "Result controls", parameters).
 
 export const RESULT_RETRY_Y = 0.8;
 export const RESULT_BUTTON_WIDTH = 0.68;

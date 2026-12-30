@@ -1,5 +1,5 @@
 /**
- * Game screen text sizes and the log's placement (docs/spec.md "NEXT とログの文字").
+ * Game screen text sizes and the log's placement (docs/spec.md "NEXT and log text").
  * Logical px; the width is 540 and the height varies (880-1170), see the offsets below; all values are pure so they can be tested without Phaser.
  */
 

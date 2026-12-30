@@ -7,9 +7,10 @@ export const PAUSE_DIM_ALPHA = 0.6;
 /** The veil and texts sit over the HUD and every effect (the factor popup is at depth 20). */
 export const PAUSE_LAYER_DEPTH = 100;
 export const PAUSE_TITLE = 'PAUSED';
-export const PAUSE_HINT = 'タップか Space / Enter で再開';
+/** The resume cue: a play icon (tap, Space or Enter resumes; there is no text). */
+export const PAUSE_HINT = '\u25b6';
 export const PAUSE_TITLE_SIZE = 48;
-export const PAUSE_HINT_SIZE = 20;
+export const PAUSE_HINT_SIZE = 44;
 export const PAUSE_TITLE_OFFSET_Y = -34;
 export const PAUSE_HINT_OFFSET_Y = 30;
 export const PAUSE_TITLE_COLOR = '#ffffff';

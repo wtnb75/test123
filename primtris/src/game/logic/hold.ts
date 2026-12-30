@@ -1,4 +1,4 @@
-// The hold skill (docs/spec.md "保留（ホールド）"): one charge every 10 placed numbers, at most one stored;
+// The hold skill (docs/spec.md "hold"): one charge every 10 placed numbers, at most one stored;
 // holding the current number puts it behind the two NEXT numbers. Pure, no Phaser.
 
 import type { QueueState } from './primtris';

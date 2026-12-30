@@ -38,7 +38,7 @@ describe('BestBoard.record', () => {
         const fake = fakeStorage();
         createBestBoard(() => fake.storage).record(3, 42);
 
-        expect(fake.read('primtris.best')).toMatchObject({ score: 42, label: '3桁 42' });
+        expect(fake.read('primtris.best')).toMatchObject({ score: 42, label: '3 DIGITS 42' });
     });
 
     it('keeps the overall best when another digit count scores lower', () => {
@@ -47,7 +47,7 @@ describe('BestBoard.record', () => {
         board.record(3, 42);
         board.record(2, 30);
 
-        expect(fake.read('primtris.best')).toMatchObject({ score: 42, label: '3桁 42' });
+        expect(fake.read('primtris.best')).toMatchObject({ score: 42, label: '3 DIGITS 42' });
         expect(fake.read('primtris.2.best')?.score).toBe(30);
     });
 
@@ -120,12 +120,25 @@ describe('BestBoard.record', () => {
 
 describe('best texts', () => {
     it('shows the score, or dashes without a record', () => {
-        expect(bestText(42)).toBe('ベスト 42');
-        expect(bestText(null)).toBe('ベスト --');
+        expect(bestText(42)).toBe('BEST 42');
+        expect(bestText(null)).toBe('BEST --');
     });
 
     it('adds the announcement line only for a new record', () => {
-        expect(resultBestText({ best: 42, isNew: false })).toBe('ベスト 42');
-        expect(resultBestText({ best: 42, isNew: true })).toBe('新記録！\nベスト 42');
+        expect(resultBestText({ best: 42, isNew: false })).toBe('BEST 42');
+        expect(resultBestText({ best: 42, isNew: true })).toBe('NEW BEST!\nBEST 42');
+    });
+
+    it('shows no Japanese even when an older version saved a Japanese label', () => {
+        const legacy = JSON.stringify({ score: 50, label: '3桁 50' });
+        const fake = fakeStorage({ 'primtris.3.best': legacy, 'primtris.best': legacy });
+        const board = createBestBoard(() => fake.storage);
+        const japanese = /[\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]/u;
+
+        expect(board.load(3)).toBe(50);
+        expect(japanese.test(bestText(board.load(3)))).toBe(false);
+        const record = board.record(3, 60);
+        expect(japanese.test(resultBestText(record))).toBe(false);
+        expect(fake.read('primtris.best')).toMatchObject({ score: 60, label: '3 DIGITS 60' });
     });
 });

@@ -137,6 +137,15 @@ describe('chooseDemoMove', () => {
         const b = chooseDemoMove(1001, 4, createEmptyBoxes(), 12, seeded(9));
         expect(a).toEqual(b);
     });
+
+    it('honours a forced miss or hit and still draws the same rng values', () => {
+        const missRng = scripted([0.5, 0.5, 0.9]);
+        expect(chooseDemoMove(30, 2, empty, 12, missRng, 0.2, 0.35, true)).toEqual({ box: 'P', decoy: null });
+        expect(missRng.used()).toBe(3);
+        const hitRng = scripted([0.5, 0.5, 0.9]);
+        expect(chooseDemoMove(30, 2, empty, 12, hitRng, 0.2, 0.35, false)).toEqual({ box: 'x3', decoy: null });
+        expect(hitRng.used()).toBe(3);
+    });
 });
 
 describe('the demo game on the shared DemoDirector', () => {
@@ -228,6 +237,30 @@ describe('the demo game on the shared DemoDirector', () => {
         }
         expect(event?.kind).toBe('action');
         expect(director.state.intent).toBeNull();
+    });
+
+    it('shows a correct drop and a miss in every run of every digit count, then again after the rebuild', () => {
+        for (const digits of [2, 3, 4]) {
+            for (const seed of [1, 2, 3, 4, 5]) {
+                const game = createTitleDemoGame(digits, seeded(seed));
+                const director = new DemoDirector(game, TITLE_DEMO_OPTIONS, 0);
+                const details: TitleDemoDetail[] = [];
+                for (let t = 1; t <= 32000 && details.length < DEMO_ROUNDS * 2; t += 1) {
+                    const event = director.tick(t);
+                    if (event?.kind === 'action') details.push(event.detail);
+                }
+                expect(details).toHaveLength(DEMO_ROUNDS * 2);
+                // The first run: a correct drop (digits vanish) and a miss (digits stay in the box).
+                expect(details[0].isCorrect).toBe(true);
+                expect(details[2].isCorrect).toBe(false);
+                expect(details[2].boxes[details[2].box].length).toBeGreaterThan(0);
+                // The rebuilt run shows both again.
+                expect(details[DEMO_ROUNDS].isCorrect).toBe(true);
+                expect(details[DEMO_ROUNDS + 2].isCorrect).toBe(false);
+                expect(details.some((detail) => detail.isCorrect)).toBe(true);
+                expect(details.some((detail) => !detail.isCorrect)).toBe(true);
+            }
+        }
     });
 
     it('places with the game rules: the boxes after an action equal resolvePlacement of the shown number', () => {

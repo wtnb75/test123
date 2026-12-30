@@ -10,7 +10,7 @@ export const getBoxOrder = (digitCount: number): BoxKey[] => {
     return [...BOX_ORDER];
 };
 
-/** Box capacity for a digit count (docs/spec.md "難易度調整"): 2 digits 9, 3 digits 8, 4 digits 7. */
+/** Box capacity for a digit count (docs/spec.md "difficulty"): 2 digits 9, 3 digits 8, 4 digits 7. */
 export const boxCapacityFor = (digitCount: number): number => {
     if (digitCount <= 2) {
         return 9;

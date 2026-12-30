@@ -27,6 +27,7 @@ import {
     logBottomLimit,
     logTop
 } from '../logic/logLayout';
+import { playGuideKind, playGuideShapes } from '../logic/guide';
 import { applyDrop, comboLabel, createScoreTally, totalScore, type ScoreTally } from '../logic/scoring';
 import {
     HOLD_FONT_PX,
@@ -63,6 +64,7 @@ import {
 } from '../logic/pause';
 import { ENTRY_FALL_SPEED, READY_Y } from '../logic/screen';
 import { BoxesView, type BoxesViewStyle } from './boxesView';
+import { drawGuideShapes } from './guideView';
 
 const DEFAULT_DIFFICULTY: Difficulty = {
     digitCount: 2,
@@ -93,7 +95,7 @@ const WAIT_BAR_TOP = 108;
 const COMBO_MARGIN_RIGHT = 24;
 const COMBO_TOP = 24;
 const COMBO_FONT_PX = 26;
-/** HOLD button fills and text colours (enabled = a charge is stored, docs/spec.md "保留（ホールド）"). */
+/** HOLD button fills and text colours (enabled = a charge is stored, docs/spec.md "hold"). */
 const HOLD_ENABLED_FILL = 0xffd166;
 const HOLD_ENABLED_TEXT = '#14213d';
 const HOLD_DISABLED_FILL = 0x3a4a6b;
@@ -143,8 +145,13 @@ export class Game extends Scene
     /** The length of the current wait in ms: the bar's full length. */
     private waitTotalMs = 0;
     private waitBar!: GameObjects.Graphics;
-    /** The hold skill's charges (docs/spec.md "保留（ホールド）"). */
+    /** The hold skill's charges (docs/spec.md "hold"). */
     private hold: HoldState = createHoldState();
+    /** The first-operation guide of the run (docs/spec.md "first-operation guide"). */
+    private guideGfx!: GameObjects.Graphics;
+    private guideClock = 0;
+    private guideMoved = false;
+    private guideDone = false;
     private holdButton!: GameObjects.Rectangle;
     private holdLabel!: GameObjects.Text;
     /** The HOLD label last drawn ('' before the first draw). */
@@ -192,7 +199,8 @@ export class Game extends Scene
                     waitLeftMs: this.waitLeftMs,
                     waitTotalMs: this.waitTotalMs,
                     tally: { ...this.tally },
-                    paused: this.pause.isPaused
+                    paused: this.pause.isPaused,
+                    guide: playGuideKind(this.guideDone, this.guideMoved)
                 })
             };
         }
@@ -202,6 +210,7 @@ export class Game extends Scene
         this.queue = createQueue(this.difficulty, Math.random, this.distributionState);
 
         this.buildStaticUi(width, height);
+        this.guideGfx = this.add.graphics().setDepth(15);
         this.buildInputHandlers(width);
         bindPauseTriggers(this, this.pause);
         this.events.on(Scenes.Events.PRE_UPDATE, this.onPreUpdate);
@@ -273,6 +282,9 @@ export class Game extends Scene
         this.distributionState = createDistributionState();
         this.hold = createHoldState();
         this.holdLabelText = '';
+        this.guideClock = 0;
+        this.guideMoved = false;
+        this.guideDone = false;
         this.pause = createPause();
         this.pauseApplied = false;
         this.frameDt = 0;
@@ -292,6 +304,7 @@ export class Game extends Scene
         }
 
         const deltaMs = this.frameDt * 1000;
+        this.guideClock += deltaMs;
 
         if (this.isEntering) {
             this.currentY += ENTRY_FALL_SPEED * (deltaMs / 1000);
@@ -317,6 +330,27 @@ export class Game extends Scene
 
         this.refreshWaitText();
         this.updateHighlightedBox();
+        this.drawGuide();
+    }
+
+    /** Draws the first-operation guide: move arrows until the player first moves, then a drop arrow until the first drop. */
+    private drawGuide ()
+    {
+        const kind = playGuideKind(this.guideDone, this.guideMoved);
+        if (kind === 'none' || this.isEntering) {
+            // While the number is still entering, the guide stays hidden (it would cross the HUD at the top).
+            this.guideGfx.clear();
+            return;
+        }
+
+        const tileHeight = this.currentValueText.displayHeight || 0;
+        const geometry = {
+            centerX: this.currentX,
+            centerY: this.currentY + Math.min(40, tileHeight / 2),
+            bottomY: this.currentY + tileHeight,
+            width: this.cameras.main.width
+        };
+        drawGuideShapes(this.guideGfx, playGuideShapes(kind, this.guideClock, geometry));
     }
 
     private buildStaticUi (width: number, height: number)
@@ -387,7 +421,7 @@ export class Game extends Scene
             this.difficulty.boxCapacity
         );
 
-        // HOLD button: top right, below the wait bar and above the READY number (docs/spec.md "表示と操作").
+        // HOLD button: top right, below the wait bar and above the READY number (docs/spec.md "display and controls").
         const holdRect = holdButtonRect(width);
         this.holdButton = this.add.rectangle(holdRect.cx, holdRect.cy, holdRect.width, holdRect.height, HOLD_DISABLED_FILL)
             .setStrokeStyle(2, 0xedf2f4)
@@ -441,6 +475,7 @@ export class Game extends Scene
                 return;
             }
 
+            this.guideMoved = true;
             this.grab = grabDown();
             this.syncPointerX(pointer.x, width);
         });
@@ -500,6 +535,7 @@ export class Game extends Scene
             return;
         }
 
+        this.guideMoved = true;
         const currentIndex = this.getNearestColumnIndex(this.currentX);
         const nextIndex = action === 'left'
             ? Math.max(0, currentIndex - 1)
@@ -564,6 +600,7 @@ export class Game extends Scene
     /** Applies the drop that `confirmDrop` previewed (`result`); `timedOut` only changes the log label. */
     private commitDrop (box: BoxKey, result: PlacementResult, timedOut: boolean)
     {
+        this.guideDone = true;
         const value = this.queue.current;
         const factorExpression = this.createFactorExpression(value);
 
