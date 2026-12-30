@@ -66,7 +66,8 @@ export const RESULT_MARK_GAP = 180;
 /** Result: heights of the marks, the label and the button, relative to the screen height. */
 export const RESULT_MARKS_Y = 0.3;
 export const RESULT_LABEL_Y = 0.5;
-export const RESULT_RETRY_Y = 0.72;
+export const RESULT_RETRY_Y = 0.68;
+export const RESULT_TITLE_Y = 0.86;
 export const RESULT_LABEL_FONT = 80;
 
 /** Stones of a completed line flash and shrink for this long, ending when they are removed. */

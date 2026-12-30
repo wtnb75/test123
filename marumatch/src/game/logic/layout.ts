@@ -3,7 +3,7 @@ import {
     BOARD_SIZE, CELL_SIZE, CPU_ROW_Y, PLAYER_ROW_BOTTOM, SCREEN_HEIGHT_MAX, SCREEN_HEIGHT_MIN, SCREEN_WIDTH,
     TURN_BAR_BOTTOM, TURN_BAR_WIDTH, TURN_COUNT_BOTTOM, TURN_LIMIT, WIN_SCORE,
     PIP_FIRST_X, PIP_SIZE, PIP_STEP, TITLE_FIGURE_Y, TITLE_NAME_Y, TITLE_START_Y,
-    RESULT_LABEL_Y, RESULT_MARKS_Y, RESULT_RETRY_Y,
+    RESULT_LABEL_Y, RESULT_MARKS_Y, RESULT_RETRY_Y, RESULT_TITLE_Y,
 } from '../params';
 import { CPU, type Owner } from './rules';
 
@@ -67,4 +67,5 @@ export const resultLayout = (height: number) => ({
     marksY: height * RESULT_MARKS_Y,
     labelY: height * RESULT_LABEL_Y,
     retryY: height * RESULT_RETRY_Y,
+    titleY: height * RESULT_TITLE_Y,
 });

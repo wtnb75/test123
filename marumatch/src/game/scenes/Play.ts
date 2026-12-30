@@ -478,7 +478,11 @@ export class Play extends Scene {
         const retry = () => {
             if (ready()) this.exit.to('Play', { first: other(this.first) });
         };
+        const toTitle = () => {
+            if (ready()) this.exit.to('Title');
+        };
         addButton(this, cx, layout.retryY, 'RETRY', retry, ready);
+        addButton(this, cx, layout.titleY, 'TITLE', toTitle, ready);
         onKeyDown(this, (key) => {
             if (key === ' ' || key === 'Enter') retry();
         });

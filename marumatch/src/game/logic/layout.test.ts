@@ -76,6 +76,15 @@ describe('title and result layouts', () => {
         expect(RESULT_MARK_GAP).toBeGreaterThanOrEqual(2 * reach(RESULT_MARK_RADIUS));
     });
 
+    it('places RETRY and TITLE at 0.68H and 0.86H with a 24px gap at the minimum height', () => {
+        const result = resultLayout(800);
+        expect(result.retryY).toBeCloseTo(544);
+        expect(result.titleY).toBeCloseTo(688);
+        expect(result.titleY - result.retryY).toBeCloseTo(144);
+        expect(result.titleY - result.retryY - BUTTON_HEIGHT).toBeCloseTo(24);
+        expect(result.titleY + BUTTON_HEIGHT / 2).toBeLessThanOrEqual(800);
+    });
+
     it.each([800, 1170])('stack their parts without overlap at height %i', (height) => {
         const title = titleLayout(height);
         expectStacked([
@@ -88,6 +97,7 @@ describe('title and result layouts', () => {
             [result.marksY, reach(RESULT_MARK_RADIUS)],
             [result.labelY, textHalf(RESULT_LABEL_FONT)],
             [result.retryY, BUTTON_HEIGHT / 2],
+            [result.titleY, BUTTON_HEIGHT / 2],
         ], height);
     });
 });
