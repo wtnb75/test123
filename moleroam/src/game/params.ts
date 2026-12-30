@@ -1,4 +1,4 @@
-// Every number with gameplay weight lives here (see docs/spec.md "パラメータ表" and "演出・UI").
+// Every number with gameplay weight lives here (see docs/spec.md "parameters" and "effects").
 
 /** Share of pops that are cats, and chance of a combo, outside of a later stage (stage 1 and the Title's demo). */
 const FRIEND_RATE = 0.25;
@@ -33,7 +33,7 @@ export const PARAMS = {
     firstSpawnDelayMs: 500,
     spawnIntervalMs: 1200,
     maxActive: 4,
-    // ramp-up (docs/spec.md "段階"): from these game times the later phases' interval and cap apply
+    // ramp-up (docs/spec.md "ramp"): from these game times the later phases' interval and cap apply
     rampMidAtMs: 20000,
     rampLateAtMs: 40000,
     spawnIntervalMidMs: 1000,
@@ -81,7 +81,7 @@ export const PARAMS = {
     hitRadius: 70,
     scoreMole: 10,
     scoreFriend: -20,
-    // streak multiplier (docs/spec.md "連続"): +1x every `streakStep` consecutive mole hits, up to the max
+    // streak multiplier (docs/spec.md "streak"): +1x every `streakStep` consecutive mole hits, up to the max
     streakStep: 5,
     streakMaxMultiplier: 3,
     streakTextSize: 56,
@@ -112,7 +112,7 @@ export const PARAMS = {
     sceneFadeMs: 200,
     catShakeMs: 260,
     catShakeIntensity: 0.012,
-    // Pop and hole look (docs/spec.md "Game の盤面" and "Pop の見た目"); sizes are logical px
+    // Pop and hole look (docs/spec.md "Game board" and "Pop look"); sizes are logical px
     holeWidth: 150,
     holeHeight: 60,
     holeOffsetY: 20,
@@ -152,6 +152,19 @@ export const PARAMS = {
     catFlyHeight: 160,
     ringMs: 300,
     retractMs: 150,
+    // Buttons on the menu screens (docs/spec.md "layout"): shared by Title / StageClear / Result
+    buttonWidth: 380,
+    buttonHeight: 100,
+    // First-operation guide at the start of a run (docs/spec/effects.md "first-operation guide")
+    guideDragMs: 1200,
+    guideTapMs: 1200,
+    guideShowMs: 6000,
+    guideTrackHalf: 90,
+    guideSlideHalf: 60,
+    guideFingerRadius: 14,
+    guideFingerRing: 24,
+    guideRingMin: 26,
+    guideRingMax: 64,
     // Title demo (docs/spec/title-demo.md)
     demoRunSeconds: 40,
     demoFadeSeconds: 0.5,

@@ -1,4 +1,4 @@
-// Screen geometry of the Pops and holes (docs/spec.md "Game の盤面" and "Pop の見た目"). Pure and fixed per kind:
+// Screen geometry of the Pops and holes (docs/spec.md "Game board" and "Pop look"). Pure and fixed per kind:
 // the Scene only paints the shapes, relative to the hole center (0, 0).
 import { PARAMS } from '../params';
 
@@ -54,7 +54,7 @@ export interface ClockShape {
     readonly rimPx: number;
 }
 
-/** The bomb (docs/spec/items.md 爆弾): a dark round body, a highlight, and a fuse ending in a spark. */
+/** The bomb (docs/spec/items.md bomb): a dark round body, a highlight, and a fuse ending in a spark. */
 export interface BombShape {
     readonly cx: number;
     readonly cy: number;

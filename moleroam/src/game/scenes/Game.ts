@@ -13,6 +13,8 @@ import {
     resumeTweens,
 } from '../logic/pause';
 import { YELLOW_ARROW_COLOR, arrowStyle, changeLabel, judgeStrike, popState, showsArrow, type Pop } from '../logic/pop';
+import { MARK_HIT, MARK_WRONG } from '../logic/marks';
+import { guideFrame, guideKind } from '../logic/guide';
 import { holeLook } from '../logic/popShape';
 import { displaySeconds, isLowTime, remainingMs, timePulseScale } from '../logic/run';
 import { PointerTracker } from '../logic/pointers';
@@ -28,12 +30,12 @@ import { resolveStage } from 'dev-stage';
 // 36 px stays 14 px or more on screen at the smallest view (AGENTS.md 4.6)
 const HUD_STYLE = { fontFamily: UI_FONT, fontSize: '36px', color: '#ffffff', stroke: '#000000', strokeThickness: 4 };
 const LOW_TIME_COLOR = '#ff5252';
-/** The "+N秒" a clock adds (docs/spec/items.md): blue, to tell it from the yellow "+N" of a mole. */
+/** The "+Ns" a clock adds (docs/spec/items.md): blue, to tell it from the yellow "+N" of a mole. */
 const CLOCK_TEXT_COLOR = '#40c4ff';
 /** The "+50" of a golden mole (docs/spec/golden-mole.md): gold, to tell it from a mole's yellow "+N". */
 const GOLDEN_TEXT_COLOR = '#ffc400';
 const ARROW_OUTLINE_COLOR = 0xffffff;
-// Board and hole look (docs/spec.md "Game の盤面")
+// Board and hole look (docs/spec.md "Game board")
 const GRASS_COLOR = 0x3a8f3f;
 const GRASS_LIGHT = 0x54a854;
 const GRASS_DARK = 0x2e7a34;
@@ -123,13 +125,13 @@ export class Game extends Scene {
     private stage = 1;
     /** What the Scene after `ending` is started with; decided when `ending` begins. */
     private next: { key: 'StageClear' | 'Result'; data: object } = { key: 'Result', data: {} };
-    /** Consecutive mole hits (docs/spec.md "連続"); a miss or a cat hit starts it over. */
+    /** Consecutive mole hits (docs/spec.md "streak"); a miss or a cat hit starts it over. */
     private streak = 0;
     /** Time the clocks have added this run (docs/spec/items.md); there is no cap. */
     private bonusMs = 0;
     /**
      * The pops a bomb cleared at `now`: a strike on one of them in the same frame does nothing
-     * (docs/spec/items.md 爆弾「同時発生」).
+     * (docs/spec/items.md bomb "same frame").
      */
     private blast: { now: number; pops: Pop[] } | null = null;
     protected live: PopView[] = [];
@@ -160,6 +162,10 @@ export class Game extends Scene {
     private pause = createPause();
     /** Veil and texts shown over everything while auto-paused (null in the demo). */
     private pauseLayer: GameObjects.Container | null = null;
+    /** The first-operation guide's graphics (null until setupGuide; the demo never creates it). */
+    private guideGfx: GameObjects.Graphics | null = null;
+    /** Set once the player has scrolled or struck, hiding the first-operation guide. */
+    protected guideActed = false;
     /** The message at the screen centre while `ending`; hidden while paused so it doesn't sit under "PAUSED". */
     private endingText: GameObjects.Text | null = null;
 
@@ -195,9 +201,12 @@ export class Game extends Scene {
         this.pause = createPause();
         this.pauseLayer = null;
         this.endingText = null;
+        this.guideGfx = null;
+        this.guideActed = false;
 
         this.drawBoard();
         this.createHud();
+        this.setupGuide();
         this.createArrows();
         this.veil = createCatVeil(this, this.layout);
         this.beginScene();
@@ -273,6 +282,39 @@ export class Game extends Scene {
         this.unbindInput();
     }
 
+    /** The first-operation guide (docs/spec/effects.md): the real Game draws it, the Title's demo has none. */
+    protected setupGuide(): void {
+        this.guideGfx = this.add.graphics().setScrollFactor(0).setDepth(DEPTH.guide);
+    }
+
+    /** Draws the guide while it shows: a finger sliding along a track, then tapping with an expanding ring. */
+    protected updateGuide(): void {
+        const g = this.guideGfx;
+        if (!g) return;
+        g.clear();
+        if (guideKind(this.elapsedMs, this.guideActed) === 'none') return;
+        const frame = guideFrame(this.elapsedMs);
+        const cx = this.layout.viewW / 2;
+        const cy = Math.round(this.layout.viewH * 0.7);
+        const white = 0xffffff;
+        if (frame.phase === 'drag') {
+            const half = PARAMS.guideTrackHalf;
+            const head = 16;
+            const wing = 11;
+            g.lineStyle(5, white, 0.6);
+            g.lineBetween(cx - half, cy, cx + half, cy);
+            g.fillStyle(white, 0.8);
+            g.fillTriangle(cx - half - head, cy, cx - half, cy - wing, cx - half, cy + wing);
+            g.fillTriangle(cx + half + head, cy, cx + half, cy + wing, cx + half, cy - wing);
+        } else if (frame.ringAlpha > 0) {
+            g.lineStyle(5, white, 0.8 * frame.ringAlpha).strokeCircle(cx, cy, frame.ringRadius);
+        }
+        const fx = cx + frame.fingerX;
+        const fy = cy + (frame.phase === 'tap' ? 4 * frame.press : 0);
+        g.lineStyle(4, white, 0.85).strokeCircle(fx, fy, PARAMS.guideFingerRing);
+        g.fillStyle(white, 0.95).fillCircle(fx, fy, PARAMS.guideFingerRadius);
+    }
+
     /** The auto-pause veil and its hidden/blur triggers (docs/spec/pause.md); the demo has neither. */
     protected setupPause(): void {
         const cx = this.layout.viewW / 2;
@@ -333,7 +375,7 @@ export class Game extends Scene {
             this.updateEnding(dt);
             return;
         }
-        // Order per docs/spec.md "Game の進行フェーズ": taps (already handled as input events), then the time
+        // Order per docs/spec.md "Game phases": taps (already handled as input events), then the time
         // runs down, then the ending check; only a running frame moves the view and advances the pops.
         this.blast = null;
         this.elapsedMs += dt;
@@ -347,6 +389,7 @@ export class Game extends Scene {
         this.spawnStep();
         this.updateArrows();
         this.updateHud();
+        this.updateGuide();
     }
 
     // --- creation -----------------------------------------------------------------------------
@@ -510,6 +553,7 @@ export class Game extends Scene {
     }
 
     protected scrollBy(...deltas: Pt[]) {
+        if (deltas.some((d) => d.x !== 0 || d.y !== 0)) this.guideActed = true;
         const cam = this.cameras.main;
         const next = combineScrollIn(this.layout, { x: cam.scrollX, y: cam.scrollY }, deltas);
         cam.setScroll(next.x, next.y);
@@ -523,12 +567,13 @@ export class Game extends Scene {
      */
     protected strike(sx: number, sy: number, now = this.elapsedMs) {
         if (this.phase !== 'playing') return;
+        this.guideActed = true;
         const cam = this.cameras.main;
         const at = { x: cam.scrollX + sx, y: cam.scrollY + sy };
         const hit = judgeStrike(at, this.live.map((v) => v.pop), now, this.layout);
         const view = this.live.find((v) => v.pop === hit);
         if (!hit || !view) {
-            // A strike at a pop the bomb cleared in this frame does nothing (docs/spec/items.md 爆弾「同時発生」).
+            // A strike at a pop the bomb cleared in this frame does nothing (docs/spec/items.md bomb "same frame").
             if (this.blast && this.blast.now === now && judgeStrike(at, this.blast.pops, now, this.layout)) return;
             const miss = resolveStrike(this.score, this.streak, 'miss');
             this.score = miss.score;
@@ -540,7 +585,7 @@ export class Game extends Scene {
         this.score = result.score;
         this.streak = result.streak;
         if (hit.kind === 'bomb') {
-            // the blast clears and scores the up pops in view (docs/spec/items.md 爆弾); the streak is unchanged
+            // the blast clears and scores the up pops in view (docs/spec/items.md bomb); the streak is unchanged
             const blast: View = { x: cam.scrollX, y: cam.scrollY, w: this.layout.viewW, h: this.layout.viewH };
             const sweep = sweepBomb(hit, this.live.map((v) => v.pop), this.score, now, blast, this.layout);
             this.score = sweep.score;
@@ -554,12 +599,18 @@ export class Game extends Scene {
         this.live = this.live.filter((v) => v !== view);
         if (hit.kind === 'clock') {
             this.bonusMs += PARAMS.itemTimeBonusMs;
-            playMoleHit(this, view, `+${PARAMS.itemTimeBonusMs / 1000}秒`, this.layout, CLOCK_TEXT_COLOR);
+            playMoleHit(this, view, `+${PARAMS.itemTimeBonusMs / 1000}s`, this.layout, CLOCK_TEXT_COLOR);
         } else if (hit.kind === 'mole' || hit.kind === 'golden') {
-            playMoleHit(this, view, changeLabel(result.applied), this.layout, hit.kind === 'golden' ? GOLDEN_TEXT_COLOR : undefined);
+            playMoleHit(
+                this,
+                view,
+                `${MARK_HIT} ${changeLabel(result.applied)}`,
+                this.layout,
+                hit.kind === 'golden' ? GOLDEN_TEXT_COLOR : undefined,
+            );
             if (result.announce !== null) this.announceStreak(result.announce);
         } else {
-            playCatHit(this, view, changeLabel(result.applied), this.veil, this.layout);
+            playCatHit(this, view, `${MARK_WRONG} ${changeLabel(result.applied)}`, this.veil, this.layout);
         }
         if (this.reachedTarget()) this.clearStage();
     }
@@ -574,16 +625,16 @@ export class Game extends Scene {
         const after = afterClear({ stage: this.stage, score: this.score, streak: this.streak });
         if (after.kind === 'next') {
             this.next = { key: 'StageClear', data: after.run };
-            this.enterEnding(`ステージ ${this.stage} クリア！`, '72px');
+            this.enterEnding(`STAGE ${this.stage} CLEAR!`, '72px');
         } else {
             this.next = { key: 'Result', data: after.result };
-            this.enterEnding('全クリア！', '96px');
+            this.enterEnding('ALL CLEAR!', '96px');
         }
     }
 
     protected timeUp() {
         this.next = { key: 'Result', data: timeUpResult({ stage: this.stage, score: this.score, streak: this.streak }) };
-        this.enterEnding('タイムアップ！', '96px');
+        this.enterEnding('TIME UP!', '96px');
     }
 
     /** The streak multiplier went up. The Title's demo (a subclass) keeps this silent. */
@@ -645,13 +696,13 @@ export class Game extends Scene {
     protected updateHud() {
         if (this.score !== this.scoreShown) {
             this.scoreShown = this.score;
-            this.scoreText.setText(`スコア ${this.score} / ${stageRules(this.stage).targetScore}`);
+            this.scoreText.setText(`SCORE ${this.score} / ${stageRules(this.stage).targetScore}`);
         }
         const remaining = remainingMs(this.elapsedMs, this.bonusMs);
         const seconds = displaySeconds(remaining);
         if (seconds !== this.timeShown) {
             this.timeShown = seconds;
-            this.timeText.setText(`残り ${seconds}`);
+            this.timeText.setText(`TIME ${seconds}`);
         }
         const low = isLowTime(remaining);
         if (low !== this.timeLow) {
@@ -673,6 +724,7 @@ export class Game extends Scene {
         this.live = [];
         this.arrows.forEach((a) => a.setVisible(false));
         this.pointers.clear();
+        this.guideGfx?.clear();
         this.updateHud();
         this.endingText = this.add
             .text(this.layout.viewW / 2, this.layout.viewH / 2, message, { ...HUD_STYLE, fontSize, strokeThickness: 8 })

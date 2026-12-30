@@ -4,7 +4,7 @@ import { holeCenter } from './board';
 import { LANDSCAPE, type Layout } from './layout';
 import { popState, type Pop } from './pop';
 
-/** What the blast of a hit bomb does (docs/spec/items.md 爆弾): what it clears and the score it adds. */
+/** What the blast of a hit bomb does (docs/spec/items.md bomb): what it clears and the score it adds. */
 export interface BombSweep {
     /** Score gained from the cleared moles (`scoreMole`) and golden moles (`scoreGolden`), with no multiplier. */
     gained: number;

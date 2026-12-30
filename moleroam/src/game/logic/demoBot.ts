@@ -3,7 +3,7 @@ import { holeCenter } from './board';
 import type { Layout } from './layout';
 import { popState, type Pop } from './pop';
 
-// The title's demo player: a pure decision from what a player could see (docs/spec/title-demo.md "ボット").
+// The title's demo player: a pure decision from what a player could see (docs/spec/title-demo.md "bot").
 // It follows the arrows towards the nearest mole (or decoy cat) that has one, waits for the mole to be up,
 // and taps it after a short reaction time. A cat it can see is never tapped and drops out of its targets.
 
