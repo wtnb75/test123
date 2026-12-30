@@ -7,6 +7,10 @@ export default {
         // in parallel on a busy machine, the exhaustive and property tests (up to ~6 s alone) have taken
         // over 30 s.
         testTimeout: 120000,
+        // Every package shares node_modules/.vitest-cache at the workspace root, and Vitest removes the
+        // whole directory when the lockfile has changed. Under `pnpm -r` the parallel runs race on that
+        // removal and fail with ENOTEMPTY, so the on-disk module cache stays off.
+        fsModuleCache: false,
         include: ['src/**/*.test.ts'],
         coverage: {
             provider: 'v8',
