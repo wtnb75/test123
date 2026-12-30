@@ -108,13 +108,14 @@ describe('the source of first-game has no Japanese in its string literals', () =
 });
 
 describe('an old version’s Japanese record does not put Japanese on screen', () => {
-    const store = memoryStore({
+    const oldStore = () => memoryStore({
         [HIGHSCORE_KEY]: JSON.stringify({ score: 4, label: '地下4階' }),
         [PAD_SETTING_KEY]: '隠す',
         'minefield-rogue-start-stage': '3'
     });
 
     it('reads the old high score by its number, shows the controls and saves the new label in symbols only', () => {
+        const store = oldStore();
         expect(parseHighScore(store.getItem(HIGHSCORE_KEY))).toBe(4);
         const session = createSessionBest();
         expect(currentHighScore(store, HIGHSCORE_KEY, session)).toBe(4);
@@ -125,6 +126,7 @@ describe('an old version’s Japanese record does not put Japanese on screen', (
     });
 
     it('shows no Japanese in any string the game puts on screen, with the old record loaded', () => {
+        const store = oldStore();
         const high = currentHighScore(store, HIGHSCORE_KEY, createSessionBest());
         const inputs: InputKind[] = ['keys', 'touch'];
         const ruleMessages = [undefined, 'out-of-bounds', 'auto-opened', 'auto-flagged', 'not-enough-info', 'chord-not-available', 'flag-overflow'];

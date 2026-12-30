@@ -100,6 +100,7 @@ export type InputActions = {
     stopRun(): void;
     startTravel(cells: Position[]): void;
     showMap(): void;
+    dismissGuide(): void;
     enterGrave(): void;
     doRestart(choice: RestartChoice): void;
     refreshHud(message: string): void;
@@ -745,6 +746,7 @@ export class InputController
         // FLAG button
         if (this.flagHitArea && Phaser.Geom.Circle.Contains(this.flagHitArea, pointer.x, pointer.y)) {
             this.presses.begin(pointer.id, 'button');
+            this.actions.dismissGuide();
             this.flagModeOn = !this.flagModeOn;
             this.updateFlagButtonVisual();
             this.actions.refreshHud(flagModeMessage(this.flagModeOn));

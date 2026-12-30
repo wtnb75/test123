@@ -913,12 +913,19 @@ export class Game extends Scene implements InputActions
         this.refreshHud(message);
     }
 
+    /** Hides the first-move guide (an input that does not move: FLAG mode, the floor map). */
+    dismissGuide (): void
+    {
+        this.guide.dismiss();
+    }
+
     /** Shows the floor map from the start of its time (docs/spec/floor-map.md): in play and in a corridor walk only. */
     showMap (): void
     {
         if (!mapAccepted(this.flow.phase)) {
             return;
         }
+        this.dismissGuide();
         // The map (M, MAP) stops a run or a flag wait, and is shown as usual (docs/spec.md "走る").
         this.stopRun();
         this.inputController.cancelFlagWait();

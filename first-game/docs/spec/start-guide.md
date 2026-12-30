@@ -11,7 +11,7 @@
 誘導は入力を受け付けない（透明な重ね絵。タップ・クリック・ドラッグは、下の盤面・仮想パッド・FLAG・MAP にそのまま届く）。操作の判定は変えない。
 
 - 表示する場面: `Game` の開始（`Title` の Start、NEW GAME）、RETRY、dev の `gotoStage` のジャンプ。右上の次のフロア（ゴール後の暗転のあと）では出さない。`Title` とデモには出さない。
-- 消えるとき: `applyDirectionInput`（方向キー・タップ・走り・パッドの操作による移動）、`toggleFlagAtCell`（長押し・FLAG モード）、`chordHere`（コード操作・自分のマスのタップ）、`startRun`、`startTravel`（開いたマスを遠くタップしたときの歩き）の最初の呼び出しで、そのフレームで消える。壁に向かうなど、何も起きない操作でも消える。死亡・ゴール・扉を通る・フロアの切り替え・`Game` を離れるときも消える（次のフロアでは出さない）。
+- 消えるとき: `applyDirectionInput`（方向キー・タップ・走り・パッドの操作による移動）、`toggleFlagAtCell`（長押し・FLAG モード）、`chordHere`（コード操作・自分のマスのタップ）、`startRun`、`startTravel`（開いたマスを遠くタップしたときの歩き）の最初の呼び出しで、そのフレームで消える。FLAG ボタンでのフラグモードの切り替えと、MAP（M キー）で全体図を開くときも消える。壁に向かうなど、何も起きない操作でも消える。死亡・ゴール・扉を通る・フロアの切り替え・`Game` を離れるときも消える（次のフロアでは出さない）。
 
 ## 画面・Scene構成
 
@@ -28,7 +28,7 @@
 
 ### 配置
 
-- **`pad`（指）**: 仮想パッドの土台の中心（`controlsLayout` と `padBaseRadius` が決める土台の中心。左から `ControlMargin` + 土台の半径、下から `ControlMargin` + 土台の半径）から、右へ `StartGuideFingerReach`（土台の半径 × 0.68）まで動く。指の円の半径は `StartGuideFingerRadius`（12 px）。絵は土台の円（半径 41 px または 52 px）の内側に収まる。指のまわりに、脈動に合わせて薄くなる輪（半径 `12 + 6 + 6 × pulse` px）を描く。色は指 `0xf8fafc`（不透明度 0.92）、縁 `0x0b1220`、輪 `0x60a5fa`。
+- **`pad`（指）**: 仮想パッドの土台の中心（`controlsLayout` と `padBaseRadius` が決める土台の中心。左から `ControlMargin` + 土台の半径、下から `ControlMargin` + 土台の半径）から、右へ `StartGuideFingerReach`（土台の半径 × 0.68）まで動く。指の円の半径は `StartGuideFingerRadius`（12 px）。指の円は土台の円（半径 41 px または 52 px）の内側に収まる（まわりの輪は土台の外にはみ出してよい。画面の端では切れない）。指のまわりに、脈動に合わせて薄くなる輪（半径 `12 + 6 + 6 × pulse` px）を描く。色は指 `0xf8fafc`（不透明度 0.92）、縁 `0x0b1220`、輪 `0x60a5fa`。
 - **`tap`（的）**: 注目するマスの中心（部屋の原点 + (マスの座標 + 0.5) × マスの大きさ）に、半径 `StartGuideRingMin`〜`StartGuideRingMax`（マスの大きさ × 0.30〜0.42、pulse で 0 から 1 へ）の輪と、半径 `max(3, マスの大きさ × 0.12)` px の中心の点を描く。色は `0xffd166`。盤面の座標（world）に描くので、カメラが動くと一緒に動く。層は盤面・HUD の帯・HUD の文字・出口の矢印より手前（`depth` 10 より大きく、仮想パッド・ゲームオーバーの暗幕より奥。実装裁量）。
 - **`keys`（矢印キーの列）**: `4 × StartGuideKeyCap + 3 × StartGuideKeyGap` = 138 px の幅で、画面の水平中央、下端は画面の下端から `ControlMargin`（20 px）。キャップは 30 × 30 px、角丸 6 px、間隔 6 px。矢印は等幅・太字 18 px・`#f8fafc`、キャップは塗り `0x1e3a5f`（不透明度 0.7）・枠 2 px `0x93c5fd`。右（`→`）のキャップだけ、塗り `0x60a5fa`、不透明度 `0.25 + 0.6 × pulse`。仮想パッド・FLAG・MAP と重ならない（下の「テスト観点」の計算）。
 - 層: `pad` と `keys` は画面に固定（`scrollFactor` 0）。`tap` は盤面の座標（既定の `scrollFactor`）。どれも入力を受け付けない。ゲームオーバーの暗幕・墓石・ボタン（[game-over.md](game-over.md)）より奥に描く（死亡・ゴールの時点で消える）。
