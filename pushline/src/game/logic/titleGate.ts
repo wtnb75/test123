@@ -1,5 +1,5 @@
 // What the Title accepts as input, kept out of the Scene so it can be tested without Phaser
-// (docs/spec.md "Title" > "デモ" > 入力). The gate itself is shared with the other games' Titles.
+// (docs/spec.md "Title" > "demo" > input). The gate itself is shared with the other games' Titles.
 
 /** Only Space and Enter start the game from the keyboard; a held key (auto-repeat) is ignored. */
 export const isStartKey = (code: string, repeat: boolean): boolean =>

@@ -1,4 +1,4 @@
-// Every number with gameplay weight lives here (docs/spec.md "パラメータ表").
+// Every number with gameplay weight lives here (docs/spec.md "parameters").
 const HINT_COST = 3;
 
 export const PARAMS = {
@@ -75,7 +75,7 @@ export const PARAMS = {
     shakeMs: 80,
     shakeIntensity: 0.004,
 
-    // low-moves tension (docs/spec.md "手数の警告" / "手数の危険")
+    // low-moves tension (docs/spec.md "warn" / "critical" moves)
     lowMovesWarn: 10,
     lowMovesCritical: 5,
     warnPeriodMs: 600,
@@ -84,7 +84,7 @@ export const PARAMS = {
     criticalEdgeAlpha: 0.55,
     edgeWidth: 32,
 
-    // polish (docs/spec.md "演出・UI")
+    // polish (docs/spec.md "effects and UI")
     quitConfirmMs: 2000,
     recoveredMs: 600,
     recoveredRisePx: 40,
@@ -95,7 +95,7 @@ export const PARAMS = {
     sceneFadeMs: 150,
     resultCaptionGap: 70,
     resultShortestGap: 60,
-    // distance from the "最短 M 回" row down to the best row
+    // distance from the shortest-bonus row down to the best row
     resultBestGap: 45,
     bestKey: 'pushline.best',
     recoveredGap: 16,
@@ -104,10 +104,13 @@ export const PARAMS = {
     tapRingWidth: 4,
     tapFrameWidth: 6,
 
-    // how-to-play hint of the first game (docs/spec/effects.md "遊び方の一言")
-    howToPlayShowMs: 6000,
-    howToPlayFadeMs: 300,
-    howToPlayFontPx: 28,
+    // first-operation guide of the first game (docs/spec/effects.md "first-operation guide")
+    startGuideShowMs: 6000,
+    startGuideFadeMs: 300,
+    startGuidePulseMs: 800,
+    startGuideRingRatio: 0.42,
+    startGuideRingWidth: 6,
+    startGuideFingerRatio: 0.15,
 
     // hint (docs/spec/hint.md)
     hintCost: HINT_COST,
@@ -118,9 +121,10 @@ export const PARAMS = {
     hintFrameMinAlpha: 0.5,
     hintPulseMs: 800,
 
-    // title demo (docs/spec.md "Title" > "デモ")
+    // title demo (docs/spec.md "Title" > "demo")
     demoStepMs: 220,
     demoWaitMs: 500,
     demoLines: 4,
     demoFadeMs: 300,
+    demoFingerMs: 380,
 } as const;

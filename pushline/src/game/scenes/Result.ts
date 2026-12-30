@@ -2,6 +2,7 @@ import { resultInputReady } from 'input';
 import { Scene, type GameObjects } from 'phaser';
 import { PARAMS } from '../params';
 import { bestLabel, type BestRow } from '../logic/best';
+import { GAME_OVER, linesLabel, RETRY, shortestLabel, TITLE } from '../logic/labels';
 import { resultBestY, type Layout } from '../logic/layout';
 import { addLabel, applyLayout, COLORS, createButton, DEPTH, FONT_SIZE, watchOrientation, type ButtonView } from './ui';
 
@@ -41,16 +42,16 @@ export class Result extends Scene {
         this.leaving = false;
 
         this.cameras.main.fadeIn(PARAMS.sceneFadeMs);
-        this.captionText = addLabel(this, 0, 0, '手数切れ', FONT_SIZE.button, COLORS.captionText);
-        this.linesText = addLabel(this, 0, 0, `ライン ${this.lines}`, FONT_SIZE.headline);
-        this.shortestText = addLabel(this, 0, 0, `最短 ${this.shortest} 回`, FONT_SIZE.button, COLORS.bonusText);
+        this.captionText = addLabel(this, 0, 0, GAME_OVER, FONT_SIZE.button, COLORS.captionText);
+        this.linesText = addLabel(this, 0, 0, linesLabel(this.lines), FONT_SIZE.headline);
+        this.shortestText = addLabel(this, 0, 0, shortestLabel(this.shortest), FONT_SIZE.button, COLORS.bonusText);
         // Game already read and saved the best while the run went on; Result only shows its row.
         this.bestText = undefined;
         if (this.best !== null) {
             this.bestText = addLabel(this, 0, 0, bestLabel(this.best), FONT_SIZE.button, this.best.updated ? COLORS.recoveredText : COLORS.captionText);
         }
-        this.retry = createButton(this, 'もう一度', COLORS.buttonDefault, DEPTH.hud);
-        this.toTitle = createButton(this, 'タイトルへ', COLORS.buttonDefault, DEPTH.hud);
+        this.retry = createButton(this, RETRY, COLORS.buttonDefault, DEPTH.hud);
+        this.toTitle = createButton(this, TITLE, COLORS.buttonDefault, DEPTH.hud);
         this.retry.box.setInteractive({ useHandCursor: true }).on('pointerup', () => this.go('Game'));
         this.toTitle.box.setInteractive({ useHandCursor: true }).on('pointerup', () => this.go('Title'));
 
@@ -61,6 +62,12 @@ export class Result extends Scene {
         this.events.once('shutdown', () => this.input.keyboard?.removeCapture('SPACE'));
 
         this.place();
+        // Dev build only: a read-only snapshot for the browser QA scripts (scripts/qa); removed from production.
+        if (import.meta.env.DEV) {
+            Object.assign(window, {
+                __qa: { scene: 'Result', lines: this.lines, shortest: this.shortest, best: this.best },
+            });
+        }
         watchOrientation(this, () => this.layout, (layout) => {
             this.layout = layout;
             this.place();

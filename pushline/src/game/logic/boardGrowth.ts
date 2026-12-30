@@ -1,4 +1,4 @@
-// The look of the board growing (docs/spec/board-expansion.md "広がりの演出"). The logical board is already
+// The look of the board growing (docs/spec/board-expansion.md "growth effect"). The logical board is already
 // the new one; this only says at what size to draw it. Phaser-free: the time is passed in.
 import { PARAMS } from '../params';
 import { cellSizeOf } from './layout';

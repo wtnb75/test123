@@ -17,6 +17,26 @@ const demoOn = (rows: string[], options: ConstructorParameters<typeof Demo>[2] =
 const cleared = (e: DemoEvent | null): boolean =>
     e?.kind === 'move' && e.result.clearedRows.length + e.result.clearedCols.length > 0;
 
+describe('Title demo shows the push and the line clear (AGENTS.md 4.7)', () => {
+    it('plays both a move that pushes a block and a move that clears a line', () => {
+        let shown = false;
+        for (let seed = 1; seed <= 5 && !shown; seed++) {
+            const demo = new Demo({ rng: seeded(seed), now: frozenClock }, 0);
+            let pushed = false;
+            let clearedLine = false;
+            for (let t = 10; t < 60000 && !(pushed && clearedLine); t += 10) {
+                const e = demo.tick(t);
+                if (e?.kind === 'move') {
+                    if (e.result.pushed) pushed = true;
+                    if (cleared(e)) clearedLine = true;
+                }
+            }
+            shown = pushed && clearedLine;
+        }
+        expect(shown).toBe(true);
+    });
+});
+
 describe('Demo timing', () => {
     it('plays the first move after the wait and then one move per step', () => {
         const demo = demoOn(THREE);

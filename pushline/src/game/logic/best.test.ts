@@ -6,7 +6,7 @@ import { LANDSCAPE, PORTRAIT, resultBestY } from './layout';
 
 const KEY = 'pushline.best';
 /** A saved best in the shared best-store shape (docs/spec.md "保存するもの"). */
-const rec = (n: number) => JSON.stringify({ score: n, label: `ライン ${n}` });
+const rec = (n: number) => JSON.stringify({ score: n, label: `LINES ${n}` });
 const setCall = (n: number) => `set ${KEY}=${rec(n)}`;
 
 /** An in-memory storage that records every call. */
@@ -32,7 +32,7 @@ const INVALID_SAVED = [
     '{',
     'null',
     '7', // the previous plain-digit format is not read
-    JSON.stringify({ score: 0, label: 'ライン 0' }),
+    JSON.stringify({ score: 0, label: 'LINES 0' }),
     JSON.stringify({ score: -3, label: 'x' }),
     JSON.stringify({ score: 2.5, label: 'x' }),
     JSON.stringify({ score: '5', label: 'x' }),
@@ -121,7 +121,7 @@ describe('BestKeeper (docs/spec.md "ベスト記録")', () => {
         },
     );
 
-    it.each(['', '7', '{', JSON.stringify({ score: 0, label: 'ライン 0' })])('shows no row at 0 lines when the saved value %j is invalid, and keeps it', (raw) => {
+    it.each(['', '7', '{', JSON.stringify({ score: 0, label: 'LINES 0' })])('shows no row at 0 lines when the saved value %j is invalid, and keeps it', (raw) => {
         const s = fakeStorage(raw);
         expect(new BestKeeper(s.storage).update(0)).toBeNull();
         expect(s.value()).toBe(raw);
@@ -208,15 +208,34 @@ describe('parseBest', () => {
 });
 
 describe('bestRecordLabel', () => {
-    it('writes the line count as "ライン N"', () => {
-        expect(bestRecordLabel(12)).toBe('ライン 12');
+    it('writes the line count as "LINES N"', () => {
+        expect(bestRecordLabel(12)).toBe('LINES 12');
     });
 });
 
 describe('bestLabel', () => {
-    it('adds the "更新!" mark only for an update', () => {
-        expect(bestLabel({ best: 7, updated: true })).toBe('ベスト 7 更新!');
-        expect(bestLabel({ best: 7, updated: false })).toBe('ベスト 7');
+    it('adds the "NEW!" mark only for an update', () => {
+        expect(bestLabel({ best: 7, updated: true })).toBe('BEST 7 NEW!');
+        expect(bestLabel({ best: 7, updated: false })).toBe('BEST 7');
+    });
+});
+
+const JAPANESE = /[\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]/u;
+
+describe('a record an older version saved in Japanese (AGENTS.md 4.7)', () => {
+    it('keeps the score but shows no Japanese, and a new best writes the English label', () => {
+        const s = fakeStorage(JSON.stringify({ score: 5, label: '\u30e9\u30a4\u30f3 5' }));
+        const keeper = new BestKeeper(s.storage);
+        const row = keeper.update(0);
+        expect(row).toEqual({ best: 5, updated: false });
+        expect(bestLabel(row!)).toBe('BEST 5');
+        expect(bestLabel(row!)).not.toMatch(JAPANESE);
+        expect(s.calls).toEqual([`get ${KEY}`]);
+        expect(keeper.update(6)).toEqual({ best: 6, updated: true });
+        expect(s.calls).toEqual([`get ${KEY}`, `set ${KEY}=${JSON.stringify({ score: 6, label: 'LINES 6' })}`]);
+        const updated = bestLabel({ best: 6, updated: true });
+        expect(updated).toBe('BEST 6 NEW!');
+        expect(updated).not.toMatch(JAPANESE);
     });
 });
 
