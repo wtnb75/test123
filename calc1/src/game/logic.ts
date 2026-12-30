@@ -481,10 +481,12 @@ export function takeHint(input: {
     return move === null ? null : { move, deadlineMs: input.deadlineMs - HINT_COST_MS };
 }
 
-/** The status line of a hint; it assumes the turns before the move stay as they are. */
+/**
+ * The status text of a hint, shown next to its bulb marker: the turn number, an arrow and the operation
+ * (the skip button's `-`). It assumes the turns before the move stay as they are.
+ */
 export function hintMessage(move: HintMove): string {
-    const note = move.turnIndex > 0 ? '（前は維持）' : '';
-    return `ヒント: 第${move.turnIndex + 1}手は${move.operation === null ? 'スキップ' : ` ${move.operation.label}`}${note}`;
+    return `#${move.turnIndex + 1} → ${move.operation === null ? '-' : move.operation.label}`;
 }
 
 /**

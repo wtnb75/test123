@@ -216,7 +216,6 @@ export const TITLE_LAYOUT = {
     startY: 806,
     startWidth: 200,
     startHeight: 60,
-    hintY: 883,
     headerHeight: 48,
     headerGap: 12,
     rowHeight: 50,
@@ -275,10 +274,12 @@ export interface DemoRowView {
 }
 
 export interface DemoView {
-    headerTop: string;
-    headerCurrent: string;
-    headerCurrentColor: string;
+    target: number;
+    initial: number;
+    current: number;
+    currentColor: string;
     rows: DemoRowView[];
+    /** The common word shown when the round is won, or empty. */
     status: string;
     statusColor: string;
 }
@@ -288,9 +289,10 @@ export const describeDemo = (state: DemoState): DemoView => {
     const won = state.result === 'won';
 
     return {
-        headerTop: `目標: ${state.target}  初期値: ${state.initial}`,
-        headerCurrent: `現在値: ${state.progress.currentValue}`,
-        headerCurrentColor: won ? DEMO_COLORS.win : state.wrong ? DEMO_COLORS.wrong : DEMO_COLORS.text,
+        target: state.target,
+        initial: state.initial,
+        current: state.progress.currentValue,
+        currentColor: won ? DEMO_COLORS.win : state.wrong ? DEMO_COLORS.wrong : DEMO_COLORS.text,
         rows: state.slots.map((slot, index) => {
             const row = state.progress.rows[index];
             const choices: Array<Operation | null> = [...slot.options, null];
@@ -313,7 +315,7 @@ export const describeDemo = (state: DemoState): DemoView => {
                 })
             };
         }),
-        status: won ? 'クリア!' : '',
+        status: won ? 'CLEAR' : '',
         statusColor: DEMO_COLORS.win
     };
 };

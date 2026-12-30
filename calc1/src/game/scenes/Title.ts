@@ -15,12 +15,16 @@ import {
 import { showGameListLink } from 'game-list-link';
 import { stageFromQuery } from 'dev-stage';
 import { DEV_MAX_LEVEL } from '../logic';
+import { MARKER_COLORS, titleTagline } from '../wordless';
+import { createChip, layoutChipRow, type Chip } from './icons';
 
 const CENTER_X = 240;
 const HEADER_LINE_GAP = 24;
 const PANEL_WIDTH = 476;
 const BAND_WIDTH = 472;
 const BAND_HEIGHT = 48;
+const HEADER_FONT_SIZE = 18;
+const HEADER_CHIP_LAYOUT = { iconSize: 18, iconGap: 6, chipGap: 18 } as const;
 
 interface DemoButton {
     box: GameObjects.Rectangle;
@@ -35,8 +39,9 @@ interface DemoRow {
 export class Title extends Scene {
     private runner: TitleDemoRunner<DemoState, DemoAction, DemoDetail> | null = null;
     private block: GameObjects.Container | null = null;
-    private headerTop!: GameObjects.Text;
-    private headerCurrent!: GameObjects.Text;
+    private headerTopChips: Chip[] = [];
+    private headerCurrentChip!: Chip;
+    private headerTopY = 0;
     private statusText!: GameObjects.Text;
     private rows: DemoRow[] = [];
     private readonly onStartKey = (): void => {
@@ -55,13 +60,7 @@ export class Title extends Scene {
         this.add.text(CENTER_X, TITLE_LAYOUT.nameY, 'Calc Rush', {
             fontFamily: FONT, fontSize: '48px', fontStyle: 'bold', color: C.TEXT
         }).setOrigin(0.5);
-        this.add.text(CENTER_X, TITLE_LAYOUT.taglineY, '計算しろ、間に合わせろ!', {
-            fontFamily: FONT, fontSize: '20px', color: C.SUB
-        }).setOrigin(0.5);
-        this.add.text(CENTER_X, TITLE_LAYOUT.hintY, '演算を選んで、目標値に合わせよう', {
-            fontFamily: FONT, fontSize: '18px', color: C.SUB
-        }).setOrigin(0.5);
-
+        this.buildTagline();
         this.buildStartButton();
         this.buildDemo();
 
@@ -108,6 +107,18 @@ export class Title extends Scene {
         }
     }
 
+    /** The pictogram line under the name: a target and a clock with 60 (no words). */
+    private buildTagline(): void {
+        const chips = titleTagline().map((view) => {
+            const chip = createChip(this, view.marker, {
+                fontSize: 20, color: C.SUB, iconSize: 26, iconColor: MARKER_COLORS[view.marker]
+            });
+            chip.text.setText(view.text);
+            return chip;
+        });
+        layoutChipRow(chips, CENTER_X, TITLE_LAYOUT.taglineY - 12, 20, { iconSize: 26, iconGap: 8, chipGap: 24 });
+    }
+
     private buildStartButton(): void {
         const { startY, startWidth, startHeight } = TITLE_LAYOUT;
         this.add.rectangle(CENTER_X, startY, startWidth, startHeight, C.BTN)
@@ -123,14 +134,15 @@ export class Title extends Scene {
         const layout = computeDemoBoardLayout();
         const { buttonCenters, buttonWidth, buttonHeight, valueX } = TITLE_LAYOUT;
         const parts: GameObjects.GameObject[] = [];
+        this.headerTopY = layout.blockTop;
 
-        this.headerTop = this.add.text(CENTER_X, layout.blockTop, '', {
-            fontFamily: FONT, fontSize: '18px', color: C.TEXT
-        }).setOrigin(0.5, 0);
-        this.headerCurrent = this.add.text(CENTER_X, layout.blockTop + HEADER_LINE_GAP, '', {
-            fontFamily: FONT, fontSize: '18px', color: C.TEXT
-        }).setOrigin(0.5, 0);
-        parts.push(this.headerTop, this.headerCurrent);
+        const headerChip = (marker: 'target' | 'start' | 'current'): Chip => createChip(this, marker, {
+            fontSize: HEADER_FONT_SIZE, color: C.TEXT, iconSize: HEADER_CHIP_LAYOUT.iconSize, iconColor: MARKER_COLORS[marker]
+        });
+        this.headerTopChips = [headerChip('target'), headerChip('start')];
+        this.headerCurrentChip = headerChip('current');
+        this.headerTopChips.forEach((chip) => parts.push(chip.icon.container, chip.text));
+        parts.push(this.headerCurrentChip.icon.container, this.headerCurrentChip.text);
 
         parts.push(this.add.rectangle(CENTER_X, layout.tableTop + layout.panelHeight / 2, PANEL_WIDTH, layout.panelHeight, C.PANEL));
 
@@ -166,8 +178,11 @@ export class Title extends Scene {
         }
 
         const view = describeDemo(runner.state);
-        this.headerTop.setText(view.headerTop);
-        this.headerCurrent.setText(view.headerCurrent).setColor(view.headerCurrentColor);
+        this.headerTopChips[0].text.setText(String(view.target));
+        this.headerTopChips[1].text.setText(String(view.initial));
+        layoutChipRow(this.headerTopChips, CENTER_X, this.headerTopY, HEADER_FONT_SIZE, HEADER_CHIP_LAYOUT);
+        this.headerCurrentChip.text.setText(String(view.current)).setColor(view.currentColor);
+        layoutChipRow([this.headerCurrentChip], CENTER_X, this.headerTopY + HEADER_LINE_GAP, HEADER_FONT_SIZE, HEADER_CHIP_LAYOUT);
         this.statusText.setText(view.status).setColor(view.statusColor);
 
         view.rows.forEach((rowView, index) => {
