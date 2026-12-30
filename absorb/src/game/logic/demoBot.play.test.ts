@@ -22,6 +22,7 @@ function seeded(seed: number): () => number {
 interface RunResult {
     survived: boolean;
     releases: number;
+    halves: number;
     kills: number;
     absorbed: number;
     /** Widest x the player covered, in screen widths. */
@@ -32,8 +33,9 @@ interface RunResult {
 function playDemo(screen: ScreenSize, seed: number): RunResult {
     const world = new World(screen, seeded(seed));
     world.beginPlay();
-    const input: Input = { moveX: 0, moveY: 0, dragX: 0, dragY: 0, release: false };
+    const input: Input = { moveX: 0, moveY: 0, dragX: 0, dragY: 0, release: false, half: false };
     let releases = 0;
+    let halves = 0;
     let absorbed = 0;
     let minX = Infinity;
     let maxX = -Infinity;
@@ -42,13 +44,14 @@ function playDemo(screen: ScreenSize, seed: number): RunResult {
         decideDemoInput(world, input);
         // A press by the bot with something stocked (the automatic release at a full stock is not the bot's).
         if (input.release && world.stock > 0) releases++;
+        if (input.half && world.stock > 0) halves++;
         world.step(DT, input);
         absorbed += world.absorbed.length;
         minX = Math.min(minX, world.player.x);
         maxX = Math.max(maxX, world.player.x);
     }
     const kills = Object.values(world.breakdown).reduce((n, tally) => n + tally.count, 0);
-    return { survived: world.phase === 'playing', releases, kills, absorbed, spread: (maxX - minX) / screen.width };
+    return { survived: world.phase === 'playing', releases, halves, kills, absorbed, spread: (maxX - minX) / screen.width };
 }
 
 const SCREENS: { name: string; screen: ScreenSize }[] = [
@@ -70,6 +73,11 @@ describe.each(SCREENS)('the demo bot playing alone on $name', ({ screen }) => {
         expect(released / SEEDS).toBeGreaterThanOrEqual(0.9);
         const withKills = runs.filter((r) => r.kills >= 1).length;
         expect(withKills / SEEDS).toBeGreaterThanOrEqual(0.9);
+    });
+
+    it('shows half releases as well as full releases in the runs', () => {
+        expect(runs.filter((r) => r.releases >= 1).length / SEEDS).toBeGreaterThanOrEqual(0.9);
+        expect(runs.filter((r) => r.halves >= 1).length / SEEDS).toBeGreaterThanOrEqual(0.9);
     });
 
     it('absorbs bullets in every run (the demo shows the core move)', () => {

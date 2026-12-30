@@ -414,11 +414,16 @@ export const DEMO_RUN_SECONDS = 40;
 export const DEMO_FADE = 0.5;
 export const TITLE_VEIL_ALPHA = 0.35;
 export const TITLE_NAME_SIZE = 72;
-export const TITLE_TAGLINE_SIZE = 30;
 export const TITLE_START_WIDTH = 320;
 export const TITLE_START_HEIGHT = 84;
 export const TITLE_START_SIZE = 40;
-export const TITLE_HINT_SIZE = 26;
+/** The control guide under START (docs/spec/title-demo.md): distance below START, tile spacing, and timings. */
+export const TITLE_GUIDE_OFFSET = 130;
+export const TITLE_GUIDE_SPACING = 190;
+/** Seconds each of the three guide tiles stays active before the next one lights up. */
+export const TITLE_GUIDE_PERIOD = 2.4;
+/** Seconds of one pulse of the active tile. */
+export const TITLE_GUIDE_PULSE_PERIOD = 0.8;
 /** The bot's roaming centre height as a ratio of the screen height. */
 export const DEMO_HOME_Y_RATIO = 0.78;
 /** How far the bot roams: half the sweep as a ratio of the width / height, and seconds per round trip. */
@@ -435,3 +440,17 @@ export const DEMO_HOME_WEIGHT = 40;
 export const DEMO_RELEASE_STOCK = 12;
 export const DEMO_RELEASE_MIN_STOCK = 4;
 export const DEMO_RELEASE_RANGE = 320;
+/** In every other DEMO_HALF_PHASE-second window the bot sends half the stock instead of all of it. */
+export const DEMO_HALF_PHASE = 10;
+export const DEMO_HALF_RELEASE_STOCK = 4;
+
+// The guide shown at the start of a run (docs/spec/effects.md, the guide effects section).
+/** Stock at which the release cue starts pulsing, once the player has moved. */
+export const GUIDE_RELEASE_STOCK = 4;
+/** Seconds of one pulse of the guide. */
+export const GUIDE_PULSE_PERIOD = 0.9;
+/** Pulsing ring around the player: smallest and largest radius. */
+export const GUIDE_RING_MIN = 26;
+export const GUIDE_RING_MAX = 44;
+/** Distance of the four move arrows from the player's centre. */
+export const GUIDE_ARROW_RADIUS = 46;

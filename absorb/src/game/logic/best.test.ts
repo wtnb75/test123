@@ -99,6 +99,30 @@ describe('recordPlay (through best-store)', () => {
     });
 });
 
+describe('a record saved by an older version with a Japanese label', () => {
+    it('shows only BEST and the score, with no Japanese on screen', () => {
+        const s = new MapStorage();
+        s.map.set(KEY, JSON.stringify({ score: 120, label: '\u6700\u9ad8 120', date: '2026-01-01' }));
+        const store = newStore(s);
+        const result = recordPlay(store, { score: 100 });
+        expect(result).toEqual({
+            best: { score: 120, label: '\u6700\u9ad8 120', date: '2026-01-01' },
+            isNew: false
+        });
+        const shown = formatBest(result.best);
+        expect(shown).toBe('BEST 120');
+        expect(shown).not.toMatch(/[\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]/u);
+    });
+
+    it('overwrites the old label with an English one on a new best', () => {
+        const s = new MapStorage();
+        s.map.set(KEY, JSON.stringify({ score: 120, label: '\u6700\u9ad8 120', date: '2026-01-01' }));
+        const result = recordPlay(newStore(s), { score: 200 });
+        expect(result.best?.label).toBe('SCORE 200');
+        expect(formatBest(result.best)).toBe('BEST 200');
+    });
+});
+
 describe('recordPlay when storage cannot be read or written', () => {
     const throws = () => {
         throw new Error('denied');

@@ -1,8 +1,8 @@
 import {
-    DEMO_BULLET_WEIGHT, DEMO_ENEMY_MARGIN, DEMO_ENEMY_WEIGHT, DEMO_HOME_WEIGHT, DEMO_HOME_Y_RATIO, DEMO_LOOKAHEAD,
-    DEMO_RELEASE_MIN_STOCK, DEMO_RELEASE_RANGE, DEMO_RELEASE_STOCK, DEMO_ROAM_X_PERIOD, DEMO_ROAM_X_RATIO,
-    DEMO_ROAM_Y_PERIOD, DEMO_ROAM_Y_RATIO, FIELD_RADIUS, PLAYER_MIN_Y, PLAYER_RADIUS,
-    PLAYER_SPEED
+    DEMO_BULLET_WEIGHT, DEMO_ENEMY_MARGIN, DEMO_ENEMY_WEIGHT, DEMO_HALF_PHASE, DEMO_HALF_RELEASE_STOCK,
+    DEMO_HOME_WEIGHT, DEMO_HOME_Y_RATIO, DEMO_LOOKAHEAD, DEMO_RELEASE_MIN_STOCK, DEMO_RELEASE_RANGE,
+    DEMO_RELEASE_STOCK, DEMO_ROAM_X_PERIOD, DEMO_ROAM_X_RATIO, DEMO_ROAM_Y_PERIOD, DEMO_ROAM_Y_RATIO,
+    FIELD_RADIUS, PLAYER_MIN_Y, PLAYER_RADIUS, PLAYER_SPEED
 } from './constants';
 import { isOnScreen } from './geometry';
 import type { Input, World } from './world';
@@ -51,6 +51,12 @@ function shouldRelease(world: World): boolean {
     return false;
 }
 
+/** Whether a due release should send half the stock: in every other DEMO_HALF_PHASE window, with enough stock. */
+function shouldHalfRelease(world: World): boolean {
+    if (Math.floor(world.elapsed / DEMO_HALF_PHASE) % 2 === 0) return false;
+    return world.stock >= DEMO_HALF_RELEASE_STOCK;
+}
+
 /** Writes the bot's input for this frame into `out` (its drag is always 0). Outside `playing` it stays still. */
 export function decideDemoInput(world: World, out: Input): void {
     out.dragX = 0;
@@ -58,6 +64,7 @@ export function decideDemoInput(world: World, out: Input): void {
     out.moveX = 0;
     out.moveY = 0;
     out.release = false;
+    out.half = false;
     if (world.phase !== 'playing') return;
 
     const { width, height } = world.screen;
@@ -79,5 +86,7 @@ export function decideDemoInput(world: World, out: Input): void {
             out.moveY = my;
         }
     }
-    out.release = shouldRelease(world);
+    const release = shouldRelease(world);
+    if (release && shouldHalfRelease(world)) out.half = true;
+    else out.release = release;
 }
