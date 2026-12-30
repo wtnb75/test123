@@ -105,21 +105,21 @@ export class Game extends Scene {
     private backdropColor = -1;
     private stars: { gfx: Phaser.GameObjects.Arc; speed: number }[] = [];
     // enemies and bullets live in core (field); the Scene only keeps their game objects, by id
-    private field = createFieldState();
+    protected field = createFieldState();
     private enemyGfx = new Map<number, Phaser.GameObjects.Graphics>();
     private bulletGfx = new Map<number, Phaser.GameObjects.Image>();
     // mines live in core (minefield); the Scene only keeps their game objects, by mine id
-    private minefield = createMinefield();
+    protected minefield = createMinefield();
     private mineViews = new Map<number, MineView>();
     private items: Item[] = [];
 
     // 状態
-    private mineState!: MineState;
+    protected mineState!: MineState;
     private barrier: BarrierState = createBarrierState();
     private scoreState = createScoreState();
     private framePopups: Point[] = []; // popups placed this update, so later ones keep off them
-    private elapsedMs = 0;
-    private gameOver = false;
+    protected elapsedMs = 0;
+    protected gameOver = false;
     private mineQueued = false;
     private readonly moveKeys = new MoveKeys();
 
@@ -129,7 +129,7 @@ export class Game extends Scene {
     /** Whether the pause's freeze was applied to timers and tweens (compared on every frame). */
     private pauseApplied = false;
     /** Seconds to advance the game by this frame, set in `onPreUpdate` (0 while paused). */
-    private frameDt = 0;
+    protected frameDt = 0;
     /** The "rotate to portrait" notice (docs/spec.md「画面の大きさと回転の案内」). */
     private rotateGuard!: RotateGuard;
 
@@ -157,14 +157,14 @@ export class Game extends Scene {
     private bombBtnLabel!: Phaser.GameObjects.Text;
 
     // プレイヤー座標
-    private px = GAME_WIDTH / 2;
-    private py = GAME_HEIGHT - 80;
+    protected px = GAME_WIDTH / 2;
+    protected py = GAME_HEIGHT - 80;
 
-    constructor() {
-        super('Game');
+    constructor(key = 'Game') {
+        super(key);
     }
 
-    create() {
+    protected resetRun(): void {
         this.gameOver = false;
         this.mineQueued = false;
         this.moveKeys.clear();
@@ -185,7 +185,10 @@ export class Game extends Scene {
         this.time.paused = false;
         this.px = GAME_WIDTH / 2;
         this.py = GAME_HEIGHT - 80;
+    }
 
+    /** The background, player and barrier ring shared by Game and Demo. */
+    protected createWorld(): void {
         // 背景（下地・走査線・流れる星。すべて他の描画より下）
         this.backdropColor = -1;
         this.backdrop = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x0a0a1a).setDepth(-10);
@@ -205,6 +208,13 @@ export class Game extends Scene {
         // プレイヤー（頂点が上の三角形。当たり判定は円のまま）
         this.playerGfx = this.add.graphics({ x: this.px, y: this.py });
         drawPolygon(this.playerGfx, PLAYER_SHAPE, 0x00e5ff);
+        this.barrierRing = this.add.circle(this.px, this.py, PLAYER_RADIUS + BARRIER_RING_MARGIN)
+            .setStrokeStyle(2, BARRIER_COLOR).setDepth(BARRIER_RING_DEPTH).setVisible(false);
+    }
+
+    create() {
+        this.resetRun();
+        this.createWorld();
 
         // キー設定
         this.cursors = this.input.keyboard!.createCursorKeys();
@@ -226,8 +236,6 @@ export class Game extends Scene {
         this.barrierText = this.add.text(10, 62, 'BARRIER', {
             fontFamily: 'monospace', fontSize: HUD_FONT_PX, color: '#00e5ff'
         }).setDepth(10).setVisible(false);
-        this.barrierRing = this.add.circle(this.px, this.py, PLAYER_RADIUS + BARRIER_RING_MARGIN)
-            .setStrokeStyle(2, BARRIER_COLOR).setDepth(BARRIER_RING_DEPTH).setVisible(false);
 
         // タッチデバイス判定
         this.isTouchDevice = this.sys.game.device.input.touch;
@@ -261,22 +269,44 @@ export class Game extends Scene {
             // and the Scene itself, so the browser QA scripts (scripts/qa) can set up and check situations.
             Object.defineProperty(window, '__qa', {
                 configurable: true,
-                get: () => ({
-                    scene: this,
-                    gameOver: this.gameOver,
-                    paused: this.pause.isPaused,
-                    guard: this.rotateGuard.active,
-                    elapsedMs: this.elapsedMs,
-                    px: this.px,
-                    py: this.py,
-                    mineStock: this.mineState.count,
-                    barrier: { ...this.barrier },
-                    items: this.items.map((i) => ({ kind: i.kind, x: i.x, y: i.y })),
-                    enemies: this.field.enemies.map((e) => ({ kind: e.kind, x: e.x, y: e.y })),
-                    bullets: this.field.bullets.length,
-                    mines: this.minefield.mines.map((m) => ({ x: m.x, y: m.y, age: m.age })),
-                    hud: { mine: this.mineText.text, barrierShown: this.barrierText.visible, ringShown: this.barrierRing.visible, playerAlpha: this.playerGfx.alpha }
-                })
+                get: () => {
+                    const snapshot = {
+                        scene: this,
+                        gameOver: this.gameOver,
+                        paused: this.pause.isPaused,
+                        guard: this.rotateGuard.active,
+                        elapsedMs: this.elapsedMs,
+                        px: this.px,
+                        py: this.py,
+                        mineStock: this.mineState.count,
+                        barrier: { ...this.barrier },
+                        items: this.items.map((i) => ({ kind: i.kind, x: i.x, y: i.y })),
+                        enemies: this.field.enemies.map((e) => ({ kind: e.kind, x: e.x, y: e.y })),
+                        bullets: this.field.bullets.length,
+                        mines: this.minefield.mines.map((m) => ({ x: m.x, y: m.y, age: m.age })),
+                        hud: { mine: this.mineText.text, barrierShown: this.barrierText.visible, ringShown: this.barrierRing.visible, playerAlpha: this.playerGfx.alpha }
+                    };
+                    return {
+                        ...snapshot,
+                        toJSON: () => ({
+                            ...snapshot,
+                            scene: 'Game',
+                            gameOver: snapshot.gameOver,
+                            paused: snapshot.paused,
+                            guard: snapshot.guard,
+                            elapsedMs: snapshot.elapsedMs,
+                            px: snapshot.px,
+                            py: snapshot.py,
+                            mineStock: snapshot.mineStock,
+                            barrier: snapshot.barrier,
+                            items: snapshot.items,
+                            enemies: snapshot.enemies,
+                            bullets: snapshot.bullets,
+                            mines: snapshot.mines,
+                            hud: snapshot.hud
+                        })
+                    };
+                }
             });
             this.events.once('shutdown', () => {
                 delete (window as unknown as Record<string, unknown>).__qa;
@@ -290,6 +320,21 @@ export class Game extends Scene {
         this.input.on('pointercancel', this.onPointerUp, this);
         this.input.on('gameout', this.onInputLost, this);
         this.input.on('gameblur', this.onInputLost, this);
+    }
+
+    /** The movement velocity for this frame; Demo overrides it with the bot's input. */
+    protected readMoveVelocity(): { x: number; y: number } {
+        if (this.isTouchDevice && this.touch.joystick.active) {
+            return this.touch.joystick.velocity(JOYSTICK_DEADZONE, JOYSTICK_BASE_RADIUS, PLAYER_SPEED);
+        }
+        return this.moveKeys.velocity(PLAYER_SPEED);
+    }
+
+    /** Whether to place a mine this frame; Demo overrides it with the bot's request. */
+    protected consumeMineRequest(): boolean {
+        if (!this.mineQueued) return false;
+        this.mineQueued = false;
+        return true;
     }
 
     private setupVirtualController() {
@@ -682,7 +727,7 @@ export class Game extends Scene {
         this.gameOver = true;
         const score = totalScore(this.scoreState, this.elapsedMs);
         // the frame that ends the game skips the HUD update, so show the final score here
-        this.hudText.setText(`SCORE: ${score}`);
+        this.setFinalHudScore(score);
 
         // プレイヤーを非表示
         this.playerGfx.setVisible(false);
@@ -713,22 +758,32 @@ export class Game extends Scene {
 
         this.cameras.main.shake(300, 0.015);
 
-        // 死因テキスト
-        if (cause) {
-            const causeText = this.add.text(this.px, this.py - 30, cause, {
-                fontFamily: 'monospace', fontSize: 24, color: '#ff4444',
-                stroke: '#000000', strokeThickness: 4
-            }).setOrigin(0.5).setDepth(CAUSE_TEXT_DEPTH);
-            this.tweens.add({
-                targets: causeText,
-                y: this.py - 90,
-                alpha: 0,
-                duration: 700,
-                ease: 'Power1',
-                onComplete: () => causeText.destroy()
-            });
-        }
+        this.drawCauseText(cause);
+        this.onGameOver(score);
+    }
 
+    /** Hooks overriding Scene behaviour for Demo (Game keeps the normal behaviour). */
+    protected setFinalHudScore(score: number): void {
+        this.hudText.setText(`SCORE: ${score}`);
+    }
+
+    protected drawCauseText(cause: string): void {
+        if (!cause) return;
+        const causeText = this.add.text(this.px, this.py - 30, cause, {
+            fontFamily: 'monospace', fontSize: 24, color: '#ff4444',
+            stroke: '#000000', strokeThickness: 4
+        }).setOrigin(0.5).setDepth(CAUSE_TEXT_DEPTH);
+        this.tweens.add({
+            targets: causeText,
+            y: this.py - 90,
+            alpha: 0,
+            duration: 700,
+            ease: 'Power1',
+            onComplete: () => causeText.destroy()
+        });
+    }
+
+    protected onGameOver(score: number): void {
         // 800ms 後にゲームオーバー画面へ
         this.time.delayedCall(800, () => {
             this.scene.start('GameOver', { score });
@@ -737,6 +792,11 @@ export class Game extends Scene {
 
     update(_time: number, _delta: number) {
         if (this.pause.isPaused) return; // time stands still; the last frame stays on screen
+        this.stepUpdate();
+    }
+
+    /** One frame of the run, with `frameDt` set by the caller. */
+    protected stepUpdate(): void {
         if (this.gameOver) return;
         this.framePopups = [];
 
@@ -756,18 +816,9 @@ export class Game extends Scene {
         }
 
         // --- プレイヤー移動 ---
-        let vx: number;
-        let vy: number;
-
-        if (this.isTouchDevice && this.touch.joystick.active) {
-            const vel = this.touch.joystick.velocity(JOYSTICK_DEADZONE, JOYSTICK_BASE_RADIUS, PLAYER_SPEED);
-            vx = vel.x;
-            vy = vel.y;
-        } else {
-            const vel = this.moveKeys.velocity(PLAYER_SPEED);
-            vx = vel.x;
-            vy = vel.y;
-        }
+        const vel = this.readMoveVelocity();
+        const vx = vel.x;
+        const vy = vel.y;
 
         this.px += vx * dt;
         this.py += vy * dt;
@@ -776,11 +827,8 @@ export class Game extends Scene {
         this.py = clamped.y;
         this.playerGfx.setPosition(this.px, this.py);
 
-        // --- 地雷設置（キーボード）---
-        if (this.mineQueued) {
-            this.mineQueued = false;
-            this.tryPlaceMine();
-        }
+        // --- 地雷設置 ---
+        if (this.consumeMineRequest()) this.tryPlaceMine();
 
         // --- Items: fall, leave below the screen, get picked up. Ones an explosion drops this frame start next frame ---
         this.updateItems(dt);
@@ -815,11 +863,15 @@ export class Game extends Scene {
         }
 
         // --- HUD 更新 ---
-        const score = totalScore(this.scoreState, this.elapsedMs);
+        this.updateHud(totalScore(this.scoreState, this.elapsedMs));
+        this.barrierRing.setPosition(this.px, this.py).setVisible(this.barrier.owned);
+        this.playerGfx.setAlpha(graceAlpha(this.barrier.graceElapsed));
+    }
+
+    /** The HUD texts; Demo draws no HUD. */
+    protected updateHud(score: number): void {
         this.hudText.setText(`SCORE: ${score}`);
         this.mineText.setText(`MINE: ${mineDots(this.mineState.count)}`);
         this.barrierText.setVisible(this.barrier.owned);
-        this.barrierRing.setPosition(this.px, this.py).setVisible(this.barrier.owned);
-        this.playerGfx.setAlpha(graceAlpha(this.barrier.graceElapsed));
     }
 }
