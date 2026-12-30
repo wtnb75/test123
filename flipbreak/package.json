@@ -39,6 +39,7 @@
     "input": "workspace:*",
     "pause": "workspace:*",
     "title-demo": "workspace:*",
+    "gesture-guide": "workspace:*",
     "phaser": "catalog:",
     "terser": "catalog:"
   },

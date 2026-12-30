@@ -103,7 +103,7 @@ status_publish: done
 ### Game
 
 - レイアウト: 台が画面いっぱい（論理の全体）。上端の HUD の 2 行（`HUD_FONT_SIZE`）: 1 行目（上端 y = `HUD_Y`）の左端（x = 6）に `SCORE 1200`、同じ行の右端（右端を x = `DEFLECTOR_X` − 4 にそろえる）に `BALL ●●●`（残機の数だけ ●。左端を固定し、残機 `LIVES` 個のときの幅で右端を `DEFLECTOR_X` − 4 にそろえた位置。玉を落としたときの点滅は下の「演出・UI（Game）」）。2 行目（上端 y = `HUD_Y` + `HUD_ROW_H`）の左端に `STAGE 2/10`（現在の面 / 全 `STAGE_COUNT`）。HUD は x = 6 〜 `DEFLECTOR_X` − 4 の中に収める（斜め壁と重ねない）。スコアは最大でも 6 桁（ブロック 238 個がすべて `CHAIN_MAX` 倍でも 119000 点 + バンパー）なので、1 行目は 290 px に収まる（`SCORE 123456` + `BALL ●●●` で約 230 px）。2 行目の下端は y = `BLOCK_Y0` より上。玉が HUD の文字に重なるときは、玉を手前に描く（文字が玉に隠れてよい）。
-- 玉がレーンにあるとき、最初の操作の誘導を出す。玉のまわりに白い輪（半径 `GUIDE_RING_MIN_R` ↔ `GUIDE_RING_MAX_R`）が脈打ち、玉の真上に置いた指の絵（`GUIDE_FINGER_R`、玉を押す位置 (x, y) = (`LANE_BALL_X`, `LANE_FLOOR_Y` − `BALL_R`) の玉の中心を指先で指す）が、同じ脈で `GUIDE_FINGER_PRESS` px だけ押し込まれる。輪と指の不透明度は `GUIDE_ALPHA_MIN` ↔ 1、脈は `GUIDE_PULSE_PERIOD` 秒で 0 → 1 → 0（`guidePulse(経過秒)`、`readyGuide(phase, ready, stopper, 経過秒)`）。出すのは `playing` で玉が `isReady` の間だけ（玉がレーンを離れたら消す）。ストッパーが出ている間は出さない（[ストッパーのブロック](spec/stopper.md)）。玉がレーンに戻るたびに出す（経過秒はゲームの開始から数え、脈は続く）。溜めている間の棒と目安の線は、下の「演出・UI（Game）」。
+- 玉がレーンにあるとき、最初の操作の誘導を出す。玉のまわりに白い輪（半径 `GUIDE_RING_MIN_R` ↔ `GUIDE_RING_MAX_R`）が脈打ち、玉の真上に置いた `shared/gesture-guide` の手の絵（大きさ `GUIDE_FINGER_R`、手は玉の真上で指先から上へ伸びる。指先は玉を押す位置 (x, y) = (`LANE_BALL_X`, `LANE_FLOOR_Y` − `BALL_R`) の玉の中心を指す）が、同じ脈で `GUIDE_FINGER_PRESS` px だけ押し込まれる。輪と指の不透明度は `GUIDE_ALPHA_MIN` ↔ 1、脈は `GUIDE_PULSE_PERIOD` 秒で 0 → 1 → 0（`guidePulse(経過秒)`、`readyGuide(phase, ready, stopper, 経過秒)`）。出すのは `playing` で玉が `isReady` の間だけ（玉がレーンを離れたら消す）。ストッパーが出ている間は出さない（[ストッパーのブロック](spec/stopper.md)）。玉がレーンに戻るたびに出す（経過秒はゲームの開始から数え、脈は続く）。溜めている間の棒と目安の線は、下の「演出・UI（Game）」。
 - 描画の順（奥から）: 背景 → 壁 → ブロック → ブロックの白い四角（崩れたとき）→ 弾き・バンパー → HUD → 最初の操作の誘導・溜めの棒・目安の線 → フリッパー → 玉の軌跡 → 玉 → 「+100」 → 赤い重ね → 中央の文字（`STAGE n CLEAR` / `ALL CLEAR`）→ 回転の案内（端末を回す絵）。
 - 状態と遷移:
 
@@ -269,7 +269,7 @@ status_publish: done
 | `CLEAR_FONT_SIZE` | 36 | 中央の文字（`STAGE n CLEAR` / `ALL CLEAR`）の大きさ。中心は (`W` / 2, `H` / 2)。13 文字で約 290 px、画面の幅に収まる |
 | `GUIDE_PULSE_PERIOD` | 1.0 s | 最初の操作の誘導（玉のまわりの輪と指）の脈の 1 往復の長さ |
 | `GUIDE_RING_MIN_R` / `GUIDE_RING_MAX_R` | 10 / 13 px | 玉のまわりの白い輪の半径の最小・最大（論理。2 px の線の半分を含めて右端 x = 345 + 13 + 1 = 359 で画面に収まる） |
-| `GUIDE_FINGER_R` / `GUIDE_FINGER_PRESS` | 7 px / 3 px | 誘導の指の先の半径と、脈に合わせて押し込む距離 |
+| `GUIDE_FINGER_R` / `GUIDE_FINGER_PRESS` | 7 px / 3 px | 誘導の手の絵の大きさ（手は指先から 4 倍の長さ）と、脈に合わせて押し込む距離 |
 | `GUIDE_ALPHA_MIN` | 0.45 | 誘導の輪と指の不透明度の最小（脈 1 で 1） |
 | `TITLE_FONT_SIZE` | 40 | Title のゲーム名 |
 | `BEST_FONT_SIZE` | 22 | Title の自己ベスト |
@@ -314,6 +314,7 @@ status_publish: done
   - 自己ベストの読み書きは `shared/best-store` の `BestStore`（ストレージは注入できる）を使う。このゲームに置くのは、渡す `score` / `label`（`STAGE n`）の組み立てと、表示の文字（`formatBest`）だけ。`flipbreak/package.json` に `"best-store": "workspace:*"` を宣言する
 - Scene 側（描画・入力の読み取り・Scene の切り替え）は上のロジックを呼ぶだけにする。時間・乱数に頼らない（このゲームに乱数は無い）。
 - Title のデモ（[Title とデモ](spec/title-demo.md)）: `shared/title-demo` の `TitleDemoRunner` を使い、`Demo` は `Game` を継承してボットの入力で動かす。ボットと走りの設定は Phaser に依存しない純粋なロジックで単体テストする。dev 専用の `window.__qa` は `Game` の形のまま、`Demo` の盤面は別の `window.__qaDemo`（読み取り専用）にする。
+- 手の絵（最初の操作の誘導と Title のデモの指）は、共有パッケージ `gesture-guide`（`shared/gesture-guide`）の手を使う。`flipbreak/package.json` に `"gesture-guide": "workspace:*"` を宣言する。
 - パラメータ表の数値は 1 つのファイルに、表の名前で置く
 - Scene は Title / Game / Result に分け、`create` で入力を登録し、Scene の `shutdown` で外す。毎フレームの処理で表示物（Phaser のオブジェクト）を新しく作らない（ブロックは 1 つの Graphics に描き、面の始まりとブロックが崩れたときだけ描き直す。バンパーは 1 個ずつ別の表示物にして（Scene の始まりに最大数ぶん作り、面の始まりに位置を置いて使う）、脈打ちはその表示物を動かす。演出の表示物（白い四角・「+100」・軌跡の丸）は、必要な数を Scene の始まりに作って使い回し、毎フレーム新しく作らない。演出の tween は、Scene の終わりに止める）。`GameSession.frame` が返す演出用の結果は、フレームごとに配列を新しく作らず、使い回す
 - 単体ビルド（`npm run build`）と共有ビルドの両方で起動する
@@ -394,7 +395,7 @@ status_publish: done
 - 色（背景・壁・ブロック（行ごとに違うこと）・バンパー・フリッパー・玉・ボタン・文字。溜めの棒の色は `chargeColor`、赤い重ねは赤系、白い四角・軌跡は白系、得点の文字の色は `popColor` と決まっている）、フォント。ただし、玉は背景・壁・ブロックと見分けられる明るい色にする
 - ボタンの見た目、Title・Result の各行の縦の間隔、ボタンの横の間隔（画面の中に収まり、重ならないこと）
 - 演出の細部: 動きの緩急（easing）、白い四角・赤い重ね・目安の線の細かい色、「+100」の縁取りの色（黒）、同時に出せる白い四角・「+100」の数の上限（ブロックを 1 フレームに崩せる数より多いこと。目安は 16 個）、「+100」の縁取りの太さ、棒の不透明度、点滅 `ghostBall` の境界を浮動小数の丸め（0.3 ÷ 0.1 = 2.9999…）で壊さない計算（経過をミリ秒の整数にしてから割る、小さな許容を足す、など）、軌跡の丸の描き方（Graphics の描き直しでも、使い回す丸でもよい）、START の脈打ちの緩急
-- 回転の案内の見た目（全面を覆う背景、端末と矢印の線の細部）、最初の操作の誘導の指と輪の形、Title のデモの指の形と大きさ（`DEMO_FINGER_R`）
+- 回転の案内の見た目（全面を覆う背景、端末と矢印の線の細部）、最初の操作の誘導の輪の形、Title のデモの指の大きさ（`DEMO_FINGER_R`）。指は `shared/gesture-guide` の手の絵を使う
 - 玉の処理の中の順（玉を進める → 壁 → フリッパー → バンパー → ブロック、など）。押し出しの細かい方法（玉が相手にめり込まず、すり抜けなければよい）
 - 同じ刻みで 1 つの玉が複数の面に重なったときの処理の順
 - 論理サイズ以外の Scene の作り方（再起動のしかたなど）
