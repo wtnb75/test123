@@ -4,20 +4,25 @@ import type { Deps, Dir, MoveResult, Pt, State } from '../logic/types';
 import { hintAvailable, HintLight } from '../logic/hint';
 import { BestKeeper, bestLabel, browserStorage } from '../logic/best';
 import { Flow, QuitConfirm, type PointerAction } from '../logic/flow';
-import { HOW_TO_PLAY_TEXT, HowToPlayNote, pageHowToPlay } from '../logic/howToPlay';
+import { movesLabel, linesLabel, STAR } from '../logic/labels';
 import { cellAt, type Layout } from '../logic/layout';
 import { canUndo, createState, growStageAt, measureShortest, move, tapOutcome, undo } from '../logic/rules';
 import { growGrid } from '../logic/grid';
 import { generateBlocks } from '../logic/spawn';
 import { minClearPlan } from '../logic/solve';
+import { firstGuideStep, pageGuide, StartGuide, type GuideStep } from '../logic/startGuide';
 import { tensionOf, type Tension } from '../logic/tension';
 import { BoardView, qaRows } from './boardView';
+import { createFinger } from './finger';
 import { addLabel, applyLayout, COLORS, createButton, DEPTH, FONT_SIZE, watchOrientation, type ButtonView } from './ui';
 
 const KEY_DIRS: Record<string, Dir> = {
     ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
     KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right',
 };
+
+/** How far the guide finger bobs up from the cell centre, as a fraction of one cell. */
+const GUIDE_FINGER_BOB_RATIO = 0.07;
 
 /**
  * The play screen. Rules live in `logic/rules`, the phases / walking / press session in `logic/flow`;
@@ -48,9 +53,14 @@ export class Game extends Scene {
     /** Red frame around the canvas that pulses in the `critical` tension (never interactive). */
     private edge!: GameObjects.Graphics;
     private tension: Tension = 'none';
-    /** The first game's one-line hint (null in every later game, and once it is gone). */
-    private howTo: HowToPlayNote | null = null;
-    private howToText: GameObjects.Text | null = null;
+    /** The first game's first-operation guide (null in every later game, and once it is gone). */
+    private guide: StartGuide | null = null;
+    private guideStep: GuideStep | null = null;
+    private guideRing?: GameObjects.Arc;
+    private guideFinger?: GameObjects.Container;
+    /** The guide's base position (the target cell centre); the finger bobs around it. */
+    private guideX = 0;
+    private guideY = 0;
 
     constructor() {
         super('Game');
@@ -108,12 +118,22 @@ export class Game extends Scene {
         this.hintFrame = this.add.graphics().setDepth(DEPTH.hint);
         this.edge = this.add.graphics().setDepth(DEPTH.alert).setAlpha(0);
         this.tension = 'none';
-        this.howTo = null;
-        this.howToText = null;
-        if (pageHowToPlay.claim()) {
-            this.howTo = new HowToPlayNote(this.deps.now());
-            this.howToText = addLabel(this, 0, 0, HOW_TO_PLAY_TEXT, PARAMS.howToPlayFontPx, COLORS.captionText)
-                .setDepth(DEPTH.note).setAlpha(0);
+        this.guide = null;
+        this.guideStep = null;
+        this.guideRing = undefined;
+        this.guideFinger = undefined;
+        if (pageGuide.claim()) {
+            const step = firstGuideStep(this.state);
+            if (step) {
+                this.guide = new StartGuide(this.deps.now());
+                this.guideStep = step;
+                const size = PARAMS.cellSize;
+                // Start transparent: the opacity follows the guide's clock (0 at t = 0).
+                this.guideRing = this.add.circle(0, 0, size * PARAMS.startGuideRingRatio)
+                    .setStrokeStyle(PARAMS.startGuideRingWidth, COLORS.glow).setDepth(DEPTH.guide).setAlpha(0);
+                this.guideFinger = createFinger(this, size * PARAMS.startGuideFingerRatio)
+                    .setDepth(DEPTH.guide + 0.1).setAlpha(0);
+            }
         }
 
         this.registerInput();
@@ -126,7 +146,7 @@ export class Game extends Scene {
         const now = this.deps.now();
         this.pump(now);
         this.view.update(); // a growing board
-        this.updateHowTo(now);
+        this.updateGuide(now);
         if (this.quitShown) this.refreshQuitButton(now); // takes the label back when the time is up
         if (this.view.takeDirty()) this.render();
     }
@@ -251,6 +271,7 @@ export class Game extends Scene {
     /** An interruption, not a game over: no result, straight back to the title. */
     private quitNow() {
         if (this.flow.phase !== 'playing') return;
+        this.dismissGuide();
         this.flow.cancelWalk();
         this.view.discardEffects();
         this.scene.start('Title');
@@ -273,6 +294,7 @@ export class Game extends Scene {
         if (tick.walkStep && !this.step(tick.walkStep)) this.flow.cancelWalk();
         if (tick.ended) {
             const best = this.best.update(this.state.score);
+            this.dismissGuide();
             this.view.discardEffects();
             this.scene.start('Result', { lines: this.state.score, shortest: this.state.bonusCount, best });
         }
@@ -283,6 +305,7 @@ export class Game extends Scene {
         const size = { cols: this.state.grid[0].length, rows: this.state.grid.length };
         const result = move(this.state, dir, this.deps);
         if (!result.moved) return false;
+        this.dismissGuide();
         if (this.hint.onMoved()) this.drawHint(); // redraws with no line: erases the frame
         // a board that grew on this clear moves to its new look while the cleared line shrinks
         const cols = this.state.grid[0].length;
@@ -290,10 +313,7 @@ export class Game extends Scene {
         this.view.dropStalePops(this.state.grid);
         this.playEffects(result);
         this.render();
-        // The hint goes at once (no fade) with the first line clear, so it never meets the "+N" / "最短!".
-        if (result.clearedRows.length + result.clearedCols.length > 0) this.dismissHowTo();
         if (this.state.over) {
-            this.dismissHowTo();
             this.flow.beginEnding(this.deps.now());
             this.quit.reset();
             this.refreshQuitButton();
@@ -301,23 +321,31 @@ export class Game extends Scene {
         return true;
     }
 
-    // ---- first-game hint ---------------------------------------------------------------------
+    // ---- first-operation guide ---------------------------------------------------------------
 
-    /** Follows the hint's fade; destroys the text once it is over (time up, or dismissed). */
-    private updateHowTo(now: number) {
-        if (!this.howTo || !this.howToText) return;
-        if (this.howTo.isGone(now)) {
-            this.dismissHowTo();
+    /** Follows the guide's fade and pulse; destroys it once it is over (time up, or dismissed). */
+    private updateGuide(now: number) {
+        if (!this.guide) return;
+        if (this.guide.isGone(now)) {
+            this.dismissGuide();
             return;
         }
-        this.howToText.setAlpha(this.howTo.alpha(now));
+        const alpha = this.guide.alpha(now);
+        const pulse = this.guide.pulse(now);
+        const bob = this.view.cellSize * GUIDE_FINGER_BOB_RATIO * pulse;
+        this.guideRing?.setAlpha(alpha).setScale(0.8 + 0.35 * pulse).setVisible(alpha > 0);
+        this.guideFinger?.setAlpha(alpha).setScale(1.1 - 0.2 * pulse)
+            .setPosition(this.guideX, this.guideY - bob).setVisible(alpha > 0);
     }
 
-    private dismissHowTo() {
-        this.howTo?.dismiss();
-        this.howToText?.destroy();
-        this.howTo = null;
-        this.howToText = null;
+    private dismissGuide() {
+        this.guide?.dismiss();
+        this.guideRing?.destroy();
+        this.guideFinger?.destroy();
+        this.guide = null;
+        this.guideStep = null;
+        this.guideRing = undefined;
+        this.guideFinger = undefined;
     }
 
     // ---- layout ------------------------------------------------------------------------------
@@ -337,10 +365,10 @@ export class Game extends Scene {
         this.movesText.setPosition(l.hudMoves.x, l.hudMoves.y).setOrigin(l.hudMoves.originX, 0.5);
         this.linesText.setPosition(l.hudLines.x, l.hudLines.y).setOrigin(l.hudLines.originX, 0.5);
         this.bestText.setPosition(l.hudBest.x, l.hudBest.y).setOrigin(0.5);
-        this.howToText?.setPosition(l.howToPlay.x, l.howToPlay.y);
         this.undoButton.place(l.undoButton);
         this.hintButton.place(l.hintButton);
         this.quitButton.place(l.quitButton);
+        this.placeGuide();
         // Four bars along the canvas border (a stroked rectangle would notch the corners).
         const t = PARAMS.edgeWidth;
         this.edge.clear().fillStyle(COLORS.alarm)
@@ -379,7 +407,7 @@ export class Game extends Scene {
         this.view.setCols(s.grid[0].length);
         this.view.render(s);
         this.movesText.setText(this.movesLabel());
-        this.linesText.setText(`ライン ${s.score}`);
+        this.linesText.setText(linesLabel(s.score));
         this.renderBest();
         this.updateTension();
         // Undo looks disabled while it can do nothing (empty history, or the run is over)
@@ -403,6 +431,7 @@ export class Game extends Scene {
                     bonusCount: s.bonusCount,
                     orientation: this.layout.orientation,
                     hint: this.hint.line,
+                    guide: this.guide && this.guideStep ? { ...this.guideStep.target } : null,
                     rows: qaRows(s),
                 },
             });
@@ -418,7 +447,20 @@ export class Game extends Scene {
     }
 
     private movesLabel(): string {
-        return `手数 ${this.state.moves}/${PARAMS.maxMoves}`;
+        return movesLabel(this.state.moves, PARAMS.maxMoves);
+    }
+
+    /** Puts the first-operation guide's ring and finger on its target cell (the guide is null in later games). */
+    private placeGuide() {
+        if (!this.guideStep || !this.guideRing || !this.guideFinger) return;
+        const size = this.view.cellSize;
+        const o = this.view.cellOrigin(this.guideStep.target.x, this.guideStep.target.y);
+        const cx = o.x + size / 2;
+        const cy = o.y + size / 2;
+        this.guideX = cx;
+        this.guideY = cy;
+        this.guideRing.setPosition(cx, cy).setRadius(size * PARAMS.startGuideRingRatio);
+        this.guideFinger.setPosition(cx, cy);
     }
 
     /** Where a tap landed: a ring spreading on the walk's target, a red frame on a cell that failed. */
@@ -440,7 +482,7 @@ export class Game extends Scene {
     }
 
     /**
-     * "+N" next to the moves counter after a clear, with a differently coloured "最短!" after it when the
+     * "+N" next to the moves counter after a clear, with a differently coloured star after it when the
      * shortest-clear bonus was earned: rises and fades; kept inside the canvas.
      */
     private playRecovered(amount: number, bonus: boolean) {
@@ -451,10 +493,10 @@ export class Game extends Scene {
         const landscape = this.layout.orientation === 'landscape';
         const startY = landscape ? m.y - m.height / 2 - PARAMS.recoveredGap : m.y;
         const parts = [addLabel(this, 0, startY, `+${amount}`, FONT_SIZE.hud, COLORS.recoveredText)];
-        if (bonus) parts.push(addLabel(this, 0, startY, '最短!', FONT_SIZE.hud, COLORS.bonusText));
+        if (bonus) parts.push(addLabel(this, 0, startY, STAR, FONT_SIZE.hud, COLORS.bonusText));
         parts.forEach((t) => t.setOrigin(0, 0.5).setDepth(DEPTH.hud));
-        // Landscape: "+N" and "最短!" side by side, centred over the counter. Portrait: "最短!" under "+N", so
-        // the pair stays clear of the "ライン N" at the right end of the same row.
+        // Landscape: "+N" and the star side by side, centred over the counter. Portrait: the star under "+N", so
+        // the pair stays clear of the "LINES N" at the right end of the same row.
         const margin = PARAMS.recoveredEdgeMargin;
         const room = this.layout.viewW - margin;
         const total = parts.reduce((w, t) => w + t.width, 0) + PARAMS.recoveredGap * (parts.length - 1);

@@ -9,7 +9,7 @@ export type HintOutcome = { kind: 'used'; line: LineRef } | { kind: 'unusable' }
 export type HintPress = { kind: 'ignore' } | { kind: 'shake' } | { kind: 'lit'; line: LineRef };
 
 /**
- * The lit line and when it goes out (docs/spec/hint.md "光る一列が消えるとき"): it stays through no-op inputs
+ * The lit line and when it goes out (docs/spec/hint.md "when the lit line goes out"): it stays through no-op inputs
  * and orientation changes, and goes out with the next real 1-cell move, a real Undo, or the end of the Scene.
  */
 export class HintLight {

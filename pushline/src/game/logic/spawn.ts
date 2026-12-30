@@ -1,4 +1,4 @@
-// Board generation ("盤面の生成", docs/spec.md): add movable blocks so that a line can always be cleared
+// Board generation ("board generation", docs/spec.md): add movable blocks so that a line can always be cleared
 // by walking and pushing, and the optimum is not shorter than the score-based target.
 import { PARAMS } from '../params';
 import { floorMoves, hasSingleBlockClear, relocateFixed } from './floor';
@@ -133,7 +133,7 @@ function attempt(state: State, base: Grid, rng: Rng, avoid: LineRef[], steps: nu
         reserved.add(key(p.x, p.y));
     }
     line.cells.forEach((p) => { if (!(p.x === c.x && p.y === c.y)) put(p); });
-    // lumps (docs/spec/linked-blocks.md "盤面の生成と塊"): the blocks placed so far, the feeder not among them
+    // lumps (docs/spec/linked-blocks.md "generation and lumps"): the blocks placed so far, the feeder not among them
     if (lumpRate > 0) {
         const taboo = new Set<string>([key(c.x, c.y), key(start.x, start.y), key(feeder.x, feeder.y), key(state.px, state.py)]);
         placed.forEach((p) => {
@@ -222,7 +222,7 @@ function simpleArrangement(state: State, rng: Rng, thinned: Grid, avoid: LineRef
 /** Step 8: a candidate whose optimum `found` is longer than the best so far replaces it. */
 export const isHarder = (found: number, bestSoFar: number): boolean => found > bestSoFar;
 
-/** Where a judged candidate ranks in "採用の優先順位" (docs/spec/board-generation.md). */
+/** Where a judged candidate ranks in the acceptance priority (docs/spec/board-generation.md). */
 const IDEAL = 0; // reaches the target and no single block clears alone
 const PASS = 1; // meets the floor, short of the target
 const FAIL = 2; // misses the floor
@@ -278,7 +278,7 @@ interface Search {
 }
 
 /**
- * Steps 8-9 for one candidate: how far it gets (docs/spec/board-generation.md "簡単さの下限").
+ * Steps 8-9 for one candidate: how far it gets (docs/spec/board-generation.md "easy-board floor").
  * It also fills `cand.moves` (the relocations so far) and advances `s.order`.
  */
 function judge(s: Search, cand: Candidate): Judged {

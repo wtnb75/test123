@@ -1,5 +1,5 @@
-// The easy-board floor and the relocation of fixed blocks (docs/spec/board-generation.md "簡単さの下限",
-// "押せないブロックの置き直し"). Pure functions over a grid; the generator in spawn.ts decides when to use them.
+// The easy-board floor and the relocation of fixed blocks (docs/spec/board-generation.md "easy-board floor",
+// "fixed-block relocation"). Pure functions over a grid; the generator in spawn.ts decides when to use them.
 import { PARAMS } from '../params';
 import { cloneGrid, DIR_LIST, DIRS, fullLineExists, inBounds, isMovable, key, pick, reachableFrom, unitAt } from './grid';
 import { EMPTY, FIXED, type Grid, type Pt, type Relocation, type Rng } from './types';

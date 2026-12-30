@@ -1,5 +1,5 @@
 // When the effects of one line clear start, counted from the push that cleared it
-// (docs/spec/effects.md "一列が消えたときの演出の順序"). Phaser-free: the view feeds these into its tweens.
+// (docs/spec/effects.md "effect order after a line clear"). Phaser-free: the view feeds these into its tweens.
 import { PARAMS } from '../params';
 import type { MoveResult, Pt } from './types';
 

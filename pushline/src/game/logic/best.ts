@@ -1,14 +1,15 @@
-// Best record (docs/spec.md "保存するもの" > "ベスト記録"): the highest line count, kept in localStorage in the shared
+// Best record (docs/spec.md "what is saved" > "best record"): the highest line count, kept in localStorage in the shared
 // best-store shape ({ score, label }). This is the only module that touches the browser storage API.
 import { browserStorage, parseBest as parseSharedBest, type KeyValueStorage } from 'best-store';
 import { PARAMS } from '../params';
+import { linesLabel } from './labels';
 
 export type BestStorage = KeyValueStorage;
 
 export { browserStorage };
 
 /** The label saved with a best: shown as-is by the index page. */
-export const bestRecordLabel = (lines: number): string => `ライン ${lines}`;
+export const bestRecordLabel = (lines: number): string => linesLabel(lines);
 
 /** What the best row shows (in the HUD and on Result): the best line count, and whether this run has set it. */
 export interface BestRow {
@@ -71,5 +72,8 @@ export class BestKeeper {
     }
 }
 
-/** The text of the best row ("ベスト 7", "ベスト 7 更新!"). */
-export const bestLabel = (row: BestRow): string => `ベスト ${row.best}${row.updated ? ' 更新!' : ''}`;
+/**
+ * The text of the best row ("BEST 7", "BEST 7 NEW!"). Built from the count alone: a label an older version
+ * saved in Japanese is never shown.
+ */
+export const bestLabel = (row: BestRow): string => `BEST ${row.best}${row.updated ? ' NEW!' : ''}`;

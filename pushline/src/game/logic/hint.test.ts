@@ -305,7 +305,12 @@ describe('hint button size on the smallest phones (docs/spec.md 4.6)', () => {
         });
     });
 
-    it('is exempt on landscape 667 x 310, where 80 px shrinks to about 41 px (the H key covers it)', () => {
-        expect(LANDSCAPE.hintButton.h * scale(667, 310, LANDSCAPE)).toBeLessThan(44);
+    it('is at least 44 px on landscape 667 x 310 too (86 px height shrinks to about 44.4 px)', () => {
+        const l = LANDSCAPE;
+        const k = scale(667, 310, l);
+        [l.undoButton, l.hintButton, l.quitButton, l.titleButton, l.resultRetry, l.resultToTitle].forEach((b) => {
+            expect(b.w * k).toBeGreaterThanOrEqual(44);
+            expect(b.h * k).toBeGreaterThanOrEqual(44);
+        });
     });
 });

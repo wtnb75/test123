@@ -1,4 +1,4 @@
-// Portrait / landscape layouts (docs/spec.md "画面の向き"). All coordinates are canvas (logical) pixels.
+// Portrait / landscape layouts (docs/spec.md "orientation"). All coordinates are canvas (logical) pixels.
 import { PARAMS } from '../params';
 import type { Dir, Pt } from './types';
 
@@ -23,8 +23,6 @@ export interface Layout {
     hudLines: { x: number; y: number; originX: number };
     /** Centre of the HUD's second row, the best record (centred text). */
     hudBest: Pt;
-    /** Centre of the first game's one-line hint, in the free band above the board. */
-    howToPlay: Pt;
     undoButton: Rect;
     hintButton: Rect;
     quitButton: Rect;
@@ -37,9 +35,12 @@ export interface Layout {
     resultToTitle: Rect;
 }
 
-/** Every button is at least this big (docs/spec.md: height 80 px or more, width 200 px or more). */
+/**
+ * Every button is at least this big (docs/spec.md: height 80 px or more, width 200 px or more).
+ * The height is 86 so that a button stays 44 CSS px or more even on 667 x 310 (scale 0.517: 44.4 px).
+ */
 export const BUTTON_W = 200;
-export const BUTTON_H = 80;
+export const BUTTON_H = 86;
 
 const button = (cx: number, cy: number, w: number = BUTTON_W): Rect => ({
     x: cx - w / 2,
@@ -59,10 +60,8 @@ export const PORTRAIT: Layout = {
     boardY: 110,
     hudMoves: { x: 40, y: 40, originX: 0 },
     hudLines: { x: 440, y: 40, originX: 1 },
-    // Between the board (bottom 590) and the buttons (top 660); the "+N" pop-ups rise from the moves counter instead.
+    // Between the board (bottom 590) and the buttons (top 657); the "+N" pop-ups rise from the moves counter instead.
     hudBest: { x: 240, y: 625 },
-    // Band y 55-110 between the HUD row (y 40) and the board top (110).
-    howToPlay: { x: 240, y: 82 },
     undoButton: button(100, 700, PORTRAIT_ROW_BUTTON_W),
     hintButton: button(240, 700, PORTRAIT_ROW_BUTTON_W),
     quitButton: button(380, 700, PORTRAIT_ROW_BUTTON_W),
@@ -85,8 +84,6 @@ export const LANDSCAPE: Layout = {
     hudLines: { x: 140, y: 280, originX: 0.5 },
     // In the left margin, under the lines counter.
     hudBest: { x: 140, y: 340 },
-    // Band y 0-60 above the board (top 60), between the left HUD column and the right buttons.
-    howToPlay: { x: 480, y: 30 },
     undoButton: button(820, 220),
     hintButton: button(820, 100),
     quitButton: button(820, 340),
@@ -110,7 +107,7 @@ export const pickLayout = (width: number, height: number): Layout => layoutFor(o
 export const inRect = (r: Rect, x: number, y: number): boolean =>
     x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 
-/** Centre y of Result's best row: `resultBestGap` under the "最短 M 回" row, which is under the lines row. */
+/** Centre y of Result's best row: `resultBestGap` under the shortest-bonus row, which is under the lines row. */
 export const resultBestY = (layout: Layout): number =>
     layout.resultLines.y + PARAMS.resultShortestGap + PARAMS.resultBestGap;
 

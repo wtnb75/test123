@@ -1,4 +1,4 @@
-// The Title demo: a solver-guided auto-play on its own board (docs/spec.md "Title" > "デモ").
+// The Title demo: a solver-guided auto-play on its own board (docs/spec.md "Title" > "demo").
 // The flow (waits, one action per call, the fade between games) lives in the shared `title-demo` package;
 // this file supplies the game: its board, its rules and the plan that clears a line.
 // Phaser-free: time is passed in, so tests drive it with plain numbers. The Scene feeds it the clock,
