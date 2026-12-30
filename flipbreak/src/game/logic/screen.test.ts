@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { fitScale, promptFontSize, promptText, rotatePromptScale } from './screen';
+import { H, ROTATE_ICON, W } from '../params';
+import { fitScale, rotateIconSize, rotatePromptScale } from './screen';
 
 describe('fitScale', () => {
     it('is the smaller of width / 360 and height / 640', () => {
@@ -42,33 +43,25 @@ describe('rotatePromptScale', () => {
     });
 });
 
-describe('promptFontSize', () => {
-    it('is the font that makes the notice about 18 px on screen, rounded up', () => {
-        expect(promptFontSize(0.484)).toBe(38);
-        expect(promptFontSize(0.609)).toBe(30);
-        expect(promptFontSize(0.7)).toBe(26);
+describe('rotateIconSize (the notice is a phone with a turning arrow, no text)', () => {
+    it('is centred in the logical screen and fits inside it with a margin on all sides', () => {
+        const size = rotateIconSize();
+        expect(size.width).toBe(2 * (ROTATE_ICON.arrowRadius + ROTATE_ICON.stroke + ROTATE_ICON.arrowHead));
+        expect(size.height).toBe(Math.max(ROTATE_ICON.phoneHeight, size.width));
+        expect(size.width).toBeLessThanOrEqual(W - 40);
+        expect(size.height).toBeLessThanOrEqual(H - 40);
     });
 
-    it('is capped at 53, and is 53 for a scale of 0 or below', () => {
-        expect(promptFontSize(0.3)).toBe(53);
-        expect(promptFontSize(0)).toBe(53);
-        expect(promptFontSize(-1)).toBe(53);
-    });
-});
-
-describe('promptText', () => {
-    it('is one line while 11 characters fit in 320 px (26 -> 286)', () => {
-        expect(promptText(26)).toBe('画面を縦にしてください');
+    it('stays readable on the smallest landscape viewport (SE landscape, scale 0.484)', () => {
+        const scale = rotatePromptScale(667, 310)!;
+        const size = rotateIconSize();
+        expect(size.width * scale).toBeGreaterThanOrEqual(100);
+        expect(ROTATE_ICON.phoneWidth * scale).toBeGreaterThanOrEqual(30);
     });
 
-    it('is still one line at 29 (319 px) and two lines at 30 (330 px)', () => {
-        expect(promptText(29)).toBe('画面を縦にしてください');
-        expect(promptText(30)).toBe('画面を縦に\nしてください');
-    });
-
-    it('is two lines at the cap of 53, each line within 320 px (6 characters x 53 = 318)', () => {
-        const lines = promptText(53).split('\n');
-        expect(lines).toHaveLength(2);
-        for (const line of lines) expect(line.length * 53).toBeLessThanOrEqual(320);
+    it('draws the phone inside the arrow circle and the arrow outside the phone', () => {
+        expect(ROTATE_ICON.phoneWidth).toBeLessThan(2 * ROTATE_ICON.arrowRadius);
+        expect(ROTATE_ICON.phoneHeight).toBeLessThan(2 * ROTATE_ICON.arrowRadius);
+        expect(ROTATE_ICON.arrowRadius).toBeGreaterThan(ROTATE_ICON.phoneWidth / 2 + ROTATE_ICON.stroke);
     });
 });

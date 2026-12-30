@@ -23,6 +23,10 @@ export function recordPlay(
     return { best: rec ? rec.best : store.load(), isNew: rec?.isNew ?? false };
 }
 
+/** Only this game's own stage labels (1..10) are shown; anything else (such as a Japanese legacy label) is left out. */
+const SHOWN_LABEL = /^STAGE ([1-9]|10)$/;
+
 export function formatBest(best: Best | null): string {
-    return best ? `BEST ${best.score}（${best.label}）` : 'BEST ---';
+    if (!best) return 'BEST ---';
+    return SHOWN_LABEL.test(best.label) ? `BEST ${best.score} ${best.label}` : `BEST ${best.score}`;
 }

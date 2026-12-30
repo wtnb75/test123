@@ -92,19 +92,31 @@ export const STOPPER_MARK_R = 5; // radius of the dot mark on the block (px)
 export const STALL_SPEED = 15; // px/s
 export const STALL_TIME = 5; // s
 
-// Screen / rotate prompt
+// Screen / rotate notice (the notice is an icon: a phone with a turning arrow, no text)
 export const ROTATE_PROMPT_SCALE = 0.7;
-export const PROMPT_REAL_FONT_SIZE = 18; // on-screen px of the prompt text
-export const PROMPT_MAX_FONT_SIZE = 53; // logical px: 6 characters fit one W - 40 line
+/** Logical px of the rotate icon; reach = arrowRadius + stroke + arrowHead = 152 (fits 360 x 640). */
+export const ROTATE_ICON = {
+    phoneWidth: 96,
+    phoneHeight: 190,
+    phoneRadius: 18,
+    stroke: 8,
+    arrowRadius: 120,
+    arrowHead: 24,
+} as const;
 
 // Text and buttons (logical px)
 export const HUD_FONT_SIZE = 20;
 export const HUD_X = 6;
 export const HUD_Y = 4;
 export const HUD_ROW_H = 24;
-export const HELP_FONT_SIZE = 16;
-export const HINT_Y = 610;
 export const CLEAR_FONT_SIZE = 36;
+// First-operation guide in Game: a pulsing ring around the lane ball and a pointing finger on it.
+export const GUIDE_PULSE_PERIOD = 1.0; // s
+export const GUIDE_RING_MIN_R = 10;
+export const GUIDE_RING_MAX_R = 13; // + half the 2 px line: x = 345 + 14 = 359, inside W = 360
+export const GUIDE_FINGER_R = 7; // fingertip radius of the pointing finger
+export const GUIDE_FINGER_PRESS = 3; // px the fingertip dips while pressed
+export const GUIDE_ALPHA_MIN = 0.45;
 
 // Effects (docs/spec.md "演出・UI"); presentation only, none of these touch the rules
 export const SHAKE_DURATION = 0.2; // s
@@ -133,13 +145,21 @@ export const START_PULSE_PERIOD = 1.2; // s
 export const SCENE_FADE_DURATION = 0.25; // s
 export const PAUSE_DIM_ALPHA = 0.6;
 export const PAUSE_TITLE_FONT_SIZE = 40;
-export const PAUSE_HINT_FONT_SIZE = 18;
 export const PAUSE_TITLE_Y = 470;
 export const PAUSE_HINT_Y = 514;
+export const PAUSE_ICON_RADIUS = 26; // the play icon under PAUSED (resume hint, no text)
 // Title demo (docs/spec/title-demo.md)
 export const DEMO_RUN_SECONDS = 40; // s: one demo run before the Title rebuilds it
 export const DEMO_FADE_SECONDS = 0.5; // s: the curtain closing / opening at a rebuild (each)
 export const TITLE_VEIL_ALPHA = 0.35; // dark veil between the demo and the Title texts
+/** The Title demo's virtual fingers: fingertip positions (logical px) of the left and right flipper fingers. */
+export const DEMO_FINGER_LEFT = { x: 100, y: 588 } as const;
+export const DEMO_FINGER_RIGHT = { x: 220, y: 588 } as const;
+export const DEMO_FINGER_R = 8; // fingertip radius of the demo fingers
+/** After the bot lets the plunger go: an expanding ring at the ball for this long (s). */
+export const DEMO_RELEASE_PULSE = 0.35;
+export const DEMO_RELEASE_RING_MIN_R = 8;
+export const DEMO_RELEASE_RING_MAX_R = 13; // + half the 2 px line: x = 345 + 14 = 359, inside W = 360
 /** The bot's aim for each run (run number mod 4): the plunger charge 0..1 and the ball height (y) it flips at. */
 export const DEMO_VARIANTS = [
     { charge: 0.9, strikeHeight: 540 },
