@@ -1,6 +1,7 @@
 import type { GameObjects } from 'phaser';
 import { PARAMS } from '../params';
 import type { Pt } from '../logic/board';
+import { isInView } from '../logic/arrow';
 import { decideDemo, newDemoMove, type DemoSight } from '../logic/demoBot';
 import { placeFloatText } from '../logic/float';
 import type { Layout } from '../logic/layout';
@@ -98,13 +99,17 @@ export class DemoGame extends Game {
         return false; // the demo has no stages and no target
     }
 
-    /** Shows ✓ +10 over each up mole and ✗ -20 over each up cat (and the clock's seconds); removes the rest. */
+    /**
+     * Shows ✓ +10 over each up mole and ✗ -20 over each up cat (and the clock's seconds) while the pop is in
+     * view; removes the rest. Off-screen pops get no mark: clamping one to the edge would float it over nothing.
+     */
     private updateDemoMarks(): void {
         const seen = new Set<Pop>();
         const cam = this.cameras.main;
+        const screen = { x: cam.scrollX, y: cam.scrollY, w: this.layout.viewW, h: this.layout.viewH };
         for (const view of this.live) {
             const mark = demoMark(view.pop, this.elapsedMs);
-            if (!mark) continue;
+            if (!mark || !isInView(view.center, screen)) continue;
             seen.add(view.pop);
             let text = this.marks.get(view.pop);
             if (!text) {

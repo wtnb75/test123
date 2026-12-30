@@ -16,6 +16,15 @@ const POSITIONS = {
     portrait: { name: 230, rules: 390, ruleSize: 40, button: 900 },
 } as const;
 
+/**
+ * Horizontal layout of the rule mark row (docs/spec/title-demo.md "Title layout"): each group's centre
+ * from the screen centre, the icon and the label from the group centre, and the icon's scale.
+ */
+export const RULE_GAP_X = 160;
+export const RULE_ICON_X = -96;
+export const RULE_TEXT_X = 56;
+export const RULE_ICON_SCALE = 0.85;
+
 export const computeTitleLayout = (layout: Layout): TitleLayout => {
     const portrait = layout.viewH > layout.viewW;
     const pos = portrait ? POSITIONS.portrait : POSITIONS.landscape;

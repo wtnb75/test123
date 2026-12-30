@@ -6,7 +6,7 @@ import type { Layout } from '../logic/layout';
 import { ruleMarks } from '../logic/marks';
 import { animalShape } from '../logic/popShape';
 import { newRun } from '../logic/stage';
-import { computeTitleLayout } from '../logic/titleLayout';
+import { computeTitleLayout, RULE_GAP_X, RULE_ICON_SCALE, RULE_ICON_X, RULE_TEXT_X } from '../logic/titleLayout';
 import type { DemoData } from './DemoGame';
 import { addButton, addLabel, applyLayout, fadeInScene } from './ui';
 import { showGameListLink } from 'game-list-link';
@@ -17,12 +17,6 @@ const DEPTH_CURTAIN = 1;
 const DEPTH_UI = 2;
 const STROKE = '#000000';
 const STROKE_WIDTH = 4;
-/** Horizontal offset of each rule mark group from the centre, and of its icon / text from the group centre. */
-const RULE_GAP_X = 160;
-const RULE_ICON_X = -64;
-const RULE_TEXT_X = 40;
-const RULE_ICON_SCALE = 0.85;
-
 interface IconPalette {
     dark: number;
     mid: number;
