@@ -458,7 +458,7 @@ export class Game extends Scene {
     /** The first-operation guide: a pulsing ring around the ready ball and a finger pressing down on it. */
     private drawGuide(guide: ReturnType<typeof readyGuide>): void {
         this.guideRing.setVisible(guide.visible);
-        this.guideFinger.setVisible(guide.visible);
+        this.guideFinger.setVisible(guide.visible).setAlpha(guide.alpha);
         if (!guide.visible) return;
         this.guideFinger.setPosition(READY_BALL_X, guide.fingerY);
         this.guideRing.clear();
