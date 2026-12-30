@@ -1,4 +1,4 @@
-// What the HUD says (docs/spec.md "HUD のメッセージとステータス"): wording, status line, text sizing. No Phaser.
+// What the HUD says (docs/spec/hud.md "メッセージの文言"): symbols and a few common words, never a sentence. No Phaser.
 
 import { depthLabel, floorLabel } from './floorLabel';
 
@@ -8,13 +8,15 @@ export type InputKind = 'keys' | 'touch';
 export const STATUS_FONT_MAX = 18;
 export const STATUS_FONT_MIN = 14;
 
-/** HUD layout numbers (docs/spec.md パラメータ表): left margin, rows' top and gap, font sizes in px. */
+/** HUD layout numbers (docs/spec/hud.md パラメータ表): left margin, rows' top and gap, font sizes in px. */
 export const HUD_LEFT = 20;
 export const HUD_MESSAGE_Y = 8;
 export const HUD_GAP = 2;
 export const HUD_MESSAGE_FONT = 14;
 export const HUD_LEGEND_FONT = 12;
-/** The band behind the HUD rows (docs/spec.md パラメータ表): padding in px, colour, opacity. */
+/** Gap between the marks of the legend row (px). */
+export const LEGEND_GAP = 12;
+/** The band behind the HUD rows (docs/spec/hud.md パラメータ表): padding in px, colour, opacity. */
 export const HUD_BAND_PADDING = 6;
 export const HUD_BAND_COLOR = 0x0a1f2f;
 export const HUD_BAND_ALPHA = 0.7;
@@ -22,10 +24,24 @@ export const HUD_BAND_ALPHA = 0.7;
 export const HUD_BAND_DEPTH = 7;
 export const HUD_TEXT_DEPTH = 8;
 
-export const KEY_HINT = 'Move: arrows/QWEA-XZDC/hjklyubn  Run: Shift+dir  Flag: f+dir  Chord: S';
+/** The message-line tokens (docs/spec/hud.md "メッセージの文言"): symbols and common words only, never a sentence. */
+export const GOAL_MESSAGE = '▼';
+export const DOOR_MESSAGE = '→';
+export const ENTER_ROOM_MESSAGE = '@';
+export const WALL_MESSAGE = '×';
+export const MOVE_MESSAGE = '•';
+export const CHORD_NOTHING_MESSAGE = '×';
 /** Shown after `f`: the next move key sets the flag of that neighbour (docs/spec.md "フラグ操作の詳細"). */
-export const FLAG_WAIT_MESSAGE = 'Flag: pick a direction (Esc cancels)';
-export const LEGEND_TEXT = 'Orange=mine Green=safe Purple=bad flag';
+export const FLAG_WAIT_MESSAGE = 'FLAG ?';
+
+/** The marks of the game-over legend row: a bomb (orange), a known safe cell (green), a wrong flag (purple). */
+export const LEGEND_MARKS = [
+    { text: '*', color: '#ffb347' },
+    { text: '○', color: '#7bed9f' },
+    { text: '×', color: '#a29bfe' }
+] as const;
+/** All legend marks in one string (the width check and the spec refer to it). */
+export const LEGEND_TEXT = LEGEND_MARKS.map((mark) => mark.text).join('  ');
 
 /** First input kind of a page: touch when the device reports touch points, keys otherwise. */
 export const initialInputKind = (maxTouchPoints: number | undefined): InputKind =>
@@ -35,33 +51,24 @@ export const initialInputKind = (maxTouchPoints: number | undefined): InputKind 
 export const inputKindOfKey = (): InputKind => 'keys';
 export const inputKindOfPointer = (wasTouch: boolean): InputKind => (wasTouch ? 'touch' : 'keys');
 
-const cells = (k: number): string => `${k} ${k === 1 ? 'cell' : 'cells'}`;
-const mines = (k: number): string => `${k} ${k === 1 ? 'mine' : 'mines'}`;
+/** The floor entered: the floor label (`B1F`), the same for keys and touch (the first-move guide shows the controls). */
+export const stageStartMessage = (stageNo: number): string => floorLabel(stageNo);
 
-export const stageStartMessage = (input: InputKind, stageNo: number): string =>
-    input === 'keys' ? KEY_HINT : `You enter ${floorLabel(stageNo)}.`;
-
+/** Death: the grave marker, and on keys the two quick keys with their common words. */
 export const diedMessage = (input: InputKind): string =>
-    input === 'keys' ? 'You died. [R]etry [T]itle' : 'You died.';
+    input === 'keys' ? '†  R RETRY  T TITLE' : '†';
 
-export const GOAL_MESSAGE = 'You descend the stairs.';
-
-export const flagModeMessage = (on: boolean): string => `Flag mode ${on ? 'on' : 'off'}.`;
+export const flagModeMessage = (on: boolean): string => (on ? 'FLAG ON' : 'FLAG OFF');
 
 /** Message of a flag operation: `after` is the target cell's flag after the toggle, null when nothing changed. */
 export const flagMessage = (after: boolean | null): string => {
     if (after === null) {
-        return "You can't flag there.";
+        return 'FLAG ×';
     }
-    return after ? 'You flag the cell.' : 'You unflag the cell.';
+    return after ? 'FLAG +' : 'FLAG -';
 };
 
 export type ResultStatus = 'alive' | 'dead' | 'goal' | 'door';
-
-
-/** The corridor starts (a door was reached) / the walk is over (a room is entered). */
-export const DOOR_MESSAGE = 'You walk down the corridor.';
-export const ENTER_ROOM_MESSAGE = 'You enter a room.';
 
 /**
  * Message of a move or a chord result. `ruleMessage` is the rule's own tag (undefined for a plain move),
@@ -84,19 +91,19 @@ export const resultMessage = (
     }
     switch (ruleMessage) {
         case 'out-of-bounds':
-            return 'There is a wall there.';
+            return WALL_MESSAGE;
         case 'auto-opened':
-            return opened >= 1 ? `You open ${cells(opened)}.` : 'Nothing to chord here.';
+            return opened >= 1 ? `+${opened}` : CHORD_NOTHING_MESSAGE;
         case 'auto-flagged':
-            return `You flag ${mines(opened)}.`;
+            return `FLAG +${opened}`;
         case 'not-enough-info':
-            return "You can't tell yet.";
+            return '?';
         case 'chord-not-available':
-            return 'Nothing to chord here.';
+            return CHORD_NOTHING_MESSAGE;
         case 'flag-overflow':
-            return 'Too many flags around you.';
+            return 'FLAG !';
         default:
-            return opened >= 1 ? `You open ${cells(opened)}.` : 'You move.';
+            return opened >= 1 ? `+${opened}` : MOVE_MESSAGE;
     }
 };
 

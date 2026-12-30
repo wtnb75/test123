@@ -3,8 +3,16 @@ import { Scene } from 'phaser';
 import { DemoDirector, StartGate } from 'title-demo';
 import type { DemoAction } from '../core/demoBot';
 import { browserStore } from '../core/highScore';
-import { padSettingLabel, readPadHidden, writePadHidden } from '../core/padSetting';
-import { REFERENCE_CELL, demoLayout, isStartKey, titleLayout, titleSettingsLayout } from '../core/title';
+import { padToggleVisual } from '../core/padToggle';
+import { readPadHidden, writePadHidden } from '../core/padSetting';
+import {
+    REFERENCE_CELL,
+    demoLayout,
+    isStartKey,
+    padToggleIconLayout,
+    titleLayout,
+    titleSettingsLayout
+} from '../core/title';
 import {
     TITLE_DEMO_OPTIONS,
     createTitleDemoGame,
@@ -37,7 +45,7 @@ export class Title extends Scene
     private buttonBg!: Phaser.GameObjects.Rectangle;
     private buttonLabel!: Phaser.GameObjects.Text;
     private padBg!: Phaser.GameObjects.Rectangle;
-    private padLabel!: Phaser.GameObjects.Text;
+    private padIcon!: Phaser.GameObjects.Graphics;
     /** Whether `Game` hides the virtual pad and FLAG (the saved setting; the button switches it). */
     private padHidden = false;
     /** The pointer whose press started on the 「パッド」button (a release switches the setting only for it). */
@@ -86,12 +94,7 @@ export class Title extends Scene
         this.padBg = this.add.rectangle(0, 0, 1, 1, BUTTON_FILL, 0.95)
             .setStrokeStyle(2, BUTTON_STROKE)
             .setInteractive({ useHandCursor: true });
-        this.padLabel = this.add.text(0, 0, padSettingLabel(this.padHidden), {
-            fontFamily: 'monospace',
-            fontSize: 14,
-            fontStyle: 'bold',
-            color: '#93c5fd'
-        }).setOrigin(0.5);
+        this.padIcon = this.add.graphics().setScrollFactor(0);
 
         this.buttonBg.on('pointerup', this.onButtonUp, this);
         this.padBg.on('pointerdown', this.onPadDown, this);
@@ -124,7 +127,9 @@ export class Title extends Scene
                 scene: 'Title',
                 demoStage: demo?.state.stage.stageNo ?? null,
                 demoPhase: demo?.phase ?? null,
-                demoRounds: demo?.rounds ?? null
+                demoRounds: demo?.rounds ?? null,
+                padHidden: this.padHidden,
+                padIcon: padToggleVisual(this.padHidden)
             };
         }
         if (!demo || this.gate.leaving) {
@@ -155,7 +160,7 @@ export class Title extends Scene
         this.buttonLabel.setPosition(l.centerX, l.buttonY);
         const p = titleSettingsLayout(width);
         this.padBg.setSize(p.width, p.height).setPosition(p.centerX, p.centerY);
-        this.padLabel.setPosition(p.centerX, p.centerY);
+        this.drawPadToggleIcon();
 
         if (!demoLayout(width, height).visible) {
             // Too small to read: the demo stops and is dropped; a new run starts when it fits again.
@@ -219,7 +224,45 @@ export class Title extends Scene
         }
         this.padHidden = !this.padHidden;
         writePadHidden(browserStore(), this.padHidden);
-        this.padLabel.setText(padSettingLabel(this.padHidden));
+        this.drawPadToggleIcon();
+    }
+
+    /**
+     * Draws the pad toggle's figures (docs/spec/title.md "パッドの表示切り替え"): a d-pad at the left and an eye
+     * at the right, dimmed and slashed while the virtual pad and FLAG are hidden. No text.
+     */
+    private drawPadToggleIcon (): void
+    {
+        const g = this.padIcon;
+        if (!g) {
+            return;
+        }
+        const l = padToggleIconLayout(this.scale.gameSize.width);
+        const v = padToggleVisual(this.padHidden);
+        const color = 0x93c5fd;
+        g.clear();
+        // The d-pad: a ring with a plus inside.
+        g.lineStyle(2, color, v.figureAlpha);
+        g.strokeCircle(l.pad.x, l.pad.y, l.pad.radius);
+        g.fillStyle(color, v.figureAlpha);
+        g.fillRect(l.pad.x - 1.5, l.pad.y - 6, 3, 12);
+        g.fillRect(l.pad.x - 6, l.pad.y - 1.5, 12, 3);
+        // The eye: an outline with its pupil when shown, only an outline when hidden.
+        g.lineStyle(2, color, v.figureAlpha);
+        g.strokeEllipse(l.eye.x, l.eye.y, l.eye.rx * 2, l.eye.ry * 2);
+        if (v.eye === 'open') {
+            g.fillStyle(color, v.figureAlpha);
+            g.fillCircle(l.eye.x, l.eye.y, 3);
+        }
+        // The slashes tell "hidden" even without colour.
+        if (v.padSlash) {
+            g.lineStyle(2.5, 0xfca5a5, 1);
+            g.lineBetween(l.pad.x - 9, l.pad.y + 9, l.pad.x + 9, l.pad.y - 9);
+        }
+        if (v.eye === 'slashed') {
+            g.lineStyle(2.5, 0xfca5a5, 1);
+            g.lineBetween(l.eye.x - 10, l.eye.y + 8, l.eye.x + 10, l.eye.y - 8);
+        }
     }
 
     private onKeyDown (event: KeyboardEvent): void

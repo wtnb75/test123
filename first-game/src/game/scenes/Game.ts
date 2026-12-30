@@ -32,6 +32,7 @@ import { CorridorView, type CorridorWalkContext } from './corridorView';
 import { FloorMapView, type FloorMapFrame } from './floorMapView';
 import { GravePanelView } from './gravePanelView';
 import { InputController, inputKind, type InputActions } from './inputController';
+import { StartGuideView } from './startGuideView';
 import { StageFlow } from '../core/flow';
 import { graveCauseOf, isNewRecord } from '../core/gravePanel';
 import { restartButtonAt, restartButtonLayout, type ButtonBox, type RestartButtonLayout, type RestartChoice } from '../core/restartButtons';
@@ -50,7 +51,8 @@ import {
     HUD_MESSAGE_Y,
     HUD_TEXT_DEPTH,
     hudBandHeight,
-    LEGEND_TEXT,
+    LEGEND_GAP,
+    LEGEND_MARKS,
     fitFontSize,
     flagMessage,
     hudRowWidth,
@@ -79,7 +81,10 @@ export class Game extends Scene implements InputActions
     camera!: Phaser.Cameras.Scene2D.Camera;
     statusText!: Phaser.GameObjects.Text;
     messageText!: Phaser.GameObjects.Text;
-    legendText!: Phaser.GameObjects.Text;
+    /** The game-over legend row: one coloured text per mark (docs/spec/hud.md). */
+    legendTexts: Phaser.GameObjects.Text[] = [];
+    /** Whether the legend row is shown (game over). */
+    private legendVisible = false;
     /** Translucent band behind the HUD rows: keeps them readable when the board is scrolled under them. */
     private hudBand!: Phaser.GameObjects.Rectangle;
     /** The last message shown, so the HUD can be laid out again on resize. */
@@ -87,7 +92,8 @@ export class Game extends Scene implements InputActions
     /** What the HUD texts were last drawn with (width|text): an unchanged row is not drawn again. */
     private messageKey = '';
     private statusKey = '';
-    private legendKey = '';
+    /** The first-move guide shown at the start of a game (docs/spec/start-guide.md). */
+    private guide!: StartGuideView;
     /** The exit arrows (docs/spec/rooms-and-floors.md: up to three, a branching room's entry and two exits). */
     exitArrows: Phaser.GameObjects.Text[] = [];
     /** The board drawings: room A from the start, room B once the player has entered it (each room keeps its own). */
@@ -157,12 +163,13 @@ export class Game extends Scene implements InputActions
         // Phaser reuses this instance on scene.start: the new Text objects have not been drawn with any key yet.
         this.messageKey = '';
         this.statusKey = '';
-        this.legendKey = '';
-        this.legendText = this.add.text(HUD_LEFT, 0, LEGEND_TEXT, {
+        this.legendVisible = false;
+        this.legendTexts = LEGEND_MARKS.map((mark) => this.add.text(HUD_LEFT, 0, mark.text, {
             fontFamily: 'monospace',
             fontSize: HUD_LEGEND_FONT,
-            color: '#c6deff'
-        }).setScrollFactor(0).setDepth(HUD_TEXT_DEPTH).setVisible(false);
+            fontStyle: 'bold',
+            color: mark.color
+        }).setScrollFactor(0).setDepth(HUD_TEXT_DEPTH).setVisible(false));
 
         const makeArrow = (): Phaser.GameObjects.Text => this.add.text(0, 0, '', {
             fontFamily: 'monospace',
@@ -192,6 +199,7 @@ export class Game extends Scene implements InputActions
         this.run = undefined;
         this.travel = undefined;
         this.inputController = new InputController(this, this, this.store);
+        this.guide = new StartGuideView(this);
         this.startStage(data?.stage ?? 1);
         this.layoutVirtualControls();
 
@@ -203,6 +211,7 @@ export class Game extends Scene implements InputActions
             this.scale.off('resize', this.onResize, this);
             this.game.events.off(Phaser.Core.Events.HIDDEN, this.stopRun, this);
             this.inputController.destroy();
+            this.guide.destroy();
             this.fade.cancel();
             this.fadeCover = undefined;
             this.fadeText = undefined;
@@ -239,9 +248,16 @@ export class Game extends Scene implements InputActions
         this.view.setPlayerGlyph('@');
         this.stageData = this.floorState.current;
         this.renderBoard();
-        this.legendText.setVisible(false);
-        this.refreshHud(stageStartMessage(inputKind(), this.stageData.stageNo));
+        this.setLegendVisible(false);
+        this.refreshHud(stageStartMessage(this.stageData.stageNo));
         this.placeCameraInRoom();
+        // The first-move guide shows on a stage that starts a game (first Game, RETRY, NEW GAME, dev jump), not on
+        // the next floor entered behind the cover.
+        if (fromFade) {
+            this.guide.dismiss();
+        } else {
+            this.guide.start();
+        }
     }
 
     /** The dev-only `?aspect=` (docs/spec/rooms-and-floors.md); production ignores it and reads nothing. */
@@ -434,6 +450,7 @@ export class Game extends Scene implements InputActions
             const fadeStageNow = (): string => this.fade.stage;
             const graveNow = () => this.grave.qaState(this.camera.width, this.camera.height, this.hudBand.height);
             const layoutNow = (): FloorMap => this.layout;
+            const guideNow = () => this.guide.state;
             (window as unknown as { __qa?: unknown }).__qa = {
                 scene: 'Game',
                 gotoStage: (n: unknown) => {
@@ -451,6 +468,7 @@ export class Game extends Scene implements InputActions
                     const g = graveNow();
                     return g ? { charWidth: g.charWidth, variant: g.layout.variant, fontPx: g.layout.fontPx, rowHeight: g.layout.rowHeight, rowWidth: g.rowWidth, rowLength: g.rowLength } : null;
                 },
+                get guide () { return guideNow(); },
                 get scroll () { return { x: camera.scrollX, y: camera.scrollY }; },
                 get area () { return { ...areaNow() }; },
                 room: String.fromCharCode(65 + this.floorState.roomIndex),
@@ -473,6 +491,15 @@ export class Game extends Scene implements InputActions
                 revealed: stage.cells.map((cell) => cell.revealed),
                 flagged: stage.cells.map((cell) => cell.flagged)
             };
+        }
+    }
+
+    /** Shows or hides the game-over legend row (three coloured marks, docs/spec/hud.md). */
+    private setLegendVisible (visible: boolean): void
+    {
+        this.legendVisible = visible;
+        for (const text of this.legendTexts) {
+            text.setVisible(visible);
         }
     }
 
@@ -506,20 +533,21 @@ export class Game extends Scene implements InputActions
         }
         this.statusText.setPosition(HUD_LEFT, this.messageText.y + this.messageText.height + HUD_GAP);
 
-        if (this.legendText.visible) {
+        if (this.legendVisible) {
             const statusBottom = this.statusText.y + this.statusText.height;
-            const legendKey = `${this.camera.width}`;
-            if (legendKey !== this.legendKey) {
-                this.legendKey = legendKey;
-                this.legendText.setWordWrapWidth(this.camera.width - 2 * HUD_LEFT, true);
+            let legendX = HUD_LEFT;
+            for (const text of this.legendTexts) {
+                text.setPosition(legendX, statusBottom + HUD_GAP);
+                legendX += text.width + LEGEND_GAP;
             }
-            this.legendText.setPosition(HUD_LEFT, statusBottom + HUD_GAP);
         }
 
         // The band covers every visible row: it follows wraps, the legend row and resizes.
         const bottoms = [this.messageText.y + this.messageText.height, this.statusText.y + this.statusText.height];
-        if (this.legendText.visible) {
-            bottoms.push(this.legendText.y + this.legendText.height);
+        if (this.legendVisible) {
+            for (const text of this.legendTexts) {
+                bottoms.push(text.y + text.height);
+            }
         }
         const bandHeight = hudBandHeight(bottoms);
         this.hudBand.setSize(this.camera.width, bandHeight).setVisible(bandHeight > 0);
@@ -619,6 +647,7 @@ export class Game extends Scene implements InputActions
     /** Moves one step in `direction`, or toggles the flag there when `asFlag` (the flag wait and FLAG mode). */
     applyDirectionInput (direction: Position, asFlag: boolean): void
     {
+        this.guide.dismiss();
         if (asFlag) {
             this.toggleFlagAt(direction);
             return;
@@ -640,6 +669,7 @@ export class Game extends Scene implements InputActions
     /** Toggles the flag of `target` (a neighbour of the player, unopened; `toggleFlag` ignores anything else). */
     toggleFlagAtCell (target: Position): void
     {
+        this.guide.dismiss();
         const nextStage = toggleFlag(this.stageData, target);
         const changedCellIndices = nextStage === this.stageData ? [] : [indexOf(this.stageData, target)];
         const after = nextStage === this.stageData ? null : nextStage.cells[indexOf(nextStage, target)].flagged;
@@ -649,6 +679,7 @@ export class Game extends Scene implements InputActions
     /** The chord at the player's cell: S, the numpad 5 key, or a tap on the player's own cell (docs/spec.md). */
     chordHere (): void
     {
+        this.guide.dismiss();
         const out = chordAtPlayer(this.stageData);
         if (out.result.status === 'alive' && out.stage === this.stageData) {
             this.refreshHud(this.messageOf(out));
@@ -660,6 +691,7 @@ export class Game extends Scene implements InputActions
     /** Shift + a move key: a run (docs/spec.md "走る"). The first step is taken at once, the next ones every RUN_STEP_MS. */
     startRun (direction: Position): void
     {
+        this.guide.dismiss();
         const stage = this.stageData;
         const next = { x: stage.player.x + direction.x, y: stage.player.y + direction.y };
         if (isDoorExit(stage, next)) {
@@ -717,6 +749,7 @@ export class Game extends Scene implements InputActions
     /** A tap on a non-adjacent opened cell: the first step at once, the next ones every RUN_STEP_MS. */
     startTravel (cells: Position[]): void
     {
+        this.guide.dismiss();
         this.travel = { cells, nextAt: this.time.now + RUN_STEP_MS };
         this.stepTravel();
     }
@@ -842,7 +875,7 @@ export class Game extends Scene implements InputActions
             this.revealAllBombs();
             this.renderBoard();
             this.centerCameraOnPlayer(true);
-            this.legendText.setVisible(true);
+            this.setLegendVisible(true);
             this.refreshHud(resultMessage('dead', undefined, 0, inputKind()));
             // After DeathDelay the revealed bombs take input; the buttons come with the gravestone screen.
             this.time.delayedCall(DEATH_DELAY_MS, () => {
@@ -905,6 +938,11 @@ export class Game extends Scene implements InputActions
         if (this.floorMap.shown) {
             this.floorMap.draw(this.floorMapFrame());
         }
+        this.guide.update(delta, inputKind(), this.inputController.padHidden, {
+            stage: this.stageData,
+            origin: this.roomOriginPx(this.floorState.roomIndex),
+            cell: this.cell
+        });
     }
 
     /** What the floor map view needs for this frame: the floor, what was entered and walked, and the player's cell on its grid. */

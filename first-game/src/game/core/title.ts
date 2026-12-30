@@ -39,13 +39,13 @@ export const titleLayout = (width: number, height: number): TitleLayout => {
   };
 };
 
-/** The 「パッド」settings button (docs/spec/title.md): its size in px. It sits in a row under the name, at the right. */
-export const TITLE_SETTINGS_WIDTH = 110;
-export const TITLE_SETTINGS_HEIGHT = 34;
+/** The pad settings button (docs/spec/title.md): its size in px (a tap target of at least 44 px in both sides). */
+export const TITLE_SETTINGS_WIDTH = 72;
+export const TITLE_SETTINGS_HEIGHT = 44;
 
 export type TitleSettingsLayout = { centerX: number; centerY: number; width: number; height: number };
 
-/** Where the 「パッド」button goes: the right end of the row under the name (the demo starts below that row). */
+/** Where the pad settings button goes: the right end of the row under the name (the demo starts below that row). */
 export const titleSettingsLayout = (width: number): TitleSettingsLayout => {
   const top = TITLE_MARGIN + titleFontSize(width) + DEMO_GAP;
   return {
@@ -53,6 +53,20 @@ export const titleSettingsLayout = (width: number): TitleSettingsLayout => {
     centerY: Math.round(top + TITLE_SETTINGS_HEIGHT / 2),
     width: TITLE_SETTINGS_WIDTH,
     height: TITLE_SETTINGS_HEIGHT
+  };
+};
+
+/** Where the two figures of the pad toggle sit inside the settings button: the pad at the left, the eye at the right. */
+export type PadToggleIconLayout = {
+  pad: { x: number; y: number; radius: number };
+  eye: { x: number; y: number; rx: number; ry: number };
+};
+
+export const padToggleIconLayout = (width: number): PadToggleIconLayout => {
+  const l = titleSettingsLayout(width);
+  return {
+    pad: { x: l.centerX - 14, y: l.centerY, radius: 10 },
+    eye: { x: l.centerX + 14, y: l.centerY, rx: 10, ry: 6 }
   };
 };
 

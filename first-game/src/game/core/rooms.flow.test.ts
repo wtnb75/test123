@@ -46,17 +46,17 @@ describe('the corridor phase of the flow', () => {
 });
 
 describe('the messages of the doors (docs/spec/hud.md)', () => {
-  it('says the corridor starts when a door was reached, whatever the input kind', () => {
-    expect(resultMessage('door', undefined, 0, 'keys')).toBe('You walk down the corridor.');
+  it('shows the corridor arrow when a door was reached, whatever the input kind', () => {
+    expect(resultMessage('door', undefined, 0, 'keys')).toBe('→');
     expect(resultMessage('door', undefined, 3, 'touch')).toBe(DOOR_MESSAGE);
   });
 
-  it('says a room was entered when the walk is over', () => {
-    expect(ENTER_ROOM_MESSAGE).toBe('You enter a room.');
+  it('shows the player mark when a room was entered', () => {
+    expect(ENTER_ROOM_MESSAGE).toBe('@');
   });
 
-  it('keeps the death and goal messages', () => {
-    expect(resultMessage('dead', undefined, 0, 'keys')).toContain('You died.');
-    expect(resultMessage('goal', undefined, 0, 'keys')).toBe('You descend the stairs.');
+  it('keeps the death and goal marks', () => {
+    expect(resultMessage('dead', undefined, 0, 'keys')).toContain('†');
+    expect(resultMessage('goal', undefined, 0, 'keys')).toBe('▼');
   });
 });
