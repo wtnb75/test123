@@ -15,24 +15,16 @@ describe('nextFirst', () => {
 });
 
 describe('opening', () => {
-    it.each(SIDES)('keeps the board input closed while the first side %i is revealed', (first) => {
-        expect(opening(first, 0)).toEqual({ revealing: true, inputOpen: false, cpuDue: false });
-        expect(opening(first, START_REVEAL_MS - 1).inputOpen).toBe(false);
+    it.each(SIDES)('keeps the board closed until the first side %i is revealed for START_REVEAL_MS', (first) => {
+        expect(opening(first).revealEndMs).toBe(START_REVEAL_MS);
     });
 
-    it.each(SIDES)('opens the board input as soon as the reveal ends when the first side is %i', (first) => {
-        expect(opening(first, START_REVEAL_MS)).toEqual({ revealing: false, inputOpen: true, cpuDue: false });
+    it('lets the player act as soon as the reveal ends when the player is first', () => {
+        expect(opening(PLAYER).revealEndMs).toBe(START_REVEAL_MS);
+        expect(opening(PLAYER).cpuFirstMoveMs).toBeNull();
     });
 
-    it('lets the CPU move only after the reveal and its own wait when the CPU is first', () => {
-        expect(opening(CPU, START_REVEAL_MS - 1).cpuDue).toBe(false);
-        expect(opening(CPU, START_REVEAL_MS).cpuDue).toBe(false);
-        expect(opening(CPU, START_REVEAL_MS + CPU_DELAY_MS - 1).cpuDue).toBe(false);
-        expect(opening(CPU, START_REVEAL_MS + CPU_DELAY_MS).cpuDue).toBe(true);
-    });
-
-    it('never makes the CPU due when the player is first', () => {
-        expect(opening(PLAYER, START_REVEAL_MS + CPU_DELAY_MS).cpuDue).toBe(false);
-        expect(opening(PLAYER, START_REVEAL_MS).revealing).toBe(false);
+    it('makes the CPU wait for the reveal and CPU_DELAY_MS before moving when the CPU is first', () => {
+        expect(opening(CPU).cpuFirstMoveMs).toBe(START_REVEAL_MS + CPU_DELAY_MS);
     });
 });

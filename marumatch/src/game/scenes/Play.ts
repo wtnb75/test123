@@ -14,7 +14,7 @@ import {
     SCREEN_WIDTH, TURN_COUNT_FONT, TURN_LIMIT, WIN_SCORE,
     LAST_FRAME_WIDTH, PIP_POP_MS, PIP_POP_SCALE, SHAKE_MS, SHAKE_PX, TURN_BAND_ALPHA, TURN_BAND_HEIGHT,
     TURN_BAR_HEIGHT, LAST_PULSE_MS, TILE_MARGIN,
-    START_REVEAL_MS, START_REVEAL_PULSE_MS, START_REVEAL_PULSE_SCALE, START_REVEAL_RADIUS,
+    START_REVEAL_PULSE_MS, START_REVEAL_PULSE_SCALE, START_REVEAL_RADIUS,
 } from '../params';
 import { ACCENT, ACCENT_TEXT, addBanMark, addButton, addFinger, addLabel, addMark, addRevealMark, applyScreenSize, COLOR, TILE_COLOR } from './ui';
 
@@ -43,7 +43,6 @@ export class Play extends Scene {
     private state!: State;
     private layout!: PlayLayout;
     private height = 0;
-    private startedAt = 0;
     private exit!: SceneExit;
     private memory!: HintMemory;
     private busy = false;
@@ -77,7 +76,6 @@ export class Play extends Scene {
         this.exit = new SceneExit(this);
         this.memory = newHintMemory();
         this.busy = false;
-        this.startedAt = this.time.now;
         this.selected = null;
         this.press = null;
         this.stones = new Map();
@@ -123,8 +121,7 @@ export class Play extends Scene {
     }
 
     private canAct() {
-        const { inputOpen } = opening(this.state.first, this.time.now - this.startedAt);
-        return inputOpen && !this.busy && !this.state.result && this.state.turn === PLAYER;
+        return !this.busy && !this.state.result && this.state.turn === PLAYER;
     }
 
     /** Shows who moves first before the board appears; no input and no CPU move until it ends. */
@@ -140,10 +137,16 @@ export class Play extends Scene {
             yoyo: true,
             repeat: -1,
         });
-        this.time.delayedCall(START_REVEAL_MS, () => {
+        const { revealEndMs, cpuFirstMoveMs } = opening(this.first);
+        this.time.delayedCall(revealEndMs, () => {
             this.clear(this.revealLayer);
-            this.proceed();
+            // The CPU's first move is already scheduled: keep the board closed while it waits.
+            this.busy = cpuFirstMoveMs !== null;
+            this.drawBoard();
         });
+        if (cpuFirstMoveMs !== null) {
+            this.time.delayedCall(cpuFirstMoveMs, () => this.play(chooseCpuMove(this.state)));
+        }
     }
 
     private cellAt(pointer: Input.Pointer): number | null {
