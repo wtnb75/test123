@@ -87,6 +87,7 @@ describe('createBestBoard', () => {
 
     it('updates a difficulty record only when the accuracy is strictly above it', () => {
         const mem = saved('kogodrop.best.normal', 75, '正答率 75.0% (20問)');
+        mem.data.set('kogodrop.best', JSON.stringify({ score: 75, label: '正答率 75.0% (20問)', date: '2026-11-01' }));
         const board = boardOn(mem.storage);
 
         expect(board.record('normal', 15, 20)).toEqual({
@@ -140,6 +141,33 @@ describe('createBestBoard', () => {
 
         expect(board.record('easy', 3, 4)).toMatchObject({ isNew: true });
         expect(parseBest(mem.data.get('kogodrop.best') ?? null)).toEqual({
+            score: 75,
+            label: '正答率 75.0% (20問)',
+            date: '2026-11-01',
+        });
+    });
+
+    it.each([
+        ['missing', undefined],
+        ['broken', 'not json'],
+        ['stale (lower)', JSON.stringify({ score: 50, label: '正答率 50.0% (20問)', date: '2026-10-01' })],
+    ])('restores a %s representative on an equal or lower accuracy round', (_name, overall) => {
+        const mem = saved('kogodrop.best.normal', 75, '正答率 75.0% (20問)');
+        if (overall !== undefined) mem.data.set('kogodrop.best', overall);
+        const board = boardOn(mem.storage);
+
+        expect(board.record('normal', 15, 20)).toEqual({
+            best: { score: 75, label: '正答率 75.0% (20問)', date: '2026-11-01' },
+            isNew: false,
+        });
+        // Only the representative is written; the difficulty record stays as it was.
+        expect(mem.writes()).toBe(1);
+        expect(parseBest(mem.data.get('kogodrop.best') ?? null)).toEqual({
+            score: 75,
+            label: '正答率 75.0% (20問)',
+            date: '2026-11-01',
+        });
+        expect(parseBest(mem.data.get('kogodrop.best.normal') ?? null)).toEqual({
             score: 75,
             label: '正答率 75.0% (20問)',
             date: '2026-11-01',

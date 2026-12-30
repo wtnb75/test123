@@ -100,7 +100,8 @@ export const createBestBoard = (
             const result = store.record(accuracyPercent(correct, total), bestLabel(correct, total));
             // Null: a score that is not finite, which changes nothing.
             if (!result) return { best: store.load(), isNew: false };
-            if (result.isNew) syncOverall(result.best);
+            // Sync on every round, not only a new record, so a missing or stale representative is restored.
+            syncOverall(result.best);
             return result;
         },
     };
