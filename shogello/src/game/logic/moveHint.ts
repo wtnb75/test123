@@ -1,5 +1,6 @@
 import { strongValue } from './cpu';
 import type { Interaction } from './interaction';
+import type { GameMode } from './mode';
 import { allMoves, type Move, movesOf, sameMove } from './moves';
 import type { GameState } from './rules';
 
@@ -47,22 +48,28 @@ export function pickStrong(state: GameState, target: Move | null = null): Strong
  */
 export const recommendMove = (state: GameState): Move | null => pickStrong(state)?.best ?? null;
 
-/** Whether the hint button / key is accepted: the player's turn, not choosing a promotion, game not over. */
-export const hintEnabled = (state: GameState, ix: Interaction): boolean =>
-    state.outcome === null && state.turn === 0 && ix.phase !== 'promote';
+/**
+ * Whether the hint button / key is accepted: the player's turn (either side in hotseat), not choosing a
+ * promotion, game not over.
+ */
+export const hintEnabled = (state: GameState, ix: Interaction, mode: GameMode = 'cpu'): boolean =>
+    state.outcome === null && (mode === 'hotseat' || state.turn === 0) && ix.phase !== 'promote';
 
 /** The hint state after pressing the button / key; ignored while the hint cannot be used. */
-export function toggleHint(cur: HintState, state: GameState, ix: Interaction): HintState {
-    if (!hintEnabled(state, ix)) return cur;
+export function toggleHint(cur: HintState, state: GameState, ix: Interaction, mode: GameMode = 'cpu'): HintState {
+    if (!hintEnabled(state, ix, mode)) return cur;
     return cur === null ? recommendMove(state) : null;
 }
 
 /** Playing a move clears the hint mark. */
 export const hintAfterMove = (_cur: HintState): HintState => NO_HINT;
 
-/** The move the board marks now: nothing on the CPU's turn, while promoting, or after the game. */
-export const visibleHint = (cur: HintState, state: GameState, ix: Interaction): Move | null =>
-    hintEnabled(state, ix) ? cur : null;
+/**
+ * The move the board marks now: nothing on the CPU's turn, while promoting, or after the game. In hotseat
+ * either side's turn is a player's turn ([hotseat](spec/hotseat.md)).
+ */
+export const visibleHint = (cur: HintState, state: GameState, ix: Interaction, mode: GameMode = 'cpu'): Move | null =>
+    hintEnabled(state, ix, mode) ? cur : null;
 
 /** Whether `move` has both a promoting and a non-promoting option (so the mark must show which one). */
 export function hasPromoteChoice(state: GameState, move: Move): boolean {
