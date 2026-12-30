@@ -21,6 +21,9 @@ const KEY_DIRS: Record<string, Dir> = {
     KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right',
 };
 
+/** How far the guide finger bobs up from the cell centre, as a fraction of one cell. */
+const GUIDE_FINGER_BOB_RATIO = 0.07;
+
 /**
  * The play screen. Rules live in `logic/rules`, the phases / walking / press session in `logic/flow`;
  * this Scene forwards input and the clock to them and draws the result.
@@ -55,6 +58,9 @@ export class Game extends Scene {
     private guideStep: GuideStep | null = null;
     private guideRing?: GameObjects.Arc;
     private guideFinger?: GameObjects.Container;
+    /** The guide's base position (the target cell centre); the finger bobs around it. */
+    private guideX = 0;
+    private guideY = 0;
 
     constructor() {
         super('Game');
@@ -326,8 +332,10 @@ export class Game extends Scene {
         }
         const alpha = this.guide.alpha(now);
         const pulse = this.guide.pulse(now);
+        const bob = this.view.cellSize * GUIDE_FINGER_BOB_RATIO * pulse;
         this.guideRing?.setAlpha(alpha).setScale(0.8 + 0.35 * pulse).setVisible(alpha > 0);
-        this.guideFinger?.setAlpha(alpha).setScale(1.1 - 0.2 * pulse).setVisible(alpha > 0);
+        this.guideFinger?.setAlpha(alpha).setScale(1.1 - 0.2 * pulse)
+            .setPosition(this.guideX, this.guideY - bob).setVisible(alpha > 0);
     }
 
     private dismissGuide() {
@@ -449,6 +457,8 @@ export class Game extends Scene {
         const o = this.view.cellOrigin(this.guideStep.target.x, this.guideStep.target.y);
         const cx = o.x + size / 2;
         const cy = o.y + size / 2;
+        this.guideX = cx;
+        this.guideY = cy;
         this.guideRing.setPosition(cx, cy).setRadius(size * PARAMS.startGuideRingRatio);
         this.guideFinger.setPosition(cx, cy);
     }
