@@ -5,7 +5,7 @@ import { feetY, type Player } from './player';
 import type { Plan } from './ai';
 
 /**
- * Whether this placement hesitates once while falling (docs/spec.md "1 個のミノの流れ" 2). A fixed rule, no random
+ * Whether this placement hesitates once while falling (docs/spec.md "one mino's flow" 2). A fixed rule, no random
  * draw: a landing row shallower than HESITATE_MIN_ROWS never pauses; otherwise (7 × kind + 5 × rot + 3 × col) mod 10
  * below HESITATE_BELOW does.
  */

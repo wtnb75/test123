@@ -50,7 +50,7 @@ export type Flow =
 export interface RoundOptions {
     /** False turns the stuck-crumble off (a baseline for tests); the game always leaves it on. */
     crumble?: boolean;
-    /** False turns the hesitating drop off (the baseline of docs/spec.md's 躊躇 measurements); the game leaves it on. */
+    /** False turns the hesitating drop off (the baseline of docs/spec.md's hesitation measurements); the game leaves it on. */
     hesitate?: boolean;
     /**
      * False restores the old rule for a falling mino (any overlap crushes, its sides are no walls): the baseline of
@@ -85,7 +85,7 @@ export class Round {
     /** The column kept open by the landing AI: the left or right edge, fixed for the round. */
     readonly wellCol: number;
     /**
-     * The landing of the mino after the falling one, worked out when the fall starts (docs/spec.md "次のミノの先読み").
+     * The landing of the mino after the falling one, worked out when the fall starts (docs/spec.md "lookahead").
      * Null outside a fall, and for a mino whose fall tops the field out. Display only: it never feeds back into play.
      */
     next: Plan | null = null;
@@ -195,7 +195,7 @@ export class Round {
     }
 
     /**
-     * One frame of the fall. The hesitating drop (docs/spec.md "1 個のミノの流れ" 2): a placement picked by `hesitates`
+     * One frame of the fall. The hesitating drop (docs/spec.md "one mino's flow" 2): a placement picked by `hesitates`
      * stops once at HESITATE_AT of its fall for HESITATE_TIME on the round's clock; the frame's leftover time pays for
      * the stop, and whatever is left after the stop falls on. During the stop the mino sways sideways and comes back to
      * its landing column. A player under the stopped mino is crushed as usual.
@@ -246,7 +246,7 @@ export class Round {
     /**
      * The column the paused mino is shown at: it takes its quarter's sway step (HESITATE_SWAY columns per unit), and
      * stays on its landing column for a quarter whose step is blocked by the field, or whose target column would put a
-     * cell on the player's body (decided every frame, docs/spec/falling-side-wall.md "躊躇の揺れ").
+     * cell on the player's body (decided every frame, docs/spec/falling-side-wall.md "hesitation sway").
      */
     private swayCol(piece: Piece, plan: Plan): number {
         const elapsed = P.HESITATE_TIME - this.hold;
@@ -302,7 +302,7 @@ export class Round {
     }
 
     /**
-     * One rise (docs/spec/rising.md "せり上がりの手順"), right after a lock and its line clear. Returns the hole
+     * One rise (docs/spec/rising.md "rise steps"), right after a lock and its line clear. Returns the hole
      * column, or null when the field was stacked too high by it (the round is lost then and nothing else happens).
      */
     private rise(): number | null {

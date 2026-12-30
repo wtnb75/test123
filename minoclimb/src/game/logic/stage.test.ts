@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
-    clearHeading, fitFontSize, FIRST_STAGE, HEADING_MAX_SIZE, HEADING_MAX_WIDTH, HEADING_MIN_SIZE, hudText,
-    resultPrompt, stageAfter, tetrisScoreText, type StageStart,
+    clearHeading, fitFontSize, FIRST_STAGE, GAME_OVER_HEADING, HEADING_MAX_SIZE, HEADING_MAX_WIDTH,
+    HEADING_MIN_SIZE, heightText, hudText, stageAfter, tetrisScoreText, type StageStart,
 } from './stage';
 
-describe('stageAfter (docs/spec/stages.md "ステージ番号の持ち方")', () => {
+const JAPANESE = /[\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]/u;
+
+describe('stageAfter (docs/spec/stages.md "stage number")', () => {
     it('starts at stage 1 from the Title whatever stage was being played', () => {
         expect(FIRST_STAGE).toBe(1);
         expect(stageAfter('start', 1)).toBe(1);
@@ -39,36 +41,41 @@ describe('stageAfter (docs/spec/stages.md "ステージ番号の持ち方")', ()
 });
 
 describe('texts (docs/spec/stages.md テスト観点)', () => {
-    it('builds the HUD line with the stage, a full-width space and the height', () => {
-        expect(hudText(1, 0, 15)).toBe('ステージ 1　高さ 0 / 15');
-        expect(hudText(12, 7, 15)).toBe('ステージ 12　高さ 7 / 15');
+    it('builds the HUD line with the stage and the height with an up arrow', () => {
+        expect(heightText(7, 15)).toBe('↑ 7 / 15');
+        expect(hudText(1, 0, 15)).toBe('STAGE 1  ↑ 0 / 15');
+        expect(hudText(12, 7, 15)).toBe('STAGE 12  ↑ 7 / 15');
     });
 
     it('builds the demo HUD without a stage', () => {
-        expect(hudText(null, 7, 15)).toBe('高さ 7 / 15');
+        expect(hudText(null, 7, 15)).toBe('↑ 7 / 15');
     });
 
     it('builds the stacking-side tetris score line under the HUD', () => {
-        expect(tetrisScoreText(0)).toBe('テトリス 0');
-        expect(tetrisScoreText(1300)).toBe('テトリス 1300');
+        expect(tetrisScoreText(0)).toBe('SCORE 0');
+        expect(tetrisScoreText(1300)).toBe('SCORE 1300');
     });
 
-    it('builds the cleared heading with the stage that was cleared', () => {
-        expect(clearHeading(1)).toBe('ステージ 1 クリア！');
-        expect(clearHeading(12)).toBe('ステージ 12 クリア！');
+    it('builds the cleared heading with the stage that was cleared, and the game-over heading', () => {
+        expect(clearHeading(1)).toBe('STAGE 1 CLEAR');
+        expect(clearHeading(12)).toBe('STAGE 12 CLEAR');
+        expect(GAME_OVER_HEADING).toBe('GAME OVER');
     });
 
-    it('prompts for the next stage after a clear and keeps the retry prompt after a loss', () => {
-        expect(resultPrompt(true)).toBe('タップ / スペースで次のステージへ');
-        expect(resultPrompt(false)).toBe('タップ / R / スペースでリトライ');
+    it('keeps every screen label free of Japanese', () => {
+        const labels = [
+            heightText(0, 15), hudText(1, 0, 15), hudText(null, 0, 15), tetrisScoreText(100),
+            clearHeading(1), GAME_OVER_HEADING,
+        ];
+        for (const label of labels) expect(label).not.toMatch(JAPANESE);
     });
 });
 
 describe('fitFontSize (the cleared heading must fit 340 px, 18.3 to 40 px)', () => {
-    // Independent model of Phaser's text width: full-width glyphs are 1 em, digits and the space 0.55 em.
+    // Independent model of the text width: letters 0.7 em, digits 0.6 em, spaces 0.3 em.
     const widthOf = (text: string) => (size: number) => {
         let em = 0;
-        for (const ch of text) em += /[0-9 ]/.test(ch) ? 0.55 : 1;
+        for (const ch of text) em += /[0-9]/.test(ch) ? 0.6 : ch === ' ' ? 0.3 : 0.7;
         return em * size;
     };
     // Brute force written separately from the implementation: scan every whole size upwards.
@@ -84,8 +91,9 @@ describe('fitFontSize (the cleared heading must fit 340 px, 18.3 to 40 px)', () 
         expect(HEADING_MAX_WIDTH).toBe(340);
     });
 
-    it('shrinks "ステージ 1 クリア！" below 40 px, because it is wider than 340 px there', () => {
-        const measure = widthOf(clearHeading(1));
+    it('keeps "STAGE 1 CLEAR" at 40 px, and shrinks "STAGE 999 CLEAR" below it to fit', () => {
+        expect(widthOf(clearHeading(1))(40)).toBeLessThanOrEqual(HEADING_MAX_WIDTH);
+        const measure = widthOf(clearHeading(999));
         expect(measure(40)).toBeGreaterThan(HEADING_MAX_WIDTH);
         const size = fitFontSize(measure, HEADING_MAX_WIDTH);
         expect(size).toBeLessThan(40);

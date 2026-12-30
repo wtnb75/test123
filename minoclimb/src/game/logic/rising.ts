@@ -66,7 +66,7 @@ const MARKER_HIDDEN: RiseMarker = { visible: false, on: false };
 const MARKER_LIT: RiseMarker = { visible: true, on: true };
 const MARKER_DARK: RiseMarker = { visible: true, on: false };
 
-/** The marker for `elapsed` seconds on the rise timer (docs/spec/rising.md "せり上がりの合図"). */
+/** The marker for `elapsed` seconds on the rise timer (docs/spec/rising.md "rise cue"). */
 export const riseMarker = (elapsed: number): RiseMarker => {
     const start = P.RISE_INTERVAL - P.RISE_WARN_TIME;
     if (elapsed + EPS < start) return MARKER_HIDDEN;

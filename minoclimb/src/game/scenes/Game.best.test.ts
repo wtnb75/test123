@@ -41,13 +41,13 @@ describe('Game: best record on round end', () => {
     it('records the stage and the maximum height on a game over', () => {
         endRound(new Game(), 'lost', 2, 7);
         expect(fakeStore.record).toHaveBeenCalledTimes(1);
-        expect(fakeStore.record).toHaveBeenCalledWith(2007, 'ステージ 2　高さ 7');
+        expect(fakeStore.record).toHaveBeenCalledWith(2007, 'STAGE 2  ↑ 7');
     });
 
     it('records the stage and the maximum height on a clear too', () => {
         endRound(new Game(), 'cleared', 1, 15);
         expect(fakeStore.record).toHaveBeenCalledTimes(1);
-        expect(fakeStore.record).toHaveBeenCalledWith(1015, 'ステージ 1　高さ 15');
+        expect(fakeStore.record).toHaveBeenCalledWith(1015, 'STAGE 1  ↑ 15');
     });
 
     it('records nothing for the Demo behind the Title', () => {

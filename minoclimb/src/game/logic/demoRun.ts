@@ -1,4 +1,4 @@
-// The clock of the demo behind the Title (docs/spec/title-demo.md "デモの流れ"): when the curtain closes,
+// The clock of the demo behind the Title (docs/spec/title-demo.md "demo flow"): when the curtain closes,
 // when the run is rebuilt and when the curtain opens again. Pure logic: time is passed in by the Scene.
 import { P } from '../params';
 

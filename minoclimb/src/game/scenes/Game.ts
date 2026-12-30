@@ -202,7 +202,7 @@ export class Game extends Scene {
 
     /** The round is over: show the result (the demo has none). */
     protected onRoundEnd(): void {
-        // Both a game over and a clear record the best (docs/spec.md "記録（ベスト）"); the demo never does.
+        // Both a game over and a clear record the best (docs/spec.md "best record"); the demo never does.
         if (!this.isDemo) recordRun(bestStore, this.stage, this.round.maxHeight);
         const data: ResultData = {
             status: this.round.status === 'cleared' ? 'cleared' : 'lost',

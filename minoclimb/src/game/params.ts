@@ -1,4 +1,4 @@
-// Gameplay parameters (docs/spec.md "パラメータ表"). Keep every number with gameplay weight here.
+// Gameplay parameters (docs/spec.md "parameters"). Keep every number with gameplay weight here.
 export const P = {
     COLS: 10,
     ROWS: 20,
@@ -21,7 +21,7 @@ export const P = {
     CRUMBLE_BLINK_HZ_START: 2,
     CRUMBLE_BLINK_HZ_END: 8,
     DROP_SPEED: 40,
-    // Hesitating drop (docs/spec.md "1 個のミノの流れ" 2): a placement pauses once, at HESITATE_AT of its fall
+    // Hesitating drop (docs/spec.md "one mino's flow" 2): a placement pauses once, at HESITATE_AT of its fall
     HESITATE_TIME: 0.25,
     // the paused mino sways this many columns left and right (and back) during HESITATE_TIME
     HESITATE_SWAY: 1,
@@ -92,7 +92,7 @@ export const P = {
     DEMO_END_HOLD_MS: 1200,
     START_W: 200,
     START_H: 64,
-    // The demo window sits below the best record line (docs/spec/title-demo.md "レイアウト").
+    // The demo window sits below the best record line (docs/spec/title-demo.md "layout").
     DEMO_VIEW_X: 60,
     DEMO_VIEW_Y: 116,
     DEMO_VIEW_W: 240,
@@ -106,9 +106,27 @@ export const P = {
     PAUSE_DIM_ALPHA: 0.6,
     PAUSE_LAYER_DEPTH: 80,
     PAUSE_TITLE_SIZE: 44,
-    PAUSE_HINT_SIZE: 20,
+    PAUSE_HINT_SIZE: 36,
     PAUSE_TITLE_OFFSET_Y: -30,
     PAUSE_HINT_OFFSET_Y: 24,
+    // First-operation guide (docs/spec/effects.md "guide"): a finger drags left and right, then taps to jump.
+    GUIDE_MOVE_TIME: 1.2,
+    GUIDE_JUMP_TIME: 1.2,
+    GUIDE_TRACK_HALF: 96,
+    GUIDE_SLIDE_HALF: 56,
+    GUIDE_FINGER_RADIUS: 10,
+    GUIDE_FINGER_RING: 16,
+    GUIDE_RING_MIN: 14,
+    GUIDE_RING_MAX: 32,
+    GUIDE_ARROW_OFFSET: 44,
+    GUIDE_ARROW_LIFT: 8,
+    GUIDE_ARROW_HEAD: 12,
+    // Danger zone boundary line at the bottom of the top-out band (docs/spec/effects.md).
+    DANGER_LINE_THICKNESS: 4,
+    // Result screen pictograms and prompts (docs/spec/result-screen.md): vertical anchors in logical px.
+    RESULT_REASON_Y: 322,
+    RESULT_HEIGHT_Y: 372,
+    RESULT_PROMPT_Y: 480,
 } as const;
 
 /** Logical canvas size in px. */

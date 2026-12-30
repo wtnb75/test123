@@ -1,6 +1,8 @@
 import { GameObjects, type Scene } from 'phaser';
 import { P, WIDTH, HEIGHT } from '../params';
+import { boardDangerArt, drawShapes } from '../logic/art';
 import { crumbleBlink, flashAlpha, hintAlpha } from '../logic/effects';
+import { guideFrame, guideShapes } from '../logic/guide';
 import type { StickView } from '../logic/input';
 import type { Round, RoundEvent } from '../logic/round';
 import { shapeCells, type Cell } from '../logic/pieces';
@@ -13,7 +15,6 @@ const COLORS = [0x00d0d0, 0xf0d000, 0xa000d0, 0x00c040, 0xd02020, 0x2040e0, 0xf0
 const RISE_COLOR = 0x6c7380;
 const RISE_MARK_COLOR = 0xff6a3d;
 const BACKGROUND = 0x10131c;
-const DANGER_BAND = 0x4a2a14;
 const GOAL_LINE = 0xffe040;
 const PLAYER = 0xffffff;
 const FLASH = 0xffffff;
@@ -26,8 +27,6 @@ const SCORE_FONT = {
     fontFamily: 'sans-serif', fontSize: '15px', color: '#ffffff', stroke: '#000000', strokeThickness: 3,
 };
 const LABEL_FONT = { fontFamily: 'sans-serif', fontSize: '12px', color: '#ffffff' };
-const HINT_FONT = { fontFamily: 'sans-serif', fontSize: '16px', color: '#ffffff', align: 'center' };
-const HINT_TEXT = 'ドラッグ: 移動\nタップ / 上へ弾く: ジャンプ\nドラッグ中に 2 本目の指: ジャンプ';
 const HINT_MAX_ALPHA = 0.55;
 const LOCK_FLASH_MAX_ALPHA = 0.7;
 const CLEAR_FLASH_MAX_ALPHA = 0.8;
@@ -64,7 +63,8 @@ export class BoardView {
     private readonly hud: GameObjects.Text;
     /** The tetris score under the HUD; null in the Demo behind the Title (no stage). */
     private readonly scoreText: GameObjects.Text | null;
-    private readonly hints: GameObjects.Text[];
+    /** The first-operation guide (a finger dragging and tapping), drawn over the labels. */
+    private readonly guide: GameObjects.Graphics;
     private readonly overlay: GameObjects.Graphics;
     private readonly flashes: Flash[] = [];
     private playElapsed = 0;
@@ -85,12 +85,7 @@ export class BoardView {
             : scene.add.text(6, this.hud.y + this.hud.height + 2, '', SCORE_FONT);
         scene.add.text(WIDTH - 6, P.GOAL_ROW * P.CELL - 4, 'GOAL', { ...LABEL_FONT, color: '#ffe040' })
             .setOrigin(1, 1).setAlpha(0.9);
-        scene.add.text(WIDTH / 2, P.TOP_OUT_ROW * P.CELL - 4, 'ここまで積むと負け', LABEL_FONT)
-            .setOrigin(0.5, 1).setAlpha(0.35);
-        const hintY = HEIGHT - P.CELL * 3;
-        this.hints = [
-            scene.add.text(WIDTH / 2, hintY, HINT_TEXT, HINT_FONT).setOrigin(0.5).setAlpha(0),
-        ];
+        this.guide = scene.add.graphics();
         this.overlay = scene.add.graphics();
     }
 
@@ -127,7 +122,7 @@ export class BoardView {
 
         this.hud.setText(hudText(this.stage, round.height, P.ROWS - P.GOAL_ROW));
         if (this.scoreText) this.scoreText.setVisible(active).setText(tetrisScoreText(round.score));
-        this.updateHints(dt, active);
+        this.drawGuide(dt, active);
         this.drawStick(stick);
     }
 
@@ -213,17 +208,22 @@ export class BoardView {
         else for (const row of event.rows) this.flashes.push({ kind: 'clear', cells: [], row, hole: -1, t: 0 });
     };
 
-    private updateHints(dt: number, active: boolean): void {
+    /** The first-operation guide: a finger drags left and right, then taps with an up arrow (fades with HINT_TIME). */
+    private drawGuide(dt: number, active: boolean): void {
+        this.guide.clear();
         if (!this.hintsEnabled) return;
         if (active) this.playElapsed += dt;
         const alpha = active ? HINT_MAX_ALPHA * hintAlpha(this.playElapsed) : 0;
-        for (const hint of this.hints) hint.setAlpha(alpha);
+        if (alpha <= 0) return;
+        const cx = WIDTH / 2;
+        const cy = HEIGHT - P.CELL * 3;
+        drawShapes(this.guide, guideShapes(guideFrame(this.playElapsed), cx, cy, alpha));
     }
 
     private drawBackground(g: GameObjects.Graphics): void {
         const C = P.CELL;
         g.fillStyle(BACKGROUND, 1).fillRect(0, 0, WIDTH, HEIGHT);
-        g.fillStyle(DANGER_BAND, 1).fillRect(0, 0, WIDTH, P.TOP_OUT_ROW * C);
+        drawShapes(g, boardDangerArt());
         g.fillStyle(GOAL_LINE, 1).fillRect(0, P.GOAL_ROW * C - GOAL_LINE_THICKNESS / 2, WIDTH, GOAL_LINE_THICKNESS);
     }
 
