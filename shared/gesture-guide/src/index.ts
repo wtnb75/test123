@@ -12,5 +12,18 @@ export {
     handScale,
 } from './hand';
 export type { HandBounds, HandPart } from './hand';
-export { addHand } from './scene';
-export type { HandOptions } from './scene';
+export { GestureGuide, guideFrameAt, guideMarks } from './guide';
+export type {
+    GuideArrow,
+    GuideFinger,
+    GuideFrame,
+    GuideGeometry,
+    GuideMark,
+    GuideParams,
+    GuidePhase,
+    GuideStyle,
+    GuideTiming,
+    GuideTrack,
+} from './guide';
+export { addHand, createGestureGuideView } from './scene';
+export type { GestureGuideView, GuideViewOptions, HandOptions } from './scene';

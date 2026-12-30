@@ -14,7 +14,8 @@ import {
 } from '../logic/pause';
 import { YELLOW_ARROW_COLOR, arrowStyle, changeLabel, judgeStrike, popState, showsArrow, type Pop } from '../logic/pop';
 import { MARK_HIT, MARK_WRONG } from '../logic/marks';
-import { guideFrame, guideKind } from '../logic/guide';
+import { createGestureGuideView, type GestureGuide, type GestureGuideView } from 'gesture-guide';
+import { GUIDE, createGuide } from '../logic/guide';
 import { holeLook } from '../logic/popShape';
 import { displaySeconds, isLowTime, remainingMs, timePulseScale } from '../logic/run';
 import { PointerTracker } from '../logic/pointers';
@@ -162,10 +163,10 @@ export class Game extends Scene {
     private pause = createPause();
     /** Veil and texts shown over everything while auto-paused (null in the demo). */
     private pauseLayer: GameObjects.Container | null = null;
-    /** The first-operation guide's graphics (null until setupGuide; the demo never creates it). */
-    private guideGfx: GameObjects.Graphics | null = null;
-    /** Set once the player has scrolled or struck, hiding the first-operation guide. */
-    protected guideActed = false;
+    /** The first-operation guide's state (docs/spec/effects.md). */
+    private guide: GestureGuide = createGuide();
+    /** The first-operation guide's drawing (null until setupGuide; the demo never creates it). */
+    private guideView: GestureGuideView | null = null;
     /** The message at the screen centre while `ending`; hidden while paused so it doesn't sit under "PAUSED". */
     private endingText: GameObjects.Text | null = null;
 
@@ -201,8 +202,8 @@ export class Game extends Scene {
         this.pause = createPause();
         this.pauseLayer = null;
         this.endingText = null;
-        this.guideGfx = null;
-        this.guideActed = false;
+        this.guide = createGuide();
+        this.guideView = null;
 
         this.drawBoard();
         this.createHud();
@@ -284,35 +285,14 @@ export class Game extends Scene {
 
     /** The first-operation guide (docs/spec/effects.md): the real Game draws it, the Title's demo has none. */
     protected setupGuide(): void {
-        this.guideGfx = this.add.graphics().setScrollFactor(0).setDepth(DEPTH.guide);
+        this.guideView = createGestureGuideView(this, GUIDE, { depth: DEPTH.guide, fixed: true });
     }
 
-    /** Draws the guide while it shows: a finger sliding along a track, then tapping with an expanding ring. */
-    protected updateGuide(): void {
-        const g = this.guideGfx;
-        if (!g) return;
-        g.clear();
-        if (guideKind(this.elapsedMs, this.guideActed) === 'none') return;
-        const frame = guideFrame(this.elapsedMs);
-        const cx = this.layout.viewW / 2;
-        const cy = Math.round(this.layout.viewH * 0.7);
-        const white = 0xffffff;
-        if (frame.phase === 'drag') {
-            const half = PARAMS.guideTrackHalf;
-            const head = 16;
-            const wing = 11;
-            g.lineStyle(5, white, 0.6);
-            g.lineBetween(cx - half, cy, cx + half, cy);
-            g.fillStyle(white, 0.8);
-            g.fillTriangle(cx - half - head, cy, cx - half, cy - wing, cx - half, cy + wing);
-            g.fillTriangle(cx + half + head, cy, cx + half, cy + wing, cx + half, cy - wing);
-        } else if (frame.ringAlpha > 0) {
-            g.lineStyle(5, white, 0.8 * frame.ringAlpha).strokeCircle(cx, cy, frame.ringRadius);
-        }
-        const fx = cx + frame.fingerX;
-        const fy = cy + (frame.phase === 'tap' ? 4 * frame.press : 0);
-        g.lineStyle(4, white, 0.85).strokeCircle(fx, fy, PARAMS.guideFingerRing);
-        g.fillStyle(white, 0.95).fillCircle(fx, fy, PARAMS.guideFingerRadius);
+    /** Advances and draws the guide while it shows: a hand sliding along a track, then tapping with a ring. */
+    protected updateGuide(dtMs: number): void {
+        if (!this.guideView) return;
+        this.guide.advance(dtMs);
+        this.guideView.draw(this.guide, this.layout.viewW / 2, Math.round(this.layout.viewH * 0.7));
     }
 
     /** The auto-pause veil and its hidden/blur triggers (docs/spec/pause.md); the demo has neither. */
@@ -389,7 +369,7 @@ export class Game extends Scene {
         this.spawnStep();
         this.updateArrows();
         this.updateHud();
-        this.updateGuide();
+        this.updateGuide(dt);
     }
 
     // --- creation -----------------------------------------------------------------------------
@@ -553,7 +533,7 @@ export class Game extends Scene {
     }
 
     protected scrollBy(...deltas: Pt[]) {
-        if (deltas.some((d) => d.x !== 0 || d.y !== 0)) this.guideActed = true;
+        if (deltas.some((d) => d.x !== 0 || d.y !== 0)) this.guide.act();
         const cam = this.cameras.main;
         const next = combineScrollIn(this.layout, { x: cam.scrollX, y: cam.scrollY }, deltas);
         cam.setScroll(next.x, next.y);
@@ -567,7 +547,7 @@ export class Game extends Scene {
      */
     protected strike(sx: number, sy: number, now = this.elapsedMs) {
         if (this.phase !== 'playing') return;
-        this.guideActed = true;
+        this.guide.act();
         const cam = this.cameras.main;
         const at = { x: cam.scrollX + sx, y: cam.scrollY + sy };
         const hit = judgeStrike(at, this.live.map((v) => v.pop), now, this.layout);
@@ -724,7 +704,7 @@ export class Game extends Scene {
         this.live = [];
         this.arrows.forEach((a) => a.setVisible(false));
         this.pointers.clear();
-        this.guideGfx?.clear();
+        this.guideView?.clear();
         this.updateHud();
         this.endingText = this.add
             .text(this.layout.viewW / 2, this.layout.viewH / 2, message, { ...HUD_STYLE, fontSize, strokeThickness: 8 })

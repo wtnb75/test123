@@ -10,17 +10,6 @@ export const flashAlpha = (t: number, duration: number): number => {
 };
 
 /**
- * Opacity of the operation hints after `t` seconds of play: 1 until HINT_TIME - HINT_FADE, then a
- * straight fade to exactly 0 at HINT_TIME.
- */
-export const hintAlpha = (t: number): number => {
-    const fadeStart = P.HINT_TIME - P.HINT_FADE;
-    if (t <= fadeStart) return 1;
-    if (t >= P.HINT_TIME) return 0;
-    return (P.HINT_TIME - t) / P.HINT_FADE;
-};
-
-/**
  * Brightness (0..1) of the blinking wall cell `t` seconds into the warning. The blink speeds up in a straight
  * line from CRUMBLE_BLINK_HZ_START to CRUMBLE_BLINK_HZ_END over CRUMBLE_TIME; it is brightest at t = 0.
  */

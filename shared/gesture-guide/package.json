@@ -1,6 +1,6 @@
 {
   "name": "gesture-guide",
-  "description": "Operation-guide drawing shared by the games. Currently the pointing-hand icon (shape data plus Scene drawing); Phaser types only.",
+  "description": "Operation guides shared by the games: the pointing hand, and the tap and left/right drag guide (timing, show/hide, fade and Scene drawing); Phaser types only.",
   "version": "0.1.0",
   "type": "module",
   "private": true,
