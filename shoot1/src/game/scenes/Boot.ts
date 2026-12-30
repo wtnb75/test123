@@ -12,6 +12,6 @@ export class Boot extends Scene {
 
     create() {
         createBulletTextures(this);
-        this.scene.start('Game');
+        this.scene.start('Title');
     }
 }
