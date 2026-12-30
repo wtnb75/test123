@@ -42,15 +42,44 @@ const browser = await launch();
 try {
     // --- Title at 375 x 550, then the demo beats and the other sizes ---
     const page = await openTitle(browser, 'main', 375, 550);
-    await waitForQa(page, () => window.__qa?.demoWord === 'cat' && window.__qa?.demoTyped === 1, undefined, 8000);
+    // Wait for the state after each clear (not mid-typing) so the shots show the word gone and the life restored.
+    await waitForQa(
+        page,
+        () => window.__qa?.demoBeat === 1 && window.__qa?.demoWord === null && window.__qa?.demoScore === 30,
+        undefined,
+        8000,
+    );
+    const cleared = await qa(page);
     await shot(page, 'title_demo_clear');
-    console.log('title clear beat', JSON.stringify(await qa(page)));
-    await waitForQa(page, () => window.__qa?.demoLives === 2, undefined, 8000);
+    console.log('title clear beat', JSON.stringify(cleared));
+    check(cleared?.demoScore === 30 && cleared?.demoWord === null, 'title demo clears cat and scores 30');
+    await waitForQa(
+        page,
+        () => window.__qa?.demoBeat === 2 && window.__qa?.demoWord === null && window.__qa?.demoLives === 2,
+        undefined,
+        8000,
+    );
+    const landed = await qa(page);
     await shot(page, 'title_demo_floor');
-    console.log('title floor beat', JSON.stringify(await qa(page)));
-    await waitForQa(page, () => window.__qa?.demoBeat === 2 && window.__qa?.demoGold === true && window.__qa?.demoTyped === 1, undefined, 8000);
+    console.log('title floor beat', JSON.stringify(landed));
+    check(landed?.demoLives === 2 && landed?.demoWord === null, 'title demo lands dog and loses a life');
+    await waitForQa(
+        page,
+        () =>
+            window.__qa?.demoBeat === 3 &&
+            window.__qa?.demoWord === null &&
+            window.__qa?.demoLives === 3 &&
+            window.__qa?.demoScore === 60,
+        undefined,
+        8000,
+    );
+    const healed = await qa(page);
     await shot(page, 'title_demo_gold');
-    console.log('title gold beat', JSON.stringify(await qa(page)));
+    console.log('title gold beat', JSON.stringify(healed));
+    check(
+        healed?.demoLives === 3 && healed?.demoScore === 60 && healed?.demoWord === null,
+        'title demo clears the gold key and restores a life',
+    );
 
     for (const [name, w, h, expectedH] of [
         ['title_375x550', 375, 550, 528],

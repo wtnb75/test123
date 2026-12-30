@@ -161,9 +161,10 @@ export class Title extends Scene {
         const runner = this.runner;
         if (!runner || runner.leaving) return;
         const event = runner.update(delta);
-        if (event) this.onDemoEvent(event);
         this.demoLayer?.setAlpha(runner.opacity());
+        // Place the word at this frame's clock before an event reads its position (the clear pop uses base.y).
         this.positionDemoWord();
+        if (event) this.onDemoEvent(event);
     }
 
     private onDemoEvent(event: DemoEvent<DemoDetail>) {
@@ -366,10 +367,13 @@ export class Title extends Scene {
         if (!heart) return;
         heart.setVisible(true).setScale(0.2).setAlpha(1);
         this.tweens.add({ targets: heart, scale: 1, duration: DEMO_HEART_GAIN_MS });
+        // Between the field and the keycap, left of the hearts: at H = 240 there is no room above or below
+        // a heart for a 16 px label, so centring it on a heart would overlap the heart and the keycap.
+        const gainX = (d.fieldRight + (d.keyX - d.keyW / 2)) / 2;
         const gain = addText(
             this,
-            d.heartX[slot] ?? 0,
-            d.heartsY + 10,
+            gainX,
+            d.heartsY + 8,
             '+1',
             { fontFamily: MONO_FONT, fontSize: `${FONT_RESULT}px`, color: COLOR.accent },
             0.5,
@@ -378,7 +382,7 @@ export class Title extends Scene {
         this.addTransient(gain);
         this.tweens.add({
             targets: gain,
-            y: gain.y - 18,
+            y: gain.y - 12,
             alpha: 0,
             duration: HEART_GAIN_POP_MS,
             onComplete: () => this.dropTransient(gain),

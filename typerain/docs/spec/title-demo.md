@@ -40,7 +40,8 @@ Title のレイアウト（`titleLayout`、幅 360）:
   - **場**（左）: 左端 `MARGIN` = 8、右端 W − 8 − `DEMO_SIDE_W`(88) − 8 = 256、幅 248。床の線は y = `demoBottom` に幅 `fieldWidth`・高さ 2 px の赤（`COLOR.floor`）。単語の上端は `wordTop` = `demoTop` + 2（= 72）から始まり、`fallDistance` = `floorY` − `wordTop` − `WORD_H`（26）だけ落ちる（H = 240 で 43 px、H = 528 で 331 px、H = 779 で 582 px）。単語は場の中央に置く（左端 x = `fieldLeft` + (`fieldWidth` − 文字数 × `CHAR_W`) / 2。3 文字で 112.5、8 文字で 80）。
   - **側の列**（右）: 中心 x = W − `MARGIN` − `DEMO_SIDE_W` / 2 = 308。上に 3 つのハートの枠（中心 y = `demoTop` + 12 = 82、中心 x = 292・308・324、`DEMO_HEART_FONT` 16 の `♥`）、下にキーキャップ（中心 x = 308、中心 y = `demoBottom` − `DEMO_KEY_BOTTOM_PAD`(8) − `DEMO_KEY_H`/2 = `demoBottom` − 26、52 × 36、角丸 6、塗り `COLOR.button`、白の枠 2 px、文字 `DEMO_KEY_FONT` 22）。ハートの下端（90）とキーキャップの上端（H = 240 で 97）は重ならない。
 - 単語の見た目は `Game` と同じ: 通常 `COLOR.word`、打ち始めたらロックオンした単語のように本文は白（`COLOR.locked`）で打った部分は黄（`COLOR.typed`）、金の単語は `COLOR.gold` の文字・背面に金の枠（`GOLD_FRAME_WIDTH`・`GOLD_FRAME_ALPHA`、`lockBandRect` と同じ位置・大きさ）で、打った部分は白（`COLOR.locked`）。文字の大きさは `FONT_WORD` 22。
-- 描画順: 背景 → デモの層（床の線・ハート・キーキャップ・単語と金の枠・演出）→ ゲーム名・自己ベスト・START ボタン →「縦にしてください」の案内（最前面）。デモの層は 1 つの Container で、走りの作り直しのときは、その層だけを `runner.opacity()` で透明にする。
+- ハートが増えたときの `+1` は場の右端（`fieldRight` 256）とキーキャップの左端（`keyX` − `DEMO_KEY_W`/2 = 282）の間の中央（269）に出る。ハートの中心（`heartsY`）の下 8 px から 12 px 上がる。H = 240 でもハート・キーキャップ・ゲーム名に重ならない。
+- 描画順: 背景 → デモの層（床の線・ハート・キーキャップ・単語と金の枠・演出）→ ゲーム名・自己ベスト・START ボタン → 回転の案内（スマホと回る矢印の絵。最前面）。デモの層は 1 つの Container で、走りの作り直しのときは、その層だけを `runner.opacity()` で透明にする。
 - 縮小の表示（`Scale.FIT`）でもデモの領域は H に追従して伸縮する（リサイズでは走りを作り直さず配置だけを直し、落ちている単語は進み p を保つ）。デモを置けない画面は無い（常に描く）。
 
 ### 状態（`DemoDirector` との対応）
@@ -68,7 +69,7 @@ Title のレイアウト（`titleLayout`、幅 360）:
 |---|---|---|
 | 0 `clear`（`cat`） | `spawn(cat, 非金)` → `key(c)` → `key(a)` → `key(t)`（最後で消えて `roundDone`） | キーが打たれて文字が黄になり、単語が黄色に広がって消え、`+30` が出る。得点 30・消した数 1・コンボ 1 |
 | 1 `floor`（`dog`） | `spawn(dog, 非金)` → `hold` × 3 → `land`（`roundDone`） | 打たれないまま床に着き、単語が赤く点滅し、床が光り、ハートが 1 つ縮んで消える。ライフ 3 → 2・コンボ 0 |
-| 2 `gold`（`key`） | `spawn(key, 金)` → `key(k)` → `key(e)` → `key(y)`（最後で消えて `roundDone`） | 金の枠の単語にキーが打たれ、消えるとハートが 1 つ増え（0.2 → 1 倍に 200 ms）、その上に `+1` が上がる。ライフ 2 → 3・得点 60 |
+| 2 `gold`（`key`） | `spawn(key, 金)` → `key(k)` → `key(e)` → `key(y)`（最後で消えて `roundDone`） | 金の枠の単語にキーが打たれ、消えるとハートが 1 つ増え（0.2 → 1 倍に 200 ms）、ハートの列の左（場の右端とキーキャップの間）に `+1` が上がる。ライフ 2 → 3・得点 60 |
 
 - `play` の `detail`（Scene が演出に使う）:
   - `spawn`: その時点のワード（`text`・`gold`・`typed: 0`）。
@@ -121,7 +122,7 @@ Title のレイアウト（`titleLayout`、幅 360）:
 | `DEMO_POP_RISE` | 24 | 得点ポップアップの上がる距離 |
 | `DEMO_HEART_GAIN_MS` | 200 | 増えたハートが 0.2 → 1 倍になる長さ（ms） |
 | 押したキーの見た目 | 220 ms | 押した文字を `COLOR.buttonPressed` で下げて見せる長さ（`GUIDE_KEY_PRESS` 2 px） |
-| `+1` のポップアップ | 600 ms・18 px 上 | 金の単語で増えたハートの上の `+1` |
+| `+1` のポップアップ | 600 ms・12 px 上 | 金の単語で増えたハートの列の左（場の右端とキーキャップの間の中央 x = 269）に出る `+1` |
 
 ## テスト観点
 
