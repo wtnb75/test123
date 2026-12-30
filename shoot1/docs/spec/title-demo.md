@@ -27,10 +27,10 @@
 | `Title` | `Title` | 起動時の最初の画面。`Demo` を並行して起動し、前面に名前・START・操作アイコンを出す |
 | `Demo` | `Demo` | `Game` を継承した背景用の Scene。本物と同じ core・描画・演出を、ボットの入力で動かす。HUD・仮想コントローラ・一時停止・回転の案内・`GameOver` への遷移は無い |
 | `Game` | `Game` | プレイ本体（`docs/spec.md`）。ルール・見た目・操作は変わらない |
-| `GameOver` | `GameOver` | 変わらない |
+| `GameOver` | `GameOver` | スコア・最高点の表示、リトライ、`TITLE` ボタン / T キーで `Title` へ戻る（`docs/spec.md` の「GameOver 画面」） |
 
 - `main.ts` の Scene の並びは `[Boot, Title, Game, GameOver, Demo]`。`Boot` が `Title` を始め、`Title` の `create()` が `scene.launch('Demo')` して `Title` を前面に置く（`bringToTop`）。
-- 起動順: `Boot` → `Title` → START で `Game` → `GameOver` →（リトライで）`Game`。`GameOver` から `Title` へ戻る動線は今回作らない（`GameOver` のリトライは従来どおり `Game` を直接始める）。
+- 起動順: `Boot` → `Title` → START で `Game` → `GameOver` →（リトライで）`Game`、または `GameOver` の `TITLE` ボタン / T キーで `Title` へ戻る。`GameOver` のリトライは従来どおり `Game` を直接始める。
 - `Title` は START で `scene.stop('Demo')` してから `scene.start('Game')` する。`Title` の `shutdown` でも `Demo` を止め、`Enter` / `Space` のキーのリスナーと `Space` のキャプチャを解除する。`Title` は `localStorage` などの保存を使わない。
 - `Title` は「左上のゲーム一覧」だけを持ち、`docs/spec.md` の HUD・操作 UI は持たない。
 - 起動時の画面の大きさ: 論理サイズ 480 × 720 固定（`Game` と同じ。`Scale.FIT` + `CENTER_BOTH`）。`Title` の開始時に画面サイズを決め直さない（端末の回転・リサイズでは FIT の拡大縮小だけが変わる）。`Title` は `Demo` と同じ論理座標を使う。
@@ -75,7 +75,7 @@
 
 ### Demo（背景のゲーム）
 
-- `Demo` は `Game` を継承し、本物と同じ core（`field`・`minefield`・アイテム・バリア・スコアの状態）と同じ描画・演出を、同じ更新順で動かす。`Game` の通常の経路（`Game` → `GameOver` → `Game`）の挙動・見た目・乱数の呼び出し順は変えない。
+- `Demo` は `Game` を継承し、本物と同じ core（`field`・`minefield`・アイテム・バリア・スコアの状態）と同じ描画・演出を、同じ更新順で動かす。`Game` の通常の経路（`Game` → `GameOver` → `Game`）の挙動・見た目・乱数の呼び出し順は変えない（`GameOver` の `TITLE` ボタン / T キーで `Title` へ戻る動線は `docs/spec.md` の「GameOver 画面」で、GameOver 側の変更）。
 - `Game` との違い（これ以外は `Game` と同じ）:
   - 入力は、キーボード・ポインタではなく、ボットが毎フレーム決める（下記「[ボット](#ボット)」）。キーボード・ポインタ・一時停止のきっかけ・回転の案内のリスナーは持たない。
   - 一時停止は無い（画面が隠れても、フォーカスが外れても止めない）。`dt` は `min(delta, MAX_DT × 1000) / 1000` 秒（`Game` と同じ上限。60 fps なら 1/60 秒）。経過時間は `Demo` の開始から 0 で数える。
@@ -204,7 +204,7 @@
 - **Title の入力と表示（Scene の動作。QA で確認する）**: 非タッチ端末（`this.sys.game.device.input.touch` が偽）ではキーボードのパネル・WASD/SPACE・`MINE` だけが出て、タッチのパネル・スティック/BOMB・`MINE` は出ない。タッチ端末（Playwright の `hasTouch: true`）ではその逆（キーボード群は出ない）。START のボタンとラベルが 1.2 秒周期で 1.0 ↔ 1.04 に脈動し（0.6 秒後の 2 枚の写真で大きさが違う）、脈動中もタップ・`Enter`・`Space` で START できる。START のタップ・`Enter`・`Space` のどれでも `Game` が始まる（1 回だけ。同じフレームの 2 回目・2 つ目は無視）。デモの再生中・幕の閉じ開きの間・デモが死んで止まっている間も START が働く。`Space` でページがスクロールしない。デモ中に `START` 以外の場所をタップしても、操作アイコンをタップしても、`Enter` / `Space` 以外のキーを押しても何も起こらない。START に使った指を押したまま `Game` が始まっても自機は動かず地雷も置かれず、離して置き直す／新しく触れるまで何も起きない。START に使った `Enter` / `Space` を押しっぱなしにしても、自動リピートで地雷は置かれず、離して押し直すまで何も起きない。回転の案内が出ている間は START のタップ・`Enter`・`Space` が効かず、案内の下でもデモが流れ、走りの作り直しの周期が進む（`__qa.demoPhase` が変わる）。案内が消えれば START が効く。START の前後で `Demo` が止まり、`Game` 開始後に `Demo` の更新が走らない。
 - **Title の後始末**: `Demo` を 5 回作り直しても、キー・ポインタ・`visibilitychange` / `blur` のリスナーとタイマーの数が、最初の 1 回から増えない。`Title` の `shutdown` で `Enter` / `Space` のキーのリスナー・START のポインタのリスナー・`Space` のキャプチャが残らない。
 - **回帰（変えないもの。既存テストは変更しない）**:
-  - `Game` → `GameOver` → `Game` の流れ（800 ms 後の `GameOver`、`RESULT_INPUT_MS` の受け付け、リトライで `Game` を直接始める）と、`GameOver` の最高点の保存・表示。
+  - `Game` → `GameOver` → `Game` の流れ（800 ms 後の `GameOver`、`RESULT_INPUT_MS` の受け付け、リトライで `Game` を直接始める）と、`GameOver` の最高点の保存・表示。`GameOver` の `TITLE` ボタン / T キーで `Title` へ戻れること（`docs/spec.md` の「GameOver 画面」）。
   - ルール・得点・難易度・アイテム・当たり判定・地雷の連鎖・操作（キーボード・仮想コントローラ・タッチの指）と操作の感触（自機速度 `PLAYER_SPEED`）・一時停止・画面の大きさ（480 × 720）と回転の案内（しきい値 0.7）。
   - `Game` の乱数の呼び出し順と回数、core の既存テスト、`Game.ts` の通常経路の見た目。
   - `Title` に何秒いても（例: 12 秒）、START した `Game` の経過時間 `elapsedMs` は 0 から始まり、最初の敵編隊は開始直後に出る（`Game` は `this.time.now` を使わない）。QA で 12 秒待ってから START し、1 秒後の `__qa.elapsedMs` が約 1000 であることを確かめる。
