@@ -22,6 +22,7 @@ import {
     reviewLayout,
 } from '../logic/layout';
 import { reviewLines, stoneButtonLabel, winnerText } from '../logic/messages';
+import type { GameMode } from '../logic/mode';
 import { hasPromoteChoice } from '../logic/moveHint';
 import { dropsOf, type Move, movesOf } from '../logic/moves';
 import {
@@ -46,6 +47,8 @@ export interface ReviewData {
     finalState: GameState;
     /** The game's record (Result's own `Move[]`; the review only reads it). */
     record: Move[];
+    /** Against the CPU, or two players on this device. */
+    mode: GameMode;
     /** Present when the Scene is rebuilt at a new logical size mid-review. */
     resume?: ReviewSnapshot;
 }
@@ -115,6 +118,7 @@ export class Review extends Scene {
             const qa = {};
             Object.defineProperties(qa, {
                 scene: { get: () => 'Review' },
+                mode: { get: () => this.data0.mode },
                 plies: { get: () => this.review.state.plies },
                 cursor: { get: () => this.review.cursor },
                 branch: { get: () => this.review.branch.length },
@@ -291,7 +295,7 @@ export class Review extends Scene {
     }
 
     private toResult() {
-        this.exit.to('Result', { state: this.data0.finalState, record: this.data0.record });
+        this.exit.to('Result', { state: this.data0.finalState, record: this.data0.record, mode: this.data0.mode });
     }
 
     private onResize() {
@@ -300,6 +304,7 @@ export class Review extends Scene {
             this.exit.to('Review', {
                 finalState: this.data0.finalState,
                 record: this.data0.record,
+                mode: this.data0.mode,
                 resume: { review: this.review, ix: this.ix, analysis: this.analysis },
             });
         }
@@ -420,7 +425,7 @@ export class Review extends Scene {
     }
 
     private drawInfo(mark: BlunderMark | null) {
-        const lines = reviewLines(this.review);
+        const lines = reviewLines(this.review, this.data0.mode);
         this.progressLabel
             .setText(lines.progress)
             .setColor(lines.progressHighlight ? COLOR.accent : COLOR.text);
@@ -440,7 +445,7 @@ export class Review extends Scene {
         this.endLabel.setVisible(false);
 
         if (ended) {
-            this.endLabel.setText(winnerText(state.outcome!)).setVisible(true);
+            this.endLabel.setText(winnerText(state.outcome!, this.data0.mode)).setVisible(true);
         } else if (promoting) {
             this.promoteLabel.setVisible(true).setColor(COLOR.text);
             this.keepLabel.setVisible(true).setColor(COLOR.text);
