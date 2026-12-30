@@ -16,7 +16,7 @@ export const HUD_MESSAGE_FONT = 20;
 export const HUD_PREVIEW_FONT = 20;
 // The preview may shrink to fit the width, but stays at 14 px on screen at 390 wide (scale 0.72): 14 / 0.72 = 19.44.
 export const HUD_PREVIEW_FONT_MIN = 19.5;
-export const BG_COLOR = 0x14202b;
+export const BG_COLOR = 0x070c18;
 
 export const GRID_COLS = 9;
 export const GRID_ROWS = 12;
