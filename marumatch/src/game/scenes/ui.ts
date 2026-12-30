@@ -43,6 +43,16 @@ export function addMark(scene: Scene, x: number, y: number, owner: Owner, radius
     return g;
 }
 
+/** The first side's mark of the start reveal, on the empty background: a circle is filled as a ring, without a seam. */
+export function addRevealMark(scene: Scene, x: number, y: number, owner: Owner, radius: number): GameObjects.Graphics {
+    if (owner === CPU) return addMark(scene, x, y, owner, radius);
+    const g = scene.add.graphics({ x, y });
+    const half = (radius * MARK_LINE_RATIO) / 2;
+    g.fillStyle(COLOR[PLAYER], 1).fillCircle(0, 0, radius + half);
+    g.fillStyle(BG_COLOR, 1).fillCircle(0, 0, radius - half);
+    return g;
+}
+
 /** A button that acts when a pointer pressed on it is released over it. */
 export function addButton(
     scene: Scene,

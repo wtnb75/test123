@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PIP_POP_SCALE, CPU_ROW_Y, TURN_BAND_HEIGHT, TURN_BAR_HEIGHT, TURN_BAR_WIDTH, LAST_FRAME_WIDTH, TILE_MARGIN,
-    ACTIVE_MARK_RADIUS, BUTTON_HEIGHT, FIGURE_RADIUS, LAST_FONT, LAST_PULSE_SCALE, LAST_X, PIP_SIZE, PIP_STROKE, RESULT_MARK_GAP, SCREEN_WIDTH, TURN_COUNT_FONT, MARK_LINE_RATIO, MARK_PULSE_SCALE, RESULT_LABEL_FONT,
-    RESULT_MARK_RADIUS, TITLE_FONT,
+    ACTIVE_MARK_RADIUS, BUTTON_HEIGHT, BUTTON_WIDTH, FIGURE_RADIUS, LAST_FONT, LAST_PULSE_SCALE, LAST_X, PIP_SIZE, PIP_STROKE, RESULT_MARK_GAP, SCREEN_WIDTH, TURN_COUNT_FONT, MARK_LINE_RATIO, MARK_PULSE_SCALE, RESULT_LABEL_FONT,
+    RESULT_MARK_RADIUS, RESULT_NEXT_MARK_RADIUS, START_REVEAL_PULSE_SCALE, START_REVEAL_RADIUS, TITLE_FONT,
 } from '../params';
 import { popAnchor, turnBarWidth, computeScreenSize, PIP_X, playLayout, resultLayout, titleLayout } from './layout';
 import { CPU, PLAYER } from './rules';
@@ -119,6 +119,32 @@ describe('turn band and turn bar', () => {
         expect(layout.rowY(PLAYER) + half).toBeLessThanOrEqual(layout.countY - textHalf(TURN_COUNT_FONT));
         expect(layout.bar.y - TURN_BAR_HEIGHT / 2).toBeGreaterThanOrEqual(layout.countY + textHalf(TURN_COUNT_FONT));
         expect(layout.bar.y + TURN_BAR_HEIGHT / 2).toBeLessThanOrEqual(height);
+    });
+});
+
+describe('next first preview and start reveal', () => {
+    it.each([800, 1170])('puts the next-first mark beside RETRY, clear of the other result parts at height %i', (height) => {
+        const result = resultLayout(height);
+        const r = reach(RESULT_NEXT_MARK_RADIUS);
+        const { x, y } = result.next;
+        expect(x - r).toBeGreaterThanOrEqual(SCREEN_WIDTH / 2 + BUTTON_WIDTH / 2);
+        expect(x + r).toBeLessThanOrEqual(SCREEN_WIDTH);
+        expect(y - r).toBeGreaterThanOrEqual(result.labelY + textHalf(RESULT_LABEL_FONT));
+        expect(y + r).toBeLessThanOrEqual(result.titleY - BUTTON_HEIGHT / 2);
+    });
+
+    it.each([800, 1170])('shows the first mark inside the board area, clear of the rows and the count at height %i', (height) => {
+        const layout = playLayout(height);
+        const { x, y } = layout.reveal;
+        const r = reach(START_REVEAL_RADIUS) * START_REVEAL_PULSE_SCALE;
+        // The board is not drawn during the reveal, so the mark stays inside its area.
+        expect(x - r).toBeGreaterThanOrEqual(layout.board.x);
+        expect(x + r).toBeLessThanOrEqual(layout.board.x + layout.board.size);
+        expect(y - r).toBeGreaterThanOrEqual(layout.board.y);
+        expect(y + r).toBeLessThanOrEqual(layout.board.y + layout.board.size);
+        expect(y - r).toBeGreaterThanOrEqual(CPU_ROW_Y + TURN_BAND_HEIGHT / 2);
+        expect(y + r).toBeLessThanOrEqual(layout.rowY(PLAYER) - TURN_BAND_HEIGHT / 2);
+        expect(y + r).toBeLessThanOrEqual(layout.countY - textHalf(TURN_COUNT_FONT));
     });
 });
 

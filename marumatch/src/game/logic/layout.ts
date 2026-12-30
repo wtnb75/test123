@@ -4,6 +4,7 @@ import {
     TURN_BAR_BOTTOM, TURN_BAR_WIDTH, TURN_COUNT_BOTTOM, TURN_LIMIT, WIN_SCORE,
     PIP_FIRST_X, PIP_SIZE, PIP_STEP, TITLE_FIGURE_Y, TITLE_NAME_Y, TITLE_START_Y,
     RESULT_LABEL_Y, RESULT_MARKS_Y, RESULT_RETRY_Y, RESULT_TITLE_Y,
+    BUTTON_WIDTH, RESULT_NEXT_GAP, RESULT_NEXT_MARK_RADIUS,
 } from '../params';
 import { CPU, type Owner } from './rules';
 
@@ -30,6 +31,8 @@ export const playLayout = (height: number) => {
     const board = { x: (SCREEN_WIDTH - side) / 2, y: (CPU_ROW_Y + playerRowY - side) / 2, size: side };
     return {
         board,
+        /** Center of the board area, where the start reveal shows the first side's mark. */
+        reveal: { x: board.x + side / 2, y: board.y + side / 2 },
         countY: height - TURN_COUNT_BOTTOM,
         /** Left end and center of the bar of the remaining turns. */
         bar: { x: (SCREEN_WIDTH - TURN_BAR_WIDTH) / 2, y: height - TURN_BAR_BOTTOM },
@@ -68,4 +71,9 @@ export const resultLayout = (height: number) => ({
     labelY: height * RESULT_LABEL_Y,
     retryY: height * RESULT_RETRY_Y,
     titleY: height * RESULT_TITLE_Y,
+    /** The next game's first side, beside RETRY. */
+    next: {
+        x: SCREEN_WIDTH / 2 + BUTTON_WIDTH / 2 + RESULT_NEXT_GAP + RESULT_NEXT_MARK_RADIUS,
+        y: height * RESULT_RETRY_Y,
+    },
 });

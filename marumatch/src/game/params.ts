@@ -92,3 +92,11 @@ export const TURN_BAND_ALPHA = 0.18;
 export const TURN_BAR_WIDTH = 240;
 export const TURN_BAR_HEIGHT = 8;
 export const TURN_BAR_BOTTOM = 10;
+/** Start reveal: the first side's mark shown large before every game starts. */
+export const START_REVEAL_MS = 1000;
+export const START_REVEAL_RADIUS = 110;
+export const START_REVEAL_PULSE_SCALE = 1.1;
+export const START_REVEAL_PULSE_MS = 250;
+/** The next game's first side shown beside RETRY. */
+export const RESULT_NEXT_MARK_RADIUS = 44;
+export const RESULT_NEXT_GAP = 20;
