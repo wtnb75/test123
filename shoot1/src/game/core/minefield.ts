@@ -42,6 +42,8 @@ export type MinefieldStepInput = {
     /** The player's position after this frame's movement. */
     playerX: number;
     playerY: number;
+    /** Blast boost multiplier on every blast radius this step (1 outside the boost; 1.5 while it runs). */
+    blastMultiplier?: number;
 };
 
 export type MinefieldHooks = {
@@ -84,12 +86,14 @@ export function addMineAt(field: Minefield, x: number, y: number): MineBody | nu
  */
 function explode(
     mines: Minefield, field: FieldState, mine: MineBody, visited: Set<number>, chainCount: number,
-    input: MinefieldStepInput, out: Explosion[]
+    blastMultiplier: number, input: MinefieldStepInput, out: Explosion[]
 ): boolean {
     if (visited.has(mine.id)) return false;
     visited.add(mine.id);
 
-    const radius = calcChainExplosionRadius(MINE_EXPLODE_RADIUS, MINE_CHAIN_RADIUS_MULTIPLIER, chainCount);
+    const radius = calcChainExplosionRadius(
+        MINE_EXPLODE_RADIUS * blastMultiplier, MINE_CHAIN_RADIUS_MULTIPLIER, chainCount
+    );
 
     const index = mines.mines.indexOf(mine);
     if (index !== -1) mines.mines.splice(index, 1);
@@ -125,7 +129,7 @@ function explode(
 
     let anyHitsPlayer = hitsPlayer;
     for (const next of chained) {
-        if (explode(mines, field, next, visited, chainCount + 1, input, out)) anyHitsPlayer = true;
+        if (explode(mines, field, next, visited, chainCount + 1, blastMultiplier, input, out)) anyHitsPlayer = true;
     }
     return anyHitsPlayer;
 }
@@ -139,6 +143,7 @@ function explode(
 export function stepMinefield(
     mines: Minefield, field: FieldState, input: MinefieldStepInput, hooks: MinefieldHooks
 ): MinefieldStepResult {
+    const blastMultiplier = input.blastMultiplier ?? 1;
     const due: MineBody[] = [];
     // a copy: a touched mine explodes inside the loop (and chains), and the player may survive it behind a barrier
     for (const mine of [...mines.mines]) {
@@ -157,7 +162,7 @@ export function stepMinefield(
         if (mine.age > MINE_PLACE_GRACE_SEC && hooks.playerTouchActive()
             && circlesOverlap(mine.x, mine.y, MINE_RADIUS, input.playerX, input.playerY, PLAYER_RADIUS)) {
             const burst: Explosion[] = [];
-            explode(mines, field, mine, new Set(), 0, input, burst);
+            explode(mines, field, mine, new Set(), 0, blastMultiplier, input, burst);
             if (hooks.onTouchBurst(burst)) return { aborted: true, explosions: [], playerHit: false };
         }
     }
@@ -167,7 +172,7 @@ export function stepMinefield(
     for (const mine of due) {
         // one that already went off (a touched one, or in a chain) must not explode twice
         if (!mines.mines.includes(mine)) continue;
-        explode(mines, field, mine, visited, 0, input, explosions);
+        explode(mines, field, mine, visited, 0, blastMultiplier, input, explosions);
     }
     return { aborted: false, explosions, playerHit: explosions.some((e) => e.hitsPlayer) };
 }

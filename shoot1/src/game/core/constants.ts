@@ -91,14 +91,18 @@ export const TOUGH_ENEMY_INTERVAL_SEC = 20;
 export const TOUGH_ENEMY_HP = 2;
 export const KILL_SCORE_TOUGH = 150;
 
-// Items (docs/spec/power-ups.md): dropped by enemies a mine explosion removes; a mine +1 and a barrier
+// Items (docs/spec/power-ups.md): dropped by enemies a mine explosion removes; a mine +1, a barrier and a blast boost
 export const ITEM_DROP_RATE = 0.3;
-export const ITEM_BARRIER_RATE = 0.4;
+// Each of the 3 kinds takes one equal third of the kind roll (r < 1/3 barrier, r < 2/3 mine +1, else blast boost)
+export const ITEM_KIND_RATE = 1 / 3;
 export const ITEM_FALL_SPEED = 60;
 export const ITEM_RADIUS = 10;
 export const ITEM_OFFSCREEN_MARGIN = 20;
 export const MINE_ITEM_MAX = 5;
 export const BARRIER_BREAK_SEC = 1.0;
+// Blast boost: 10 s after pickup the blast radius is 1.5x (docs/spec/power-ups.md 爆風の拡大)
+export const BLAST_ITEM_SEC = 10;
+export const BLAST_RADIUS_MULTIPLIER = 1.5;
 // Presentation only
 export const BARRIER_RING_MARGIN = 6;
 export const BARRIER_BLINK_SEC = 0.1;

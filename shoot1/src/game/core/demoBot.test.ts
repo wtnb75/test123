@@ -6,8 +6,9 @@ import { createFieldState, stepField } from './field';
 import { addMineAt, createMinefield, stepMinefield, type Explosion } from './minefield';
 import { canPlaceMine, createMineState, placeMine, replenishMine, type MineState } from './mine';
 import {
-    addMine, advanceBarrier, advanceItemY, createBarrierState, isGraceActive, isItemGone, itemSpawnX,
-    itemTouchesPlayer, pickUpBarrier, resolveFailure, rollItemDrop, type BarrierState
+    addMine, advanceBarrier, advanceBlastBoost, advanceItemY, blastRadiusMultiplier, createBarrierState,
+    createBlastBoostState, isGraceActive, isItemGone, itemSpawnX, itemTouchesPlayer, pickUpBarrier,
+    pickUpBlastBoost, resolveFailure, rollItemDrop, type BarrierState, type BlastBoostState, type ItemKind
 } from './powerup';
 import { circlesOverlap, clampPosition } from './physics';
 import { rushTouchesPlayer } from './soloEnemy';
@@ -180,7 +181,8 @@ function simulateDemo(seed: number, seconds: number): RunResult {
     const minefield = createMinefield();
     let mines: MineState = createMineState(MINE_INITIAL_COUNT);
     let barrier: BarrierState = createBarrierState();
-    let items: { kind: 'mine' | 'barrier'; x: number; y: number }[] = [];
+    let blastBoost: BlastBoostState = createBlastBoostState();
+    let items: { kind: ItemKind; x: number; y: number }[] = [];
     let gameOver = false;
     let explosions = 0;
     let placed = 0;
@@ -212,6 +214,7 @@ function simulateDemo(seed: number, seconds: number): RunResult {
         });
         elapsedSec += STEP;
         barrier = advanceBarrier(barrier, STEP);
+        blastBoost = advanceBlastBoost(blastBoost, STEP);
         px += decision.moveX * PLAYER_SPEED * STEP;
         py += decision.moveY * PLAYER_SPEED * STEP;
         const clamped = clampPosition(px, py, PLAYER_RADIUS, GAME_WIDTH, GAME_HEIGHT);
@@ -229,7 +232,8 @@ function simulateDemo(seed: number, seconds: number): RunResult {
             if (isItemGone(item.y)) continue;
             if (itemTouchesPlayer(item.x, item.y, px, py)) {
                 if (item.kind === 'mine') mines = addMine(mines);
-                else barrier = pickUpBarrier(barrier);
+                else if (item.kind === 'barrier') barrier = pickUpBarrier(barrier);
+                else blastBoost = pickUpBlastBoost(blastBoost);
             } else {
                 kept.push(item);
             }
@@ -238,7 +242,9 @@ function simulateDemo(seed: number, seconds: number): RunResult {
         const stepped = stepField(field, { dt: STEP, elapsedSec, playerX: px, playerY: py, rand }, (e) =>
             e.kind === 'rush' && rushTouchesPlayer(e.x, e.y, px, py) && fail());
         if (stepped.aborted) break;
-        const mineStep = stepMinefield(minefield, field, { dt: STEP, playerX: px, playerY: py }, {
+        const mineStep = stepMinefield(minefield, field, {
+            dt: STEP, playerX: px, playerY: py, blastMultiplier: blastRadiusMultiplier(blastBoost)
+        }, {
             playerTouchActive: () => !isGraceActive(barrier),
             onTouchBurst: (burst) => {
                 apply(burst);
