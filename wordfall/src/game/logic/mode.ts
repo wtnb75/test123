@@ -1,6 +1,6 @@
 // What differs between the normal mode and the spell-from-meaning mode (docs/spec/spell-mode.md). The rules of a
 // play (Round) are the same in both.
-import { BestStore, type KeyValueStorage } from 'best-store';
+import { BestStore, browserStorage, parseBest, type KeyValueStorage } from 'best-store';
 import { cueState, NO_CUE, type CueState } from './chance';
 import { matchedMask } from './tray';
 import type { Word } from './words';
@@ -33,8 +33,38 @@ export const panelRatioFor = (mode: Mode, ratio: number): number => (mode === 's
 export const cueFor = (mode: Mode, tray: readonly string[], targets: readonly Word[]): CueState =>
     mode === 'spell' ? NO_CUE : cueState(tray, targets);
 
+/** The spell mode's key before it became `wordfall.best.spell` (B-223). Read for its score, kept, never deleted. */
+export const LEGACY_SPELL_BEST_KEY = 'wordfall-spell.best';
+
+const readItem = (storage: KeyValueStorage, key: string): string | null => {
+    try {
+        return storage.getItem(key);
+    } catch {
+        return null;
+    }
+};
+
+/** Reads `key`, falling back to the legacy spell record when it is valid and higher (a corrupt legacy key is no record). */
+const spellStoredValue = (storage: KeyValueStorage, key: string): string | null => {
+    const currentRaw = readItem(storage, key);
+    const current = parseBest(currentRaw);
+    const legacyRaw = readItem(storage, LEGACY_SPELL_BEST_KEY);
+    const legacy = parseBest(legacyRaw);
+    return legacy && (!current || legacy.score > current.score) ? legacyRaw : currentRaw;
+};
+
+/** Writes go to the new key; reads pick the higher of the new and legacy records. */
+const spellStorage = (read: () => KeyValueStorage | null): (() => KeyValueStorage | null) => () => {
+    const storage = read();
+    if (!storage) return null;
+    return {
+        getItem: (key) => spellStoredValue(storage, key),
+        setItem: (key, value) => storage.setItem(key, value),
+    };
+};
+
 /** One best record per mode; the normal one is what the index page reads. */
 export const createBestStores = (storage?: () => KeyValueStorage | null): Record<Mode, BestStore> => ({
     normal: new BestStore('wordfall', { storage }),
-    spell: new BestStore('wordfall-spell', { storage }),
+    spell: new BestStore('wordfall', { mode: 'spell', storage: spellStorage(storage ?? browserStorage) }),
 });
