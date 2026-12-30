@@ -62,8 +62,8 @@ export const formatBest = (best, year) => {
 };
 
 /**
- * True for a key that holds a best record of one of `dirs`: `<dir>.best`, `<dir>.best.<sub>` (per map),
- * `<dir>.<n>.best` (per digit count), `<dir>-stage<n>.best` (per stage) or `<dir>-spell.best` (spell mode). Stats, settings and other saves do not match.
+ * True for a key that holds a best record of one of `dirs`: `<dir>.best`, `<dir>.best.<sub>` (per map or mode),
+ * `<dir>.<n>.best` (per digit count), `<dir>-stage<n>.best` (per stage) or `<dir>-spell.best` (the legacy spell key). Stats, settings and other saves do not match.
  * Embedded in the page as-is (via toString), so it must not use anything outside itself.
  */
 export const isBestKey = (key, dirs) =>
