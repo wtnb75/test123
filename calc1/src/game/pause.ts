@@ -5,13 +5,13 @@ export const PAUSE_DIM_ALPHA = 0.6;
 /** The veil and texts sit over the table, the hint button and the result buttons. */
 export const PAUSE_LAYER_DEPTH = 6000;
 export const PAUSE_TITLE = 'PAUSED';
-export const PAUSE_HINT = 'タップか SPACE で再開';
 export const PAUSE_TITLE_SIZE = 56;
-export const PAUSE_HINT_SIZE = 22;
 export const PAUSE_TITLE_OFFSET_Y = -20;
-export const PAUSE_HINT_OFFSET_Y = 40;
 export const PAUSE_TITLE_COLOR = '#ffffff';
-export const PAUSE_HINT_COLOR = '#aaaaaa';
+/** The resume badge (a ring with a play triangle) under PAUSED, instead of a text hint. */
+export const PAUSE_RESUME_OFFSET_Y = 40;
+export const PAUSE_RESUME_ICON_SIZE = 48;
+export const PAUSE_RESUME_COLOR = 0xaaaaaa;
 
 /** The shared auto-pause. calc1 counts wall time, so a frame is not capped (docs/spec/pause.md). */
 export function createPause(): PauseState {

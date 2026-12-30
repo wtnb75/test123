@@ -268,7 +268,7 @@ describe('createDemoGame: the bot', () => {
 
         game.play(state, { kind: 'mistake', turn: 0, operation: op('+1') });
         expect([state.wrong, state.progress.currentValue]).toEqual([true, 5]);
-        expect(describeDemo(state).headerCurrentColor).toBe(DEMO_COLORS.wrong);
+        expect(describeDemo(state).currentColor).toBe(DEMO_COLORS.wrong);
 
         const hold = game.play(state, { kind: 'hold', turn: 0, operation: null });
         expect(hold).toEqual({ moved: true, roundDone: false, detail: { kind: 'hold', turn: 0, won: false } });
@@ -276,7 +276,7 @@ describe('createDemoGame: the bot', () => {
 
         game.play(state, { kind: 'fix', turn: 0, operation: op('×3') });
         expect([state.wrong, state.progress.currentValue]).toEqual([false, 12]);
-        expect(describeDemo(state).headerCurrentColor).toBe(DEMO_COLORS.text);
+        expect(describeDemo(state).currentColor).toBe(DEMO_COLORS.text);
     });
 
     it('順不同の途中で目標値に一致したら、残りの手を選ぶ前にラウンドが終わる（目標 12: 手 0 の ×3 だけで一致）', () => {
@@ -321,9 +321,10 @@ describe('describeDemo', () => {
         const state = handState(4, 36, [[0, '×3'], [2, '×3']]);
         const view = describeDemo(state);
 
-        expect(view.headerTop).toBe('目標: 36  初期値: 4');
-        expect(view.headerCurrent).toBe('現在値: 4');
-        expect(view.headerCurrentColor).toBe(DEMO_COLORS.text);
+        expect(view.target).toBe(36);
+        expect(view.initial).toBe(4);
+        expect(view.current).toBe(4);
+        expect(view.currentColor).toBe(DEMO_COLORS.text);
         expect(view.status).toBe('');
         expect(view.rows).toHaveLength(DEMO_TURNS);
 
@@ -356,8 +357,8 @@ describe('describeDemo', () => {
         state.result = 'won';
         const view = describeDemo(state);
 
-        expect(view.status).toBe('クリア!');
-        expect(view.headerCurrentColor).toBe(DEMO_COLORS.win);
+        expect(view.status).toBe('CLEAR');
+        expect(view.currentColor).toBe(DEMO_COLORS.win);
         expect(view.rows[0].buttons[3].fill).toBe(DEMO_COLORS.selected);
         expect(view.rows[2].buttons.every((button) => button.fill === DEMO_COLORS.disabled)).toBe(true);
         expect(view.rows[2].buttons.every((button) => button.labelColor === DEMO_COLORS.disabledText)).toBe(true);

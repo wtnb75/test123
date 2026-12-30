@@ -115,14 +115,14 @@ describe('takeHint', () => {
 
 describe('hintMessage', () => {
     it('names the turn and the operation', () => {
-        expect(hintMessage({ turnIndex: 0, operation: op('×3') })).toBe('ヒント: 第1手は ×3');
+        expect(hintMessage({ turnIndex: 0, operation: op('×3') })).toBe('#1 → ×3');
     });
 
-    it('says that the earlier turns are kept', () => {
-        expect(hintMessage({ turnIndex: 2, operation: op('+5') })).toBe('ヒント: 第3手は +5（前は維持）');
+    it('names a later turn the same way', () => {
+        expect(hintMessage({ turnIndex: 2, operation: op('+5') })).toBe('#3 → +5');
     });
 
     it('asks for a skip', () => {
-        expect(hintMessage({ turnIndex: 0, operation: null })).toBe('ヒント: 第1手はスキップ');
+        expect(hintMessage({ turnIndex: 0, operation: null })).toBe('#1 → -');
     });
 });

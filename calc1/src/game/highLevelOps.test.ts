@@ -358,12 +358,12 @@ describe('new operations against independent brute force', () => {
     it('hint messages name the new operations', () => {
         const options = [op('x²'), op('+1'), op('-1'), op('/2')];
         expect(findHintMove(3, 9, [{ options, selected: null }])).toEqual({ turnIndex: 0, operation: SQUARE_OPERATION });
-        expect(hintMessage({ turnIndex: 0, operation: op('x²') })).toBe('ヒント: 第1手は x²');
+        expect(hintMessage({ turnIndex: 0, operation: op('x²') })).toBe('#1 → x²');
 
         const reverseOptions = [op('⇄'), op('+1'), op('-1'), op('/2')];
         expect(findHintMove(12, 21, [{ options: reverseOptions, selected: null }]))
             .toEqual({ turnIndex: 0, operation: REVERSE_OPERATION });
-        expect(hintMessage({ turnIndex: 0, operation: op('⇄') })).toBe('ヒント: 第1手は ⇄');
+        expect(hintMessage({ turnIndex: 0, operation: op('⇄') })).toBe('#1 → ⇄');
     });
 });
 
