@@ -6,15 +6,17 @@ import { isPrimaryButton, pressAction, releaseWasMissed, fingerFor, HintMemory, 
 import { PIP_X, PlayLayout, playLayout, popAnchor, resultLayout, turnBarWidth } from '../logic/layout';
 import { applyMove, CPU, isSwappable, Move, newState, other, Outcome, Owner, PLAYER, State } from '../logic/rules';
 import { clearFrame, clearTimeline } from '../logic/timeline';
+import { nextFirst, opening } from '../logic/turnReveal';
 import {
     ACTIVE_MARK_RADIUS, IDLE_MARK_RADIUS, MARK_PULSE_SCALE, MARK_X,
     CELL_SIZE, CPU_DELAY_MS, LAST_FONT, LAST_PULSE_SCALE, LAST_X, MOVE_ANIM_MS, ORB_SIZE, PIP_SIZE, PIP_STROKE, PLACE_START_SCALE, RESULT_DELAY_MS, RESULT_LABEL_FONT,
-    RESULT_MARK_GAP, RESULT_MARK_RADIUS,
+    RESULT_MARK_GAP, RESULT_MARK_RADIUS, RESULT_NEXT_MARK_RADIUS,
     SCREEN_WIDTH, TURN_COUNT_FONT, TURN_LIMIT, WIN_SCORE,
     LAST_FRAME_WIDTH, PIP_POP_MS, PIP_POP_SCALE, SHAKE_MS, SHAKE_PX, TURN_BAND_ALPHA, TURN_BAND_HEIGHT,
     TURN_BAR_HEIGHT, LAST_PULSE_MS, TILE_MARGIN,
+    START_REVEAL_PULSE_MS, START_REVEAL_PULSE_SCALE, START_REVEAL_RADIUS,
 } from '../params';
-import { ACCENT, ACCENT_TEXT, addBanMark, addButton, addFinger, addLabel, addMark, applyScreenSize, COLOR, TILE_COLOR } from './ui';
+import { ACCENT, ACCENT_TEXT, addBanMark, addButton, addFinger, addLabel, addMark, addRevealMark, applyScreenSize, COLOR, TILE_COLOR } from './ui';
 
 const STONE_RADIUS = 48;
 const BAR_COLOR = 0x94a3b8;
@@ -51,6 +53,7 @@ export class Play extends Scene {
     private hudLayer!: GameObjects.Container;
     private hints!: GameObjects.Container;
     private effects!: GameObjects.Container;
+    private revealLayer!: GameObjects.Container;
     private stones = new Map<number, GameObjects.Graphics>();
     private backLayer!: GameObjects.Container;
     private popLayer!: GameObjects.Container;
@@ -87,6 +90,7 @@ export class Play extends Scene {
         this.banLayer = this.add.container();
         this.hints = this.add.container();
         this.effects = this.add.container();
+        this.revealLayer = this.add.container();
 
         this.input.on('pointerdown', this.onDown, this);
         this.input.on('pointermove', this.onMove, this);
@@ -102,7 +106,7 @@ export class Play extends Scene {
             this.input.off('pointerup', this.onUp, this);
             this.input.off('pointerupoutside', this.onUp, this);
         });
-        this.proceed();
+        this.showStartReveal();
 
         if (import.meta.env.DEV) {
             const qa = {};
@@ -118,6 +122,31 @@ export class Play extends Scene {
 
     private canAct() {
         return !this.busy && !this.state.result && this.state.turn === PLAYER;
+    }
+
+    /** Shows who moves first before the board appears; no input and no CPU move until it ends. */
+    private showStartReveal() {
+        this.busy = true;
+        const { x, y } = this.layout.reveal;
+        const mark = addRevealMark(this, x, y, this.first, START_REVEAL_RADIUS);
+        this.revealLayer.add(mark);
+        this.tweens.add({
+            targets: mark,
+            scale: START_REVEAL_PULSE_SCALE,
+            duration: START_REVEAL_PULSE_MS,
+            yoyo: true,
+            repeat: -1,
+        });
+        const { revealEndMs, cpuFirstMoveMs } = opening(this.first);
+        this.time.delayedCall(revealEndMs, () => {
+            this.clear(this.revealLayer);
+            // The CPU's first move is already scheduled: keep the board closed while it waits.
+            this.busy = cpuFirstMoveMs !== null;
+            this.drawBoard();
+        });
+        if (cpuFirstMoveMs !== null) {
+            this.time.delayedCall(cpuFirstMoveMs, () => this.play(chooseCpuMove(this.state)));
+        }
     }
 
     private cellAt(pointer: Input.Pointer): number | null {
@@ -483,6 +512,8 @@ export class Play extends Scene {
         };
         addButton(this, cx, layout.retryY, 'RETRY', retry, ready);
         addButton(this, cx, layout.titleY, 'TITLE', toTitle, ready);
+        // The next game's first side: the other side moves first after RETRY.
+        addMark(this, layout.next.x, layout.next.y, nextFirst(this.first), RESULT_NEXT_MARK_RADIUS);
         onKeyDown(this, (key) => {
             if (key === ' ' || key === 'Enter') retry();
         });
