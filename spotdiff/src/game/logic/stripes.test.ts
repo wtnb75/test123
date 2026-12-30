@@ -217,16 +217,18 @@ describe('stripes: new still sets', () => {
         for (const [date, firstSet] of corpora) {
             const counts: Record<string, number> = {};
             let total = 0;
+            let totalLater = 0;
             for (let setNo = firstSet; setNo < firstSet + SEEDS.length; setNo++) {
                 const make = makeStageFor(date, setNo);
                 for (const stage of STAGES) {
                     for (const d of make(stage).diffs) {
                         counts[d.kind] = (counts[d.kind] ?? 0) + 1;
                         total++;
+                        if (stage >= PARAMS.satFromStage) totalLater++;
                     }
                 }
             }
-            expect(Object.keys(counts).sort(), `date ${date} sets from ${firstSet}`).toEqual([
+            const expected = [
                 'added',
                 'background',
                 'color',
@@ -237,9 +239,13 @@ describe('stripes: new still sets', () => {
                 'size',
                 'stripeDir',
                 'tone',
-            ]);
+            ];
+            // the saturation difference joins on sets dated satFromDate and later (docs/spec/saturation-diff.md)
+            if (date >= PARAMS.satFromDate) expected.push('sat');
+            expect(Object.keys(counts).sort(), `date ${date} sets from ${firstSet}`).toEqual(expected.sort());
             for (const [kind, n] of Object.entries(counts)) {
-                const share = n / total;
+                // the saturation kind only exists at stages 3-5, so its share is taken over those stages
+                const share = kind === 'sat' ? n / totalLater : n / total;
                 if (share < 0.08 || share > 0.25) {
                     expect.fail(`${kind} share ${(share * 100).toFixed(1)}% (date ${date} sets from ${firstSet})`);
                 }
