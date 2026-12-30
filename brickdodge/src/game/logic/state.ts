@@ -1,5 +1,6 @@
 // State of one run (pure; no Phaser).
 import { BALL_START, PLAYER_H, RESPAWN_DELAY, SCREEN_WIDTH } from '../params';
+import type { Block } from './blocks';
 import { stageBlocks, stageTop } from './stages';
 
 export interface Ball {
@@ -29,7 +30,7 @@ export interface Player {
 export interface State {
     /** Current stage, 1..STAGE_COUNT. */
     stage: number;
-    blocks: boolean[][];
+    blocks: Block[][];
     player: Player;
     balls: Ball[];
     paddleX: number;

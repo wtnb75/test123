@@ -1,5 +1,6 @@
 // When and where effects happen (pure; no Phaser).
 import { MISS_RESULT_DELAY, SHARD_MAX, SHARD_MS } from '../params';
+import { isStanding, type Block } from './blocks';
 import type { State } from './state';
 
 /** Seconds after the run ends before its result panel appears. */
@@ -23,14 +24,20 @@ export const SHARD_EMITTER = {
 };
 
 /**
- * Calls `visit` once for every block that stood in `seen` and is gone from `blocks`, and brings `seen` up to date.
+ * Calls `visit` once for every block that stood in `seen` and is gone from `blocks`, with the kind it had when it
+ * stood, and brings `seen` up to date. A hard block that only cracked is still standing, so it is not reported.
  */
-export function takeBroken(seen: boolean[][], blocks: boolean[][], visit: (row: number, col: number) => void): void {
+export function takeBroken(
+    seen: Block[][],
+    blocks: Block[][],
+    visit: (row: number, col: number, block: Block) => void,
+): void {
     for (let row = 0; row < blocks.length; row++) {
         for (let col = 0; col < blocks[row].length; col++) {
-            if (!seen[row][col] || blocks[row][col]) continue;
-            seen[row][col] = false;
-            visit(row, col);
+            if (!isStanding(seen[row][col]) || isStanding(blocks[row][col])) continue;
+            const broken = seen[row][col];
+            seen[row][col] = blocks[row][col];
+            visit(row, col, broken);
         }
     }
 }
