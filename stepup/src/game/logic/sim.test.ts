@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GOAL_VIEW_MARGIN, PLAYER_H } from '../params';
 import type { Bullet } from './bullets';
+import { displayMeters } from './difficulty';
 import { createPause } from './pause';
 import {
     createSim,
@@ -13,6 +14,7 @@ import {
     type Outcome,
     type Sim,
 } from './sim';
+import { stageDef } from './stages';
 
 const idle = () => 0;
 const noBullets = (s: Sim) => {
@@ -126,7 +128,7 @@ describe('stepSim', () => {
         expect(JSON.stringify(s)).toBe(before);
     });
 
-    it('ends with clear when the player lands on the goal platform', () => {
+    it('ends with clear when the player drops onto the goal platform', () => {
         const s = noBullets(createSim(528));
         s.viewTop = s.goalY - 170;
         s.player.y = s.goalY - 1;
@@ -135,10 +137,25 @@ describe('stepSim', () => {
         stepSim(s, 0, 0, 1 / 60, idle);
         expect(s.outcome).toBe('clear');
         expect(s.player.y).toBe(s.goalY);
-        expect(simMeters(s)).toBe(200);
+        expect(displayMeters(simMeters(s), s.stage)).toBe(200);
     });
 
-    it('does not clear when the player only passes the goal height in the air', () => {
+    it('ends with clear in the air when the feet reach the goal height, with the height at the stage goal', () => {
+        for (const [number, goal] of [[1, 200], [2, 220]] as const) {
+            const s = noBullets(createSim(528, stageDef(number)));
+            s.viewTop = s.goalY - 170;
+            s.player.y = s.goalY + 5; // 5 px below the goal line, rising
+            s.player.vy = -560;
+            s.player.onGround = false;
+            stepSim(s, 0, 0, 1 / 60, idle);
+            expect(s.outcome).toBe('clear');
+            expect(s.player.onGround).toBe(false);
+            expect(s.player.y).toBeLessThanOrEqual(s.goalY);
+            expect(displayMeters(simMeters(s), s.stage)).toBe(goal);
+        }
+    });
+
+    it('does not clear while the feet are still below the goal height in the air', () => {
         const s = noBullets(createSim(528));
         s.viewTop = s.goalY - 170;
         s.player.y = s.goalY + 50;
@@ -146,6 +163,38 @@ describe('stepSim', () => {
         s.player.onGround = false;
         stepSim(s, 0, 0, 1 / 60, idle);
         expect(s.outcome).toBeNull();
+    });
+
+    it('does not clear at goalY + 0.4, on the ground or in the air', () => {
+        for (const onGround of [true, false]) {
+            const s = noBullets(createSim(528));
+            s.viewTop = s.goalY - 170;
+            s.player.y = s.goalY + 0.4;
+            s.player.vy = 0;
+            s.player.onGround = onGround;
+            stepSim(s, 0, 0, 1 / 60, idle);
+            expect(s.outcome).toBeNull();
+        }
+    });
+
+    it('is a clear when a non-fatal hit comes with reaching the goal height in the air, and a hit when it is fatal', () => {
+        for (const lives of [3, 1]) {
+            const s = noBullets(createSim(528));
+            s.lives = lives;
+            s.viewTop = s.goalY - 170;
+            s.player.y = s.goalY + 5;
+            s.player.vy = -560;
+            s.player.onGround = false;
+            s.field.bullets.push(bulletOn(s));
+            stepSim(s, 0, 0, 1 / 60, idle);
+            if (lives === 3) {
+                expect(s.outcome).toBe('clear');
+                expect(s.lives).toBe(2);
+                expect(s.field.bullets).toHaveLength(0);
+            } else {
+                expect(s.outcome).toBe('hit');
+            }
+        }
     });
 
     it('ends with left-behind when the head drops below the bottom edge', () => {
@@ -201,18 +250,24 @@ describe('end conditions', () => {
         expect(isLeftBehind({ ...p, y: p.y + 0.01 }, 528)).toBe(true);
     });
 
-    it('clears only when on the ground at goal height (goalY + 0.5 or higher up)', () => {
-        const base = { x: 180, y: -1736, vy: 0, onGround: true, lock: 0 };
+    it('clears once the feet are at or above goalY, on the ground or in the air', () => {
+        const base = { x: 180, y: -1736, vy: 0, onGround: false, lock: 0 };
         expect(isCleared(base, -1736)).toBe(true);
-        expect(isCleared({ ...base, y: -1735.5 }, -1736)).toBe(true);
-        expect(isCleared({ ...base, y: -1735.4 }, -1736)).toBe(false);
+        expect(isCleared({ ...base, y: -1736.5 }, -1736)).toBe(true);
+        expect(isCleared({ ...base, onGround: true }, -1736)).toBe(true);
+    });
+
+    it('does not clear at goalY + 0.4, on the ground or in the air', () => {
+        const base = { x: 180, y: -1735.6, vy: 0, onGround: true, lock: 0 };
+        expect(isCleared(base, -1736)).toBe(false);
         expect(isCleared({ ...base, onGround: false }, -1736)).toBe(false);
+        expect(isCleared({ ...base, y: -1735.99 }, -1736)).toBe(false);
     });
 
     it('prefers a fatal hit over clear in the same frame', () => {
         const s = createSim(528);
         s.player.y = s.goalY;
-        s.player.onGround = true;
+        s.player.onGround = false;
         expect(judge(s)).toBe('clear');
         expect(judge(s, true)).toBe('hit');
     });
@@ -227,7 +282,7 @@ describe('end conditions', () => {
     it('prefers left-behind over clear in the same frame', () => {
         const s = createSim(528);
         s.player.y = s.goalY;
-        s.player.onGround = true;
+        s.player.onGround = false;
         s.viewTop = s.goalY - 600; // the head is far below the bottom edge of the view
         expect(judge(s)).toBe('left-behind');
     });
