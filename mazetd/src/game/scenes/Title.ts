@@ -3,7 +3,7 @@ import { showGameListLink } from 'game-list-link';
 import { BG_COLOR, CANVAS_W, GRID_COLS, GRID_ROWS, WAVE_MAX } from '../logic/config';
 import { MAPS, mapById, type MapDef, type MapId } from '../logic/maps';
 import { MAP_CARDS, TITLE_START, titleActionAt } from '../logic/menu';
-import { BOARD_COLOR } from './palette';
+import { BOARD_COLOR, TERRAIN_LOOK, UI_COLOR } from './palette';
 import { RotateGuard } from './rotateGuard';
 import { stageFromQuery } from 'dev-stage';
 
@@ -44,7 +44,12 @@ export class Title extends Scene {
         this.cardLabels = MAP_CARDS.map((card) => this.addLabel(card.x + card.w / 2, card.y + LABEL_OFFSET, '', 28, '#ffffff'));
         this.drawCards();
 
-        this.add.graphics().fillStyle(BOARD_COLOR.buttonSelected).fillRoundedRect(TITLE_START.x, TITLE_START.y, TITLE_START.w, TITLE_START.h, 12);
+        this.add
+            .graphics()
+            .fillStyle(BOARD_COLOR.buttonSelected)
+            .fillRoundedRect(TITLE_START.x, TITLE_START.y, TITLE_START.w, TITLE_START.h, 12)
+            .lineStyle(3, UI_COLOR.buttonSelectedBorder)
+            .strokeRoundedRect(TITLE_START.x, TITLE_START.y, TITLE_START.w, TITLE_START.h, 12);
         this.addLabel(cx, TITLE_START.y + TITLE_START.h / 2, 'START', 40, '#ffffff');
 
         this.guard = new RotateGuard(this);
@@ -94,7 +99,11 @@ export class Title extends Scene {
             const card = MAP_CARDS[i];
             const selected = map.id === this.selected;
             g.fillStyle(BOARD_COLOR.button).fillRoundedRect(card.x, card.y, card.w, card.h, 10);
-            if (selected) g.lineStyle(SELECTED_BORDER, SELECTED_COLOR).strokeRoundedRect(card.x, card.y, card.w, card.h, 10);
+            g.lineStyle(2, BOARD_COLOR.buttonBorder).strokeRoundedRect(card.x, card.y, card.w, card.h, 10);
+            if (selected) {
+                g.lineStyle(10, SELECTED_COLOR, 0.22).strokeRoundedRect(card.x, card.y, card.w, card.h, 10);
+                g.lineStyle(SELECTED_BORDER, SELECTED_COLOR).strokeRoundedRect(card.x, card.y, card.w, card.h, 10);
+            }
             this.drawThumbnail(g, map, card.x + (card.w - GRID_COLS * THUMB_CELL) / 2, card.y + THUMB_TOP);
             this.cardLabels[i].setText(selected ? `✓ ${map.name}` : map.name);
         });
@@ -103,7 +112,10 @@ export class Title extends Scene {
     /** Small board: rocks are round lumps, swamps filled squares with a wave line, S green and G red. */
     private drawThumbnail(g: GameObjects.Graphics, map: MapDef, left: number, top: number) {
         const c = THUMB_CELL;
-        g.fillStyle(BOARD_COLOR.board).fillRect(left, top, GRID_COLS * c, GRID_ROWS * c);
+        g.fillStyle(TERRAIN_LOOK.plain.color).fillRect(left, top, GRID_COLS * c, GRID_ROWS * c);
+        g.lineStyle(1, TERRAIN_LOOK.plain.glow, 0.45);
+        for (let col = 0; col <= GRID_COLS; col++) g.lineBetween(left + col * c, top, left + col * c, top + GRID_ROWS * c);
+        for (let row = 0; row <= GRID_ROWS; row++) g.lineBetween(left, top + row * c, left + GRID_COLS * c, top + row * c);
         for (const [row, col] of map.swamps) {
             const x = left + col * c;
             const y = top + row * c;

@@ -1,6 +1,7 @@
 // The text record of a game (docs/spec/kifu.md): written from a list of moves, and read back by replaying it.
 import { MOVE_LIMIT, STONE_STOCK } from '../params';
 import type { Piece } from './board';
+import type { GameMode } from './mode';
 import { allMoves, type Move } from './moves';
 import { applyMove, type GameState, newGame, type Outcome } from './rules';
 
@@ -35,14 +36,25 @@ function moveText(move: Move, piece: Piece | null): string {
 const winnerLine = (outcome: Outcome, plies: number): string =>
     `まで${plies}手で${outcome.winner === 'draw' ? '引き分け' : outcome.winner === 0 ? '先手の勝ち' : '後手の勝ち'}`;
 
+/** The player names written in the header: the CPU game, or the two marks of a hotseat game. */
+const PLAYER_NAMES: Record<GameMode, { sente: string; gote: string }> = {
+    cpu: { sente: 'あなた', gote: 'CPU' },
+    hotseat: { sente: '▲', gote: '△' },
+};
+
 /** The text record of `moves`, played from the opening with `config`. The moves must be legal. */
-export function formatKifu(moves: readonly Move[], config: KifuConfig = DEFAULT_KIFU_CONFIG): string {
+export function formatKifu(
+    moves: readonly Move[],
+    config: KifuConfig = DEFAULT_KIFU_CONFIG,
+    mode: GameMode = 'cpu',
+): string {
+    const players = PLAYER_NAMES[mode];
     const lines = [
         `# shogello棋譜 v${KIFU_VERSION}`,
         `# 持ち石：${config.stoneStock}\u3000手数上限：${config.moveLimit}`,
         '手合割：平手',
-        '先手：あなた',
-        '後手：CPU',
+        `先手：${players.sente}`,
+        `後手：${players.gote}`,
         '手数----指手---------',
     ];
     let state = newGame(config.stoneStock, config.moveLimit);

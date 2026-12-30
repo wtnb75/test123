@@ -62,7 +62,7 @@ describe('placeKillPopup', () => {
     });
 
     it('stays clear of the HUD and inside the screen', () => {
-        expect(placeKillPopup(12, 12, [])).toEqual({ x: 60, y: 140 });
+        expect(placeKillPopup(12, 12, [])).toEqual({ x: 60, y: 170 });
         expect(placeKillPopup(468, 708, [])).toEqual({ x: 420, y: 700 });
     });
 

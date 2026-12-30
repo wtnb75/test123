@@ -11,8 +11,14 @@ import {
     type RetryGameData,
 } from '../logic/retry';
 import { SCREEN_HEIGHT_MIN_PX, centeredOffsetY } from '../logic/screen';
+import { bestBoard, recordAccuracy } from '../logic/best';
 import { applyScreenSize } from './screenSize';
 import { RotateGuard } from './rotateGuard';
+
+/** The best-accuracy row (docs/spec.md "Result Scene"): between the stats block and the review button. */
+export const BEST_ROW_Y = 440;
+/** Best accuracy row font: 24 logical px is 13.8 px on the smallest screen (375 x 550, scale 0.573). */
+export const BEST_ROW_FONT_PX = 24;
 
 interface ResultData {
     correctCount?: number;
@@ -87,6 +93,17 @@ export class Result extends Scene {
             fontSize: '24px',
             lineSpacing: 16,
         }).setOrigin(0.5);
+
+        // A retry round leaves the best alone (docs/spec/retry-missed.md): it does not record or show it.
+        if (!this.isRetry) {
+            const best = recordAccuracy(bestBoard, this.config.difficulty, this.correctCount, this.totalCount);
+            this.add.text(width / 2, BEST_ROW_Y, best.text, {
+                color: best.isNew ? '#ffd166' : '#edf2f4',
+                fontFamily: 'sans-serif',
+                fontSize: `${BEST_ROW_FONT_PX}px`,
+                fontStyle: best.isNew ? 'bold' : 'normal',
+            }).setOrigin(0.5);
+        }
 
         const reviewLabel = resultReviewLabel(missedEntries.length, uniqueEntries(this.correctEntries).length);
         const reviewBtn = this.add.rectangle(width / 2, RESULT_REVIEW_BUTTON_Y, width * RESULT_WIDE_BUTTON_WIDTH_RATIO, 64, 0x778da9)

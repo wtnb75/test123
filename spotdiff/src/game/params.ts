@@ -38,6 +38,13 @@ export const PARAMS = {
     stripeMoveWeight: 1.3,
     stripeToneWeight: 1.65,
     stripeRotateWeight: 1.65,
+    // Sets dated `satFromDate` and later rebalance the weighted draw (see docs/spec/saturation-diff.md): the saturation
+    // kind joins and the other weights rise so every kind keeps 8-25% of the differences (over stages 1-5; the
+    // saturation kind over stages 3-5, where it can appear). Earlier stripe sets keep their exact old selection.
+    stripeSatMoveWeight: 1.5,
+    stripeSatToneWeight: 1.9,
+    stripeSatRotateWeight: 1.9,
+    stripeSatWeight: 1.4,
     stripePeriodRatio: 0.7,
     stripeLightDelta: 0.25,
     starInnerRatio: 0.4,
@@ -66,6 +73,14 @@ export const PARAMS = {
     toneDelta: [0, 0, 0.22, 0.18, 0.15],
     toneLightMin: 0.2,
     toneLightMax: 0.8,
+    // Saturation difference (docs/spec/saturation-diff.md): still sets dated on or after `satFromDate` (YYYYMMDD) add it
+    // from `satFromStage` on. Hue and lightness stay, the saturation moves by `satDelta` (indexed by stage - 1; 0 = not
+    // used); the shifted saturation must stay in `shapeSat`, so the other direction is taken when it would leave it.
+    // `satDelta` must stay <= (shapeSat.max - shapeSat.min) / 2 (0.175) so that one direction always fits; it is the
+    // largest such delta because the colour difference it makes is already smaller than the tone difference's.
+    satFromDate: 20261231,
+    satFromStage: 3,
+    satDelta: [0, 0, 0.175, 0.175, 0.175],
     moveDist: [60, 44, 32, 24, 18],
     scaleDelta: [0.6, 0.45, 0.35, 0.28, 0.22],
     missPenalty: 5,

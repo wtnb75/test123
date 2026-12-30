@@ -23,11 +23,13 @@ export const setAfter = (summary: Pick<RunSummary, 'date' | 'setNo' | 'won'> & {
 /** Stage generator of one set: the pictures depend only on (date, set number, stage). */
 export const makeStageFor = (date: number, setNo: number, mode: GameMode = 'still') => {
     // Rotation (docs/spec/rotate.md) starts with `rotateFromDate`, the background difference with `bgDiffFromDate`,
-    // the ring shape with `ringFromDate`, and stripes with `stripeFromDate`; earlier date sets keep their exact old pictures.
+    // the ring shape with `ringFromDate`, stripes with `stripeFromDate`, and the saturation difference with
+    // `satFromDate`; earlier date sets keep their exact old pictures.
     const rotate = mode === 'still' && date >= PARAMS.rotateFromDate;
     const background = mode === 'still' && date >= PARAMS.bgDiffFromDate;
     const ring = mode === 'still' && date >= PARAMS.ringFromDate;
     const stripe = mode === 'still' && date >= PARAMS.stripeFromDate;
+    const sat = mode === 'still' && date >= PARAMS.satFromDate;
     return (stage: number): Stage =>
-        generateStage(stage, mulberry32(seedFor(date, setNo, stage)), mode === 'motion', rotate, background, ring, stripe);
+        generateStage(stage, mulberry32(seedFor(date, setNo, stage)), mode === 'motion', rotate, background, ring, stripe, sat);
 };
