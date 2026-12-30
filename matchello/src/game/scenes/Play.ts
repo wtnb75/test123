@@ -357,9 +357,14 @@ export class Play extends Scene {
         const label = addLabel(this, RESULT.labelRight, y, title, RESULT.font).setOrigin(1, 0.5);
         const shownAt = this.time.now;
         const retry = () => this.exit.to('Play');
-        const button = { width: RESULT.retryWidth, height: RESULT.retryHeight, font: RESULT.font };
-        const targets = [label, ...addButton(this, RESULT.retryX, y, button, 'RETRY', retry)];
-        // Not 0: Phaser ignores input on a fully transparent object, and RETRY works from the start.
+        const toTitle = () => this.exit.to('Title');
+        const button = { width: RESULT.buttonWidth, height: RESULT.buttonHeight, font: RESULT.font };
+        const targets = [
+            label,
+            ...addButton(this, RESULT.titleX, y, button, 'TITLE', toTitle),
+            ...addButton(this, RESULT.retryX, y, button, 'RETRY', retry),
+        ];
+        // Not 0: Phaser ignores input on a fully transparent object, and both buttons work from the start.
         targets.forEach((target) => (target as GameObjects.Text).setAlpha(0.01));
         this.tweens.add({ targets, alpha: 1, duration: RESULT_FADE_MS });
         onKeyDown(this, (key) => {
