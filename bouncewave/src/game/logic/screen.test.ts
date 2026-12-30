@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { SCREEN_HEIGHT_MIN, SCREEN_WIDTH } from '../params';
-import { computeScreenSize, fitScale, ROTATE_ICON, rotateIconSize, rotatePromptScale } from './screen';
+import { BUTTON_HEIGHT, ROTATE_ICON, SCREEN_HEIGHT_MIN, SCREEN_WIDTH } from '../params';
+import { computeScreenSize, fitScale, rotateIconSize, rotatePromptScale } from './screen';
 
 describe('computeScreenSize', () => {
     it('keeps the width at 540 and follows a phone portrait aspect (390 x 844 -> 540 x 1169)', () => {
@@ -49,6 +49,17 @@ describe('rotate icon', () => {
         expect(ROTATE_ICON.phoneWidth * scale).toBeGreaterThanOrEqual(44);
         expect(ROTATE_ICON.phoneHeight * scale).toBeGreaterThanOrEqual(100);
         expect(ROTATE_ICON.stroke * scale).toBeGreaterThanOrEqual(4);
+    });
+});
+
+describe('button touch targets', () => {
+    it.each([
+        ['iPhone SE portrait 375 x 550', 375, 550],
+        ['phone portrait 390 x 844', 390, 844],
+        ['PC 1280 x 720', 1280, 720],
+    ] as const)('keeps buttons at least 44 CSS px tall on %s', (_name, width, height) => {
+        const scale = fitScale(width, height, computeScreenSize(width, height));
+        expect(BUTTON_HEIGHT * scale).toBeGreaterThanOrEqual(44);
     });
 });
 

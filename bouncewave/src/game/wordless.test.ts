@@ -13,7 +13,8 @@ describe('bouncewave screens are wordless', () => {
         const bad: { path: string; line: number; text: string }[] = [];
         for (const [path, content] of entries) {
             content.split('\n').forEach((text, i) => {
-                if (JAPANESE.test(text) && !text.includes(GAME_NAME)) bad.push({ path, line: i + 1, text });
+                // Remove only the game name itself, so other Japanese on the same line is still caught.
+                if (JAPANESE.test(text.split(GAME_NAME).join(''))) bad.push({ path, line: i + 1, text });
             });
         }
         expect(bad).toEqual([]);

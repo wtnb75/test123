@@ -4,6 +4,19 @@ export const SCREEN_WIDTH = 540;
 export const SCREEN_HEIGHT_MIN = 756;
 export const SCREEN_HEIGHT_MAX = 1170;
 export const ROTATE_PROMPT_SCALE = 0.54;
+/**
+ * The rotate notice's icon, in logical px: a phone outline with a turning arrow around it. The notice shows
+ * only when the FIT scale is below ROTATE_PROMPT_SCALE (iPhone SE landscape: 0.41), so the sizes are chosen
+ * to stay readable on the smallest logical screen (SCREEN_WIDTH x SCREEN_HEIGHT_MIN) and on a SE in landscape.
+ */
+export const ROTATE_ICON = {
+    phoneWidth: 140,
+    phoneHeight: 250,
+    phoneRadius: 24,
+    stroke: 12,
+    arrowRadius: 190,
+    arrowHead: 36,
+} as const;
 
 export const PADDLE_WIDTH = 110;
 export const PADDLE_HEIGHT = 16;

@@ -15,10 +15,11 @@ import {
     OBSTACLE_WIDTH,
     PADDLE_HEIGHT,
     PADDLE_WIDTH,
+    ROTATE_ICON,
     SCREEN_HEIGHT_MAX,
     SHAKE_INTENSITY,
 } from '../params';
-import { computeScreenSize, ROTATE_ICON, rotatePromptScale, type ScreenSize } from '../logic/screen';
+import { computeScreenSize, rotatePromptScale, type ScreenSize } from '../logic/screen';
 import { BestStore } from 'best-store';
 import { GAME_ID } from '../logic/best';
 import { tierColor } from '../logic/combo';
