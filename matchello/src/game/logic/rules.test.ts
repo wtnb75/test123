@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { at, board, stateOf } from './fixtures';
+import { at, atOf, board, boardOf, stateOf } from './fixtures';
 import {
-    applyMove, changedCounts, BLACK, Color, count, EMPTY, flipsFrom, flipsOf, initialState, legalMoves, Move, moveStones, opponent, WHITE,
+    applyMove, changedCounts, BLACK, Board, Color, count, EMPTY, flipsFrom, flipsOf, initialState, legalMoves, Move, moveStones,
+    opponent, WHITE,
 } from './rules';
 
 const sorted = (cells: number[]) => [...cells].sort((a, b) => a - b);
@@ -19,6 +20,62 @@ describe('initial position', () => {
         expect(legalMoves(initialState().board, BLACK, [])).toEqual(
             [at(3, 2), at(2, 3), at(5, 4), at(4, 5)].map(place),
         );
+    });
+});
+
+describe.each([4, 6, 8] as const)('initial position on a %ix%i board', (size) => {
+    const m = size / 2;
+
+    it('centres white on the top left and bottom right, black on the other two', () => {
+        const expected: Board = new Array(size * size).fill(EMPTY);
+        expected[atOf(size, m - 1, m - 1)] = WHITE;
+        expected[atOf(size, m - 1, m)] = BLACK;
+        expected[atOf(size, m, m - 1)] = BLACK;
+        expected[atOf(size, m, m)] = WHITE;
+        expect(initialState(size)).toEqual(stateOf(expected));
+    });
+
+    it('offers black exactly four placements around the centre and no swap', () => {
+        expect(legalMoves(initialState(size).board, BLACK, [])).toEqual(
+            [
+                atOf(size, m - 1, m - 2),
+                atOf(size, m - 2, m - 1),
+                atOf(size, m + 1, m),
+                atOf(size, m, m + 1),
+            ].map(place),
+        );
+    });
+});
+
+describe('smaller boards', () => {
+    it('flips along a 6-wide row and stops at its edge', () => {
+        expect(flipsFrom(boardOf(6, 'BWWW.W'), 4, BLACK)).toEqual([3, 2, 1]);
+        // The black stone on the next row must not be reached across the row end.
+        expect(flipsFrom(boardOf(6, 'WWWWW.', 'B.....'), 5, BLACK)).toEqual([]);
+    });
+
+    it('swaps on a 4x4 board inside its own rows and columns', () => {
+        const cells = boardOf(4, 'BBW.', '..W.', '..B.', '....');
+        const move = swap(atOf(4, 1, 0), atOf(4, 2, 0));
+        expect(flipsOf(cells, move, BLACK)).toEqual({ gained: [atOf(4, 2, 1)], lost: [] });
+        const { state } = applyMove(stateOf(cells), move);
+        expect(state.board).toEqual(boardOf(4, 'BWB.', '..B.', '..B.', '....'));
+        expect(state.used).toEqual([atOf(4, 1, 0), atOf(4, 2, 0)]);
+    });
+
+    it('keeps a used cell in a 6x6 swap from being swapped again', () => {
+        const cells = boardOf(6, '.BBW..', '...W..', '...B..', '......', '......', '......');
+        const move = swap(atOf(6, 2, 0), atOf(6, 3, 0));
+        expect(legalMoves(cells, BLACK, [])).toContainEqual(move);
+        expect(legalMoves(cells, BLACK, [atOf(6, 3, 0)])).not.toContainEqual(move);
+    });
+
+    it('ends a full 4x4 board after the last placement and counts the winner', () => {
+        const cells = boardOf(4, 'BWW.', 'WWWW', 'WWWW', 'WWWW');
+        const { state } = applyMove(stateOf(cells), place(atOf(4, 3, 0)));
+        expect(state.board).not.toContain(EMPTY);
+        expect(state.board).toEqual(boardOf(4, 'BBBB', 'WWWW', 'WWWW', 'WWWW'));
+        expect(state.result).toBe(WHITE);
     });
 });
 

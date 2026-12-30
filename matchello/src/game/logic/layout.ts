@@ -1,13 +1,19 @@
 // Screen size and coordinates, in logical pixels.
 import { createRotatePrompt, portraitSize, type ScreenSize } from 'screen';
 import {
-    BOARD_OFFSET, BOARD_SIZE, CELL_SIZE, ROTATE_PROMPT_SCALE, SCREEN_HEIGHT_MAX, SCREEN_HEIGHT_MIN, SCREEN_WIDTH,
+    BOARD_OFFSET, BOARD_SIZE, BOARD_SIZES, CELL_SIZE, DEFAULT_BOARD_SIZE, ROTATE_PROMPT_SCALE, SCREEN_HEIGHT_MAX,
+    SCREEN_HEIGHT_MIN, SCREEN_WIDTH, type BoardSize,
 } from '../params';
 
-export type { ScreenSize };
+export type { BoardSize, ScreenSize };
 
 export const BOARD_PIXELS = BOARD_SIZE * CELL_SIZE;
 export const BOARD_LEFT = (SCREEN_WIDTH - BOARD_PIXELS) / 2;
+
+/** The board square stays 512 px wide, so a smaller board has bigger cells. */
+export const cellSizeOf = (size: BoardSize = DEFAULT_BOARD_SIZE): number => BOARD_PIXELS / size;
+/** How much larger than the 8x8 cell this board's cell is: marks and hints grow by this. */
+export const cellScaleOf = (size: BoardSize = DEFAULT_BOARD_SIZE): number => cellSizeOf(size) / CELL_SIZE;
 
 export const computeScreenSize = (viewWidth: number, viewHeight: number): ScreenSize =>
     portraitSize(viewWidth, viewHeight, {
@@ -48,6 +54,8 @@ export const TITLE = {
     startWidth: 260,
     startHeight: 90,
     startFont: 40,
+    /** The 4 / 6 / 8 choice: a square button with a small board picture and the digit. */
+    sizeButton: { size: 72, gap: 24, font: 24, board: 32 },
 };
 
 /** Centre of the mark on a used cell, from the cell's top-left corner. */
@@ -56,12 +64,31 @@ export const USED_SLASH = { size: 14, width: 5 };
 /** How far below the cell centre the finger starts when it pokes a cell. */
 export const FINGER_LIFT = 14;
 export const TITLE_ARROW_RADIUS = 30;
+/** Board hints at the 8x8 cell size; scaled by `cellScaleOf` on a smaller board. */
+export const HINTS = { placeRadius: 10, swapRadius: 13, arrowReach: 11, selectWidth: 4, selectRadiusRatio: 0.45 };
 
-export const titleLayout = (height: number): { nameY: number; figureY: number; startY: number } => ({
-    nameY: height * 0.22,
-    figureY: height * 0.47,
-    startY: height * 0.75,
-});
+export interface TitleLayout {
+    nameY: number;
+    figureY: number;
+    /** Between the bottom of the figure and the top of START. */
+    sizeY: number;
+    startY: number;
+}
+
+export const titleLayout = (height: number): TitleLayout => {
+    const nameY = height * 0.22;
+    const figureY = height * 0.47;
+    const startY = height * 0.75;
+    const sizeY = (figureY + TITLE.stoneRadius + startY - TITLE.startHeight / 2) / 2;
+    return { nameY, figureY, sizeY, startY };
+};
+
+/** Centres of the 4 / 6 / 8 buttons, in the order of `BOARD_SIZES`. */
+export const sizeChoiceCenters = (centerX: number): number[] => {
+    const step = TITLE.sizeButton.size + TITLE.sizeButton.gap;
+    const first = centerX - ((BOARD_SIZES.length - 1) * step) / 2;
+    return BOARD_SIZES.map((_, i) => first + i * step);
+};
 
 export interface PlayLayout {
     boardTop: number;
@@ -74,14 +101,27 @@ export const playLayout = (height: number): PlayLayout => {
     return { boardTop, hudY: boardTop - 70, resultY: (boardTop + BOARD_PIXELS + height) / 2 };
 };
 
-export const cellCenter = (layout: PlayLayout, cell: number): { x: number; y: number } => ({
-    x: BOARD_LEFT + (cell % BOARD_SIZE) * CELL_SIZE + CELL_SIZE / 2,
-    y: layout.boardTop + Math.floor(cell / BOARD_SIZE) * CELL_SIZE + CELL_SIZE / 2,
-});
+export const cellCenter = (
+    layout: PlayLayout,
+    cell: number,
+    size: BoardSize = DEFAULT_BOARD_SIZE,
+): { x: number; y: number } => {
+    const cellSize = cellSizeOf(size);
+    return {
+        x: BOARD_LEFT + (cell % size) * cellSize + cellSize / 2,
+        y: layout.boardTop + Math.floor(cell / size) * cellSize + cellSize / 2,
+    };
+};
 
-export const cellAt = (layout: PlayLayout, x: number, y: number): number | null => {
-    const column = Math.floor((x - BOARD_LEFT) / CELL_SIZE);
-    const row = Math.floor((y - layout.boardTop) / CELL_SIZE);
-    const inside = column >= 0 && column < BOARD_SIZE && row >= 0 && row < BOARD_SIZE;
-    return inside ? row * BOARD_SIZE + column : null;
+export const cellAt = (
+    layout: PlayLayout,
+    x: number,
+    y: number,
+    size: BoardSize = DEFAULT_BOARD_SIZE,
+): number | null => {
+    const cellSize = cellSizeOf(size);
+    const column = Math.floor((x - BOARD_LEFT) / cellSize);
+    const row = Math.floor((y - layout.boardTop) / cellSize);
+    const inside = column >= 0 && column < size && row >= 0 && row < size;
+    return inside ? row * size + column : null;
 };

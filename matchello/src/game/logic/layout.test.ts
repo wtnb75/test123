@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-    BOARD_PIXELS, cellAt, cellCenter, computeScreenSize, COUNT_BUMP_SCALE, PLAYERS, PULSE_SCALE, TURN_RING, USED_SLASH, FINGER_LIFT, HUD, needsRotate, PASS, playLayout, RESULT, TITLE,
-    TITLE_ARROW_RADIUS, titleLayout, titleNeedsRebuild, USED_MARK_INSET,
+    BOARD_LEFT, BOARD_PIXELS, cellAt, cellCenter, cellScaleOf, cellSizeOf, computeScreenSize, COUNT_BUMP_SCALE, HINTS, PLAYERS, PULSE_SCALE,
+    sizeChoiceCenters, TURN_RING, USED_SLASH, FINGER_LIFT, HUD, needsRotate, PASS, playLayout, RESULT, TITLE, TITLE_ARROW_RADIUS, titleLayout,
+    titleNeedsRebuild, USED_MARK_INSET,
 } from './layout';
-import { CELL_SIZE } from '../params';
+import { BOARD_SIZES, CELL_SIZE, DEFAULT_BOARD_SIZE, SCREEN_WIDTH } from '../params';
 
 describe('computeScreenSize', () => {
     it.each([
@@ -150,6 +151,113 @@ describe('cells', () => {
         ['below', 14, 642],
     ])('finds nothing just outside on the %s', (_name, x, y) => {
         expect(cellAt(layout, x, y)).toBeNull();
+    });
+});
+
+describe('board sizes', () => {
+    const layout = playLayout(720);
+
+    it('offers 4, 6 and 8 with 8 as the default', () => {
+        expect([...BOARD_SIZES]).toEqual([4, 6, 8]);
+        expect(DEFAULT_BOARD_SIZE).toBe(8);
+    });
+
+    it.each([
+        [8, 64],
+        [6, 512 / 6],
+        [4, 128],
+    ] as const)('makes the cell %i px large on a %ix%i board', (size, cell) => {
+        expect(cellSizeOf(size)).toBeCloseTo(cell);
+        expect(cellScaleOf(size)).toBeCloseTo(cell / CELL_SIZE);
+    });
+
+    it('defaults to the 8x8 cell when no size is given', () => {
+        expect(cellSizeOf()).toBe(64);
+        expect(cellScaleOf()).toBe(1);
+    });
+
+    it('keeps the 512 px wide board inside the screen for every size', () => {
+        expect(CELL_SIZE * 8).toBe(BOARD_PIXELS);
+        expect(BOARD_LEFT).toBe(14);
+        expect(BOARD_LEFT + BOARD_PIXELS).toBeLessThanOrEqual(SCREEN_WIDTH);
+    });
+
+    it.each([4, 6, 8] as const)('covers the whole 512 px square with the cells of a %ix%i board', (size) => {
+        const first = cellCenter(layout, 0, size);
+        const last = cellCenter(layout, size * size - 1, size);
+        const half = cellSizeOf(size) / 2;
+        expect(first.x - half).toBeCloseTo(BOARD_LEFT);
+        expect(first.y - half).toBeCloseTo(layout.boardTop);
+        expect(last.x + half).toBeCloseTo(BOARD_LEFT + BOARD_PIXELS);
+        expect(last.y + half).toBeCloseTo(layout.boardTop + BOARD_PIXELS);
+    });
+
+    it.each([4, 6, 8] as const)('finds the cells of a %ix%i board by position', (size) => {
+        const cell = cellSizeOf(size);
+        expect(cellAt(layout, BOARD_LEFT, layout.boardTop, size)).toBe(0);
+        expect(cellAt(layout, BOARD_LEFT + BOARD_PIXELS - 0.1, layout.boardTop + BOARD_PIXELS - 0.1, size))
+            .toBe(size * size - 1);
+        expect(cellAt(layout, BOARD_LEFT + cell + 0.1, layout.boardTop + cell + 0.1, size)).toBe(size + 1);
+        expect(cellAt(layout, BOARD_LEFT - 0.1, layout.boardTop, size)).toBeNull();
+        expect(cellAt(layout, BOARD_LEFT, layout.boardTop + BOARD_PIXELS, size)).toBeNull();
+    });
+
+    it.each([4, 6, 8] as const)('leaves a cell of at least 44px on a 375x550 viewport on a %ix%i board', (size) => {
+        const scale = Math.min(375 / SCREEN_WIDTH, 550 / computeScreenSize(375, 550).height);
+        expect(cellSizeOf(size) * scale).toBeGreaterThanOrEqual(44);
+    });
+
+    it('asks to rotate a small landscape viewport for any size', () => {
+        expect(needsRotate(667, 310)).toBe(true);
+    });
+
+    it('scales the marks and hints with the cell and keeps them inside it', () => {
+        for (const size of BOARD_SIZES) {
+            const cell = cellSizeOf(size);
+            const scale = cellScaleOf(size);
+            expect(USED_MARK_INSET * scale).toBeLessThan(cell / 2);
+            expect((USED_MARK_INSET + USED_SLASH.size) * scale).toBeLessThan(cell);
+            expect(HINTS.placeRadius * scale).toBeLessThan(cell / 2);
+            expect(HINTS.swapRadius * scale).toBeLessThan(cell / 2);
+            expect(FINGER_LIFT * scale).toBeLessThan(cell);
+        }
+        expect(USED_MARK_INSET).toBe(11);
+    });
+});
+
+describe('Title board size choice', () => {
+    it('places the 4, 6 and 8 buttons around the centre', () => {
+        expect(TITLE.sizeButton).toEqual({ size: 72, gap: 24, font: 24, board: 32 });
+        expect(sizeChoiceCenters(270)).toEqual([174, 270, 366]);
+    });
+
+    it('fits the buttons on screen and apart', () => {
+        const centers = sizeChoiceCenters(270);
+        const half = TITLE.sizeButton.size / 2;
+        expect(centers[0] - half).toBeGreaterThan(0);
+        expect(centers[2] + half).toBeLessThan(SCREEN_WIDTH);
+        for (let i = 1; i < centers.length; i++) {
+            expect(centers[i - 1] + half).toBeLessThan(centers[i] - half);
+        }
+    });
+
+    it.each([720, 792, 1169])('fits the size row between the figure and START at height %i', (height) => {
+        const { figureY, sizeY, startY } = titleLayout(height);
+        const half = TITLE.sizeButton.size / 2;
+        expect(figureY + TITLE.stoneRadius).toBeLessThan(sizeY - half);
+        expect(sizeY + half).toBeLessThan(startY - TITLE.startHeight / 2);
+    });
+
+    it('keeps the board picture and the digit inside a button', () => {
+        const { size, font, board } = TITLE.sizeButton;
+        expect(board / 2 + 12).toBeLessThan(size / 2);
+        expect(board).toBeLessThan(size);
+        expect(20 + font / 2).toBeLessThan(size / 2);
+    });
+
+    it('leaves a tap target of at least 44px on a 375x550 viewport', () => {
+        const scale = Math.min(375 / SCREEN_WIDTH, 550 / computeScreenSize(375, 550).height);
+        expect(TITLE.sizeButton.size * scale).toBeGreaterThanOrEqual(44);
     });
 });
 

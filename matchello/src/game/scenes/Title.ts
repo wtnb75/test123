@@ -2,10 +2,13 @@ import { showGameListLink } from 'game-list-link';
 import { onKeyDown } from 'input';
 import { Scene } from 'phaser';
 import { SceneExit } from 'scene';
-import { TITLE, TITLE_ARROW_RADIUS, titleLayout, titleNeedsRebuild } from '../logic/layout';
+import { readBoardSize, writeBoardSize } from '../logic/boardSize';
+import { sizeChoiceCenters, TITLE, TITLE_ARROW_RADIUS, titleLayout, titleNeedsRebuild } from '../logic/layout';
 import { BLACK, WHITE } from '../logic/rules';
-import { MOVE_MS, TITLE_SWAP_PERIOD_MS } from '../params';
-import { addButton, addLabel, addRotateOverlay, addStone, applyScreenSize, drawSwapArrows } from './ui';
+import { BOARD_SIZES, type BoardSize, MOVE_MS, TITLE_SWAP_PERIOD_MS } from '../params';
+import {
+    addButton, addLabel, addRotateOverlay, addSizeOption, addStone, applyScreenSize, drawSwapArrows, SizeOption,
+} from './ui';
 
 export class Title extends Scene {
     constructor() {
@@ -16,7 +19,7 @@ export class Title extends Scene {
         showGameListLink(this);
         const size = applyScreenSize(this);
         const cx = size.width / 2;
-        const { nameY, figureY, startY } = titleLayout(size.height);
+        const { nameY, figureY, sizeY, startY } = titleLayout(size.height);
         addLabel(this, cx, nameY, 'MATCHELLO', TITLE.nameFont);
 
         // Added first, so that the swapping stones pass in front of the arrows.
@@ -32,8 +35,21 @@ export class Title extends Scene {
             },
         });
 
+        let selected: BoardSize = readBoardSize();
+        const centers = sizeChoiceCenters(cx);
+        const options: SizeOption[] = [];
+        const select = (picked: BoardSize) => {
+            selected = picked;
+            writeBoardSize(picked);
+            options.forEach((option) => option.setSelected(option.size === selected));
+        };
+        BOARD_SIZES.forEach((boardSize, i) => {
+            options.push(addSizeOption(this, centers[i], sizeY, boardSize, () => select(boardSize)));
+        });
+        options.forEach((option) => option.setSelected(option.size === selected));
+
         const exit = new SceneExit(this);
-        const start = () => exit.to('Play');
+        const start = () => exit.to('Play', { size: selected });
         const button = { width: TITLE.startWidth, height: TITLE.startHeight, font: TITLE.startFont };
         addButton(this, cx, startY, button, 'START', start);
         // The layout depends on the height, so rebuild when the viewport asks for another one.

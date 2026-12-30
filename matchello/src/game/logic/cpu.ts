@@ -1,13 +1,16 @@
 // The CPU: greedy on the stones gained minus the stones lost, with a corner bonus.
-import { BOARD_SIZE, CORNER_BONUS } from '../params';
-import { flipsOf, legalMoves, Move, State } from './rules';
+import { CORNER_BONUS } from '../params';
+import { boardSide, flipsOf, legalMoves, Move, State } from './rules';
 
-const CORNERS = [0, BOARD_SIZE - 1, BOARD_SIZE * (BOARD_SIZE - 1), BOARD_SIZE * BOARD_SIZE - 1];
+const isCorner = (board: State['board'], cell: number): boolean => {
+    const side = boardSide(board);
+    return [0, side - 1, side * (side - 1), side * side - 1].includes(cell);
+};
 
 export const scoreMove = (state: State, move: Move): number => {
     const { gained, lost } = flipsOf(state.board, move, state.turn);
     const target = move.type === 'place' ? move.at : move.to;
-    return gained.length - lost.length + (CORNERS.includes(target) ? CORNER_BONUS : 0);
+    return gained.length - lost.length + (isCorner(state.board, target) ? CORNER_BONUS : 0);
 };
 
 /** `random` returns a number in [0, 1). The state must have a legal move. */
