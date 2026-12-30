@@ -1,6 +1,14 @@
 // Clear best records (docs/spec.md "ベスト記録"): one record per stage, plus the latest update for the index page.
 // Storage itself (key, value shape, fallbacks) is the shared `best-store` package.
-import { BestStore, bestKey, browserStorage, localDateString, type Best, type KeyValueStorage } from 'best-store';
+import {
+    BestStore,
+    bestKey,
+    browserStorage,
+    localDateString,
+    parseBest,
+    type Best,
+    type KeyValueStorage,
+} from 'best-store';
 import { STAGE_COUNT, normalizeStage } from './stage';
 import { displaySeconds, type Outcome } from './run';
 
@@ -9,8 +17,14 @@ export const GAME_ID = 'moleroll';
 
 export const NEW_BEST_TEXT = 'NEW BEST!';
 
-/** The store id of one stage's record (its key is `moleroll-stage<n>.best`). */
-export const stageRecordId = (stage: number): string => `${GAME_ID}-stage${normalizeStage(stage)}`;
+/** The BestStore mode of one stage's record (its key is `moleroll.best.stage<n>`). */
+export const stageMode = (stage: number): string => `stage${normalizeStage(stage)}`;
+
+/**
+ * The key of the per-stage record saved before the keys were unified (`moleroll-stage<n>.best`). It is only read as
+ * a fallback and never deleted, so a wrong migration never loses a player's record.
+ */
+export const legacyStageKey = (stage: number): string => bestKey(`${GAME_ID}-stage${normalizeStage(stage)}`);
 
 /** The label saved with a clear record; the index page shows it as-is on the game's card. */
 export const bestLabel = (stage: number, seconds: number): string =>
@@ -40,13 +54,21 @@ export class BestRecords {
     ) {
         this.stores = Array.from(
             { length: STAGE_COUNT },
-            (_, i) => new BestStore(stageRecordId(i + 1), { storage, today })
+            (_, i) => new BestStore(GAME_ID, { mode: stageMode(i + 1), storage, today })
         );
     }
 
-    /** The saved best seconds of a stage (or null when it has none). */
+    /**
+     * The saved best seconds of a stage (or null when it has none). A record still saved only under the legacy key is
+     * read too; when both keys have a record the larger score is the best.
+     */
     stageBest(stage: number): number | null {
-        return this.store(stage).load()?.score ?? null;
+        const s = normalizeStage(stage);
+        const current = this.store(s).load();
+        const legacy = this.legacyBest(s);
+        if (current === null) return legacy?.score ?? null;
+        if (legacy === null) return current.score;
+        return Math.max(current.score, legacy.score);
     }
 
     /**
@@ -56,11 +78,12 @@ export class BestRecords {
      */
     finish(stage: number, outcome: Outcome, timeLeft: number): ResultBestRow {
         const s = normalizeStage(stage);
-        if (outcome !== 'clear') return { text: bestSecondsText(this.stageBest(s)), isNew: false };
+        const previous = this.stageBest(s);
+        if (outcome !== 'clear') return { text: bestSecondsText(previous), isNew: false };
         const seconds = displaySeconds(timeLeft);
+        if (previous !== null && seconds <= previous) return { text: bestSecondsText(previous), isNew: false };
         const result = this.store(s).record(seconds, bestLabel(s, seconds));
-        if (result === null) return { text: bestSecondsText(this.stageBest(s)), isNew: false };
-        if (!result.isNew) return { text: bestSecondsText(result.best.score), isNew: false };
+        if (result === null) return { text: bestSecondsText(previous), isNew: false };
         this.writeLatest(result.best);
         return { text: `${NEW_BEST_TEXT} のこり ${result.best.score}秒`, isNew: true };
     }
@@ -77,6 +100,15 @@ export class BestRecords {
 
     private store(stage: number): BestStore {
         return this.stores[normalizeStage(stage) - 1];
+    }
+
+    /** The record under the old key (`moleroll-stage<n>.best`); a broken value or storage failure is "no record". */
+    private legacyBest(stage: number): Best | null {
+        try {
+            return parseBest(this.storage()?.getItem(legacyStageKey(stage)) ?? null);
+        } catch {
+            return null;
+        }
     }
 
     /**

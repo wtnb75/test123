@@ -124,7 +124,7 @@ test('pageHtml omits the filter bar and link when there are none', () => {
 });
 
 const DIRS = ['mazetd', 'moleroll', 'digdle', 'first-game', 'kogodrop', 'primtris', 'wordfall'];
-const BEST_KEYS = ['mazetd.best', 'mazetd.best.meadow', 'moleroll.best', 'moleroll-stage1.best', 'moleroll-stage12.best', 'digdle.best', 'first-game.best', 'primtris.best', 'primtris.3.best', 'wordfall.best', 'wordfall-spell.best'];
+const BEST_KEYS = ['mazetd.best', 'mazetd.best.meadow', 'moleroll.best', 'moleroll.best.stage1', 'moleroll.best.stage12', 'moleroll-stage1.best', 'moleroll-stage12.best', 'digdle.best', 'first-game.best', 'primtris.best', 'primtris.3.best', 'wordfall.best', 'wordfall-spell.best'];
 const KEPT_KEYS = [
     'digdle.stats',
     'digdle.daily',
