@@ -1,17 +1,27 @@
 // Test helpers: boards written as rows of '.', 'B' and 'W', and a seeded random generator.
 import { BLACK, Board, Cell, Color, EMPTY, State, WHITE } from './rules';
 
-export const at = (x: number, y: number): number => y * 8 + x;
+export const atOf = (size: number, x: number, y: number): number => y * size + x;
+export const at = (x: number, y: number): number => atOf(8, x, y);
 
-/** Missing rows and columns are empty. */
-export const board = (...rows: string[]): Board => {
-    const cells: Board = new Array<Cell>(64).fill(EMPTY);
-    rows.forEach((row, y) => {
-        [...row].forEach((mark, x) => {
-            if (mark === 'B') cells[at(x, y)] = BLACK;
-            if (mark === 'W') cells[at(x, y)] = WHITE;
+/** Missing rows and columns are empty. `board` is the 8x8 shorthand. */
+export const boardOf = (size: number, ...rows: string[]): Board => {
+    const cells: Board = new Array<Cell>(size * size).fill(EMPTY);
+    rows.slice(0, size).forEach((row, y) => {
+        [...row].slice(0, size).forEach((mark, x) => {
+            if (mark === 'B') cells[atOf(size, x, y)] = BLACK;
+            if (mark === 'W') cells[atOf(size, x, y)] = WHITE;
         });
     });
+    return cells;
+};
+
+export const board = (...rows: string[]): Board => boardOf(8, ...rows);
+
+/** A board of `size` with only the given stones set. */
+export const boardFrom = (size: number, stones: [number, number, Color][]): Board => {
+    const cells: Board = new Array<Cell>(size * size).fill(EMPTY);
+    for (const [x, y, color] of stones) cells[atOf(size, x, y)] = color;
     return cells;
 };
 

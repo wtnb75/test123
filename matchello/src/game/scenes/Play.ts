@@ -1,17 +1,18 @@
 import { onKeyDown } from 'input';
 import { GameObjects, Input, Scene, Tweens } from 'phaser';
 import { SceneExit } from 'scene';
+import { isBoardSize, readBoardSize } from '../logic/boardSize';
 import { chooseCpuMove } from '../logic/cpu';
 import { acceptsInput, fingerFor, fingerTiming, Guided, resolveRelease } from '../logic/interaction';
 import {
-    BOARD_LEFT, BOARD_PIXELS, cellAt, cellCenter, COUNT_BUMP_SCALE, FINGER_LIFT, HUD, PASS, PLAYERS, playLayout, PULSE_SCALE,
-    PlayLayout, RESULT, TURN_RING, USED_MARK_INSET, USED_SLASH,
+    BOARD_LEFT, BOARD_PIXELS, cellAt, cellCenter, cellScaleOf, cellSizeOf, COUNT_BUMP_SCALE, FINGER_LIFT, HINTS, HUD, PASS, PLAYERS, playLayout,
+    PULSE_SCALE, PlayLayout, RESULT, TURN_RING, USED_MARK_INSET, USED_SLASH,
 } from '../logic/layout';
 import {
     applyMove, BLACK, Board, changedCounts, Color, count, EMPTY, initialState, legalMoves, Move, Outcome, State, WHITE,
 } from '../logic/rules';
 import {
-    BOARD_SIZE, CELL_SIZE, COUNT_BUMP_MS, CPU_DELAY_MS, FINGER_MS, FINGER_REPEAT_DELAY_MS, FLIP_MS, MOVE_MS, PASS_FADE_MS, PASS_HOLD_MS, PULSE_MS,
+    type BoardSize, COUNT_BUMP_MS, CPU_DELAY_MS, FINGER_MS, FINGER_REPEAT_DELAY_MS, FLIP_MS, MOVE_MS, PASS_FADE_MS, PASS_HOLD_MS, PULSE_MS,
     RESULT_FADE_MS, RETRY_KEY_GUARD_MS, SCREEN_WIDTH, STONE_POP_MS,
 } from '../params';
 import {
@@ -20,11 +21,14 @@ import {
     STONE_COLORS,
 } from './ui';
 
-const STONE_RADIUS = CELL_SIZE * 0.4;
+const STONE_RADIUS_RATIO = 0.4;
 const DEPTH = { stone: 1, used: 2, hint: 3, finger: 4, pass: 5 };
 
 export class Play extends Scene {
     private state!: State;
+    private size!: BoardSize;
+    private cellSize = 0;
+    private cellScale = 1;
     private moves: Move[] = [];
     private layout!: PlayLayout;
     private overlay!: Overlay;
@@ -48,10 +52,13 @@ export class Play extends Scene {
         super('Play');
     }
 
-    create() {
-        const size = applyScreenSize(this);
-        this.layout = playLayout(size.height);
-        this.state = initialState();
+    create(data: { size?: unknown } = {}) {
+        const screen = applyScreenSize(this);
+        this.layout = playLayout(screen.height);
+        this.size = isBoardSize(data.size) ? data.size : readBoardSize();
+        this.cellSize = cellSizeOf(this.size);
+        this.cellScale = cellScaleOf(this.size);
+        this.state = initialState(this.size);
         this.exit = new SceneExit(this);
         this.guided = { swap: false, place: false };
         this.busy = false;
@@ -63,7 +70,7 @@ export class Play extends Scene {
 
         this.createHud();
         this.createBoard();
-        this.overlay = addRotateOverlay(this, size);
+        this.overlay = addRotateOverlay(this, screen);
 
         this.input.on('pointerdown', this.onDown, this);
         this.input.on('pointerup', this.onUp, this);
@@ -82,7 +89,7 @@ export class Play extends Scene {
                 state: { get: () => this.state },
                 busy: { get: () => this.busy },
                 moves: { get: () => this.moves },
-                cells: { get: () => this.state.board.map((_, i) => cellCenter(this.layout, i)) },
+                cells: { get: () => this.state.board.map((_, i) => cellCenter(this.layout, i, this.size)) },
             });
             (window as unknown as { __qa: unknown }).__qa = qa;
         }
@@ -108,16 +115,16 @@ export class Play extends Scene {
         const top = this.layout.boardTop;
         this.add.rectangle(SCREEN_WIDTH / 2, top + BOARD_PIXELS / 2, BOARD_PIXELS, BOARD_PIXELS, 0x1f7a4d);
         const grid = this.add.graphics().lineStyle(2, 0x145235);
-        for (let i = 0; i <= BOARD_SIZE; i++) {
-            const offset = i * CELL_SIZE;
+        for (let i = 0; i <= this.size; i++) {
+            const offset = i * this.cellSize;
             grid.lineBetween(BOARD_LEFT + offset, top, BOARD_LEFT + offset, top + BOARD_PIXELS);
             grid.lineBetween(BOARD_LEFT, top + offset, BOARD_LEFT + BOARD_PIXELS, top + offset);
         }
         // Added after the grid and below the stones.
         this.usedFloor = this.add.graphics();
         this.stones = this.state.board.map((_, i) => {
-            const { x, y } = cellCenter(this.layout, i);
-            return addStone(this, x, y, STONE_RADIUS, BLACK).setDepth(DEPTH.stone);
+            const { x, y } = cellCenter(this.layout, i, this.size);
+            return addStone(this, x, y, this.cellSize * STONE_RADIUS_RATIO, BLACK).setDepth(DEPTH.stone);
         });
         this.usedMarks = this.add.graphics().setDepth(DEPTH.used);
         this.hints = this.add.graphics().setDepth(DEPTH.hint);
@@ -131,7 +138,7 @@ export class Play extends Scene {
         // Other pointers are ignored while one is held.
         if (this.press && this.press.pointer !== pointer && this.press.pointer.isDown) return;
         const accepted = this.canAct() && pointer.button === 0;
-        this.press = accepted ? { pointer, cell: cellAt(this.layout, pointer.x, pointer.y) } : null;
+        this.press = accepted ? { pointer, cell: cellAt(this.layout, pointer.x, pointer.y, this.size) } : null;
     }
 
     private onUp(pointer: Input.Pointer) {
@@ -139,7 +146,7 @@ export class Play extends Scene {
         if (!press || press.pointer !== pointer) return;
         this.press = null;
         if (!this.canAct() || pointer.wasCanceled) return;
-        const released = cellAt(this.layout, pointer.x, pointer.y);
+        const released = cellAt(this.layout, pointer.x, pointer.y, this.size);
         const { selected, move } = resolveRelease(this.moves, this.selected, press.cell, released);
         this.selected = selected;
         if (move) this.play(move);
@@ -193,8 +200,8 @@ export class Play extends Scene {
         }
         const a = this.stones[move.from];
         const b = this.stones[move.to];
-        const from = cellCenter(this.layout, move.from);
-        const to = cellCenter(this.layout, move.to);
+        const from = cellCenter(this.layout, move.from, this.size);
+        const to = cellCenter(this.layout, move.to, this.size);
         this.tweens.add({ targets: a, x: to.x, y: to.y, duration: MOVE_MS });
         this.tweens.add({
             targets: b,
@@ -260,23 +267,24 @@ export class Play extends Scene {
 
     private drawHints() {
         const g = this.hints.clear();
+        const s = this.cellScale;
         for (const move of this.moves) {
             if (move.type === 'place') {
-                const { x, y } = cellCenter(this.layout, move.at);
-                g.fillStyle(0xffffff, 0.7).fillCircle(x, y, 10);
+                const { x, y } = cellCenter(this.layout, move.at, this.size);
+                g.fillStyle(0xffffff, 0.7).fillCircle(x, y, HINTS.placeRadius * s);
                 continue;
             }
-            const a = cellCenter(this.layout, move.from);
-            const b = cellCenter(this.layout, move.to);
+            const a = cellCenter(this.layout, move.from, this.size);
+            const b = cellCenter(this.layout, move.to, this.size);
             const x = (a.x + b.x) / 2;
             const y = (a.y + b.y) / 2;
-            g.fillStyle(ACCENT, 1).fillCircle(x, y, 13);
+            g.fillStyle(ACCENT, 1).fillCircle(x, y, HINTS.swapRadius * s);
             g.fillStyle(0x111111, 1);
-            drawArrows(g, x, y, 11, a.x === b.x);
+            drawArrows(g, x, y, HINTS.arrowReach * s, a.x === b.x);
             if (this.selected === move.from || this.selected === move.to) {
-                g.lineStyle(4, ACCENT, 1);
-                g.strokeCircle(a.x, a.y, CELL_SIZE * 0.45);
-                g.strokeCircle(b.x, b.y, CELL_SIZE * 0.45);
+                g.lineStyle(HINTS.selectWidth * s, ACCENT, 1);
+                g.strokeCircle(a.x, a.y, this.cellSize * HINTS.selectRadiusRatio);
+                g.strokeCircle(b.x, b.y, this.cellSize * HINTS.selectRadiusRatio);
             }
         }
     }
@@ -285,17 +293,19 @@ export class Play extends Scene {
     private drawUsedMarks() {
         const floor = this.usedFloor.clear().fillStyle(0x10241c, 1);
         const g = this.usedMarks.clear();
-        const half = USED_SLASH.size / 2;
+        const s = this.cellScale;
+        const half = (USED_SLASH.size * s) / 2;
         for (const cell of this.state.used) {
-            const center = cellCenter(this.layout, cell);
-            const left = center.x - CELL_SIZE / 2;
-            const top = center.y - CELL_SIZE / 2;
+            const center = cellCenter(this.layout, cell, this.size);
+            const left = center.x - this.cellSize / 2;
+            const top = center.y - this.cellSize / 2;
             // Inside the grid lines.
-            floor.fillRect(left + 1, top + 1, CELL_SIZE - 2, CELL_SIZE - 2);
-            const x = left + USED_MARK_INSET;
-            const y = top + USED_MARK_INSET;
-            g.lineStyle(USED_SLASH.width + 4, 0x111111, 1).lineBetween(x - half - 1, y + half + 1, x + half + 1, y - half - 1);
-            g.lineStyle(USED_SLASH.width, 0xff5a4f, 1).lineBetween(x - half, y + half, x + half, y - half);
+            floor.fillRect(left + 1, top + 1, this.cellSize - 2, this.cellSize - 2);
+            const x = left + USED_MARK_INSET * s;
+            const y = top + USED_MARK_INSET * s;
+            g.lineStyle((USED_SLASH.width + 4) * s, 0x111111, 1)
+                .lineBetween(x - half - s, y + half + s, x + half + s, y - half - s);
+            g.lineStyle(USED_SLASH.width * s, 0xff5a4f, 1).lineBetween(x - half, y + half, x + half, y - half);
         }
     }
 
@@ -303,9 +313,9 @@ export class Play extends Scene {
         const hint = fingerFor(this.moves, this.guided);
         if (!hint) return;
         this.guided[hint.type] = true;
-        const start = cellCenter(this.layout, hint.type === 'swap' ? hint.from : hint.at);
-        const end = hint.type === 'swap' ? cellCenter(this.layout, hint.to) : start;
-        const lift = hint.type === 'swap' ? 0 : FINGER_LIFT;
+        const start = cellCenter(this.layout, hint.type === 'swap' ? hint.from : hint.at, this.size);
+        const end = hint.type === 'swap' ? cellCenter(this.layout, hint.to, this.size) : start;
+        const lift = hint.type === 'swap' ? 0 : FINGER_LIFT * this.cellScale;
         this.finger = addFinger(this, start.x, start.y + lift).setDepth(DEPTH.finger);
         this.tweens.add({
             targets: this.finger,
@@ -356,7 +366,7 @@ export class Play extends Scene {
         const title = result === 'draw' ? 'DRAW' : result === BLACK ? 'YOU WIN' : 'YOU LOSE';
         const label = addLabel(this, RESULT.labelRight, y, title, RESULT.font).setOrigin(1, 0.5);
         const shownAt = this.time.now;
-        const retry = () => this.exit.to('Play');
+        const retry = () => this.exit.to('Play', { size: this.size });
         const toTitle = () => this.exit.to('Title');
         const button = { width: RESULT.buttonWidth, height: RESULT.buttonHeight, font: RESULT.font };
         const targets = [

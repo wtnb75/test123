@@ -1,5 +1,5 @@
 // Pure rules: Othello placement plus swapping two adjacent stones.
-import { BOARD_SIZE } from '../params';
+import { BoardSize, DEFAULT_BOARD_SIZE } from '../params';
 
 export const EMPTY = 0;
 export const BLACK = 1;
@@ -38,30 +38,33 @@ export interface Outcome {
     flips: number[];
 }
 
-const N = BOARD_SIZE;
 // Order matters for the swap hint: right, left, down, up.
 const ORTHOGONAL = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 const ALL_DIRECTIONS = [...ORTHOGONAL, [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
 
 export const opponent = (color: Color): Color => (color === BLACK ? WHITE : BLACK);
 
-const step = (at: number, dx: number, dy: number): number => {
-    const x = (at % N) + dx;
-    const y = Math.floor(at / N) + dy;
-    return x >= 0 && x < N && y >= 0 && y < N ? y * N + x : -1;
+/** The side of the square board that `board` holds. */
+export const boardSide = (board: Board): number => Math.round(Math.sqrt(board.length));
+
+const step = (at: number, dx: number, dy: number, side: number): number => {
+    const x = (at % side) + dx;
+    const y = Math.floor(at / side) + dy;
+    return x >= 0 && x < side && y >= 0 && y < side ? y * side + x : -1;
 };
 
 export const count = (board: Board, color: Color): number => board.filter((cell) => cell === color).length;
 
 /** Stones of the other colour sandwiched by a stone of `color` standing at `at`. */
 export const flipsFrom = (board: Board, at: number, color: Color): number[] => {
+    const side = boardSide(board);
     const result: number[] = [];
     for (const [dx, dy] of ALL_DIRECTIONS) {
         const line: number[] = [];
-        let p = step(at, dx, dy);
+        let p = step(at, dx, dy, side);
         while (p >= 0 && board[p] === opponent(color)) {
             line.push(p);
-            p = step(p, dx, dy);
+            p = step(p, dx, dy, side);
         }
         if (p >= 0 && board[p] === color) result.push(...line);
     }
@@ -92,13 +95,14 @@ export const flipsOf = (board: Board, move: Move, mover: Color): Flips => {
 
 /** Legal moves in row-major order of the cell that the mover touches first. */
 export const legalMoves = (board: Board, mover: Color, used: number[]): Move[] => {
+    const side = boardSide(board);
     const moves: Move[] = [];
     board.forEach((cell, at) => {
         if (cell === EMPTY) {
             moves.push({ type: 'place', at });
         } else if (cell === mover && !used.includes(at)) {
             for (const [dx, dy] of ORTHOGONAL) {
-                const to = step(at, dx, dy);
+                const to = step(at, dx, dy, side);
                 if (to >= 0 && board[to] === opponent(mover) && !used.includes(to)) {
                     moves.push({ type: 'swap', from: at, to });
                 }
@@ -108,13 +112,13 @@ export const legalMoves = (board: Board, mover: Color, used: number[]): Move[] =
     return moves.filter((move) => flipsOf(board, move, mover).gained.length > 0);
 };
 
-export const initialState = (): State => {
-    const board: Board = new Array<Cell>(N * N).fill(EMPTY);
-    const m = N / 2;
-    board[(m - 1) * N + (m - 1)] = WHITE;
-    board[(m - 1) * N + m] = BLACK;
-    board[m * N + (m - 1)] = BLACK;
-    board[m * N + m] = WHITE;
+export const initialState = (size: BoardSize = DEFAULT_BOARD_SIZE): State => {
+    const board: Board = new Array<Cell>(size * size).fill(EMPTY);
+    const m = size / 2;
+    board[(m - 1) * size + (m - 1)] = WHITE;
+    board[(m - 1) * size + m] = BLACK;
+    board[m * size + (m - 1)] = BLACK;
+    board[m * size + m] = WHITE;
     return { board, turn: BLACK, used: [], result: null, passed: null };
 };
 

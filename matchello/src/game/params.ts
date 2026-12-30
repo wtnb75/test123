@@ -3,6 +3,10 @@ export const SCREEN_WIDTH = 540;
 export const SCREEN_HEIGHT_MIN = 720;
 export const SCREEN_HEIGHT_MAX = 1170;
 export const ROTATE_PROMPT_SCALE = 0.6;
+export const BOARD_SIZES = [4, 6, 8] as const;
+export type BoardSize = (typeof BOARD_SIZES)[number];
+export const DEFAULT_BOARD_SIZE: BoardSize = 8;
+/** The 8x8 side and cell size: the board's pixel square stays 512 for every size. */
 export const BOARD_SIZE = 8;
 export const CELL_SIZE = 64;
 export const BOARD_OFFSET = 26;

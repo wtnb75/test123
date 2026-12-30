@@ -1,7 +1,8 @@
 // Drawing helpers shared by the Scenes.
 import { GameObjects, Input, Scale, Scene } from 'phaser';
-import { computeScreenSize, needsRotate, type ScreenSize } from '../logic/layout';
+import { computeScreenSize, needsRotate, TITLE, type ScreenSize } from '../logic/layout';
 import { BLACK, Color, WHITE } from '../logic/rules';
+import type { BoardSize } from '../params';
 
 export const BG_COLOR = 0x1b1f2a;
 export const ACCENT = 0xffc933;
@@ -104,6 +105,73 @@ export function addButton(
         downId = null;
     });
     return [box, text];
+}
+
+const SIZE_LOOK = {
+    selected: { fill: 0x413c20, border: ACCENT, borderWidth: 5, ink: '#ffffff', grid: 0xffffff },
+    idle: { fill: 0x252b38, border: 0x6b7280, borderWidth: 2, ink: '#9aa3b2', grid: 0x9aa3b2 },
+} as const;
+
+export interface SizeOption {
+    readonly size: BoardSize;
+    setSelected(selected: boolean): void;
+}
+
+/**
+ * A square 4 / 6 / 8 choice: a small N×N board picture above the digit N.
+ * The chosen one is shown by its thick accent border, lit ground and white picture.
+ */
+export function addSizeOption(
+    scene: Scene,
+    x: number,
+    y: number,
+    size: BoardSize,
+    onPress: () => void,
+): SizeOption {
+    const { size: side, font, board } = TITLE.sizeButton;
+    const g = scene.add.graphics();
+    const digit = addLabel(scene, x, y + 20, String(size), font, SIZE_LOOK.idle.ink);
+    const zone = scene.add.zone(x, y, side, side).setInteractive({ useHandCursor: true });
+    let downId: number | null = null;
+    zone.on('pointerdown', (p: Input.Pointer) => {
+        downId = p.button === 0 ? p.id : null;
+    });
+    zone.on('pointerup', (p: Input.Pointer) => {
+        const pressed = downId === p.id;
+        downId = null;
+        if (pressed && !p.wasCanceled) onPress();
+    });
+    zone.on('pointerout', () => {
+        downId = null;
+    });
+
+    const draw = (selected: boolean) => {
+        const look = selected ? SIZE_LOOK.selected : SIZE_LOOK.idle;
+        const half = side / 2;
+        g.clear()
+            .fillStyle(look.fill, 1)
+            .fillRoundedRect(x - half, y - half, side, side, 12)
+            .lineStyle(look.borderWidth, look.border, 1)
+            .strokeRoundedRect(x - half, y - half, side, side, 12);
+        const cell = board / size;
+        const left = x - board / 2;
+        const top = y - 12 - board / 2;
+        g.fillStyle(look.grid, 0.18).fillRect(left, top, board, board);
+        g.lineStyle(1, look.grid, 1);
+        for (let i = 0; i <= size; i++) {
+            const offset = i * cell;
+            g.lineBetween(left + offset, top, left + offset, top + board);
+            g.lineBetween(left, top + offset, left + board, top + offset);
+        }
+    };
+    draw(false);
+    return {
+        size,
+        setSelected(selected: boolean) {
+            draw(selected);
+            digit.setColor(selected ? SIZE_LOOK.selected.ink : SIZE_LOOK.idle.ink);
+        },
+    };
 }
 
 /** A pointing hand with the fingertip at (0, 0), hanging down to the lower right. */

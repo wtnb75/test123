@@ -1,6 +1,6 @@
 {
   "name": "matchello",
-  "description": "Swap Othello: Othello on an 8x8 board where you can also swap two adjacent stones when the swap flips the opponent's stones, against a CPU.",
+  "description": "Swap Othello: Othello on a 4x4, 6x6 or 8x8 board where you can also swap two adjacent stones when the swap flips the opponent's stones, against a CPU.",
   "version": "0.1.0",
   "type": "module",
   "repository": {
