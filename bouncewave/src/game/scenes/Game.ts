@@ -11,8 +11,8 @@ import {
     PADDLE_HEIGHT,
     PADDLE_WIDTH,
     PAUSE_DIM_ALPHA,
-    PAUSE_HINT_FONT_SIZE,
     PAUSE_HINT_OFFSET_Y,
+    PAUSE_ICON_RADIUS,
     PAUSE_TITLE_FONT_SIZE,
     PAUSE_TITLE_OFFSET_Y,
     SCREEN_WIDTH,
@@ -35,6 +35,7 @@ import {
     addLabel,
     applyScreenSize,
     DEPTH,
+    drawPlayIcon,
     ENEMY_RED,
     FRAME_COLOR,
     HUD_MARGIN,
@@ -204,9 +205,13 @@ export class Game extends Scene {
             height,
             dimAlpha: PAUSE_DIM_ALPHA,
             depth: DEPTH.pause,
-            title: text(PAUSE_TITLE_OFFSET_Y, 'PAUSED', PAUSE_TITLE_FONT_SIZE, '#ffffff'),
-            hint: text(PAUSE_HINT_OFFSET_Y, 'タップか Space / Enter で再開', PAUSE_HINT_FONT_SIZE, '#aaaaaa'),
+            title: text(PAUSE_TITLE_OFFSET_Y, 'PAUSE', PAUSE_TITLE_FONT_SIZE, '#ffffff'),
+            // The resume hint is the play icon below (no text); the shared overlay still takes a hint slot.
+            hint: text(PAUSE_HINT_OFFSET_Y, '', 1, '#aaaaaa'),
         });
+        const play = this.add.graphics();
+        drawPlayIcon(play, SCREEN_WIDTH / 2, height / 2 + PAUSE_HINT_OFFSET_Y, PAUSE_ICON_RADIUS);
+        this.pauseLayer.add(play);
     }
 
     /** Shows the veil while paused (hiding the centre text under it); drops the input in flight at the start. */
@@ -261,7 +266,7 @@ export class Game extends Scene {
         }
     }
 
-    /** Effects fed by this frame's result (docs/spec.md "演出・UI（Game）"). */
+    /** Effects fed by this frame's result (docs/spec.md "Effects and UI (Game)"). */
     private playEffects(dt: number) {
         const run = this.run;
         for (const k of run.kills) this.fx.kill(k);
@@ -274,6 +279,7 @@ export class Game extends Scene {
         }
         this.fx.syncLives(run.lives, run.livesLost);
         this.elapsed += dt;
+        this.fx.pulseGuide(dt);
         const moved = this.paddleX !== SCREEN_WIDTH / 2;
         if (!this.hintDone && (run.phase === 'ending' || shouldHideHint(this.elapsed, moved))) {
             this.hintDone = true;

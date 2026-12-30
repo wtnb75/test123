@@ -45,8 +45,8 @@ export class Result extends Scene {
 
         const gap = 20;
         const dx = (BUTTON_WIDTH + gap) / 2;
-        addButton(this, cx - dx, height * 0.8, 'もう一度', () => this.retry(), () => this.accepting());
-        addButton(this, cx + dx, height * 0.8, 'タイトルへ', () => this.toTitle(), () => this.accepting());
+        addButton(this, cx - dx, height * 0.8, 'RETRY', () => this.retry(), () => this.accepting());
+        addButton(this, cx + dx, height * 0.8, 'TITLE', () => this.toTitle(), () => this.accepting());
         onKeyPress(this, ['ENTER', 'SPACE'], () => this.retry());
         onKeyPress(this, ['ESC'], () => this.toTitle());
         this.guard = new RotateGuard(this);

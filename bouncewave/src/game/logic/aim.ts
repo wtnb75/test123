@@ -1,5 +1,5 @@
 // The aim line: where the ball that reaches the paddle first would go if the paddle caught it where it is now
-// (pure; no Phaser). See docs/spec/aim-line.md "予測線の対象と形".
+// (pure; no Phaser). See docs/spec/aim-line.md "Aim line target and shape".
 import {
     AIM_MAX_BOUNCES,
     BALL_RADIUS,

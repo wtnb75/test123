@@ -1,4 +1,4 @@
-// Draws the aim line (docs/spec/aim-line.md "画面・Scene 構成"). Which ball, where the line goes and how it is cut
+// Draws the aim line (docs/spec/aim-line.md "Screens and Scenes"). Which ball, where the line goes and how it is cut
 // into dashes are computed by the pure logic/aim.ts.
 import type { GameObjects, Scene } from 'phaser';
 import { AIM_DASH, AIM_GAP, AIM_LINE_ALPHA, AIM_LINE_WIDTH } from '../params';

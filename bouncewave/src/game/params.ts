@@ -1,4 +1,4 @@
-// Every number with gameplay weight (docs/spec.md "パラメータ表"), under the table's names.
+// Every number with gameplay weight (docs/spec.md "Parameters"), under the table's names.
 
 export const SCREEN_WIDTH = 540;
 export const SCREEN_HEIGHT_MIN = 756;
@@ -91,11 +91,14 @@ export const SHAKE_INTENSITY = 0.01;
 
 export const TITLE_FONT_SIZE = 48;
 export const HUD_FONT_SIZE = 26;
-export const HELP_FONT_SIZE = 21;
-export const PROMPT_REAL_FONT_SIZE = 18; // on-screen px of the rotate prompt text
-// Effects and UI (docs/spec.md "演出・UI").
+// Effects and UI (docs/spec.md "Effects and UI").
 export const HINT_TIMEOUT = 3.0; // s
 export const HINT_FADE = 0.3; // s
+export const HINT_PULSE_PERIOD = 0.9; // s, one pulse of the start guide
+// Start guide (the finger and the two arrows under the paddle).
+export const GUIDE_ARROW_REACH = 150; // px from the paddle centre to each arrow
+export const GUIDE_ARROW_SLIDE = 14; // px each arrow moves outward on the pulse
+export const GUIDE_FINGER_SIZE = 64; // px, the pointing hand
 export const KILL_FLASH_DURATION = 0.2; // s
 export const KILL_FLASH_SCALE = 1.5;
 export const COMBO_MAX_TIER = 4; // own-ball tier cap; a kill scores SCORE_PER_ENEMY x wave x tier
@@ -123,7 +126,7 @@ export const WAVE_TEXT_POP_DURATION = 0.25; // s
 export const WAVE_TEXT_POP_FROM = 0.6;
 export const SCENE_FADE_DURATION = 0.2; // s
 
-// Title demo (docs/spec/title-demo.md "パラメータ表").
+// Title demo (docs/spec/title-demo.md "Parameters").
 export const DEMO_RUN_MS = 24000; // length of one demo run, until the window starts fading
 export const DEMO_FADE_MS = 300; // the window fading out / in
 export const DEMO_FIELD_HEIGHT = 630; // logical height of the demo's Run
@@ -140,17 +143,16 @@ export const DEMO_BORDER = 2; // window frame thickness (logical px), outside th
 export const DEMO_PADDLE_SPEED = 1400; // px/s while a ball is coming down
 export const DEMO_IDLE_SPEED = 150; // px/s while none is
 
-export const PROMPT_MAX_FONT_SIZE = 83; // logical px cap: 6 characters per 500 px line (normally 2 lines; always fits)
 export const BUTTON_WIDTH = 220;
 export const BUTTON_HEIGHT = 84;
 
 // Auto-pause (docs/spec/pause.md): presentation only, no rule reads this.
 export const PAUSE_DIM_ALPHA = 0.6;
 export const PAUSE_TITLE_FONT_SIZE = 40;
-export const PAUSE_HINT_FONT_SIZE = 18;
 /** Centres of the two texts, from the middle of the screen. */
 export const PAUSE_TITLE_OFFSET_Y = -30;
 export const PAUSE_HINT_OFFSET_Y = 20;
+export const PAUSE_ICON_RADIUS = 30; // px, the play icon under PAUSE
 
 /** Highest wave the dev stage selection accepts (the game itself has no last wave). */
 export const DEV_MAX_WAVE = 99;

@@ -1,5 +1,5 @@
 import { createRotatePrompt, fitScale, portraitSize, type ScreenSize } from 'screen';
-import { PROMPT_MAX_FONT_SIZE, PROMPT_REAL_FONT_SIZE, ROTATE_PROMPT_SCALE, SCREEN_HEIGHT_MAX, SCREEN_HEIGHT_MIN, SCREEN_WIDTH } from '../params';
+import { ROTATE_PROMPT_SCALE, SCREEN_HEIGHT_MAX, SCREEN_HEIGHT_MIN, SCREEN_WIDTH } from '../params';
 
 export { fitScale };
 export type { ScreenSize };
@@ -8,19 +8,29 @@ export type { ScreenSize };
 export const computeScreenSize = (viewWidth: number, viewHeight: number): ScreenSize =>
     portraitSize(viewWidth, viewHeight, { width: SCREEN_WIDTH, minHeight: SCREEN_HEIGHT_MIN, maxHeight: SCREEN_HEIGHT_MAX });
 
-export const { rotatePromptScale, promptFontSize } = createRotatePrompt({
+/** The notice is an icon (no text), so the shared font-size settings are unused (the game passes 1). */
+export const { rotatePromptScale } = createRotatePrompt({
     threshold: ROTATE_PROMPT_SCALE,
-    realFontPx: PROMPT_REAL_FONT_SIZE,
-    maxFontPx: PROMPT_MAX_FONT_SIZE
+    realFontPx: 1,
+    maxFontPx: 1,
 });
 
-/** The notice shown while the viewport is landscape and too small to read; its length sets PROMPT_MAX_FONT_SIZE. */
-export const ROTATE_PROMPT_TEXT = '画面を縦にしてください';
-/** Where the notice breaks when it doesn't fit one line (a natural break instead of one orphaned character). */
-const ROTATE_PROMPT_LINES = ['画面を縦に', 'してください'];
-const PROMPT_WRAP_WIDTH = SCREEN_WIDTH - 40;
+/**
+ * The rotate notice's icon, in logical px: a phone outline with a turning arrow around it. The notice shows
+ * only when the FIT scale is below ROTATE_PROMPT_SCALE (iPhone SE landscape: 0.41), so the sizes are chosen
+ * to stay readable on the smallest logical screen (SCREEN_WIDTH x SCREEN_HEIGHT_MIN) and on a SE in landscape.
+ */
+export const ROTATE_ICON = {
+    phoneWidth: 140,
+    phoneHeight: 250,
+    phoneRadius: 24,
+    stroke: 12,
+    arrowRadius: 190,
+    arrowHead: 36,
+} as const;
 
-/** The notice for a font size: one line when 1 em per character fits the wrap width, otherwise two lines. */
-export function promptText(fontSize: number): string {
-    return ROTATE_PROMPT_TEXT.length * fontSize <= PROMPT_WRAP_WIDTH ? ROTATE_PROMPT_TEXT : ROTATE_PROMPT_LINES.join('\n');
+/** Bounding box (logical px) of the rotate icon around its centre; it must fit the smallest logical screen. */
+export function rotateIconSize(): { width: number; height: number } {
+    const reach = ROTATE_ICON.arrowRadius + ROTATE_ICON.stroke + ROTATE_ICON.arrowHead;
+    return { width: 2 * reach, height: Math.max(ROTATE_ICON.phoneHeight, 2 * reach) };
 }
