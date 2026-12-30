@@ -17,8 +17,5 @@ export const readPadHidden = (store: KeyValueStore | null): boolean =>
 export const writePadHidden = (store: KeyValueStore | null, hidden: boolean): boolean =>
   safeSetItem(store, PAD_SETTING_KEY, hidden ? 'hidden' : 'shown');
 
-/** The text of the settings button: the current state (a tap switches it). */
-export const padSettingLabel = (hidden: boolean): string => (hidden ? 'パッド: 隠す' : 'パッド: 表示');
-
 /** Whether a press held for `heldMs` is a long press (its release after this time sets no step). */
 export const isLongPress = (heldMs: number): boolean => heldMs >= LONG_PRESS_MS;

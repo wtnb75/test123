@@ -100,6 +100,7 @@ export type InputActions = {
     stopRun(): void;
     startTravel(cells: Position[]): void;
     showMap(): void;
+    dismissGuide(): void;
     enterGrave(): void;
     doRestart(choice: RestartChoice): void;
     refreshHud(message: string): void;
@@ -141,7 +142,7 @@ export class InputController
     /** A press on an unopened neighbour: its flag is set after LONG_PRESS_MS while it is held (docs/spec.md). */
     private hold?: { pointerId: number; x: number; y: number; cell: Position; fired: boolean; timer?: Phaser.Time.TimerEvent };
     /** Whether the virtual pad and FLAG are hidden (docs/spec.md "隠す設定"): read once when `Game` starts. */
-    private readonly padHidden: boolean;
+    private readonly padHiddenSetting: boolean;
     /** `f` was pressed: the next move key sets the flag of that neighbour; the message to restore if it is cancelled. */
     private flagWait = false;
     private messageBeforeWait = '';
@@ -158,7 +159,7 @@ export class InputController
     {
         this.scene = scene;
         this.actions = actions;
-        this.padHidden = readPadHidden(store);
+        this.padHiddenSetting = readPadHidden(store);
         this.createVirtualControls();
         scene.input.keyboard?.on('keydown', this.onKeyDown, this);
         scene.input.on('pointerdown', this.onPointerDown, this);
@@ -170,6 +171,12 @@ export class InputController
     get flagMode (): boolean
     {
         return this.flagModeOn;
+    }
+
+    /** Whether the virtual pad and FLAG are hidden (the saved setting; the first-move guide reads it). */
+    get padHidden (): boolean
+    {
+        return this.padHiddenSetting;
     }
 
     /** Places the virtual controls again for the current screen size, with the current pad and FLAG state. */
@@ -199,7 +206,7 @@ export class InputController
             this.joystickThumb.setPosition(jsX, jsY);
         }
         this.joystickThumb.setSize(thumbR * 2, thumbR * 2);
-        this.joystickHitArea = this.padHidden ? undefined : new Phaser.Geom.Circle(jsX, jsY, baseR + 14);
+        this.joystickHitArea = this.padHiddenSetting ? undefined : new Phaser.Geom.Circle(jsX, jsY, baseR + 14);
 
         // FLAG button: bottom-right
         const flagX = controls.flag.x;
@@ -207,7 +214,7 @@ export class InputController
         this.flagBaseSize = flagSize;
         this.flagBg.setPosition(flagX, flagY);
         this.flagLabel.setPosition(flagX, flagY).setFontSize(flagFontSize);
-        this.flagHitArea = this.padHidden ? undefined : new Phaser.Geom.Circle(flagX, flagY, controls.flag.hitRadius);
+        this.flagHitArea = this.padHiddenSetting ? undefined : new Phaser.Geom.Circle(flagX, flagY, controls.flag.hitRadius);
 
         // MAP button: right above FLAG, the same size; its hit circle only touches FLAG's.
         if (this.mapBg && this.mapLabel) {
@@ -220,7 +227,7 @@ export class InputController
         this.updateFlagButtonVisual();
 
         // A hidden pad and FLAG are not drawn and take no press (docs/spec.md "隠す設定").
-        this.setPadVisible(!this.padHidden);
+        this.setPadVisible(!this.padHiddenSetting);
     }
 
     /** A stage starts: forget the presses and the flag wait (the Scene drops a run or a tap walk). */
@@ -739,6 +746,7 @@ export class InputController
         // FLAG button
         if (this.flagHitArea && Phaser.Geom.Circle.Contains(this.flagHitArea, pointer.x, pointer.y)) {
             this.presses.begin(pointer.id, 'button');
+            this.actions.dismissGuide();
             this.flagModeOn = !this.flagModeOn;
             this.updateFlagButtonVisual();
             this.actions.refreshHud(flagModeMessage(this.flagModeOn));

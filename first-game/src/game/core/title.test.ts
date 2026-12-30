@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { StartGate } from 'title-demo';
-import { demoLayout, isStartKey, titleLayout, titleSettingsLayout } from './title';
+import { demoLayout, isStartKey, padToggleIconLayout, titleLayout, titleSettingsLayout } from './title';
 
 // Expected values are worked by hand from docs/spec/title.md ("パラメータ表" and "テスト観点").
 
@@ -83,22 +83,22 @@ describe('titleLayout', () => {
 
 // Hand-worked from docs/spec/title-demo.md ("レイアウト" and "テスト観点"): W x H -> demo area and 1 cell size.
 describe('demoLayout', () => {
-  // The settings row (34 px, with a gap of 12 above and below) sits under the name, so the region starts 46 px lower.
-  it('1024x768: region 122..676 (554 high, 992 wide), cell 30, board centre y 399', () => {
+  // The settings row (44 px, with a gap of 12 above and below) sits under the name, so the region starts 56 px lower.
+  it('1024x768: region 132..676 (544 high, 992 wide), cell 30, board centre y 404', () => {
     expect(demoLayout(1024, 768)).toEqual({
-      visible: true, cell: 30, centerX: 512, centerY: 399, regionTop: 122, regionBottom: 676, regionWidth: 992, regionHeight: 554
+      visible: true, cell: 30, centerX: 512, centerY: 404, regionTop: 132, regionBottom: 676, regionWidth: 992, regionHeight: 544
     });
   });
 
-  it('390x844: region 113..752 (639 high, 358 wide), cell 30, board centre y 433 (432.5 rounded)', () => {
+  it('390x844: region 123..752 (629 high, 358 wide), cell 30, board centre y 438 (437.5 rounded)', () => {
     expect(demoLayout(390, 844)).toMatchObject({
-      visible: true, cell: 30, centerX: 195, centerY: 433, regionTop: 113, regionBottom: 752, regionWidth: 358, regionHeight: 639
+      visible: true, cell: 30, centerX: 195, centerY: 438, regionTop: 123, regionBottom: 752, regionWidth: 358, regionHeight: 629
     });
   });
 
-  it('240x400: cell 20 (the width limits it), region 98..308, board centre y 203', () => {
+  it('240x400: cell 20 (the width limits it), region 108..308, board centre y 208', () => {
     expect(demoLayout(240, 400)).toMatchObject({
-      visible: true, cell: 20, centerY: 203, regionTop: 98, regionBottom: 308, regionWidth: 208, regionHeight: 210
+      visible: true, cell: 20, centerY: 208, regionTop: 108, regionBottom: 308, regionWidth: 208, regionHeight: 200
     });
   });
 
@@ -111,27 +111,64 @@ describe('demoLayout', () => {
     expect(demoLayout(390, 800).centerX).toBe(195);
   });
 
-  it('844x390: cell 17 (the height limits it), region 122..298, board centre y 210', () => {
+  it('844x390: cell 16 (the height limits it), region 132..298, board centre y 215', () => {
     expect(demoLayout(844, 390)).toMatchObject({
-      visible: true, cell: 17, centerY: 210, regionTop: 122, regionBottom: 298, regionHeight: 176
+      visible: true, cell: 16, centerY: 215, regionTop: 132, regionBottom: 298, regionHeight: 166
     });
   });
 
   it('puts the settings button at the right end of the row under the name', () => {
-    // 390 wide: font 39, the row starts at 16 + 39 + 12 = 67 and is 34 px high; the button is 110 wide, 16 from the right.
-    expect(titleSettingsLayout(390)).toEqual({ centerX: 319, centerY: 84, width: 110, height: 34 });
+    // 390 wide: font 39, the row starts at 16 + 39 + 12 = 67 and is 44 px high; the button is 72 wide, 16 from the right.
+    expect(titleSettingsLayout(390)).toEqual({ centerX: 338, centerY: 89, width: 72, height: 44 });
     // 320 wide: font 32, row top 16 + 32 + 12 = 60.
-    expect(titleSettingsLayout(320)).toEqual({ centerX: 249, centerY: 77, width: 110, height: 34 });
+    expect(titleSettingsLayout(320)).toEqual({ centerX: 268, centerY: 82, width: 72, height: 44 });
   });
 
-  it('320x240: cell 4 is under the minimum of 10, so the demo is not shown', () => {
-    expect(demoLayout(320, 240)).toMatchObject({ visible: false, cell: 4, regionHeight: 42 });
+  it('places the pad figure and the eye inside the settings button, apart from each other', () => {
+    const l = padToggleIconLayout(390);
+    expect(l).toEqual({
+      pad: { x: 324, y: 89, radius: 10 },
+      eye: { x: 352, y: 89, rx: 10, ry: 6 }
+    });
+    for (const width of [375, 667, 390, 1280]) {
+      const s = titleSettingsLayout(width);
+      const icon = padToggleIconLayout(width);
+      expect(icon.pad.x - icon.pad.radius).toBeGreaterThanOrEqual(s.centerX - s.width / 2);
+      expect(icon.eye.x + icon.eye.rx).toBeLessThanOrEqual(s.centerX + s.width / 2);
+      expect(icon.pad.x + icon.pad.radius).toBeLessThan(icon.eye.x - icon.eye.rx);
+      expect(icon.pad.y - icon.pad.radius).toBeGreaterThanOrEqual(s.centerY - s.height / 2);
+      expect(icon.pad.y + icon.pad.radius).toBeLessThanOrEqual(s.centerY + s.height / 2);
+    }
+  });
+
+  it('gives the settings button and the Start button a tap target of at least 44 px on every screen in the check', () => {
+    for (const width of [375, 667, 390, 1280]) {
+      for (const height of [550, 310, 844, 720]) {
+        const s = titleSettingsLayout(width);
+        const t = titleLayout(width, height);
+        expect(s.width).toBeGreaterThanOrEqual(44);
+        expect(s.height).toBeGreaterThanOrEqual(44);
+        expect(s.centerX - s.width / 2).toBeGreaterThanOrEqual(0);
+        expect(s.centerX + s.width / 2).toBeLessThanOrEqual(width);
+        expect(s.centerY - s.height / 2).toBeGreaterThanOrEqual(0);
+        expect(s.centerY + s.height / 2).toBeLessThanOrEqual(height);
+        // The settings button sits under the name (it never touches it) and above the Start button.
+        expect(s.centerY - s.height / 2).toBeGreaterThan(t.nameY + t.fontSize / 2);
+        expect(s.centerY + s.height / 2).toBeLessThan(t.buttonY - t.buttonHeight / 2);
+        expect(t.buttonWidth).toBeGreaterThanOrEqual(44);
+        expect(t.buttonHeight).toBeGreaterThanOrEqual(44);
+      }
+    }
+  });
+
+  it('320x240: cell 3 is under the minimum of 10, so the demo is not shown', () => {
+    expect(demoLayout(320, 240)).toMatchObject({ visible: false, cell: 3, regionHeight: 32 });
   });
 
   it('shows the demo exactly from a cell size of 10', () => {
-    // 320 wide: font 32, regionTop 16 + 32 + 12 + 34 + 12 = 106; regionBottom = H - 92; cell = floor((H - 198) / 10)
-    expect(demoLayout(320, 298)).toMatchObject({ visible: true, cell: 10, regionHeight: 100 });
-    expect(demoLayout(320, 297)).toMatchObject({ visible: false, cell: 9, regionHeight: 99 });
+    // 320 wide: font 32, regionTop 16 + 32 + 12 + 44 + 12 = 116; regionBottom = H - 92; cell = floor((H - 208) / 10)
+    expect(demoLayout(320, 308)).toMatchObject({ visible: true, cell: 10, regionHeight: 100 });
+    expect(demoLayout(320, 307)).toMatchObject({ visible: false, cell: 9, regionHeight: 99 });
   });
 
   it('never gives a negative region on a tiny canvas', () => {
@@ -172,13 +209,13 @@ describe('the start gate the Title uses', () => {
 
 describe('Title regression (docs/spec/title.md, title-demo.md: no storage, demo stages only)', () => {
   const sources = import.meta.glob(
-    ['../scenes/Title.ts', '../scenes/boardView.ts', './cellAppearance.ts', './title.ts', './titleDemo.ts', './demoBot.ts'],
+    ['../scenes/Title.ts', '../scenes/boardView.ts', './cellAppearance.ts', './title.ts', './titleDemo.ts', './demoBot.ts', './padToggle.ts'],
     { query: '?raw', import: 'default', eager: true }
   ) as Record<string, string>;
 
   it('reads every file the Title loads', () => {
     expect(Object.keys(sources).sort()).toEqual([
-      '../scenes/Title.ts', '../scenes/boardView.ts', './cellAppearance.ts', './demoBot.ts', './title.ts', './titleDemo.ts'
+      '../scenes/Title.ts', '../scenes/boardView.ts', './cellAppearance.ts', './demoBot.ts', './padToggle.ts', './title.ts', './titleDemo.ts'
     ]);
   });
 

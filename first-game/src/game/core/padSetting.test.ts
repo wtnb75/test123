@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LONG_PRESS_MS, PAD_SETTING_KEY, isLongPress, padSettingLabel, readPadHidden, writePadHidden } from './padSetting';
+import { LONG_PRESS_MS, PAD_SETTING_KEY, isLongPress, readPadHidden, writePadHidden } from './padSetting';
 
 const memoryStore = (initial: Record<string, string> = {}) => {
   const data = { ...initial };
@@ -44,9 +44,11 @@ describe('pad setting', () => {
     expect(readPadHidden(null)).toBe(false);
   });
 
-  it('labels the button with the current state', () => {
-    expect(padSettingLabel(false)).toBe('パッド: 表示');
-    expect(padSettingLabel(true)).toBe('パッド: 隠す');
+  it('shows the controls when a stored value is not the value hidden (an old record of another form)', () => {
+    expect(readPadHidden(memoryStore({ [PAD_SETTING_KEY]: 'true' }))).toBe(false);
+    expect(readPadHidden(memoryStore({ [PAD_SETTING_KEY]: '表示' }))).toBe(false);
+    expect(readPadHidden(memoryStore({ [PAD_SETTING_KEY]: '隠す' }))).toBe(false);
+    expect(readPadHidden(memoryStore({ [PAD_SETTING_KEY]: '' }))).toBe(false);
   });
 });
 

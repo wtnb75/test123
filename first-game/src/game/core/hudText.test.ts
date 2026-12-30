@@ -1,14 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
+    CHORD_NOTHING_MESSAGE,
+    DOOR_MESSAGE,
+    ENTER_ROOM_MESSAGE,
     FLAG_WAIT_MESSAGE,
     GOAL_MESSAGE,
-    KEY_HINT,
+    LEGEND_GAP,
+    LEGEND_MARKS,
     LEGEND_TEXT,
+    MOVE_MESSAGE,
+    WALL_MESSAGE,
     diedMessage,
     fitFontSize,
-    hudBandHeight,
     flagMessage,
     flagModeMessage,
+    hudBandHeight,
     hudRowWidth,
     initialInputKind,
     inputKindOfKey,
@@ -18,48 +24,56 @@ import {
     statusLine
 } from './hudText';
 
-// Expected strings are the ones written in docs/spec.md "メッセージの文言".
+// Expected values are the tokens written in docs/spec/hud.md "メッセージの文言".
 describe('resultMessage', () => {
-    it('says how many cells a move opened, singular for one', () => {
-        expect(resultMessage('alive', undefined, 1, 'touch')).toBe('You open 1 cell.');
-        expect(resultMessage('alive', undefined, 2, 'touch')).toBe('You open 2 cells.');
+    it('counts the cells a move opened after a plus', () => {
+        expect(resultMessage('alive', undefined, 1, 'touch')).toBe('+1');
+        expect(resultMessage('alive', undefined, 2, 'touch')).toBe('+2');
     });
 
-    it('says "You move." when a move opened nothing new', () => {
-        expect(resultMessage('alive', undefined, 0, 'keys')).toBe('You move.');
+    it('shows the move mark when a move opened nothing new', () => {
+        expect(resultMessage('alive', undefined, 0, 'keys')).toBe(MOVE_MESSAGE);
+        expect(MOVE_MESSAGE).toBe('•');
     });
 
-    it('names the wall when the move left the board', () => {
-        expect(resultMessage('alive', 'out-of-bounds', 0, 'keys')).toBe('There is a wall there.');
+    it('marks a move out of the board with the cross', () => {
+        expect(resultMessage('alive', 'out-of-bounds', 0, 'keys')).toBe(WALL_MESSAGE);
+        expect(WALL_MESSAGE).toBe('×');
     });
 
     it('describes a chord that opened cells and one that opened none', () => {
-        expect(resultMessage('alive', 'auto-opened', 3, 'keys')).toBe('You open 3 cells.');
-        expect(resultMessage('alive', 'auto-opened', 1, 'keys')).toBe('You open 1 cell.');
-        expect(resultMessage('alive', 'auto-opened', 0, 'keys')).toBe('Nothing to chord here.');
+        expect(resultMessage('alive', 'auto-opened', 3, 'keys')).toBe('+3');
+        expect(resultMessage('alive', 'auto-opened', 1, 'keys')).toBe('+1');
+        expect(resultMessage('alive', 'auto-opened', 0, 'keys')).toBe(CHORD_NOTHING_MESSAGE);
+        expect(CHORD_NOTHING_MESSAGE).toBe('×');
     });
 
-    it('counts the flagged mines of an auto-flag chord with the right plural', () => {
-        expect(resultMessage('alive', 'auto-flagged', 1, 'keys')).toBe('You flag 1 mine.');
-        expect(resultMessage('alive', 'auto-flagged', 2, 'keys')).toBe('You flag 2 mines.');
+    it('counts the flagged cells of an auto-flag chord after FLAG +', () => {
+        expect(resultMessage('alive', 'auto-flagged', 1, 'keys')).toBe('FLAG +1');
+        expect(resultMessage('alive', 'auto-flagged', 2, 'keys')).toBe('FLAG +2');
     });
 
-    it('maps the chord refusals to their sentences', () => {
-        expect(resultMessage('alive', 'not-enough-info', 0, 'keys')).toBe("You can't tell yet.");
-        expect(resultMessage('alive', 'chord-not-available', 0, 'keys')).toBe('Nothing to chord here.');
-        expect(resultMessage('alive', 'flag-overflow', 0, 'keys')).toBe('Too many flags around you.');
+    it('maps the chord refusals to symbols and short words', () => {
+        expect(resultMessage('alive', 'not-enough-info', 0, 'keys')).toBe('?');
+        expect(resultMessage('alive', 'chord-not-available', 0, 'keys')).toBe(CHORD_NOTHING_MESSAGE);
+        expect(resultMessage('alive', 'flag-overflow', 0, 'keys')).toBe('FLAG !');
     });
 
-    it('reports a death by any cause with the same sentence, by input kind', () => {
+    it('reports a death by any cause with the grave mark, and on keys the R / T words', () => {
         for (const tag of ['bomb-without-flag', 'false-flag', undefined]) {
-            expect(resultMessage('dead', tag, 0, 'keys')).toBe('You died. [R]etry [T]itle');
-            expect(resultMessage('dead', tag, 0, 'touch')).toBe('You died.');
+            expect(resultMessage('dead', tag, 0, 'keys')).toBe('†  R RETRY  T TITLE');
+            expect(resultMessage('dead', tag, 0, 'touch')).toBe('†');
         }
     });
 
-    it('reports reaching the goal without a cell count', () => {
-        expect(resultMessage('goal', undefined, 5, 'keys')).toBe('You descend the stairs.');
-        expect(GOAL_MESSAGE).toBe('You descend the stairs.');
+    it('reports reaching the goal with the down-stairs mark and no cell count', () => {
+        expect(resultMessage('goal', undefined, 5, 'keys')).toBe(GOAL_MESSAGE);
+        expect(GOAL_MESSAGE).toBe('▼');
+    });
+
+    it('shows the corridor arrow when a door is reached', () => {
+        expect(resultMessage('door', undefined, 0, 'keys')).toBe(DOOR_MESSAGE);
+        expect(DOOR_MESSAGE).toBe('→');
     });
 
     it('lets a death win over a goal-or-open count in the same result', () => {
@@ -67,29 +81,63 @@ describe('resultMessage', () => {
     });
 });
 
-describe('fixed sentences', () => {
-    it('shows the key hint at a stage start for keys and the stage line for touch', () => {
-        expect(stageStartMessage('keys', 7)).toBe('Move: arrows/QWEA-XZDC/hjklyubn  Run: Shift+dir  Flag: f+dir  Chord: S');
-        expect(stageStartMessage('keys', 7)).toBe(KEY_HINT);
-        expect(FLAG_WAIT_MESSAGE).toBe('Flag: pick a direction (Esc cancels)');
-        expect(stageStartMessage('touch', 7)).toBe('You enter B7F.');
+describe('fixed tokens', () => {
+    it('shows the floor label at a stage start, the same for keys and touch', () => {
+        expect(stageStartMessage(7)).toBe('B7F');
+        expect(stageStartMessage(1)).toBe('B1F');
+        expect(stageStartMessage(100)).toBe('B100F');
     });
 
-    it('formats the stage jump, the invalid stage and the flag mode', () => {
-        expect(flagModeMessage(true)).toBe('Flag mode on.');
-        expect(flagModeMessage(false)).toBe('Flag mode off.');
+    it('names the flag wait and the flag mode in short words', () => {
+        expect(FLAG_WAIT_MESSAGE).toBe('FLAG ?');
+        expect(flagModeMessage(true)).toBe('FLAG ON');
+        expect(flagModeMessage(false)).toBe('FLAG OFF');
     });
 
     it('tells a set flag, an unset flag and a flag operation that changed nothing apart', () => {
-        expect(flagMessage(true)).toBe('You flag the cell.');
-        expect(flagMessage(false)).toBe('You unflag the cell.');
-        expect(flagMessage(null)).toBe("You can't flag there.");
+        expect(flagMessage(true)).toBe('FLAG +');
+        expect(flagMessage(false)).toBe('FLAG -');
+        expect(flagMessage(null)).toBe('FLAG ×');
     });
 
-    it('keeps the legend short enough for the narrowest screen', () => {
-        expect(LEGEND_TEXT).toBe('Orange=mine Green=safe Purple=bad flag');
-        // 12 px monospace: 0.6 em per char, 320 px wide screen minus 2 x 20 px margin.
-        expect(LEGEND_TEXT.length * 0.6 * 12).toBeLessThanOrEqual(320 - 40);
+    it('greets a room with the player mark', () => {
+        expect(ENTER_ROOM_MESSAGE).toBe('@');
+    });
+
+    it('keeps the legend to three coloured marks that fit the narrowest screen', () => {
+        expect(LEGEND_MARKS.map((mark) => mark.text)).toEqual(['*', '○', '×']);
+        expect(LEGEND_MARKS.map((mark) => mark.color)).toEqual(['#ffb347', '#7bed9f', '#a29bfe']);
+        expect(LEGEND_TEXT).toBe('*  ○  ×');
+        // 12 px monospace: 0.6 em per char, plus the two gaps; 320 px wide screen minus 2 x 20 px margin.
+        expect(LEGEND_TEXT.length * 0.6 * 12 + 2 * LEGEND_GAP).toBeLessThanOrEqual(320 - 40);
+    });
+
+    it('keeps every message token free of sentences and short enough for a 320 px wide screen', () => {
+        const tokens = [
+            ...LEGEND_MARKS.map((mark) => mark.text),
+            FLAG_WAIT_MESSAGE,
+            GOAL_MESSAGE,
+            DOOR_MESSAGE,
+            ENTER_ROOM_MESSAGE,
+            WALL_MESSAGE,
+            MOVE_MESSAGE,
+            CHORD_NOTHING_MESSAGE,
+            stageStartMessage(100),
+            diedMessage('keys'),
+            diedMessage('touch'),
+            flagModeMessage(true),
+            flagMessage(true),
+            flagMessage(false),
+            flagMessage(null),
+            resultMessage('alive', 'auto-flagged', 100, 'touch'),
+            resultMessage('alive', 'flag-overflow', 0, 'touch')
+        ];
+        for (const token of tokens) {
+            // A token is not a sentence: no full stop, and at most 20 chars (14 px x 0.6 x 20 = 168 px).
+            expect(token).not.toMatch(/\./);
+            expect(token.length).toBeLessThanOrEqual(20);
+            expect(token.length * 0.6 * 14).toBeLessThanOrEqual(hudRowWidth(320));
+        }
     });
 });
 
@@ -119,6 +167,14 @@ describe('fitFontSize', () => {
     it('accepts the exact boundary of 14 px without wrapping', () => {
         // 27 x 0.6 x 14 = 226.8
         expect(fitFontSize(modelWidth('B100F  Score:99  High:B100F'), 226.8)).toEqual({ size: 14, wrap: false });
+    });
+
+    it('keeps the main status line inside both widths of the item used in the layout test', () => {
+        for (const width of [375, 667, 390, 1280]) {
+            const fit = fitFontSize(modelWidth(statusLine(100, 99)), hudRowWidth(width));
+            expect(fit.wrap).toBe(false);
+            expect(fit.size).toBeGreaterThanOrEqual(14);
+        }
     });
 });
 
@@ -165,4 +221,3 @@ describe('hudBandHeight', () => {
         expect(hudBandHeight([25, 48, 66], 6)).toBeGreaterThan(hudBandHeight([25, 48], 6));
     });
 });
-
