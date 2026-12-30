@@ -49,7 +49,8 @@ import { ballAt, ballCount, blockRect, flipperTip, WALLS } from '../logic/physic
 import { READY_BALL_X, READY_BALL_Y, readyGuide } from '../logic/guide';
 import { GameSession, type FrameInput, type ResultData } from '../logic/session';
 import { GameEffects } from './effects';
-import { addFinger, addLabel, BG_COLOR, DEPTH, drawPlayIcon, fadeInScene, RotateGuard, UI_FONT } from './ui';
+import { addHand } from 'gesture-guide';
+import { addLabel, BG_COLOR, DEPTH, drawPlayIcon, fadeInScene, RotateGuard, UI_FONT } from './ui';
 import { resolveStage } from 'dev-stage';
 
 const WALL_COLOR = 0x5566aa;
@@ -218,8 +219,8 @@ export class Game extends Scene {
         this.stageLabel = this.add.text(HUD_X, HUD_Y + HUD_ROW_H, '', style).setDepth(DEPTH.hud);
         // The first-operation guide: a pulsing ring around the lane ball and a finger pointing down at it.
         this.guideRing = this.add.graphics().setDepth(DEPTH.hint).setVisible(false);
-        this.guideFinger = addFinger(this, GUIDE_FINGER_R)
-            .setRotation(Math.PI)
+        // Pointing down (the hand is above the fingertip), so the fingertip touches the ball's centre.
+        this.guideFinger = addHand(this, GUIDE_FINGER_R, { angle: Math.PI })
             .setDepth(DEPTH.hint)
             .setVisible(false);
     }

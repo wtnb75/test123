@@ -36,7 +36,8 @@
     "game-list-link": "workspace:*",
     "phaser": "catalog:",
     "terser": "catalog:",
-    "title-demo": "workspace:*"
+    "title-demo": "workspace:*",
+    "gesture-guide": "workspace:*"
   },
   "index": {
     "name": "pushline",

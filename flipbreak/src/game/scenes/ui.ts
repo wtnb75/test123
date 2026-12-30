@@ -36,30 +36,6 @@ export const bestStore = new BestStore(GAME_ID);
 export const addLabel = (scene: Scene, x: number, y: number, text: string, size: number, color = '#ffffff') =>
     scene.add.text(x, y, text, { fontFamily: UI_FONT, fontSize: `${size}px`, color, align: 'center' }).setOrigin(0.5);
 
-/**
- * A pointing-hand icon whose fingertip sits at the container's origin (the guide and the Title demo's
- * fingers). The hand extends downwards from the fingertip; rotate the container to point it elsewhere.
- * `radius` is the fingertip radius in logical px. Drawn with Graphics, no image assets.
- */
-export function addFinger(scene: Scene, radius: number, color = 0xffffff): GameObjects.Container {
-    const r = radius;
-    const draw = (g: GameObjects.Graphics, fill: number) => {
-        g.fillStyle(fill, 1);
-        g.fillCircle(0, 0, r);
-        g.fillRoundedRect(-r * 0.95, 0, r * 1.9, r * 3.1, r * 0.9);
-        g.fillEllipse(r * 0.35, r * 3.2, r * 3.0, r * 2.2);
-    };
-    const shadow = scene.add.graphics();
-    draw(shadow, 0x10161f);
-    shadow.setAlpha(0.55).setPosition(r * 0.28, r * 0.32);
-    const hand = scene.add.graphics();
-    draw(hand, color);
-    hand.lineStyle(Math.max(2, r * 0.18), 0x10161f, 1);
-    hand.strokeCircle(0, 0, r);
-    hand.strokeRoundedRect(-r * 0.95, 0, r * 1.9, r * 3.1, r * 0.9);
-    return scene.add.container(0, 0, [shadow, hand]);
-}
-
 /** A play triangle in a circle: resume from pause (no text). */
 export function drawPlayIcon(g: GameObjects.Graphics, x: number, y: number, radius: number): void {
     g.lineStyle(4, 0xffffff, 1).strokeCircle(x, y, radius);

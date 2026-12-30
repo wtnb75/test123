@@ -110,6 +110,7 @@ export const PARAMS = {
     startGuidePulseMs: 800,
     startGuideRingRatio: 0.42,
     startGuideRingWidth: 6,
+    // hand size relative to one cell (the hand is 4x this long from the fingertip)
     startGuideFingerRatio: 0.15,
 
     // hint (docs/spec/hint.md)

@@ -1,10 +1,11 @@
+import { addHand } from 'gesture-guide';
 import type { GameObjects } from 'phaser';
 import { DEMO_FINGER_LEFT, DEMO_FINGER_R, DEMO_FINGER_RIGHT, FRAME_DT_MAX } from '../params';
 import { decideDemoInput, demoRunParams, newDemoBotState, takeDemoStep, DEMO_STEP_SECONDS, type DemoBotParams, type DemoBotState } from '../logic/demoBot';
 import { demoGuideFrame, newDemoGuideState, PLUNGER_FINGER, stepDemoGuide, type DemoGuideFrame, type DemoGuideView } from '../logic/demoGuide';
 import type { FrameInput } from '../logic/session';
 import { Game } from './Game';
-import { addFinger, DEPTH } from './ui';
+import { DEPTH } from './ui';
 
 /** What the Title hands over when it starts (or rebuilds) the demo: which run this is. */
 export interface DemoData {
@@ -45,17 +46,16 @@ export class DemoGame extends Game {
     override create(data?: { stage?: number }) {
         super.create(data);
         this.guideState = newDemoGuideState();
-        this.leftFinger = addFinger(this, DEMO_FINGER_R)
+        this.leftFinger = addHand(this, DEMO_FINGER_R)
             .setPosition(DEMO_FINGER_LEFT.x, DEMO_FINGER_LEFT.y)
             .setDepth(DEPTH.pop)
             .setVisible(false);
-        this.rightFinger = addFinger(this, DEMO_FINGER_R)
+        this.rightFinger = addHand(this, DEMO_FINGER_R)
             .setPosition(DEMO_FINGER_RIGHT.x, DEMO_FINGER_RIGHT.y)
             .setDepth(DEPTH.pop)
             .setVisible(false);
         // The plunger finger points right at the lane ball, its hand reaching left over the field.
-        this.plungerFinger = addFinger(this, DEMO_FINGER_R)
-            .setRotation(Math.PI / 2)
+        this.plungerFinger = addHand(this, DEMO_FINGER_R, { angle: Math.PI / 2 })
             .setPosition(PLUNGER_FINGER.x, PLUNGER_FINGER.y)
             .setDepth(DEPTH.pop)
             .setVisible(false);

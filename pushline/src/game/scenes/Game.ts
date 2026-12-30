@@ -1,3 +1,4 @@
+import { addHand } from 'gesture-guide';
 import { Scene, type GameObjects, type Input } from 'phaser';
 import { PARAMS } from '../params';
 import type { Deps, Dir, MoveResult, Pt, State } from '../logic/types';
@@ -13,7 +14,6 @@ import { minClearPlan } from '../logic/solve';
 import { firstGuideStep, pageGuide, StartGuide, type GuideStep } from '../logic/startGuide';
 import { tensionOf, type Tension } from '../logic/tension';
 import { BoardView, qaRows } from './boardView';
-import { createFinger } from './finger';
 import { addLabel, applyLayout, COLORS, createButton, DEPTH, FONT_SIZE, watchOrientation, type ButtonView } from './ui';
 
 const KEY_DIRS: Record<string, Dir> = {
@@ -131,7 +131,8 @@ export class Game extends Scene {
                 // Start transparent: the opacity follows the guide's clock (0 at t = 0).
                 this.guideRing = this.add.circle(0, 0, size * PARAMS.startGuideRingRatio)
                     .setStrokeStyle(PARAMS.startGuideRingWidth, COLORS.glow).setDepth(DEPTH.guide).setAlpha(0);
-                this.guideFinger = createFinger(this, size * PARAMS.startGuideFingerRatio)
+                // The hand points left at the cell: the fingertip stays on the cell centre and the hand reaches right.
+                this.guideFinger = addHand(this, size * PARAMS.startGuideFingerRatio, { angle: -Math.PI / 2 })
                     .setDepth(DEPTH.guide + 0.1).setAlpha(0);
             }
         }

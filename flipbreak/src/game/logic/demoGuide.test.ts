@@ -104,7 +104,7 @@ describe('demoGuide: the flipper fingers and positions', () => {
     });
 
     it('keeps the fingers on the screen: left and right pointing down, the plunger pointing left at the ball', () => {
-        // Fingertip radius plus the hand below it (addFinger: 3.2r + 1.1r), and the half width 1.5r.
+        // Hand size: the hand reaches about 4.3 × the size from the fingertip, half as wide as that bound.
         const reach = DEMO_FINGER_R * 4.3;
         const half = DEMO_FINGER_R * 1.5;
         for (const p of [DEMO_FINGER_LEFT, DEMO_FINGER_RIGHT]) {

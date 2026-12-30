@@ -265,6 +265,7 @@ Title の配置とデモの進め方は [Title とデモ](spec/title-demo.md) �
 - Phaser 4 + TypeScript + Vite（`task newgame` のスキャフォールド）。ESLint のエラー 0、Vitest のカバレッジは 90% 以上（ステートメント・分岐・関数・行）。
 - 静的サイトとして `vite build` の成果物で動く。Node.js サーバー専用機能には依存しない。単体ビルドと共有ビルドの両方で起動できる。
 - Title のデモの進行（フェーズ・待ち・作り直しの透明度）と開始の門は、共有パッケージ `title-demo`（`shared/title-demo`）を使う。挙動は変えない（既存のテストが変更なしで通る）。変更するときは spotdiff のテストも通す。
+- 最初の操作の誘導の指は、共有パッケージ `gesture-guide`（`shared/gesture-guide`）の手の絵を使う。`pushline/package.json` に `"gesture-guide": "workspace:*"` を宣言する。
 - 純粋なロジック（Phaser に依存しない。Vitest で単体テストできる）:
   - 盤面の状態と、移動・押す（塊を含む）・一列の判定・消す処理（塊の全マスを消す処理を含む）・手数とスコアの更新
   - 押せないブロックの補充

@@ -58,10 +58,10 @@
 
 ### デモの指
 
-ボットの操作を、文の代わりに指の絵で見せる（AGENTS.md 4.7）。`Demo` の中に、白い指の絵（`addFinger`、先の半径 `DEMO_FINGER_R`、暗い影と縁取り付き）を 3 本と、離したときの広がる輪（白、太さ 2）を置く。描画は `Demo` の Scene、出すかどうかと時間は Phaser に依存しない `logic/demoGuide.ts` で決める。
+ボットの操作を、文の代わりに指の絵で見せる（AGENTS.md 4.7）。`Demo` の中に、`shared/gesture-guide` の白い手の絵（大きさ `DEMO_FINGER_R`、暗い影と縁取り付き）を 3 本と、離したときの広がる輪（白、太さ 2）を置く。描画は `Demo` の Scene、出すかどうかと時間は Phaser に依存しない `logic/demoGuide.ts` で決める。
 
-- **左右のフリッパーの指**: ボットがその側のフリッパーを押している間（入力の `left` / `right` が真）、その側のフリッパーの下に指を出す。先の位置は左が `DEMO_FINGER_LEFT` (100, 588)、右が `DEMO_FINGER_RIGHT` (220, 588) で、指は下向き（手は画面の下へ伸びる。先から下へ約 34 px、下端 622 まで）。
-- **発射の指**: 玉がレーンにあって（`ready`）`playing` の間、ボットが溜めている間（入力の `charge` が真）は、レーンの玉の中心 (`LANE_BALL_X`, `LANE_FLOOR_Y` − `BALL_R`) に指を出す。指は右向き（先が玉に触れ、手は台の側へ左へ約 34 px 伸びる）。
+- **左右のフリッパーの指**: ボットがその側のフリッパーを押している間（入力の `left` / `right` が真）、その側のフリッパーの下に指を出す。先の位置は左が `DEMO_FINGER_LEFT` (100, 588)、右が `DEMO_FINGER_RIGHT` (220, 588) で、指は下向き（手は画面の下へ伸びる。先から下へ約 33 px、下端 621 まで）。
+- **発射の指**: 玉がレーンにあって（`ready`）`playing` の間、ボットが溜めている間（入力の `charge` が真）は、レーンの玉の中心 (`LANE_BALL_X`, `LANE_FLOOR_Y` − `BALL_R`) に指を出す。指は右向き（先が玉に触れ、手は台の側へ左へ約 33 px 伸びる）。
 - **離したときの輪**: 溜めていた指を離した次のステップから `DEMO_RELEASE_PULSE` 秒、玉の位置に白い輪を出す。半径は `DEMO_RELEASE_RING_MIN_R` → `DEMO_RELEASE_RING_MAX_R` へ広がり、不透明度は 1 → 0 になる（`demoGuideFrame` の `releaseRadius` / `releaseAlpha`）。輪が終わるまでの間に、ボットが溜めていないときは出さない。
 - 状態は `stepDemoGuide(state, view, dt)` が進める（`state = { holding, releaseT }`、`view = { left, right, ready, charge, phase }`）。`holding` は `phase === 'playing' && ready && charge`。`holding` が真から偽になったステップで `releaseT = 0` にし、以後 `dt` を足して `DEMO_RELEASE_PULSE` で -1 に戻す。フリッパーの指は入力の `left` / `right` をそのまま映す。
 - 指と輪は演出だけで、ボット・`GameSession`・スコア・自己ベスト・走りの作り直しには触れない（`Demo` の `update` は `Game` の `update` のあとに指を描くだけ）。
@@ -129,8 +129,8 @@
 | `DEMO_REFLIP_SECONDS` | 0.15 s | 離してから次に打てるようになるまでの時間 |
 | `TITLE_VEIL_ALPHA` | 0.35 | デモの上の暗幕（黒）の不透明度 |
 | `DEMO_VARIANTS` | 4 通り: `charge` 0.9 / 0.93 / 0.88 / 0.95、`strikeHeight` 540 / 515 / 545 / 520 | 周ごとのボットの狙い（周の番号 mod 4）。溜めの量（0〜1）と、フリッパーを押す玉の高さ y |
-| `DEMO_FINGER_LEFT` / `DEMO_FINGER_RIGHT` | (100, 588) / (220, 588) | 左右のフリッパーの指の先の位置（論理 px。指は下向き。先から下へ約 34 px で下端 622） |
-| `DEMO_FINGER_R` | 8 px | デモの指の先の半径 |
+| `DEMO_FINGER_LEFT` / `DEMO_FINGER_RIGHT` | (100, 588) / (220, 588) | 左右のフリッパーの指の先の位置（論理 px。指は下向き。先から下へ約 33 px で下端 621） |
+| `DEMO_FINGER_R` | 8 px | デモの手の絵の大きさ（手は指先から 4 倍の長さ） |
 | `DEMO_RELEASE_PULSE` | 0.35 s | 発射を離したあと、玉の位置に広がる輪を出す時間 |
 | `DEMO_RELEASE_RING_MIN_R` / `DEMO_RELEASE_RING_MAX_R` | 8 / 13 px | 輪の半径の始まりと終わり（2 px の線の半分を含めて右端 345 + 13 + 1 = 359 で画面に収まる） |
 | Title の位置・文字の大きさ・縁取り | 「Title のレイアウト」の表 | 既存の `TITLE_FONT_SIZE`・`BEST_FONT_SIZE`・`BUTTON_W` / `BUTTON_H` と、表の y |

@@ -114,7 +114,7 @@ export const CLEAR_FONT_SIZE = 36;
 export const GUIDE_PULSE_PERIOD = 1.0; // s
 export const GUIDE_RING_MIN_R = 10;
 export const GUIDE_RING_MAX_R = 13; // + half the 2 px line: x = 345 + 14 = 359, inside W = 360
-export const GUIDE_FINGER_R = 7; // fingertip radius of the pointing finger
+export const GUIDE_FINGER_R = 7; // size of the pointing hand (4x this long from the fingertip)
 export const GUIDE_FINGER_PRESS = 3; // px the fingertip dips while pressed
 export const GUIDE_ALPHA_MIN = 0.45;
 
@@ -155,7 +155,7 @@ export const TITLE_VEIL_ALPHA = 0.35; // dark veil between the demo and the Titl
 /** The Title demo's virtual fingers: fingertip positions (logical px) of the left and right flipper fingers. */
 export const DEMO_FINGER_LEFT = { x: 100, y: 588 } as const;
 export const DEMO_FINGER_RIGHT = { x: 220, y: 588 } as const;
-export const DEMO_FINGER_R = 8; // fingertip radius of the demo fingers
+export const DEMO_FINGER_R = 8; // size of the demo hands (4x this long from the fingertip)
 /** After the bot lets the plunger go: an expanding ring at the ball for this long (s). */
 export const DEMO_RELEASE_PULSE = 0.35;
 export const DEMO_RELEASE_RING_MIN_R = 8;
