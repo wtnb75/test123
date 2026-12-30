@@ -5,7 +5,7 @@ import { BG_COLOR, CANVAS_W, FADE_TIME, WAVE_MAX } from '../logic/config';
 import { RESULT_BUTTONS, resultActionAt, type ResultAction } from '../logic/menu';
 import { computeScore } from '../logic/wave';
 import type { ResultData } from './Game';
-import { BOARD_COLOR } from './palette';
+import { BOARD_COLOR, UI_COLOR } from './palette';
 import { RotateGuard } from './rotateGuard';
 
 const FONT = 'sans-serif';
@@ -52,7 +52,13 @@ export class Result extends Scene {
         for (const action of Object.keys(RESULT_BUTTONS) as ResultAction[]) {
             const b = RESULT_BUTTONS[action];
             const color = action === 'retry' ? BOARD_COLOR.buttonSelected : BOARD_COLOR.button;
-            this.add.graphics().fillStyle(color).fillRoundedRect(b.x, b.y, b.w, b.h, 12);
+            const border = action === 'retry' ? UI_COLOR.buttonSelectedBorder : BOARD_COLOR.buttonBorder;
+            this.add
+                .graphics()
+                .fillStyle(color)
+                .fillRoundedRect(b.x, b.y, b.w, b.h, 12)
+                .lineStyle(2, border)
+                .strokeRoundedRect(b.x, b.y, b.w, b.h, 12);
             this.add.text(cx, b.y + b.h / 2, BUTTON_LABELS[action], { fontFamily: FONT, fontSize: 32, color: '#ffffff' }).setOrigin(0.5);
         }
 
