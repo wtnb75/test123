@@ -126,5 +126,4 @@ export const PARAMS = {
     demoWaitMs: 500,
     demoLines: 4,
     demoFadeMs: 300,
-    demoFingerMs: 380,
 } as const;

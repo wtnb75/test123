@@ -2,7 +2,7 @@ import type { GameObjects, Scene } from 'phaser';
 
 /**
  * A pointing-hand icon whose fingertip sits at the container's origin (used by the first-operation guide
- * and the Title demo finger). Drawn with Graphics, no image assets; `radius` is the fingertip radius in
+ *). Drawn with Graphics, no image assets; `radius` is the fingertip radius in
  * canvas pixels.
  */
 export function createFinger(scene: Scene, radius: number, color: number = 0xffffff): GameObjects.Container {
