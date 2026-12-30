@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { blinkCount, lifeText, shouldHideHint } from './hud';
+import { HINT_PULSE_PERIOD } from '../params';
+import { blinkCount, hintPulse, lifeText, shouldHideHint } from './hud';
 
 describe('shouldHideHint', () => {
     it('keeps the hint at 2.99 s while the paddle has not moved', () => {
@@ -12,6 +13,22 @@ describe('shouldHideHint', () => {
 
     it('hides it as soon as the paddle moves, even at 0 s', () => {
         expect(shouldHideHint(0, true)).toBe(true);
+    });
+});
+
+describe('hintPulse', () => {
+    it('starts at rest (0) and rises to 1 at half the period', () => {
+        expect(hintPulse(0)).toBe(0);
+        expect(hintPulse(HINT_PULSE_PERIOD / 2)).toBeCloseTo(1, 10);
+        expect(hintPulse(HINT_PULSE_PERIOD)).toBeCloseTo(0, 10);
+    });
+
+    it('moves smoothly between 0 and 1 and repeats every period', () => {
+        for (const t of [0.1, 0.25, 0.4, 0.7, 1.3]) {
+            expect(hintPulse(t)).toBeGreaterThan(0);
+            expect(hintPulse(t)).toBeLessThan(1);
+        }
+        expect(hintPulse(1.25)).toBeCloseTo(hintPulse(1.25 + HINT_PULSE_PERIOD), 10);
     });
 });
 

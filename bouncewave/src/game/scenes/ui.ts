@@ -15,17 +15,11 @@ import {
     OBSTACLE_WIDTH,
     PADDLE_HEIGHT,
     PADDLE_WIDTH,
+    ROTATE_ICON,
     SCREEN_HEIGHT_MAX,
     SHAKE_INTENSITY,
 } from '../params';
-import {
-    computeScreenSize,
-    promptFontSize,
-    promptText,
-    ROTATE_PROMPT_TEXT,
-    rotatePromptScale,
-    type ScreenSize,
-} from '../logic/screen';
+import { computeScreenSize, rotatePromptScale, type ScreenSize } from '../logic/screen';
 import { BestStore } from 'best-store';
 import { GAME_ID } from '../logic/best';
 import { tierColor } from '../logic/combo';
@@ -36,7 +30,7 @@ export const UI_FONT = 'sans-serif';
 /** Left and right margin of the HUD row. */
 export const HUD_MARGIN = 16;
 export const BG_COLOR = 0x101828;
-/** The enemy red: enemy shots and the danger line (the Title text calls both 「赤い」). */
+/** The enemy red: enemy shots and the danger line. */
 export const ENEMY_RED = 0xff4a4a;
 /** The playfield frame: light grey, clearly apart from the background, balls and enemies. */
 export const FRAME_COLOR = 0xc0c8d6;
@@ -48,7 +42,7 @@ export const SHAKE_BLEED = Math.ceil(SHAKE_INTENSITY * SCREEN_HEIGHT_MAX) + 8;
 /** The HUD row sits centred in the strip above the top frame line. */
 export const HUD_Y = Math.round((FIELD_TOP - FRAME_WIDTH) / 2); // centre line of the strip, rounded
 
-/** Draw order, back to front (docs/spec.md "描画の順"). */
+/** Draw order, back to front (docs/spec.md "Draw order"). */
 export const DEPTH = {
     frame: 5,
     danger: 7,
@@ -338,20 +332,57 @@ export function addButton(scene: Scene, x: number, y: number, label: string, onP
  * Full-screen "rotate to portrait" notice, shown while the viewport is landscape and too small to read.
  * Its listener is removed on Scene shutdown.
  */
+/** A phone with a turning arrow: the rotate notice's icon (no text). */
+export function drawRotateIcon(g: GameObjects.Graphics, x: number, y: number): void {
+    const { phoneWidth, phoneHeight, phoneRadius, stroke, arrowRadius, arrowHead } = ROTATE_ICON;
+    g.lineStyle(stroke, 0xffffff, 1).strokeRoundedRect(x - phoneWidth / 2, y - phoneHeight / 2, phoneWidth, phoneHeight, phoneRadius);
+    // The home bar near the bottom of the phone.
+    g.lineStyle(stroke * 0.6, 0xffffff, 1).lineBetween(x - 18, y + phoneHeight / 2 - 24, x + 18, y + phoneHeight / 2 - 24);
+    // The turning arrow over the top, ending in a head that points the way the phone turns.
+    const color = 0xffe680;
+    const from = Math.PI * 1.15;
+    const tip = Math.PI * 1.45;
+    g.lineStyle(stroke, color, 1).beginPath().arc(x, y, arrowRadius, from, tip).strokePath();
+    const tx = x + Math.cos(tip) * arrowRadius;
+    const ty = y + Math.sin(tip) * arrowRadius;
+    const nx = Math.cos(tip);
+    const ny = Math.sin(tip);
+    const ux = -Math.sin(tip);
+    const uy = Math.cos(tip);
+    const baseX = tx - ux * arrowHead * 0.2;
+    const baseY = ty - uy * arrowHead * 0.2;
+    g.fillStyle(color, 1).fillTriangle(
+        tx + ux * arrowHead, ty + uy * arrowHead,
+        baseX + nx * arrowHead, baseY + ny * arrowHead,
+        baseX - nx * arrowHead, baseY - ny * arrowHead,
+    );
+}
+
+/** A play triangle in a circle: resume from pause (no text). */
+export function drawPlayIcon(g: GameObjects.Graphics, x: number, y: number, radius: number): void {
+    g.lineStyle(4, 0xffffff, 1).strokeCircle(x, y, radius);
+    g.fillStyle(0xffffff, 1).fillTriangle(
+        x - radius * 0.35, y - radius * 0.5,
+        x - radius * 0.35, y + radius * 0.5,
+        x + radius * 0.55, y,
+    );
+}
+
+/**
+ * Full-screen rotate notice, shown while the viewport is landscape and too small to read. It shows a phone
+ * with a turning arrow and no text. Its listener is removed on Scene shutdown.
+ */
 export class RotateGuard {
     active = false;
     private readonly layer: GameObjects.Container;
-    private readonly text: GameObjects.Text;
 
     constructor(private readonly scene: Scene) {
         const { width, height } = scene.scale.gameSize;
         // Runs SHAKE_BLEED past every edge so a camera shake still running when it appears never uncovers an edge.
         const bg = scene.add.rectangle(width / 2, height / 2, width + 2 * SHAKE_BLEED, height + 2 * SHAKE_BLEED, 0x000000, 0.92);
-        this.text = addLabel(scene, width / 2, height / 2, ROTATE_PROMPT_TEXT, HUD_FONT_SIZE).setWordWrapWidth(
-            width - 40,
-            true, // break anywhere: Japanese has no spaces
-        );
-        this.layer = scene.add.container(0, 0, [bg, this.text]).setDepth(DEPTH.prompt).setVisible(false);
+        const icon = scene.add.graphics();
+        drawRotateIcon(icon, width / 2, height / 2);
+        this.layer = scene.add.container(0, 0, [bg, icon]).setDepth(DEPTH.prompt).setVisible(false);
         bg.setInteractive(); // swallows taps on whatever is underneath
         scene.scale.on(Scale.Events.RESIZE, this.refresh, this);
         scene.events.once('shutdown', () => scene.scale.off(Scale.Events.RESIZE, this.refresh, this));
@@ -360,14 +391,7 @@ export class RotateGuard {
 
     refresh(): void {
         const v = viewport(this.scene);
-        const scale = rotatePromptScale(v.width, v.height, this.scene.scale.gameSize);
-        const next = scale !== null;
-        // Sized from the current scale whenever shown (about 18 on-screen px, capped to fit the canvas), and
-        // broken at a natural point when one line won't fit.
-        if (next) {
-            const size = promptFontSize(scale);
-            this.text.setFontSize(size).setText(promptText(size));
-        }
+        const next = rotatePromptScale(v.width, v.height, this.scene.scale.gameSize) !== null;
         if (next === this.active) return;
         this.active = next;
         this.layer.setVisible(next);

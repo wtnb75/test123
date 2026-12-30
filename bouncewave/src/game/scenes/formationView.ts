@@ -1,5 +1,5 @@
 // The enemy sprites of a Run, shared by the Game and the Title demo: small fry, the boss and the ghosts that
-// announce a return (docs/spec/boss-target.md "見た目").
+// announce a return (docs/spec/boss-target.md "Look").
 import type { GameObjects, Scene } from 'phaser';
 import { RESPAWN_POP_DURATION, RESPAWN_POP_FROM } from '../params';
 import { ghostAlpha, insideWalls, type Enemy } from '../logic/formation';

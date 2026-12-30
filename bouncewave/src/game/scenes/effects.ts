@@ -6,7 +6,9 @@ import {
     CATCH_RING_RADIUS,
     DAMAGE_FLASH_ALPHA,
     DAMAGE_FLASH_DURATION,
-    HELP_FONT_SIZE,
+    GUIDE_ARROW_REACH,
+    GUIDE_ARROW_SLIDE,
+    GUIDE_FINGER_SIZE,
     HINT_FADE,
     HUD_FONT_SIZE,
     KILL_FLASH_DURATION,
@@ -24,17 +26,19 @@ import {
     WAVE_TEXT_POP_DURATION,
     WAVE_TEXT_POP_FROM,
 } from '../params';
-import { blinkCount, lifeText } from '../logic/hud';
+import { blinkCount, hintPulse, lifeText } from '../logic/hud';
 import { scoreBumpScale, scorePopFontSize, scorePopText, tierColor } from '../logic/combo';
 import type { Rect } from '../logic/physics';
 import type { Catch, Kill } from '../logic/run';
-import { addLabel, DEPTH, HUD_MARGIN, SHAKE_BLEED, UI_FONT } from './ui';
+import { DEPTH, HUD_MARGIN, SHAKE_BLEED, UI_FONT } from './ui';
 
 /** The paddle's catch flash stays this colour whatever the ball's tier. */
 const CATCH_COLOR = 0x4ae0ff;
 const cssColor = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
 /** How many of each short-lived effect can play at once; the oldest is reused beyond that. */
 const POOL_SIZE = 12;
+const GUIDE_ARROW_COLOR = 0xa8b3c7;
+const GUIDE_ALPHA_MIN = 0.45;
 /** Room for a whole formation vanishing at once when the boss falls. */
 const FLASH_POOL_SIZE = 40;
 
@@ -60,7 +64,7 @@ class Pool<T extends GameObjects.GameObject> {
     }
 }
 
-/** The Game Scene's effects and the LIFE row (docs/spec.md "演出・UI（Game）"). */
+/** The Game Scene's effects and the LIFE row (docs/spec.md "Effects and UI (Game)"). */
 export class GameFx {
     private readonly flashes: Pool<GameObjects.Rectangle>;
     private readonly pops: Pool<GameObjects.Text>;
@@ -75,6 +79,10 @@ export class GameFx {
     /** The lives the LIFE row currently stands for. */
     private remaining = LIVES;
     private bump?: Tweens.Tween;
+    private guide?: GameObjects.Container;
+    private leftArrow?: GameObjects.Graphics;
+    private rightArrow?: GameObjects.Graphics;
+    private guideMs = 0;
 
     constructor(
         private readonly scene: Scene,
@@ -275,13 +283,61 @@ export class GameFx {
         this.scene.tweens.killTweensOf(text);
     }
 
-    /** The paddle hint under the paddle; returns a function that fades it out (safe to call again). */
+    /** The start guide under the paddle (a pointing finger between two arrows); returns a fade-out function. */
     hint(y: number): () => void {
-        const t = addLabel(this.scene, SCREEN_WIDTH / 2, y, '指・マウス・← → でパドルを左右に動かす', HELP_FONT_SIZE, '#a8b3c7')
-            .setDepth(DEPTH.hud);
-        return () => {
-            this.scene.tweens.killTweensOf(t);
-            this.scene.tweens.add({ targets: t, alpha: 0, duration: HINT_FADE * 1000, onComplete: () => t.setVisible(false) });
+        const container = this.scene.add.container(SCREEN_WIDTH / 2, y).setDepth(DEPTH.hud);
+        const arrow = (left: boolean): GameObjects.Graphics => {
+            const g = this.scene.add.graphics().fillStyle(GUIDE_ARROW_COLOR, 1);
+            if (left) g.fillTriangle(-24, 0, 12, -22, 12, 22);
+            else g.fillTriangle(24, 0, -12, -22, -12, 22);
+            return g.setX((left ? -1 : 1) * GUIDE_ARROW_REACH);
         };
+        this.leftArrow = arrow(true);
+        this.rightArrow = arrow(false);
+        const finger = this.scene.add.graphics();
+        drawFinger(finger, GUIDE_FINGER_SIZE);
+        container.add([this.leftArrow, this.rightArrow, finger]);
+        this.guide = container;
+        this.guideMs = 0;
+        this.pulseGuide(0);
+        return () => {
+            this.guide = undefined;
+            this.leftArrow = undefined;
+            this.rightArrow = undefined;
+            this.scene.tweens.killTweensOf(container);
+            this.scene.tweens.add({
+                targets: container,
+                alpha: 0,
+                duration: HINT_FADE * 1000,
+                onComplete: () => container.setVisible(false),
+            });
+        };
+    }
+
+    /** Pulses the start guide while it shows (the arrows slide outward as it brightens). */
+    pulseGuide(dt: number): void {
+        if (!this.guide) return;
+        this.guideMs += dt;
+        const pulse = hintPulse(this.guideMs);
+        this.guide.setAlpha(GUIDE_ALPHA_MIN + (1 - GUIDE_ALPHA_MIN) * pulse);
+        const slide = GUIDE_ARROW_SLIDE * pulse;
+        this.leftArrow?.setX(-GUIDE_ARROW_REACH - slide);
+        this.rightArrow?.setX(GUIDE_ARROW_REACH + slide);
+    }
+}
+
+/** A pointing hand, fingertip up, centred on its graphics position: finger, thumb and palm. */
+function drawFinger(g: GameObjects.Graphics, size: number): void {
+    const u = size / 64;
+    const parts: [number, number, number, number, number][] = [
+        [-7, -32, 14, 36, 7], // index finger
+        [-18, -2, 36, 32, 10], // palm
+        [-24, 4, 14, 16, 6], // thumb
+    ];
+    for (const [grow, color] of [[3, 0x101828], [0, 0xffffff]] as const) {
+        g.fillStyle(color, 1);
+        for (const [x, y, w, h, r] of parts) {
+            g.fillRoundedRect((x - grow) * u, (y - grow) * u, (w + grow * 2) * u, (h + grow * 2) * u, (r + grow) * u);
+        }
     }
 }

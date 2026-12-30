@@ -44,7 +44,7 @@ export interface DemoLayout {
     startY: number;
 }
 
-/** Positions of the Title's elements for a logical height (docs/spec/title-demo.md "レイアウト"). */
+/** Positions of the Title's elements for a logical height (docs/spec/title-demo.md "Layout"). */
 export function demoLayout(height: number): DemoLayout {
     const startY = height * 0.8;
     const bestY = startY - BUTTON_HEIGHT / 2 - TITLE_BEST_GAP;

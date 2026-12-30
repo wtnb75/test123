@@ -1,9 +1,14 @@
 // HUD and hint decisions behind the Game Scene's effects (pure; no Phaser).
-import { HINT_TIMEOUT } from '../params';
+import { HINT_PULSE_PERIOD, HINT_TIMEOUT } from '../params';
 
-/** The paddle hint starts to fade once the paddle has moved, or after HINT_TIMEOUT seconds of play. */
+/** The paddle guide starts to fade once the paddle has moved, or after HINT_TIMEOUT seconds of play. */
 export function shouldHideHint(elapsed: number, paddleMoved: boolean): boolean {
     return paddleMoved || elapsed >= HINT_TIMEOUT;
+}
+
+/** The start guide's pulse: 0 at the start, rising to 1 at half the period, back to 0 at the period. */
+export function hintPulse(elapsed: number): number {
+    return (1 - Math.cos((2 * Math.PI * elapsed) / HINT_PULSE_PERIOD)) / 2;
 }
 
 /**

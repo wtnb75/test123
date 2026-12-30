@@ -11,6 +11,10 @@ export function waveLabel(wave: number): string {
     return `WAVE ${wave}`;
 }
 
+/** Only this game's own wave labels are shown; anything an older version saved is left out. */
+const SHOWN_LABEL = /^WAVE \d+$/;
+
 export function formatBest(best: Best | null): string {
-    return best ? `BEST ${best.score}（${best.label}）` : 'BEST ---';
+    if (!best) return 'BEST ---';
+    return SHOWN_LABEL.test(best.label) ? `BEST ${best.score} ${best.label}` : `BEST ${best.score}`;
 }

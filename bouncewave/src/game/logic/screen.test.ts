@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { SCREEN_HEIGHT_MIN, SCREEN_WIDTH } from '../params';
-import { computeScreenSize, fitScale, promptFontSize, promptText, ROTATE_PROMPT_TEXT, rotatePromptScale } from './screen';
+import { BUTTON_HEIGHT, ROTATE_ICON, SCREEN_HEIGHT_MIN, SCREEN_WIDTH } from '../params';
+import { computeScreenSize, fitScale, rotateIconSize, rotatePromptScale } from './screen';
 
 describe('computeScreenSize', () => {
     it('keeps the width at 540 and follows a phone portrait aspect (390 x 844 -> 540 x 1169)', () => {
@@ -31,75 +31,35 @@ describe('fitScale', () => {
     });
 });
 
-describe('promptFontSize', () => {
-    it('sizes the prompt to about 18 on-screen px on an iPhone SE in landscape (scale 0.41 -> 44)', () => {
-        // 18 / 0.41 = 43.9 -> 44 logical px, 44 * 0.41 = 18.04 on screen
-        expect(promptFontSize(0.41)).toBe(44);
+describe('rotate icon', () => {
+    it('fits the smallest logical screen (540 x 756) around its centre', () => {
+        const size = rotateIconSize();
+        expect(size.width).toBeLessThanOrEqual(SCREEN_WIDTH);
+        expect(size.height).toBeLessThanOrEqual(SCREEN_HEIGHT_MIN);
     });
 
-    it('is exact where 18 divides evenly (0.5 -> 36, 0.25 -> 72)', () => {
-        expect(promptFontSize(0.5)).toBe(36);
-        expect(promptFontSize(0.25)).toBe(72);
+    it('keeps the phone outline inside the turning arrow ring', () => {
+        expect(ROTATE_ICON.phoneWidth).toBeLessThan(2 * ROTATE_ICON.arrowRadius);
+        expect(ROTATE_ICON.phoneHeight).toBeLessThan(rotateIconSize().height);
+        expect(ROTATE_ICON.phoneRadius).toBeGreaterThanOrEqual(ROTATE_ICON.stroke);
     });
 
-    it('stays at 34 or more everywhere the prompt can show (scale just under 0.54)', () => {
-        expect(promptFontSize(0.5399)).toBe(34); // 18 / 0.5399 = 33.34
-    });
-
-    it('stays at or above 18 on-screen px wherever the cap is not reached', () => {
-        for (const scale of [0.22, 0.33, 0.41, 0.53]) {
-            expect(promptFontSize(scale) * scale, `scale ${scale}`).toBeGreaterThanOrEqual(18);
-        }
-    });
-
-    it('stops at the 83 cap below scale 18 / 83 (about 0.217): 0.22 -> 82, 0.2 -> 83 instead of 90', () => {
-        expect(promptFontSize(0.22)).toBe(82); // 18 / 0.22 = 81.8
-        expect(promptFontSize(0.2)).toBe(83);
-        expect(promptFontSize(0.03)).toBe(83);
-    });
-
-    it('uses the cap for a zero or negative scale instead of an infinite size', () => {
-        expect(promptFontSize(0)).toBe(83);
-        expect(promptFontSize(-1)).toBe(83);
-    });
-
-    it('at the cap the notice needs 2 lines at 1 em per character and fits the shortest canvas even as 3', () => {
-        const wrapWidth = SCREEN_WIDTH - 40;
-        const cap = promptFontSize(0.01);
-        // A character never outgrows the wrap width, so Phaser's advanced wrap can't throw.
-        expect(cap).toBeLessThanOrEqual(wrapWidth);
-        const perLine = Math.floor(wrapWidth / cap);
-        expect(Math.ceil(ROTATE_PROMPT_TEXT.length / perLine)).toBe(2);
-        // Even one line more (a font slightly wider than 1 em) at a generous 1.3 line height fits 756.
-        expect(3 * cap * 1.3).toBeLessThanOrEqual(SCREEN_HEIGHT_MIN);
+    it('stays readable on an iPhone SE in landscape (scale 0.41: the phone is at least 57 x 102 CSS px)', () => {
+        const scale = 310 / 756;
+        expect(ROTATE_ICON.phoneWidth * scale).toBeGreaterThanOrEqual(44);
+        expect(ROTATE_ICON.phoneHeight * scale).toBeGreaterThanOrEqual(100);
+        expect(ROTATE_ICON.stroke * scale).toBeGreaterThanOrEqual(4);
     });
 });
 
-describe('promptText', () => {
-    const TWO_LINES = '画面を縦に\nしてください';
-
-    it('keeps one line while 11 characters fit 500 px (44, and 45: 11 x 45 = 495)', () => {
-        expect(promptText(44)).toBe('画面を縦にしてください');
-        expect(promptText(45)).toBe('画面を縦にしてください');
-    });
-
-    it('a line exactly 500 px wide still counts as fitting (boundary included)', () => {
-        expect(promptText(500 / 11)).toBe(ROTATE_PROMPT_TEXT); // 11 * (500 / 11) === 500 in floating point
-    });
-
-    it('breaks at the natural point from 46 (11 x 46 = 506)', () => {
-        expect(promptText(46)).toBe(TWO_LINES);
-    });
-
-    it('is two lines at the 83 cap, each within 500 px (83 x 6 = 498)', () => {
-        expect(promptText(83)).toBe(TWO_LINES);
-        for (const line of TWO_LINES.split('\n')) expect(line.length * 83).toBeLessThanOrEqual(SCREEN_WIDTH - 40);
-    });
-
-    it('SE landscape keeping the 792-high layout: scale 310/792 gives 46, so two lines', () => {
-        const size = promptFontSize(310 / 792); // 18 / 0.3914 = 45.99
-        expect(size).toBe(46);
-        expect(promptText(size)).toBe(TWO_LINES);
+describe('button touch targets', () => {
+    it.each([
+        ['iPhone SE portrait 375 x 550', 375, 550],
+        ['phone portrait 390 x 844', 390, 844],
+        ['PC 1280 x 720', 1280, 720],
+    ] as const)('keeps buttons at least 44 CSS px tall on %s', (_name, width, height) => {
+        const scale = fitScale(width, height, computeScreenSize(width, height));
+        expect(BUTTON_HEIGHT * scale).toBeGreaterThanOrEqual(44);
     });
 });
 
@@ -126,8 +86,7 @@ describe('rotatePromptScale', () => {
         expect(rotatePromptScale(1000, 539, { width: 540, height: 1000 })).toBeCloseTo(0.539, 10);
     });
 
-    it('returns 0 for a zero-height landscape view (promptFontSize then uses its cap)', () => {
+    it('returns 0 for a zero-height landscape view, so the notice shows', () => {
         expect(rotatePromptScale(800, 0, { width: 540, height: 756 })).toBe(0);
-        expect(promptFontSize(0)).toBe(83);
     });
 });
