@@ -19,6 +19,7 @@ import {
     PADDLE_Y,
     SCREEN_WIDTH,
 } from '../params';
+import { hitBlock, isStanding, type Block } from './blocks';
 import { blocksTop, stageAimRate } from './stages';
 import { waitingBall, type Ball, type Rng, type State } from './state';
 
@@ -73,15 +74,15 @@ function distanceToBlock(ball: Ball, row: number, col: number, gridTop: number):
     );
 }
 
-/** Breaks the single nearest block the ball touches (upper, then left on a tie) and turns the ball away. */
-export function breakBlock(ball: Ball, blocks: boolean[][]): void {
+/** Hits the single nearest standing block the ball touches (upper, then left on a tie) and turns the ball away. */
+export function hitNearestBlock(ball: Ball, blocks: Block[][]): void {
     let bestRow = -1;
     let bestCol = -1;
     let best = BALL_RADIUS;
     const gridTop = blocksTop(blocks);
     for (let row = 0; row < blocks.length; row++) {
         for (let col = 0; col < blocks[row].length; col++) {
-            if (!blocks[row][col]) continue;
+            if (!isStanding(blocks[row][col])) continue;
             const distance = distanceToBlock(ball, row, col, gridTop);
             if (distance < best) {
                 best = distance;
@@ -91,7 +92,7 @@ export function breakBlock(ball: Ball, blocks: boolean[][]): void {
         }
     }
     if (bestRow < 0) return;
-    blocks[bestRow][bestCol] = false;
+    hitBlock(blocks, bestRow, bestCol);
     const dx = ball.x - (bestCol + 0.5) * BLOCK_W;
     const dy = ball.y - (gridTop + (bestRow + 0.5) * BLOCK_H);
     if (Math.abs(dx) / BLOCK_W > Math.abs(dy) / BLOCK_H) ball.vx = Math.abs(ball.vx) * Math.sign(dx);
@@ -116,7 +117,7 @@ export function moveBall(ball: Ball, state: State, dt: number, rng: Rng): void {
         ball.vx = -Math.abs(ball.vx);
     }
     returnFromPaddle(ball, state, speed, rng);
-    breakBlock(ball, state.blocks);
+    hitNearestBlock(ball, state.blocks);
     // A missed ball leaves through the open top; one through the floor is lost too.
     if (ball.y > BLOCK_BOTTOM + BALL_RADIUS || ball.y < -BALL_RADIUS) Object.assign(ball, waitingBall());
 }

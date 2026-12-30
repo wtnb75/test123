@@ -2,10 +2,11 @@ import { onKeyDown, resultInputReady } from 'input';
 import { type GameObjects, Scale, Scene } from 'phaser';
 import { SceneExit } from 'scene';
 import { copyText } from '../logic/clipboard';
-import { formatKifu } from '../logic/kifu';
+import { DEFAULT_KIFU_CONFIG, formatKifu } from '../logic/kifu';
 import { rectCenter, resultLayout } from '../logic/layout';
 import { CPU_LEVEL_KEY, parseLevel } from '../logic/level';
 import { resultTexts } from '../logic/messages';
+import type { GameMode } from '../logic/mode';
 import type { Move } from '../logic/moves';
 import type { GameState } from '../logic/rules';
 import { FONT_BUTTON, FONT_RESULT_INFO, FONT_RESULT_WINNER } from '../params';
@@ -17,6 +18,8 @@ export interface ResultData {
     state: GameState;
     /** Every move of the game, in order (what the record is written from). */
     record: Move[];
+    /** Against the CPU, or two players on this device. */
+    mode: GameMode;
 }
 
 const COPIED_TEXT = '棋譜をコピーした';
@@ -46,16 +49,17 @@ export class Result extends Scene {
         const { width, height } = applyScreenSize(this);
         const layout = resultLayout(height);
         const level = parseLevel(this.registry.get(CPU_LEVEL_KEY));
-        const texts = resultTexts(this.data0.state, level);
+        const mode = this.data0.mode;
+        const texts = resultTexts(this.data0.state, level, mode);
         const cx = width / 2;
         addLabel(this, cx, layout.winnerY, texts.winner, FONT_RESULT_WINNER, COLOR.accent);
-        addLabel(this, cx, layout.levelY, texts.level, FONT_RESULT_INFO);
+        if (texts.level) addLabel(this, cx, layout.levelY, texts.level, FONT_RESULT_INFO);
         addLabel(this, cx, layout.reasonY, texts.reason, FONT_RESULT_INFO);
         addLabel(this, cx, layout.countsY, texts.counts, FONT_RESULT_INFO);
         addLabel(this, cx, layout.pliesY, texts.plies, FONT_RESULT_INFO);
         this.guard = new RotateGuard(this);
         this.exit = new SceneExit(this);
-        this.kifu = formatKifu(this.data0.record);
+        this.kifu = formatKifu(this.data0.record, DEFAULT_KIFU_CONFIG, mode);
         this.copyStatus = addLabel(this, cx, layout.copyStatusY, '', FONT_BUTTON, COLOR.accent);
         const accepting = () => !this.guard.active && !isKifuOverlayOpen() && resultInputReady(this.shownMs);
         addButton(this, layout.review, '感想戦', () => this.review(), accepting);
@@ -79,6 +83,7 @@ export class Result extends Scene {
             const qa = {};
             Object.defineProperties(qa, {
                 scene: { get: () => 'Result' },
+                mode: { get: () => this.data0.mode },
                 winner: { get: () => this.data0.state.outcome?.winner },
                 level: { get: () => level },
                 guard: { get: () => this.guard.active },
@@ -122,7 +127,7 @@ export class Result extends Scene {
 
     private review() {
         if (!this.guard.active) {
-            this.exit.to('Review', { finalState: this.data0.state, record: this.data0.record });
+            this.exit.to('Review', { finalState: this.data0.state, record: this.data0.record, mode: this.data0.mode });
         }
     }
 

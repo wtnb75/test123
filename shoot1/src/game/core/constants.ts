@@ -51,7 +51,8 @@ export const KILL_POPUP_RISE = 30;
 export const KILL_POPUP_OFFSET_Y = 30;
 export const KILL_POPUP_HALF_WIDTH = 60;
 export const KILL_POPUP_LINE = 38;
-export const KILL_POPUP_MIN_Y = 140;
+// Clear of the 4-row HUD (bottom ~114) even after the popup rises KILL_POPUP_RISE
+export const KILL_POPUP_MIN_Y = 170;
 export const KILL_POPUP_MARGIN_BOTTOM = 20;
 
 // Backdrop (retro look). Colours are per difficulty stage 1–6.
@@ -91,14 +92,18 @@ export const TOUGH_ENEMY_INTERVAL_SEC = 20;
 export const TOUGH_ENEMY_HP = 2;
 export const KILL_SCORE_TOUGH = 150;
 
-// Items (docs/spec/power-ups.md): dropped by enemies a mine explosion removes; a mine +1 and a barrier
+// Items (docs/spec/power-ups.md): dropped by enemies a mine explosion removes; a mine +1, a barrier and a blast boost
 export const ITEM_DROP_RATE = 0.3;
-export const ITEM_BARRIER_RATE = 0.4;
+// Each of the 3 kinds takes one equal third of the kind roll (r < 1/3 barrier, r < 2/3 mine +1, else blast boost)
+export const ITEM_KIND_RATE = 1 / 3;
 export const ITEM_FALL_SPEED = 60;
 export const ITEM_RADIUS = 10;
 export const ITEM_OFFSCREEN_MARGIN = 20;
 export const MINE_ITEM_MAX = 5;
 export const BARRIER_BREAK_SEC = 1.0;
+// Blast boost: 10 s after pickup the blast radius is 1.5x (docs/spec/power-ups.md 爆風の拡大)
+export const BLAST_ITEM_SEC = 10;
+export const BLAST_RADIUS_MULTIPLIER = 1.5;
 // Presentation only
 export const BARRIER_RING_MARGIN = 6;
 export const BARRIER_BLINK_SEC = 0.1;

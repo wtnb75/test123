@@ -40,7 +40,6 @@ import {
 } from '../logic/config';
 import { getCell, getTerrain, getTowerLevel, indexOf, isGoal, isStart } from '../logic/board';
 import { CellTimers, Countdown, PopupPool } from '../logic/effects';
-import { type EnemyKind, kindRadius } from '../logic/wave';
 import { showsFlightLine, visibleRoute } from '../logic/flight';
 import {
     BOARD_RECT,
@@ -77,7 +76,8 @@ import {
     upgradeCost,
     upgradeSelected
 } from '../logic/world';
-import { BOARD_COLOR } from './palette';
+import { BOARD_COLOR, BUILDING_LOOK, ENEMY_LOOK, TERRAIN_LOOK, UI_COLOR } from './palette';
+import type { BuildingKind } from '../logic/looks';
 import { RotateGuard } from './rotateGuard';
 import { createPause } from '../logic/pause';
 import { resolveStage } from 'dev-stage';
@@ -94,42 +94,10 @@ export interface ResultData {
 const FONT = 'sans-serif';
 const COLOR = {
     ...BOARD_COLOR,
-    grid: 0x2f4558,
-    wall: 0x8d8d8d,
-    rockLight: 0x8c7b6e,
-    turretBase: 0x37474f,
-    turret: 0x4fc3f7,
-    range: 0x4fc3f7,
-    slowBase: 0x4a3b63,
-    slow: 0xb39ddb,
-    slowRange: 0xb39ddb,
-    splashBase: 0x5d4037,
-    splash: 0xffa726,
-    splashRange: 0xffa726,
-    splashRing: 0xff5252,
-    slowedEnemy: 0x80deea,
-    path: 0xffe082,
-    enemy: 0xff7043,
-    hpBack: 0x000000,
-    hp: 0x66bb6a,
-    shot: 0xffffff,
-    invalid: 0xff1744,
-    leak: 0xff1744,
-    killRing: 0xffe082,
-    buttonDisabled: 0x263238,
-    buttonFlash: 0x81d4fa,
-    selected: 0xffe082,
-    levelPip: 0xfff59d
+    ...UI_COLOR
 };
-// Fill per enemy kind: normal keeps the original orange; fast is a bright yellow, tank a dark purple, flyer a pink diamond.
-const FLYER_COLOR = 0xf48fb1;
-const ENEMY_COLOR: Readonly<Record<EnemyKind, number>> = {
-    normal: COLOR.enemy,
-    fast: 0xfff176,
-    tank: 0x7b1fa2,
-    flyer: FLYER_COLOR,
-    boss: 0xb71c1c
-};
+// A wide translucent stroke under the bright core line gives the neon glow.
+const GLOW_W = 6;
 // Build-phase flight-route line: short pink dashes along the S-to-G line.
 const FLIGHT_DASH = 6;
 const FLIGHT_GAP = 6;
@@ -621,47 +589,105 @@ export class Game extends Scene {
                 const x = BOARD_RECT.x + col * CELL;
                 const y = BOARD_RECT.y + row * CELL;
                 const terrain = getTerrain(board, col, row);
-                if (terrain === 'swamp') this.drawSwamp(g, x, y);
-                else if (terrain === 'rock') this.drawRock(g, x, y);
-                if (isStart(board, col, row)) g.fillStyle(COLOR.start).fillRect(x, y, CELL, CELL);
-                else if (isGoal(board, col, row)) g.fillStyle(COLOR.goal).fillRect(x, y, CELL, CELL);
+                this.drawTerrain(g, x, y, terrain);
+                if (isStart(board, col, row)) this.drawEndCell(g, x, y, COLOR.start, COLOR.startGlow);
+                else if (isGoal(board, col, row)) this.drawEndCell(g, x, y, COLOR.goal, COLOR.goalGlow);
                 const kind = getCell(board, col, row);
-                if (kind === 'wall') g.fillStyle(COLOR.wall).fillRect(x + 3, y + 3, CELL - 6, CELL - 6);
-                else if (kind === 'turret') {
-                    g.fillStyle(COLOR.turretBase).fillRect(x + 3, y + 3, CELL - 6, CELL - 6);
-                    g.fillStyle(COLOR.turret).fillCircle(x + CELL / 2, y + CELL / 2, CELL * 0.3);
-                } else if (kind === 'slow') {
-                    // A purple base with a hollow ring: the one tower that doesn't shoot.
-                    g.fillStyle(COLOR.slowBase).fillRect(x + 3, y + 3, CELL - 6, CELL - 6);
-                    g.lineStyle(3, COLOR.slow).strokeCircle(x + CELL / 2, y + CELL / 2, CELL * 0.26);
-                } else if (kind === 'splash') {
-                    // An orange base with a square core: the splash tower.
-                    g.fillStyle(COLOR.splashBase).fillRect(x + 3, y + 3, CELL - 6, CELL - 6);
-                    g.fillStyle(COLOR.splash).fillRect(x + CELL * 0.3, y + CELL * 0.3, CELL * 0.4, CELL * 0.4);
-                }
+                if (kind !== 'empty') this.drawBuilding(g, x, y, kind, terrain);
                 if (isTowerKind(kind)) this.drawLevelPips(g, x, y, getTowerLevel(board, col, row));
             }
         }
-        g.lineStyle(1, COLOR.grid);
-        for (let col = 0; col <= board.cols; col++) {
-            g.lineBetween(BOARD_RECT.x + col * CELL, BOARD_RECT.y, BOARD_RECT.x + col * CELL, BOARD_RECT.y + BOARD_RECT.h);
-        }
-        for (let row = 0; row <= board.rows; row++) {
-            g.lineBetween(BOARD_RECT.x, BOARD_RECT.y + row * CELL, BOARD_RECT.x + BOARD_RECT.w, BOARD_RECT.y + row * CELL);
-        }
+        this.drawGrid(g, board.cols, board.rows);
         const selected = this.state.selected;
         if (selected) {
-            g.lineStyle(4, COLOR.selected).strokeRoundedRect(
-                BOARD_RECT.x + selected.col * CELL + 2,
-                BOARD_RECT.y + selected.row * CELL + 2,
-                CELL - 4,
-                CELL - 4,
-                6
-            );
+            const rx = BOARD_RECT.x + selected.col * CELL + 2;
+            const ry = BOARD_RECT.y + selected.row * CELL + 2;
+            g.lineStyle(9, COLOR.selected, 0.22).strokeRoundedRect(rx, ry, CELL - 4, CELL - 4, 6);
+            g.lineStyle(3, COLOR.selected).strokeRoundedRect(rx, ry, CELL - 4, CELL - 4, 6);
         }
         this.drawRanges();
         if (this.state.phase === 'build') this.drawPathPreview(g);
         if (showsFlightLine(this.state.phase, this.state.wave)) this.drawFlightLine(g);
+    }
+
+    /** Plain cell texture, or the rock/swamp terrain drawn on top of it. */
+    private drawTerrain(g: GameObjects.Graphics, x: number, y: number, terrain: ReturnType<typeof getTerrain>) {
+        g.fillStyle(terrain === 'swamp' ? TERRAIN_LOOK.swamp.color : TERRAIN_LOOK.plain.color).fillRect(x, y, CELL, CELL);
+        if (terrain === 'swamp') this.drawSwamp(g, x, y);
+        else if (terrain === 'rock') this.drawRock(g, x, y);
+        g.lineStyle(1, TERRAIN_LOOK.plain.glow, 0.4).strokeRect(x + 1.5, y + 1.5, CELL - 3, CELL - 3);
+    }
+
+    /** Neon S/G cell: dark tinted fill with a glowing outline, so the white letter stays readable. */
+    private drawEndCell(g: GameObjects.Graphics, x: number, y: number, color: number, glow: number) {
+        g.fillStyle(color, 0.22).fillRect(x, y, CELL, CELL);
+        g.lineStyle(GLOW_W, glow, 0.6).strokeRect(x + 3, y + 3, CELL - 6, CELL - 6);
+        g.lineStyle(2.5, color).strokeRect(x + 3, y + 3, CELL - 6, CELL - 6);
+    }
+
+    /** Neon building: a dark tile with a glowing glyph whose shape says the kind (square/circle/hexagon/diamond). */
+    private drawBuilding(g: GameObjects.Graphics, x: number, y: number, kind: BuildingKind, terrain: ReturnType<typeof getTerrain>) {
+        const look = BUILDING_LOOK[kind];
+        const cx = x + CELL / 2;
+        const cy = y + CELL / 2;
+        const base =
+            kind === 'turret' ? COLOR.turretBase : kind === 'slow' ? COLOR.slowBase : kind === 'splash' ? COLOR.splashBase : COLOR.wallBase;
+        g.fillStyle(base).fillRoundedRect(x + 4, y + 4, CELL - 8, CELL - 8, 8);
+        g.lineStyle(1, look.color, 0.4).strokeRoundedRect(x + 4, y + 4, CELL - 8, CELL - 8, 8);
+        if (terrain === 'swamp') {
+            // Keep a small wave on the tile so a building on a swamp cell differs from one on plain ground.
+            g.lineStyle(2, TERRAIN_LOOK.swamp.glow, 0.9);
+            g.beginPath();
+            g.moveTo(x + 8, y + 14);
+            g.lineTo(x + 13, y + 10);
+            g.lineTo(x + 18, y + 14);
+            g.lineTo(x + 23, y + 10);
+            g.strokePath();
+        }
+        if (look.shape === 'square') {
+            g.fillStyle(look.color, 0.24).fillRoundedRect(x + 15, y + 15, CELL - 30, CELL - 30, 3);
+            g.lineStyle(GLOW_W, look.color, 0.22).strokeRoundedRect(x + 12, y + 12, CELL - 24, CELL - 24, 4);
+            g.lineStyle(2.5, look.color).strokeRoundedRect(x + 12, y + 12, CELL - 24, CELL - 24, 4);
+        } else if (look.shape === 'circle') {
+            g.fillStyle(look.color, 0.18).fillCircle(cx, cy, 19);
+            g.lineStyle(GLOW_W, look.glow, 0.65).strokeCircle(cx, cy, 16);
+            g.lineStyle(2.5, look.color).strokeCircle(cx, cy, 16);
+            g.fillStyle(look.color).fillCircle(cx, cy, 9);
+            g.lineStyle(2, look.color).lineBetween(cx, cy - 13, cx, cy - 20);
+            g.lineBetween(cx + 13, cy, cx + 20, cy);
+            g.lineBetween(cx, cy + 13, cx, cy + 20);
+            g.lineBetween(cx - 13, cy, cx - 20, cy);
+        } else if (look.shape === 'hexagon') {
+            this.traceRegularPolygon(g, cx, cy, 17, 6);
+            g.lineStyle(GLOW_W, look.glow, 0.7).strokePath();
+            g.lineStyle(2.5, look.color).strokePath();
+            this.traceRegularPolygon(g, cx, cy, 11, 6);
+            g.lineStyle(1.5, look.color, 0.7).strokePath();
+            g.fillStyle(look.color).fillCircle(cx, cy, 4.5);
+        } else {
+            this.traceDiamond(g, cx, cy, 19);
+            g.fillStyle(look.color, 0.2).fillPath();
+            this.traceDiamond(g, cx, cy, 19);
+            g.lineStyle(GLOW_W, look.glow, 0.7).strokePath();
+            g.lineStyle(2.5, look.color).strokePath();
+            this.traceDiamond(g, cx, cy, 9);
+            g.fillStyle(look.color).fillPath();
+        }
+    }
+
+    /** Low-alpha glow line under the bright grid lines. */
+    private drawGrid(g: GameObjects.Graphics, cols: number, rows: number) {
+        const draw = (width: number, color: number, alpha: number) => {
+            g.lineStyle(width, color, alpha);
+            for (let col = 0; col <= cols; col++) {
+                g.lineBetween(BOARD_RECT.x + col * CELL, BOARD_RECT.y, BOARD_RECT.x + col * CELL, BOARD_RECT.y + BOARD_RECT.h);
+            }
+            for (let row = 0; row <= rows; row++) {
+                g.lineBetween(BOARD_RECT.x, BOARD_RECT.y + row * CELL, BOARD_RECT.x + BOARD_RECT.w, BOARD_RECT.y + row * CELL);
+            }
+        };
+        draw(5, COLOR.gridGlow, 0.55);
+        draw(1, COLOR.grid, 0.9);
     }
 
     /** One bright dot per level along the bottom of a tower cell, so levels 1-3 are told apart. */
@@ -669,8 +695,11 @@ export class Game extends Scene {
         const gap = LEVEL_PIP_GAP;
         const startX = x + CELL / 2 - ((level - 1) * gap) / 2;
         const py = y + CELL - LEVEL_PIP_BOTTOM;
-        g.fillStyle(COLOR.levelPip);
-        for (let i = 0; i < level; i++) g.fillCircle(startX + i * gap, py, LEVEL_PIP_RADIUS);
+        for (let i = 0; i < level; i++) {
+            const px = startX + i * gap;
+            g.fillStyle(0x111a2e).fillCircle(px, py, LEVEL_PIP_RADIUS + 1.5);
+            g.fillStyle(COLOR.levelPip).fillCircle(px, py, LEVEL_PIP_RADIUS);
+        }
     }
 
     /** Dashed line over the board along the flyers' route, outside the S and G cells. */
@@ -682,7 +711,7 @@ export class Game extends Scene {
         const len = Math.hypot(dx, dy);
         const ux = dx / len;
         const uy = dy / len;
-        g.lineStyle(FLIGHT_LINE_W, FLYER_COLOR, FLIGHT_LINE_ALPHA);
+        g.lineStyle(FLIGHT_LINE_W, ENEMY_LOOK.flyer.color, FLIGHT_LINE_ALPHA);
         for (let d = 0; d < len; d += FLIGHT_DASH + FLIGHT_GAP) {
             const end = Math.min(d + FLIGHT_DASH, len);
             g.lineBetween(seg.x0 + ux * d, seg.y0 + uy * d, seg.x0 + ux * end, seg.y0 + uy * end);
@@ -699,19 +728,36 @@ export class Game extends Scene {
         g.closePath();
     }
 
-    /** Dark blue-green cell with two wave lines. */
+    /** Regular polygon with `sides` corners on a circle of radius r, starting at the top. */
+    private traceRegularPolygon(g: GameObjects.Graphics, x: number, y: number, r: number, sides: number) {
+        g.beginPath();
+        for (let i = 0; i < sides; i++) {
+            const a = -Math.PI / 2 + (i * Math.PI * 2) / sides;
+            const px = x + Math.cos(a) * r;
+            const py = y + Math.sin(a) * r;
+            if (i === 0) g.moveTo(px, py);
+            else g.lineTo(px, py);
+        }
+        g.closePath();
+    }
+
+    /** Two glowing wave lines over the swamp cell's dark teal fill. */
     private drawSwamp(g: GameObjects.Graphics, x: number, y: number) {
-        g.fillStyle(COLOR.swamp).fillRect(x, y, CELL, CELL);
-        g.lineStyle(2, COLOR.swampWave);
         for (const wy of [CELL * 0.35, CELL * 0.7]) {
-            g.beginPath();
-            g.moveTo(x + 6, y + wy);
-            for (let i = 1; i <= 4; i++) g.lineTo(x + 6 + i * ((CELL - 12) / 4), y + wy + (i % 2 === 1 ? -4 : 4));
-            g.strokePath();
+            for (const [width, alpha] of [
+                [GLOW_W, 0.28],
+                [2, 0.95]
+            ] as const) {
+                g.lineStyle(width, TERRAIN_LOOK.swamp.glow, alpha);
+                g.beginPath();
+                g.moveTo(x + 6, y + wy);
+                for (let i = 1; i <= 4; i++) g.lineTo(x + 6 + i * ((CELL - 12) / 4), y + wy + (i % 2 === 1 ? -4 : 4));
+                g.strokePath();
+            }
         }
     }
 
-    /** An angular brown-grey lump with a lighter face and a dark outline. */
+    /** An angular slate lump with a bright rim and a lit face (neon rock). */
     private drawRock(g: GameObjects.Graphics, x: number, y: number) {
         const lump = [[10, 46], [5, 26], [17, 8], [38, 6], [51, 25], [45, 47]];
         const face = [[17, 38], [14, 26], [22, 16], [36, 15], [43, 26], [38, 38]];
@@ -722,10 +768,12 @@ export class Game extends Scene {
             g.closePath();
         };
         trace(lump);
-        g.fillStyle(COLOR.rock).fillPath();
-        g.lineStyle(2, COLOR.rockEdge).strokePath();
+        g.fillStyle(0x18233f).fillPath();
+        g.lineStyle(GLOW_W, TERRAIN_LOOK.rock.glow, 0.55).strokePath();
+        g.lineStyle(2, TERRAIN_LOOK.rock.color).strokePath();
         trace(face);
-        g.fillStyle(COLOR.rockLight).fillPath();
+        g.fillStyle(TERRAIN_LOOK.rock.color, 0.28).fillPath();
+        g.lineStyle(1.5, TERRAIN_LOOK.rock.color, 0.9).strokePath();
     }
 
     /** Range circles of the buildings of the selected range tool only; the circles are clipped to the board. */
@@ -742,14 +790,23 @@ export class Game extends Scene {
         }
         const color = RANGE_COLOR[tool];
         fill.fillStyle(color, 1);
-        line.lineStyle(1, color, 0.5);
+        const circles: Array<{ x: number; y: number; r: number }> = [];
         for (let row = 0; row < board.rows; row++) {
             for (let col = 0; col < board.cols; col++) {
                 if (getCell(board, col, row) !== tool) continue;
-                const radius = this.rangeRadiusOf(tool, col, row);
-                fill.fillCircle(cellCenterX(col), cellCenterY(row), radius);
-                line.strokeCircle(cellCenterX(col), cellCenterY(row), radius);
+                const x = cellCenterX(col);
+                const y = cellCenterY(row);
+                const r = this.rangeRadiusOf(tool, col, row);
+                fill.fillCircle(x, y, r);
+                circles.push({ x, y, r });
             }
+        }
+        for (const [width, alpha] of [
+            [GLOW_W, 0.2],
+            [2, 0.85]
+        ] as const) {
+            line.lineStyle(width, color, alpha);
+            for (const c of circles) line.strokeCircle(c.x, c.y, c.r);
         }
         this.rangeFillTex.draw(fill).render();
     }
@@ -770,16 +827,18 @@ export class Game extends Scene {
 
     private drawPathPreview(g: GameObjects.Graphics) {
         const { board } = this.state;
-        g.fillStyle(COLOR.path, 0.8);
         for (const p of this.state.path) {
             if (isStart(board, p.col, p.row) || isGoal(board, p.col, p.row)) continue;
-            g.fillCircle(cellCenterX(p.col), cellCenterY(p.row), 5);
+            const x = cellCenterX(p.col);
+            const y = cellCenterY(p.row);
+            g.fillStyle(COLOR.path, 0.25).fillCircle(x, y, 9);
+            g.fillStyle(COLOR.path, 0.95).fillCircle(x, y, 4.5);
         }
     }
 
     private addStartGoalLabels() {
         const { start, goal } = this.state.board;
-        const style = { fontFamily: FONT, fontSize: 28, color: '#ffffff', fontStyle: 'bold' };
+        const style = { fontFamily: FONT, fontSize: 28, color: '#ffffff', fontStyle: 'bold', stroke: '#000000', strokeThickness: 4 };
         this.add.text(cellCenterX(start.col), cellCenterY(start.row), 'S', style).setOrigin(0.5);
         this.add.text(cellCenterX(goal.col), cellCenterY(goal.row), 'G', style).setOrigin(0.5);
     }
@@ -796,12 +855,22 @@ export class Game extends Scene {
             }
             const r = BUTTONS[id];
             const disabled = (id === 'start' && s.phase !== 'build') || (id === 'speed' && s.phase !== 'wave');
-            let color = COLOR.button;
+            let color: number = COLOR.button;
+            let border: number = COLOR.buttonBorder;
+            let borderWidth = 2;
             // Flash wins over the disabled look: a valid Start tap flashes even though the wave has begun.
-            if (this.buttonFlash[id].active) color = COLOR.buttonFlash;
-            else if (disabled) color = COLOR.buttonDisabled;
-            else if (id === 'speed' ? s.speed > 1 : id === s.tool) color = COLOR.buttonSelected;
-            g.fillStyle(color).fillRoundedRect(r.x, r.y, r.w, r.h, 10);
+            if (this.buttonFlash[id].active) {
+                color = COLOR.buttonFlash;
+                border = COLOR.buttonFlashBorder;
+                borderWidth = 3;
+            } else if (disabled) {
+                color = COLOR.buttonDisabled;
+                border = COLOR.buttonDisabledBorder;
+            } else if (id === 'speed' ? s.speed > 1 : id === s.tool) {
+                color = COLOR.buttonSelected;
+                border = COLOR.buttonSelectedBorder;
+            }
+            this.drawButton(g, r, color, border, borderWidth);
             this.buttonTexts[id].setVisible(true).setAlpha(disabled ? 0.4 : 1);
             if (id === 'speed') this.buttonTexts[id].setText(`倍速 ×${s.speed}`);
         }
@@ -821,12 +890,26 @@ export class Game extends Scene {
                         ? `強化\nLv.${tower.level} MAX`
                         : `強化 ${cost}\nLv.${tower.level} → Lv.${tower.level + 1}`;
             }
-            let color = COLOR.button;
-            if (this.buttonFlash[id].active) color = COLOR.buttonFlash;
-            else if (disabled) color = COLOR.buttonDisabled;
-            g.fillStyle(color).fillRoundedRect(r.x, r.y, r.w, r.h, 10);
+            let color: number = COLOR.button;
+            let border: number = COLOR.buttonBorder;
+            let borderWidth = 2;
+            if (this.buttonFlash[id].active) {
+                color = COLOR.buttonFlash;
+                border = COLOR.buttonFlashBorder;
+                borderWidth = 3;
+            } else if (disabled) {
+                color = COLOR.buttonDisabled;
+                border = COLOR.buttonDisabledBorder;
+            }
+            this.drawButton(g, r, color, border, borderWidth);
             this.towerButtonTexts[id].setVisible(true).setText(label).setAlpha(disabled ? 0.4 : 1);
         }
+    }
+
+    /** Rounded button with a neon outline; only the look changes, the rect stays as laid out in logic/layout. */
+    private drawButton(g: GameObjects.Graphics, r: { x: number; y: number; w: number; h: number }, fill: number, border: number, borderWidth: number) {
+        g.fillStyle(fill).fillRoundedRect(r.x, r.y, r.w, r.h, 10);
+        g.lineStyle(borderWidth, border).strokeRoundedRect(r.x, r.y, r.w, r.h, 10);
     }
 
     private drawGoalFlash() {
@@ -854,11 +937,16 @@ export class Game extends Scene {
                 // Line from the tower to the impact and the ring both fade out over SPLASH_FLASH.
                 const fade = t.flash / SPLASH_FLASH;
                 const ringRadius = SPLASH_RADIUS_BY_LEVEL[(t.level ?? 1) - 1];
+                g.lineStyle(8, COLOR.splashRing, 0.28 * fade).lineBetween(t.x, t.y, t.targetX, t.targetY);
                 g.lineStyle(3, COLOR.splashRing, fade).lineBetween(t.x, t.y, t.targetX, t.targetY);
-                g.fillStyle(COLOR.splashRing, 0.35 * fade).fillCircle(t.targetX, t.targetY, ringRadius);
+                g.fillStyle(COLOR.splashRing, 0.3 * fade).fillCircle(t.targetX, t.targetY, ringRadius);
+                g.lineStyle(7, COLOR.splashRing, 0.25 * fade).strokeCircle(t.targetX, t.targetY, ringRadius);
                 g.lineStyle(3, COLOR.splashRing, fade).strokeCircle(t.targetX, t.targetY, ringRadius);
+            } else {
+                // A wide cyan glow under a white core so the shot line stays bright on the dark board.
+                g.lineStyle(7, COLOR.shotGlow, 0.3).lineBetween(t.x, t.y, t.targetX, t.targetY);
+                g.lineStyle(2.5, COLOR.shot, 0.95).lineBetween(t.x, t.y, t.targetX, t.targetY);
             }
-            else g.lineStyle(3, COLOR.shot).lineBetween(t.x, t.y, t.targetX, t.targetY);
         }
         // The boss goes first so the smaller enemies are drawn on top of it.
         for (const e of this.state.enemies) if (e.kind === 'boss') this.drawEnemy(g, e);
@@ -866,19 +954,27 @@ export class Game extends Scene {
         for (const p of this.popups.items) {
             if (!p.active || p.age >= KILL_FX) continue;
             const t = p.age / KILL_FX;
+            g.lineStyle(7, COLOR.killRing, 0.25 * (1 - t)).strokeCircle(p.x, p.y, ENEMY_RADIUS * (1 + t));
             g.lineStyle(3, COLOR.killRing, 1 - t).strokeCircle(p.x, p.y, ENEMY_RADIUS * (1 + t));
         }
     }
 
     private drawEnemy(g: GameObjects.Graphics, e: Enemy) {
-        const r = kindRadius(e.kind);
-        const flyer = e.kind === 'flyer';
-        g.fillStyle(ENEMY_COLOR[e.kind ?? 'normal']);
+        const look = ENEMY_LOOK[e.kind ?? 'normal'];
+        const r = look.radius;
+        const flyer = look.shape === 'diamond';
+        // Wide translucent halo under the bright body; the shape (circle/diamond) and radius tell kinds apart.
         if (flyer) {
             this.traceDiamond(g, e.x, e.y, r);
-            g.fillPath();
+            g.lineStyle(7, look.glow, 0.32).strokePath();
+            this.traceDiamond(g, e.x, e.y, r);
+            g.fillStyle(look.color).fillPath();
+            this.traceDiamond(g, e.x, e.y, r);
+            g.lineStyle(1.5, look.glow, 0.9).strokePath();
         } else {
-            g.fillCircle(e.x, e.y, r);
+            g.lineStyle(7, look.glow, 0.32).strokeCircle(e.x, e.y, r);
+            g.fillStyle(look.color).fillCircle(e.x, e.y, r);
+            g.lineStyle(1.5, look.glow, 0.9).strokeCircle(e.x, e.y, r);
         }
         // A slowed enemy keeps its kind's fill; the slow tower's effect is the light-blue rim.
         if (e.slowed) {
@@ -907,11 +1003,11 @@ export class Game extends Scene {
                 if (!this.rangePulse.has(indexOf(board, col, row))) continue;
                 // Only the building of the selected tool gets its pulse drawn, like its range circle.
                 if (getCell(board, col, row) !== tool) continue;
-                g.lineStyle(4, RANGE_COLOR[tool], 0.95).strokeCircle(
-                    cellCenterX(col),
-                    cellCenterY(row),
-                    this.rangeRadiusOf(tool, col, row)
-                );
+                const cx = cellCenterX(col);
+                const cy = cellCenterY(row);
+                const radius = this.rangeRadiusOf(tool, col, row);
+                g.lineStyle(9, RANGE_COLOR[tool], 0.25).strokeCircle(cx, cy, radius);
+                g.lineStyle(4, RANGE_COLOR[tool], 0.95).strokeCircle(cx, cy, radius);
             }
         }
     }

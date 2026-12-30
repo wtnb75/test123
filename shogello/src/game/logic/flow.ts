@@ -1,12 +1,18 @@
 import { BOARD_SIZE } from '../params';
 import type { Cell } from './board';
+import type { GameMode } from './mode';
 import type { GameState } from './rules';
 
 /** Where the Game goes after a move: the player's turn, the CPU's move, or the end of the game. */
 export type Flow = 'idle' | 'cpu' | 'ended';
 
-export function flowAfter(state: GameState): Flow {
+/**
+ * Where the Game goes after a move. In a CPU game the player's side is the only human turn; in hotseat both
+ * sides are played on the same device, so every turn is `idle` until the game ends.
+ */
+export function flowAfter(state: GameState, mode: GameMode = 'cpu'): Flow {
     if (state.outcome) return 'ended';
+    if (mode === 'hotseat') return 'idle';
     return state.turn === 1 ? 'cpu' : 'idle';
 }
 

@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { BALL_RADIUS, BLOCK_BOTTOM, BLOCK_H, BLOCK_TOP, BLOCK_W, COLS, PADDLE_Y, ROWS } from '../params';
-import { ballCount, ballSpeed, breakBlock, moveBall, steer } from './balls';
+import { ballCount, ballSpeed, hitNearestBlock, moveBall, steer } from './balls';
+import { isStanding, type Block } from './blocks';
 import { createState, waitingBall, type Ball } from './state';
 
 const ball = (over: Partial<Ball> = {}): Ball => ({ ...waitingBall(), wait: 0, x: 270, y: 300, vx: 100, vy: 100, ...over });
+const blank = (): Block[][] => Array.from({ length: ROWS }, () => Array.from({ length: COLS }, (): Block => 'empty'));
 const emptyState = () => {
     const state = createState();
-    state.blocks = state.blocks.map((line) => line.map(() => false));
+    state.blocks = blank();
     return state;
 };
 /** Angle from straight down, in degrees, positive to the right. */
@@ -178,66 +180,66 @@ describe('paddle returns', () => {
     });
 });
 
-describe('breaking blocks', () => {
+describe('hitting blocks', () => {
     const full = () => createState().blocks;
-    const standing = (blocks: boolean[][]) => blocks.flat().filter(Boolean).length;
+    const standing = (blocks: Block[][]) => blocks.flat().filter(isStanding).length;
 
     it('breaks one block from above and sends the ball up', () => {
         const blocks = full();
         const b = ball({ x: 27, y: BLOCK_TOP - 8, vy: 100 });
-        breakBlock(b, blocks);
-        expect(blocks[0][0]).toBe(false);
+        hitNearestBlock(b, blocks);
+        expect(blocks[0][0]).toBe('empty');
         expect(standing(blocks)).toBe(COLS * ROWS - 1);
         expect(b.vy).toBe(-100);
         expect(b.vx).toBe(100);
     });
 
     it('turns the ball sideways when it hits a side face', () => {
-        const blocks = full().map((line) => line.map(() => false));
-        blocks[0][2] = true;
+        const blocks = blank();
+        blocks[0][2] = 'normal';
         const b = ball({ x: 2 * BLOCK_W - 8, y: BLOCK_TOP + 14, vx: 100 });
-        breakBlock(b, blocks);
+        hitNearestBlock(b, blocks);
         expect(b.vx).toBe(-100);
         expect(b.vy).toBe(100);
     });
 
     it('sends a ball that hits from below downwards', () => {
         const b = ball({ x: 27, y: BLOCK_TOP + ROWS * BLOCK_H + 8, vy: -100 });
-        breakBlock(b, full());
+        hitNearestBlock(b, full());
         expect(b.vy).toBe(100);
     });
 
     it('sends a ball that hits a right face to the right', () => {
-        const blocks = full().map((line) => line.map(() => false));
-        blocks[0][2] = true;
+        const blocks = blank();
+        blocks[0][2] = 'normal';
         const b = ball({ x: 3 * BLOCK_W + 8, y: BLOCK_TOP + 14, vx: -100 });
-        breakBlock(b, blocks);
+        hitNearestBlock(b, blocks);
         expect(b.vx).toBe(100);
     });
 
     it('compares the offset from the block centre relative to its width and height', () => {
-        const blocks = full().map((line) => line.map(() => false));
-        blocks[0][2] = true;
+        const blocks = blank();
+        blocks[0][2] = 'normal';
         // 25 px beside and 22 px above the centre: farther in px sideways, farther in block sizes upwards.
         const b = ball({ x: 160, y: BLOCK_TOP - 8, vx: -100, vy: 100 });
-        breakBlock(b, blocks);
+        hitNearestBlock(b, blocks);
         expect([b.vx, b.vy]).toEqual([-100, -100]);
     });
 
     it('sends a ball at the exact centre of a block upwards', () => {
         const b = ball({ x: 135, y: BLOCK_TOP + BLOCK_H / 2, vy: 100 });
-        breakBlock(b, full());
+        hitNearestBlock(b, full());
         expect(b.vy).toBe(-100);
     });
 
     it('does not turn back a ball that is already leaving the block it breaks', () => {
         const above = ball({ x: 27, y: BLOCK_TOP - 8, vy: -100 });
-        breakBlock(above, full());
+        hitNearestBlock(above, full());
         expect(above.vy).toBe(-100);
-        const blocks = full().map((line) => line.map(() => false));
-        blocks[0][2] = true;
+        const blocks = blank();
+        blocks[0][2] = 'normal';
         const beside = ball({ x: 2 * BLOCK_W - 8, y: BLOCK_TOP + 14, vx: -100 });
-        breakBlock(beside, blocks);
+        hitNearestBlock(beside, blocks);
         expect(beside.vx).toBe(-100);
     });
 
@@ -245,34 +247,34 @@ describe('breaking blocks', () => {
         const state = createState();
         const b = ball({ x: 27, y: BLOCK_TOP - 8, vx: 30 });
         moveBall(b, state, 1e-6, noAim);
-        expect(state.blocks[0][0]).toBe(false);
+        expect(state.blocks[0][0]).toBe('empty');
         expect(b.vy).toBeLessThan(0);
     });
 
     it('does nothing at exactly one radius away', () => {
         const blocks = full();
-        breakBlock(ball({ y: BLOCK_TOP - BALL_RADIUS }), blocks);
+        hitNearestBlock(ball({ y: BLOCK_TOP - BALL_RADIUS }), blocks);
         expect(standing(blocks)).toBe(COLS * ROWS);
     });
 
     it('takes the left block, then the upper one, when two are equally near', () => {
         const sideways = full();
-        breakBlock(ball({ x: BLOCK_W, y: BLOCK_TOP - 5 }), sideways);
-        expect([sideways[0][0], sideways[0][1]]).toEqual([false, true]);
+        hitNearestBlock(ball({ x: BLOCK_W, y: BLOCK_TOP - 5 }), sideways);
+        expect([sideways[0][0], sideways[0][1]]).toEqual(['empty', 'normal']);
         const stacked = full();
-        stacked[0][1] = false;
-        stacked[1][1] = false;
-        breakBlock(ball({ x: BLOCK_W + 5, y: BLOCK_TOP + BLOCK_H }), stacked);
-        expect([stacked[0][0], stacked[1][0]]).toEqual([false, true]);
+        stacked[0][1] = 'empty';
+        stacked[1][1] = 'empty';
+        hitNearestBlock(ball({ x: BLOCK_W + 5, y: BLOCK_TOP + BLOCK_H }), stacked);
+        expect([stacked[0][0], stacked[1][0]]).toEqual(['empty', 'normal']);
     });
 
-    it('always breaks the nearest block, matching a brute-force search (seeded)', () => {
+    it('always hits the nearest block, matching a brute-force search (seeded)', () => {
         let seed = 1;
         const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
         let broke = 0;
         let missed = 0;
         for (let i = 0; i < 3000; i++) {
-            const blocks = full().map((line) => line.map(() => random() < 0.6));
+            const blocks = full().map((line) => line.map((): Block => (random() < 0.6 ? 'normal' : 'empty')));
             const b = ball({ x: random() * 540, y: BLOCK_TOP - 30 + random() * (ROWS * BLOCK_H + 60) });
             const near: { d: number; row: number; col: number }[] = [];
             blocks.forEach((line, row) =>
@@ -280,13 +282,15 @@ describe('breaking blocks', () => {
                     const cx = Math.min((col + 1) * BLOCK_W, Math.max(col * BLOCK_W, b.x));
                     const cy = Math.min(BLOCK_TOP + (row + 1) * BLOCK_H, Math.max(BLOCK_TOP + row * BLOCK_H, b.y));
                     const d = Math.sqrt((b.x - cx) ** 2 + (b.y - cy) ** 2);
-                    if (alive && d < BALL_RADIUS) near.push({ d, row, col });
+                    if (isStanding(alive) && d < BALL_RADIUS) near.push({ d, row, col });
                 }),
             );
             near.sort((a, c) => a.d - c.d || a.row - c.row || a.col - c.col);
             const before = blocks.map((line) => [...line]);
-            breakBlock(b, blocks);
-            const gone = before.flatMap((line, row) => line.flatMap((alive, col) => (alive && !blocks[row][col] ? [[row, col]] : [])));
+            hitNearestBlock(b, blocks);
+            const gone = before.flatMap((line, row) =>
+                line.flatMap((alive, col) => (isStanding(alive) && !isStanding(blocks[row][col]) ? [[row, col]] : [])),
+            );
             const expected = near.length > 0 ? [[near[0].row, near[0].col]] : [];
             if (JSON.stringify(gone) !== JSON.stringify(expected)) expect.fail(`case ${i}: ${JSON.stringify({ gone, expected })}`);
             if (near.length > 0) broke++;
@@ -294,5 +298,46 @@ describe('breaking blocks', () => {
         }
         expect(broke).toBeGreaterThan(100);
         expect(missed).toBeGreaterThan(100);
+    });
+});
+
+describe('hard and explosive blocks', () => {
+    it('cracks a hard block on the first hit, leaves it standing and reflects the ball like a normal block', () => {
+        const blocks = blank();
+        blocks[0][2] = 'hard';
+        const b = ball({ x: 2 * BLOCK_W + 27, y: BLOCK_TOP - 8, vx: 100, vy: 100 });
+        hitNearestBlock(b, blocks);
+        expect(blocks[0][2]).toBe('cracked');
+        expect([b.vx, b.vy]).toEqual([100, -100]);
+        const second = ball({ x: 2 * BLOCK_W - 8, y: BLOCK_TOP + 14, vx: 100, vy: 100 });
+        hitNearestBlock(second, blocks);
+        expect(blocks[0][2]).toBe('empty');
+        expect([second.vx, second.vy]).toEqual([-100, 100]);
+    });
+
+    it('breaks an explosive block and its neighbours on one hit and reflects like a normal block', () => {
+        const blocks = blank();
+        blocks[0][1] = 'hard';
+        blocks[0][2] = 'explosive';
+        blocks[0][3] = 'normal';
+        blocks[1][2] = 'cracked';
+        const b = ball({ x: 2 * BLOCK_W + 27, y: BLOCK_TOP - 8, vx: 100, vy: 100 });
+        hitNearestBlock(b, blocks);
+        expect(blocks.flat().filter(isStanding)).toEqual([]);
+        expect([b.vx, b.vy]).toEqual([100, -100]);
+    });
+
+    it('leaves the player and the ball speed alone when an explosion clears blocks', () => {
+        const state = createState();
+        state.blocks = blank();
+        state.blocks[0][4] = 'explosive';
+        state.blocks[0][5] = 'normal';
+        state.player = { x: 200, y: 700, vy: -50, onGround: false, jumping: true };
+        const b = ball({ x: 4 * BLOCK_W + 27, y: BLOCK_TOP - 8 });
+        moveBall(b, state, 1e-6, noAim);
+        expect([state.blocks[0][4], state.blocks[0][5]]).toEqual(['empty', 'empty']);
+        expect(state.player).toEqual({ x: 200, y: 700, vy: -50, onGround: false, jumping: true });
+        expect([b.vx > 0, b.vy < 0]).toEqual([true, true]);
+        expect(Math.hypot(b.vx, b.vy)).toBeCloseTo(240);
     });
 });

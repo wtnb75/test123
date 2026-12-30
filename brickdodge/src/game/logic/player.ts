@@ -1,11 +1,12 @@
 // Player movement and collisions with the blocks (pure; no Phaser).
 import { BLOCK_H, BLOCK_W, GRAVITY, JUMP_VELOCITY, MOVE_SPEED, PLAYER_H, PLAYER_W, SCREEN_WIDTH } from '../params';
+import { isStanding, type Block } from './blocks';
 import { blocksTop } from './stages';
 import type { GameEvent, Input, Player, State } from './state';
 
 /** Calls `visit` with the edges of every standing block the player overlaps. Returns whether there was any. */
 function eachOverlap(
-    blocks: boolean[][],
+    blocks: Block[][],
     p: Player,
     visit: (left: number, top: number) => void,
 ): boolean {
@@ -20,7 +21,7 @@ function eachOverlap(
         if (bottom <= blockTop || top >= blockTop + BLOCK_H) continue;
         for (let col = 0; col < blocks[row].length; col++) {
             const blockLeft = col * BLOCK_W;
-            if (!blocks[row][col] || right <= blockLeft || left >= blockLeft + BLOCK_W) continue;
+            if (!isStanding(blocks[row][col]) || right <= blockLeft || left >= blockLeft + BLOCK_W) continue;
             hit = true;
             visit(blockLeft, blockTop);
         }

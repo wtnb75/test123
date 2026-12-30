@@ -1,30 +1,33 @@
 // The fixed stages: their row counts and block patterns (pure; no Phaser).
 import { BLOCK_BOTTOM, BLOCK_H, COLS, ROWS } from '../params';
+import type { Block } from './blocks';
 
-/** Rows from top to bottom; '#' is a block and '.' is a gap. Every row is COLS wide. */
+/** Rows from top to bottom; '.', '#', 'H', 'X' are a gap, a normal, a hard and an explosive block. Every row is COLS wide. */
 const STAGE_PATTERNS: readonly (readonly string[])[] = [
     Array.from({ length: ROWS }, () => '#'.repeat(COLS)),
     [
         '##########',
         '##..##..##',
-        '##########',
-        '..######..',
+        '##HH##HH##',
+        '..##XX##..',
         '##########',
         '##..##..##',
     ],
     [
         '##########',
-        '##########',
+        '##HH##HH##',
         '##..##..##',
         '##########',
-        '##########',
+        '####XX####',
         '..#.####..',
-        '##########',
+        '#HH####HH#',
         '##########',
         '##..##..##',
         '##########',
     ],
 ];
+
+const CELLS: Record<string, Block> = { '.': 'empty', '#': 'normal', H: 'hard', X: 'explosive' };
 
 export const STAGE_COUNT = STAGE_PATTERNS.length;
 
@@ -47,7 +50,7 @@ export function stageRows(stage: number): number {
 }
 
 /** Top y of a block grid; every stage's grid ends at BLOCK_BOTTOM. */
-export function blocksTop(blocks: readonly (readonly boolean[])[]): number {
+export function blocksTop(blocks: readonly (readonly Block[])[]): number {
     return BLOCK_BOTTOM - blocks.length * BLOCK_H;
 }
 
@@ -55,6 +58,6 @@ export function stageTop(stage: number): number {
     return BLOCK_BOTTOM - stageRows(stage) * BLOCK_H;
 }
 
-export function stageBlocks(stage: number): boolean[][] {
-    return STAGE_PATTERNS[stage - 1].map((line) => Array.from(line, (cell) => cell === '#'));
+export function stageBlocks(stage: number): Block[][] {
+    return STAGE_PATTERNS[stage - 1].map((line) => Array.from(line, (cell) => CELLS[cell]));
 }

@@ -2,6 +2,7 @@ import { Math as PhaserMath, Scene } from 'phaser';
 import type { GameObjects } from 'phaser';
 import { bindPauseTriggers, createPauseOverlay, type PauseState } from 'pause';
 import { loadBest, settle } from '../logic/best';
+import { isStanding, type Block } from '../logic/blocks';
 import { Controls, isControlKey, isForPage, releaseWasLost } from '../logic/controls';
 import { resultVisible, SHARD_EMITTER, takeBroken } from '../logic/effects';
 import {
@@ -53,6 +54,15 @@ import {
 import { addLabel, applyScreenSize, listen } from './ui';
 
 const ROW_COLORS = [0xe57373, 0xffb74d, 0xfff176, 0x81c784, 0x4fc3f7, 0x7986cb, 0xba68c8, 0x90a4ae, 0xf48fb1, 0x80cbc4];
+const HARD_FILL = 0x455a64;
+const HARD_EDGE = 0xcfd8dc;
+const EXPLOSIVE_FILL = 0xff6d00;
+/** Fragment frames after the row colours: hard (and cracked) blocks, then explosive blocks. */
+const HARD_FRAME = ROW_COLORS.length;
+const EXPLOSIVE_FRAME = ROW_COLORS.length + 1;
+const SHARD_COLORS = [...ROW_COLORS, HARD_FILL, EXPLOSIVE_FILL];
+const shardFrame = (row: number, block: Block): number =>
+    block === 'normal' ? row : block === 'explosive' ? EXPLOSIVE_FRAME : HARD_FRAME;
 const PAUSE_DIM_ALPHA = 0.6;
 /** Over the board, popups and the result panel. */
 const PAUSE_DEPTH = 10;
@@ -73,7 +83,7 @@ export class Game extends Scene {
     private ring!: GameObjects.Arc;
     private shards!: GameObjects.Particles.ParticleEmitter;
     /** The blocks as last shown, to notice the ones that break. */
-    private seen: boolean[][] = [];
+    private seen: Block[][] = [];
     private readonly popups = new Set<GameObjects.Text>();
     private readonly resultObjects: (GameObjects.Text | GameObjects.Rectangle)[] = [];
     private pending = 0;
@@ -181,15 +191,15 @@ export class Game extends Scene {
 
     private createEffects() {
         if (!this.textures.exists('shard')) {
-            // One frame per row colour: particle tints are ignored by the Canvas renderer.
+            // One frame per block colour: particle tints are ignored by the Canvas renderer.
             const squares = this.make.graphics({}, false);
-            ROW_COLORS.forEach((color, row) =>
-                squares.fillStyle(color).fillRect(row * SHARD_SIZE, 0, SHARD_SIZE, SHARD_SIZE),
+            SHARD_COLORS.forEach((color, frame) =>
+                squares.fillStyle(color).fillRect(frame * SHARD_SIZE, 0, SHARD_SIZE, SHARD_SIZE),
             );
-            squares.generateTexture('shard', ROW_COLORS.length * SHARD_SIZE, SHARD_SIZE);
+            squares.generateTexture('shard', SHARD_COLORS.length * SHARD_SIZE, SHARD_SIZE);
             squares.destroy();
             const texture = this.textures.get('shard');
-            ROW_COLORS.forEach((_, row) => texture.add(row, 0, row * SHARD_SIZE, 0, SHARD_SIZE, SHARD_SIZE));
+            SHARD_COLORS.forEach((_, frame) => texture.add(frame, 0, frame * SHARD_SIZE, 0, SHARD_SIZE, SHARD_SIZE));
         }
         this.shards = this.add
             .particles(0, 0, 'shard', { ...SHARD_EMITTER })
@@ -217,8 +227,8 @@ export class Game extends Scene {
         camera.shake(ms, new PhaserMath.Vector2(intensity, (intensity * camera.width) / camera.height), true);
     }
 
-    private readonly burst = (row: number, col: number) => {
-        this.shards.setEmitterFrame(row);
+    private readonly burst = (row: number, col: number, block: Block) => {
+        this.shards.setEmitterFrame(shardFrame(row, block));
         const top = blocksTop(this.state.blocks);
         this.shards.explode(SHARD_COUNT, (col + 0.5) * BLOCK_W, top + (row + 0.5) * BLOCK_H);
     };
@@ -414,10 +424,9 @@ export class Game extends Scene {
             .fillRect(-SHAKE_MARGIN, BLOCK_BOTTOM, SCREEN_WIDTH + 2 * SHAKE_MARGIN, this.scale.height - BLOCK_BOTTOM + SHAKE_MARGIN);
         const top = blocksTop(state.blocks);
         for (let row = 0; row < state.blocks.length; row++) {
-            board.fillStyle(ROW_COLORS[row]);
             for (let col = 0; col < state.blocks[row].length; col++) {
-                if (!state.blocks[row][col]) continue;
-                board.fillRect(col * BLOCK_W + 1, top + row * BLOCK_H + 1, BLOCK_W - 2, BLOCK_H - 2);
+                const block = state.blocks[row][col];
+                if (isStanding(block)) this.drawBlock(board, row, col, top, block);
             }
         }
         board.fillStyle(stagePaddleColor(state.stage));
@@ -431,5 +440,35 @@ export class Game extends Scene {
         this.hintText.setVisible(!state.result);
         this.scoreText.setText(`得点 ${score(state).total}`);
         this.stageText.setText(`面 ${state.stage}/${STAGE_COUNT}`);
+    }
+
+    /** Normal blocks take the row colour; hard blocks a solid frame-centred cell, cracked a crack line; explosive a marker. */
+    private drawBlock(board: GameObjects.Graphics, row: number, col: number, top: number, block: Block) {
+        const x = col * BLOCK_W;
+        const y = top + row * BLOCK_H;
+        if (block === 'normal') {
+            board.fillStyle(ROW_COLORS[row]).fillRect(x + 1, y + 1, BLOCK_W - 2, BLOCK_H - 2);
+            return;
+        }
+        if (block === 'explosive') {
+            const cx = x + BLOCK_W / 2;
+            const cy = y + BLOCK_H / 2;
+            board
+                .fillStyle(EXPLOSIVE_FILL)
+                .fillRect(x + 1, y + 1, BLOCK_W - 2, BLOCK_H - 2)
+                .fillStyle(0xffffff)
+                .fillTriangle(cx - 9, cy, cx, cy - 8, cx + 9, cy)
+                .fillTriangle(cx - 9, cy, cx, cy + 8, cx + 9, cy);
+            return;
+        }
+        board.fillStyle(HARD_FILL).fillRect(x + 1, y + 1, BLOCK_W - 2, BLOCK_H - 2);
+        board.lineStyle(2, HARD_EDGE).strokeRect(x + 4, y + 4, BLOCK_W - 8, BLOCK_H - 8);
+        if (block !== 'cracked') return;
+        const cx = x + BLOCK_W / 2;
+        const cy = y + BLOCK_H / 2;
+        board
+            .lineBetween(cx - 14, y + 7, cx - 2, cy)
+            .lineBetween(cx - 2, cy, cx - 12, y + BLOCK_H - 7)
+            .lineBetween(cx + 2, cy - 3, cx + 14, y + 6);
     }
 }

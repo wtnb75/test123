@@ -113,10 +113,15 @@ export function addButton(
     scene.events.once('shutdown', () => scene.input.off('pointerupoutside', dropOutside));
 }
 
+/** What `addChoice` gives back: how to mark the chosen one, and how to hide the choice while it does not apply. */
+export interface ChoiceControl {
+    setChosen(chosen: boolean): void;
+    setVisible(visible: boolean): void;
+}
+
 /**
  * A tappable choice (one of a group): the same accept / cancel rules as `addButton` (without the pressed look);
  * it only shows whether it is the chosen one.
- * Returns a function that sets the look (chosen = bright with a yellow frame, otherwise dim).
  */
 export function addChoice(
     scene: Scene,
@@ -124,7 +129,7 @@ export function addChoice(
     label: string,
     onPress: () => void,
     accepting: () => boolean = () => true,
-): (chosen: boolean) => void {
+): ChoiceControl {
     const cx = rect.x + rect.w / 2;
     const cy = rect.y + rect.h / 2;
     const box = scene.add.rectangle(cx, cy, rect.w - 4, rect.h, COLOR.buttonDim);
@@ -144,10 +149,18 @@ export function addChoice(
     zone.on('pointerout', () => {
         downId = null;
     });
-    return (chosen) => {
-        box.setFillStyle(chosen ? COLOR.button : COLOR.buttonDim);
-        box.setStrokeStyle(chosen ? 4 : 0, COLOR.accentFrame);
-        text.setColor(chosen ? COLOR.text : COLOR.sub);
+    return {
+        setChosen: (chosen) => {
+            box.setFillStyle(chosen ? COLOR.button : COLOR.buttonDim);
+            box.setStrokeStyle(chosen ? 4 : 0, COLOR.accentFrame);
+            text.setColor(chosen ? COLOR.text : COLOR.sub);
+        },
+        setVisible: (visible) => {
+            box.setVisible(visible);
+            text.setVisible(visible);
+            zone.setVisible(visible);
+            if (zone.input) zone.input.enabled = visible;
+        },
     };
 }
 

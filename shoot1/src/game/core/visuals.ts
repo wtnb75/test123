@@ -42,17 +42,20 @@ export function bulletRotation(vx: number, vy: number): number {
     return Math.atan2(vy, vx);
 }
 
-/** Radius of the shrinking countdown ring, or null before it appears */
-export function countdownRingRadius(ageSec: number): number | null {
+/** Radius of the shrinking countdown ring, or null before it appears (starts at the current blast radius) */
+export function countdownRingRadius(ageSec: number, blastMultiplier = 1): number | null {
     const remaining = MINE_TIMEOUT_SEC - ageSec;
     if (remaining > MINE_BLINK_SEC) return null;
     const r = Math.max(remaining, 0);
-    return MINE_RADIUS + (MINE_EXPLODE_RADIUS - MINE_RADIUS) * r / MINE_BLINK_SEC;
+    const blastRadius = MINE_EXPLODE_RADIUS * blastMultiplier;
+    return MINE_RADIUS + (blastRadius - MINE_RADIUS) * r / MINE_BLINK_SEC;
 }
 
-/** Whether the player is inside a mine's blast range (same test as the blast hit) */
-export function isInBlastWarning(mineX: number, mineY: number, playerX: number, playerY: number): boolean {
-    return circlesOverlap(mineX, mineY, MINE_EXPLODE_RADIUS, playerX, playerY, PLAYER_RADIUS);
+/** Whether the player is inside a mine's blast range (same test as the blast hit, with the blast boost multiplier) */
+export function isInBlastWarning(
+    mineX: number, mineY: number, playerX: number, playerY: number, blastMultiplier = 1
+): boolean {
+    return circlesOverlap(mineX, mineY, MINE_EXPLODE_RADIUS * blastMultiplier, playerX, playerY, PLAYER_RADIUS);
 }
 
 /** Placement ripple radius and alpha, or null once it has finished */

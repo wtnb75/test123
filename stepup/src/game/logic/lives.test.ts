@@ -131,7 +131,7 @@ describe('stepSim with lives', () => {
         expect(s.invuln).toBeCloseTo(INVULN_SEC - 1 / 60, 10);
     });
 
-    it('is a clear when a non-fatal hit and the landing on the goal come in the same frame', () => {
+    it('is a clear when a non-fatal hit and reaching the goal height come in the same frame', () => {
         const s = quiet(createSim(528));
         s.viewTop = s.goalY - 300;
         s.player.y = s.goalY;
@@ -143,7 +143,7 @@ describe('stepSim with lives', () => {
         expect(s.field.bullets).toHaveLength(0);
     });
 
-    it('is a hit when the fatal hit and the landing on the goal come in the same frame', () => {
+    it('is a hit when the fatal hit and reaching the goal height come in the same frame', () => {
         const s = quiet(createSim(528));
         s.lives = 1;
         s.viewTop = s.goalY - 300;

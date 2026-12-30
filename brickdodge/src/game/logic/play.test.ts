@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BALL_RADIUS, BLOCK_BOTTOM, BLOCK_TOP, FIXED_STEP, GRAVITY, PADDLE_Y, PLAYER_H } from '../params';
 import { moveBall } from './balls';
+import type { Block } from './blocks';
 import { isStomp, resolveContacts, steppedOver, touches } from './contacts';
 import { movePaddle, paddleTarget } from './paddle';
 import { movePlayer } from './player';
@@ -61,7 +62,7 @@ describe('player', () => {
 
     it('falls into a hole and cannot walk out through its side', () => {
         const state = createState();
-        state.blocks[0][5] = false;
+        state.blocks[0][5] = 'empty';
         state.player.x = 297;
         run(state, {}, 60);
         expect(state.player.y).toBe(START_Y + 28);
@@ -74,7 +75,7 @@ describe('player', () => {
 
     it('is not a jump to walk into a hole and fall', () => {
         const state = createState();
-        state.blocks[0][5] = false;
+        state.blocks[0][5] = 'empty';
         state.player.x = 297;
         run(state, {}, 5);
         expect([state.player.onGround, state.player.jumping]).toEqual([false, false]);
@@ -83,10 +84,17 @@ describe('player', () => {
     it('stops rising when the head meets a block', () => {
         const state = createState();
         state.player = { x: 270, y: BLOCK_TOP + 28 + PLAYER_H / 2 + 1, vy: -400, onGround: false, jumping: true };
-        state.blocks = state.blocks.map((line, row) => line.map(() => row === 0));
+        state.blocks = state.blocks.map((line, row) => line.map((): Block => (row === 0 ? 'normal' : 'empty')));
         run(state, {}, 1);
         expect(state.player.y).toBe(BLOCK_TOP + 28 + PLAYER_H / 2);
         expect(state.player.vy).toBe(0);
+    });
+
+    it.each(['hard', 'cracked', 'explosive'] as const)('stands on a %s block like on a normal one', (kind) => {
+        const state = createState();
+        state.blocks = state.blocks.map((line, row) => line.map((): Block => (row === 0 ? kind : 'empty')));
+        run(state, {}, 60);
+        expect(state.player).toEqual({ x: 270, y: START_Y, vy: 0, onGround: true, jumping: false });
     });
 });
 
@@ -269,7 +277,7 @@ describe('contacts', () => {
 describe('a whole step', () => {
     const emptied = () => {
         const state = createState();
-        state.blocks = state.blocks.map((line) => line.map(() => false));
+        state.blocks = state.blocks.map((line) => line.map((): Block => 'empty'));
         return state;
     };
 

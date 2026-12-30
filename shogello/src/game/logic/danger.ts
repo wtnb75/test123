@@ -1,6 +1,7 @@
 import { BOARD_SIZE } from '../params';
 import { type Board, type Cell, cloneBoard, opponent, type Owner, type Piece } from './board';
 import type { Interaction } from './interaction';
+import type { GameMode } from './mode';
 import { allMoves, flippedBy, type Move } from './moves';
 import { applyMove, type GameState } from './rules';
 
@@ -139,10 +140,18 @@ function destinationMoves(ix: Interaction): readonly Move[] {
 }
 
 /**
- * What the danger hint shows: nothing while OFF, on the CPU's turn, or after the game; otherwise the current
- * board dangers and the warnings on the destinations of the moves being chosen.
+ * What the danger hint shows: nothing while OFF, on the CPU's turn (in hotseat either side is a player), or
+ * after the game; otherwise the current board dangers and the warnings on the destinations of the moves
+ * being chosen.
  */
-export function dangerOverlay(state: GameState, ix: Interaction, enabled: boolean): DangerOverlay {
-    if (!enabled || state.outcome !== null || state.turn !== 0) return { cells: [], destinations: [] };
+export function dangerOverlay(
+    state: GameState,
+    ix: Interaction,
+    enabled: boolean,
+    mode: GameMode = 'cpu',
+): DangerOverlay {
+    if (!enabled || state.outcome !== null || (mode === 'cpu' && state.turn !== 0)) {
+        return { cells: [], destinations: [] };
+    }
     return { cells: boardDangers(state), destinations: destinationWarnings(state, destinationMoves(ix)) };
 }

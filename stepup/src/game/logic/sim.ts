@@ -96,8 +96,8 @@ export function createSim(height: number, stage: StageDef = FIRST_STAGE): Sim {
 
 export const simMeters = (s: Sim): number => meters(s.startY, s.highestFeetY);
 
-/** Standing on the goal platform. */
-export const isCleared = (player: Player, goalY: number): boolean => player.onGround && player.y <= goalY + 0.5;
+/** The feet have reached the goal height (in the air too; landing is not waited for). */
+export const isCleared = (player: Player, goalY: number): boolean => player.y <= goalY;
 
 /** The head is below the bottom edge of the view. */
 export const isLeftBehind = (player: Player, viewBottom: number): boolean => player.y - PLAYER_H > viewBottom;

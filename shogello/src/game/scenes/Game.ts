@@ -10,6 +10,7 @@ import { IDLE, type Input, type Interaction, step, stoneEnabled } from '../logic
 import { type GameLayout, cellAt, cellOrigin, gameLayout, rectCenter, rectContains, type Rect } from '../logic/layout';
 import { CPU_LEVEL_KEY, parseLevel } from '../logic/level';
 import { endMessage, hudLines, stoneButtonLabel } from '../logic/messages';
+import { type GameMode, MODE_KEY, parseMode } from '../logic/mode';
 import {
     hasPromoteChoice,
     hintAfterMove,
@@ -54,6 +55,7 @@ interface Snapshot {
     promoteFocus: boolean;
     record: Move[];
     hint: HintState;
+    mode: GameMode;
 }
 
 interface GameData {
@@ -86,6 +88,8 @@ export class Game extends Scene {
     private promoteFocus = true;
     /** Whose move it is now, or that the game has ended (board input is only taken on `idle`). */
     private flow: Flow = 'idle';
+    /** Against the CPU, or two players on this device (docs/spec/hotseat.md). */
+    private mode: GameMode = 'cpu';
     /** The danger hint's ON/OFF, kept for the lifetime of the page (default off). */
     private dangerOn = false;
     /** The move hint (recommended move) shown on the board, or null. */
@@ -117,6 +121,7 @@ export class Game extends Scene {
     }
 
     init(data: GameData) {
+        this.mode = data.resume?.mode ?? parseMode(this.registry.get(MODE_KEY));
         this.state = data.resume?.state ?? newGame();
         this.last = data.resume?.last ?? null;
         this.record = data.resume?.record ?? [];
@@ -147,6 +152,7 @@ export class Game extends Scene {
             const qa = {};
             Object.defineProperties(qa, {
                 scene: { get: () => 'Game' },
+                mode: { get: () => this.mode },
                 phase: { get: () => (this.flow === 'idle' ? this.ix.phase : this.flow) },
                 plies: { get: () => this.state.plies },
                 recorded: { get: () => this.record.length },
@@ -176,8 +182,8 @@ export class Game extends Scene {
                 promoteButtons: { get: () => ({ yes: rectCenter(this.layout.promote), no: rectCenter(this.layout.keep) }) },
                 dangerHint: { get: () => this.dangerOn },
                 dangerButton: { get: () => rectCenter(this.layout.danger) },
-                dangerMarks: { get: () => dangerOverlay(this.state, this.ix, this.dangerOn) },
-                hint: { get: () => visibleHint(this.hint, this.state, this.ix) },
+                dangerMarks: { get: () => dangerOverlay(this.state, this.ix, this.dangerOn, this.mode) },
+                hint: { get: () => visibleHint(this.hint, this.state, this.ix, this.mode) },
                 hintButton: { get: () => rectCenter(this.layout.hint) },
                 // How many pieces are popping now, and the largest scale among them (1 when none).
                 popping: { get: () => this.pops.filter((s) => s.box.visible).length },
@@ -252,7 +258,8 @@ export class Game extends Scene {
     }
 
     private view() {
-        return { board: this.state.board, stock: this.state.stock[0] };
+        // The side to move: the player in a CPU game, and either side as they take turns in hotseat.
+        return { board: this.state.board, stock: this.state.stock[this.state.turn], owner: this.state.turn };
     }
 
     private onPointer(p: PhaserInput.Pointer) {
@@ -343,7 +350,7 @@ export class Game extends Scene {
     }
 
     private pressHint() {
-        this.hint = toggleHint(this.hint, this.state, this.ix);
+        this.hint = toggleHint(this.hint, this.state, this.ix, this.mode);
         this.render();
     }
 
@@ -358,8 +365,8 @@ export class Game extends Scene {
     private onResize() {
         // Rebuild at the new logical size, keeping the game in progress.
         if (screenSizeChanged(this)) {
-            const { state, last, ix, cursor, keyboardUsed, promoteFocus, record, hint } = this;
-            this.exit.to('Game', { resume: { state, last, ix, cursor, keyboardUsed, promoteFocus, record, hint } });
+            const { state, last, ix, cursor, keyboardUsed, promoteFocus, record, hint, mode } = this;
+            this.exit.to('Game', { resume: { state, last, ix, cursor, keyboardUsed, promoteFocus, record, hint, mode } });
         }
     }
 
@@ -378,12 +385,14 @@ export class Game extends Scene {
         this.afterMove();
     }
 
-    /** Decides what comes next: the end, the CPU's move, or the player's turn. */
+    /** Decides what comes next: the end, the CPU's move, or the next human turn. */
     private afterMove() {
-        this.flow = flowAfter(this.state);
+        this.flow = flowAfter(this.state, this.mode);
         this.render();
         if (this.flow === 'ended') {
-            this.time.delayedCall(RESULT_DELAY_MS, () => this.exit.to('Result', { state: this.state, record: this.record }));
+            this.time.delayedCall(RESULT_DELAY_MS, () =>
+                this.exit.to('Result', { state: this.state, record: this.record, mode: this.mode }),
+            );
         } else if (this.flow === 'cpu') {
             this.time.delayedCall(CPU_THINK_MS, () => this.cpuTurn());
         }
@@ -467,7 +476,7 @@ export class Game extends Scene {
         const g = this.hintLayer;
         g.clear();
         this.hintBadge.setVisible(false);
-        const move = visibleHint(this.hint, this.state, this.ix);
+        const move = visibleHint(this.hint, this.state, this.ix, this.mode);
         if (!move) return;
         if (move.from) this.hintFrame(move.from);
         this.hintFrame(move.to);
@@ -533,7 +542,7 @@ export class Game extends Scene {
     private drawDanger() {
         const g = this.danger;
         g.clear();
-        const overlay = dangerOverlay(this.state, this.ix, this.dangerOn);
+        const overlay = dangerOverlay(this.state, this.ix, this.dangerOn, this.mode);
         for (const d of overlay.cells) this.drawDangerMark(g, d.cell, d.king);
         for (const w of overlay.destinations) this.drawDangerMark(g, w.to, w.king);
     }
@@ -562,7 +571,7 @@ export class Game extends Scene {
     }
 
     private drawHud() {
-        const lines = hudLines(this.state);
+        const lines = hudLines(this.state, this.mode);
         this.hud[0].setText(lines.pieces);
         this.hud[1].setText(lines.turn).setColor(lines.turnHighlight ? COLOR.accent : COLOR.sub);
         this.hud[2].setText(lines.stones);
@@ -580,15 +589,16 @@ export class Game extends Scene {
         this.dangerLabel.setVisible(!ended && !promoting);
         this.hintLabel.setVisible(!ended && !promoting);
         if (ended) {
-            this.endLabel.setText(endMessage(this.state.outcome!));
+            this.endLabel.setText(endMessage(this.state.outcome!, this.mode));
         } else if (promoting) {
             this.drawButton(g, this.layout.promote, COLOR.button, this.promoteFocus && this.cursorFocus());
             this.drawButton(g, this.layout.keep, COLOR.button, !this.promoteFocus && this.cursorFocus());
         } else {
+            const stones = this.mode === 'hotseat' ? this.state.stock[this.state.turn] : this.state.stock[0];
             const enabled = this.accepting() && stoneEnabled(this.view());
             this.drawButton(g, this.layout.stone, enabled ? COLOR.button : COLOR.buttonDim, false);
             this.stoneLabel
-                .setText(stoneButtonLabel(this.state.stock[0], this.ix.phase === 'stone'))
+                .setText(stoneButtonLabel(stones, this.ix.phase === 'stone'))
                 .setColor(enabled ? COLOR.text : COLOR.dim);
             this.drawDangerButton(g);
             this.drawHintButton(g);
@@ -598,7 +608,7 @@ export class Game extends Scene {
     /** The recommended-move toggle: purple with a bright frame while shown, dim when it cannot be pressed. */
     private drawHintButton(g: GameObjects.Graphics) {
         const r = this.layout.hint;
-        const enabled = hintEnabled(this.state, this.ix) && !this.guard.active;
+        const enabled = hintEnabled(this.state, this.ix, this.mode) && !this.guard.active;
         const on = enabled && this.hint !== NO_HINT;
         g.fillStyle(on ? COLOR.hintButton : COLOR.buttonDim, 1);
         g.fillRect(r.x, r.y, r.w, r.h);
