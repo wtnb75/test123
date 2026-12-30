@@ -4,8 +4,8 @@ import { pickLayout, type Layout } from '../logic/layout';
 
 export const UI_FONT = 'sans-serif';
 
-/** Draw order, back to front (see docs/spec.md "描画順"). */
-export const DEPTH = { shadow: 5, dust: 10, body: 20, fx: 50, text: 60, arrow: 90, streak: 92, overlay: 95, hud: 100 } as const;
+/** Draw order, back to front (see docs/spec.md "draw order"). */
+export const DEPTH = { shadow: 5, dust: 10, body: 20, fx: 50, text: 60, guide: 62, arrow: 90, streak: 92, overlay: 95, hud: 100 } as const;
 
 /** A new Scene fades in from black; input is never held back by it. */
 export const fadeInScene = (scene: Scene): void => {
@@ -52,7 +52,7 @@ export const addLabel = (
 /** A tappable button (large enough for a finger). `onPress` runs on release. */
 export const addButton = (scene: Scene, x: number, y: number, label: string, onPress: () => void, depth = 0): void => {
     const box = scene.add
-        .rectangle(x, y, 380, 90, 0xffb300)
+        .rectangle(x, y, PARAMS.buttonWidth, PARAMS.buttonHeight, 0xffb300)
         .setStrokeStyle(4, 0xffffff)
         .setDepth(depth)
         .setInteractive({ useHandCursor: true });

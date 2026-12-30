@@ -4,7 +4,7 @@ import { verticalOffset } from '../logic/layout';
 import { runFrom, stageRules, type Run } from '../logic/stage';
 import { addButton, addLabel, applyLayout, drawBackdrop, fadeInScene } from './ui';
 
-/** Vertical positions of the clear screen (docs/spec/stages.md "クリア画面"). */
+/** Vertical positions of the clear screen (docs/spec/stages.md "clear screen"). */
 const POSITIONS = {
     landscape: { title: 150, label: 270, score: 370, target: 500, button: 620 },
     portrait: { title: 250, label: 400, score: 520, target: 680, button: 850 },
@@ -38,12 +38,12 @@ export class StageClear extends Scene {
         this.pressed.clear();
         fadeInScene(this);
         drawBackdrop(this, layout);
-        addLabel(this, cx, pos.title + dy, `ステージ ${this.run.stage - 1} クリア！`, 64);
-        addLabel(this, cx, pos.label + dy, '合計スコア', 36, '#e8f5e9');
+        addLabel(this, cx, pos.title + dy, `STAGE ${this.run.stage - 1} CLEAR!`, 64);
+        addLabel(this, cx, pos.label + dy, 'SCORE', 36, '#e8f5e9');
         addLabel(this, cx, pos.score + dy, String(this.run.score), 100, '#ffee58');
-        addLabel(this, cx, pos.target + dy, `ステージ ${this.run.stage} の目標 ${stageRules(this.run.stage).targetScore}`, 40);
+        addLabel(this, cx, pos.target + dy, `STAGE ${this.run.stage} TARGET ${stageRules(this.run.stage).targetScore}`, 40);
         // the whole screen takes the tap, so the button itself does nothing more
-        addButton(this, cx, pos.button + dy, '次のステージへ', () => {});
+        addButton(this, cx, pos.button + dy, '▶ NEXT', () => {});
         this.input.on('pointerdown', this.onDown, this);
         this.input.on('pointerup', this.onUp, this);
         this.input.keyboard?.on('keydown-ENTER', this.onKey, this);

@@ -13,11 +13,11 @@ export const PAUSE_DIM_ALPHA = 0.6;
 /** The veil and texts sit over everything, the HUD (100) and the cat veil (95) included. */
 export const PAUSE_LAYER_DEPTH = 200;
 
-/** Texts on the veil while paused: "PAUSED" and, below it, how to resume. */
+/** Texts on the veil while paused: "PAUSED" and, below it, a play icon (tap or Space / Enter resumes). */
 export const PAUSE_TITLE = 'PAUSED';
-export const PAUSE_HINT = 'タップか Space / Enter で再開';
+export const PAUSE_HINT = '▶';
 export const PAUSE_TITLE_SIZE = 56;
-export const PAUSE_HINT_SIZE = 28;
+export const PAUSE_HINT_SIZE = 36;
 export const PAUSE_TITLE_OFFSET_Y = -20;
 export const PAUSE_HINT_OFFSET_Y = 40;
 export const PAUSE_TITLE_COLOR = '#ffffff';

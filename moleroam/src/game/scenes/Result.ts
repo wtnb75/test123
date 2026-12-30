@@ -6,7 +6,7 @@ import { verticalOffset } from '../logic/layout';
 import { newRun, type ResultData } from '../logic/stage';
 import { addButton, addLabel, applyLayout, drawBackdrop, fadeInScene } from './ui';
 
-/** Vertical positions of the result screen (see docs/spec.md and docs/spec/portrait.md "レイアウト方針"). */
+/** Vertical positions of the result screen (see docs/spec.md and docs/spec/portrait.md "layout"). */
 const POSITIONS = {
     landscape: { title: 100, stage: 185, label: 250, score: 360, best: 465, retry: 550, toTitle: 665 },
     portrait: { title: 220, stage: 330, label: 420, score: 550, best: 665, retry: 760, toTitle: 890 },
@@ -36,14 +36,14 @@ export class Result extends Scene {
         this.shownMs = 0;
         fadeInScene(this);
         drawBackdrop(this, layout);
-        addLabel(this, cx, pos.title + dy, this.result.allClear ? '全クリア！' : 'タイムアップ！', 64);
-        addLabel(this, cx, pos.stage + dy, `到達ステージ ${this.result.stage}`, 36);
-        addLabel(this, cx, pos.label + dy, '合計スコア', 36, '#e8f5e9');
+        addLabel(this, cx, pos.title + dy, this.result.allClear ? 'ALL CLEAR!' : 'TIME UP!', 64);
+        addLabel(this, cx, pos.stage + dy, `STAGE ${this.result.stage}`, 36);
+        addLabel(this, cx, pos.label + dy, 'SCORE', 36, '#e8f5e9');
         addLabel(this, cx, pos.score + dy, String(this.result.score), 140, '#ffee58');
         const best = recordScore(this.bestStore, this.result.score);
         addLabel(this, cx, pos.best + dy, best.text, 40, best.isNew ? '#ffb74d' : '#ffffff');
-        addButton(this, cx, pos.retry + dy, 'もう一度', () => this.retry());
-        addButton(this, cx, pos.toTitle + dy, 'タイトルへ', () => this.toTitle());
+        addButton(this, cx, pos.retry + dy, 'RETRY', () => this.retry());
+        addButton(this, cx, pos.toTitle + dy, 'TITLE', () => this.toTitle());
         this.input.keyboard?.on('keydown-ENTER', this.onRetryKey, this);
         this.input.keyboard?.on('keydown-SPACE', this.onRetryKey, this);
         this.input.keyboard?.on('keydown-ESC', this.onTitleKey, this);

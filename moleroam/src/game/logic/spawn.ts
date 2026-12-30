@@ -19,7 +19,7 @@ export interface RampPhase {
     maxActive: number;
 }
 
-/** The phase at game time `elapsedMs`: early, mid from `rampMidAtMs`, late from `rampLateAtMs` (docs/spec.md "段階"). */
+/** The phase at game time `elapsedMs`: early, mid from `rampMidAtMs`, late from `rampLateAtMs` (docs/spec.md "ramp"). */
 export const rampPhase = (elapsedMs: number): RampPhase => {
     if (elapsedMs >= PARAMS.rampLateAtMs) {
         return { intervalMs: PARAMS.spawnIntervalLateMs, maxActive: PARAMS.maxActiveLate };

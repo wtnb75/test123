@@ -1,6 +1,7 @@
 import type { GameObjects, Scene } from 'phaser';
 import { PARAMS } from '../params';
 import { placeFloatText } from '../logic/float';
+import { MARK_HIT } from '../logic/marks';
 import type { Layout } from '../logic/layout';
 import type { PopView } from './PopView';
 import { DEPTH, UI_FONT } from './ui';
@@ -41,7 +42,7 @@ export const createCatVeil = (scene: Scene, layout: Layout): GameObjects.Rectang
 /**
  * A mole, a golden mole or a clock was whacked: squash, star burst, the floating label, a light shake (ignored while
  * a cat shake runs). `color` is the label's colour: yellow for a mole's "+N" (the default), gold for a golden mole's
- * "+50", blue for a clock's "+N秒".
+ * "+50", blue for a clock's "+Ns".
  */
 export const playMoleHit = (scene: Scene, view: PopView, label: string, layout: Layout, color = '#ffee58'): void => {
     const { x, y } = view.center;
@@ -77,7 +78,7 @@ export const playBombHit = (
     scene.cameras.main.shake(PARAMS.hitShakeMs, PARAMS.hitShakeIntensity, false);
     const ring = scene.add.circle(x, y, 30).setStrokeStyle(6, 0xffab40).setDepth(DEPTH.fx);
     scene.tweens.add({ targets: ring, scale: 4, alpha: 0, duration: PARAMS.starMs, onComplete: () => ring.destroy() });
-    if (gained > 0) floatText(scene, layout, x, y - 90, `+${gained}`, '#ffee58', 40);
+    if (gained > 0) floatText(scene, layout, x, y - 90, `${MARK_HIT} +${gained}`, '#ffee58', 40);
     squash(scene, bomb);
     for (const view of cleared) squash(scene, view);
 };

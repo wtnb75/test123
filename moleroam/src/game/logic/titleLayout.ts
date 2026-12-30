@@ -1,19 +1,19 @@
 import type { Layout } from './layout';
 import { verticalOffset } from './layout';
 
-/** Vertical anchors of the Title in canvas coordinates (docs/spec/title-demo.md "Title のレイアウト"); x is the centre. */
+/** Vertical anchors of the Title in canvas coordinates (docs/spec/title-demo.md "Title layout"); x is the centre. */
 export interface TitleLayout {
     portrait: boolean;
     nameY: number;
-    taglineY: number;
-    infoY: number;
-    infoSize: number;
+    /** The row of rule marks (mole ✓ +10, cat ✗ -20). */
+    rulesY: number;
+    ruleSize: number;
     buttonY: number;
 }
 
 const POSITIONS = {
-    landscape: { name: 150, tagline: 255, info: 470, infoSize: 28, button: 620 },
-    portrait: { name: 230, tagline: 360, info: 720, infoSize: 26, button: 900 },
+    landscape: { name: 150, rules: 270, ruleSize: 44, button: 620 },
+    portrait: { name: 230, rules: 390, ruleSize: 40, button: 900 },
 } as const;
 
 export const computeTitleLayout = (layout: Layout): TitleLayout => {
@@ -23,9 +23,8 @@ export const computeTitleLayout = (layout: Layout): TitleLayout => {
     return {
         portrait,
         nameY: pos.name + dy,
-        taglineY: pos.tagline + dy,
-        infoY: pos.info + dy,
-        infoSize: pos.infoSize,
+        rulesY: pos.rules + dy,
+        ruleSize: pos.ruleSize,
         buttonY: pos.button + dy,
     };
 };
