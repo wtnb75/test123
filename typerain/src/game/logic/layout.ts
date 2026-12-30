@@ -8,27 +8,42 @@ import {
     TITLE_NAME_MIN_Y,
 } from '../params';
 
-const HELP_FROM_NAME = 44;
-const HELP_LINE_STEP = 22;
-const BEST_FROM_HELP = 26;
-/** From the bottom edge up to the top edge of the START button (44 + 26 = 70). */
-const START_TOP_FROM_BOTTOM = BUTTON_FROM_BOTTOM + BUTTON_H / 2;
-/** From the name's centre to BEST's centre (44 + 22 x 2 + 26 = 114). */
-const NAME_TO_BEST = HELP_FROM_NAME + HELP_LINE_STEP * 2 + BEST_FROM_HELP;
+/** Half the glyph height of the 36 px name. */
+const TITLE_NAME_HALF = 21;
+/** Gap from the name's bottom glyph edge to the demo's top. */
+const NAME_TO_DEMO = 6;
+/** Gap from the demo's bottom to BEST's top glyph edge. */
+const DEMO_TO_BEST = 8;
+/** Half the glyph height of the 16 px BEST line. */
+const BEST_HALF = 8;
+/** Gap from BEST's bottom glyph edge to the START button's top edge. */
+const BEST_TO_START = 5;
 
 export interface TitleLayout {
     nameY: number;
-    helpY: number[];
+    /** Top and bottom of the Title demo's drawing region (the word field and the side column). */
+    demoTop: number;
+    demoBottom: number;
     bestY: number;
     buttonY: number;
 }
 
-export function titleLayout(height: number, helpLines: number): TitleLayout {
-    // The name-to-BEST block sits midway between the top and the START button's top edge.
-    const nameY = Math.max(TITLE_NAME_MIN_Y, Math.round((height - START_TOP_FROM_BOTTOM - NAME_TO_BEST) / 2));
-    const helpY = Array.from({ length: helpLines }, (_, i) => nameY + HELP_FROM_NAME + HELP_LINE_STEP * i);
-    const bestY = (helpY[helpY.length - 1] ?? nameY) + BEST_FROM_HELP;
-    return { nameY, helpY, bestY, buttonY: height - BUTTON_FROM_BOTTOM };
+/**
+ * Title layout: the name at the top (below the game-list link), the demo filling the room down to BEST,
+ * and BEST just above the START button. The old 3 help lines are gone; the demo explains the rules.
+ */
+export function titleLayout(height: number): TitleLayout {
+    const nameY = TITLE_NAME_MIN_Y;
+    const buttonY = height - BUTTON_FROM_BOTTOM;
+    const startTop = buttonY - BUTTON_H / 2;
+    const bestY = startTop - BEST_TO_START - BEST_HALF;
+    return {
+        nameY,
+        demoTop: nameY + TITLE_NAME_HALF + NAME_TO_DEMO,
+        demoBottom: bestY - BEST_HALF - DEMO_TO_BEST,
+        bestY,
+        buttonY,
+    };
 }
 
 export interface ResultLayout {

@@ -6,13 +6,12 @@ export const PAUSE_DIM_ALPHA = 0.6;
 /** The veil and texts sit over the HUD and every effect, below the rotate notice (depth 1000 in ui.ts). */
 export const PAUSE_LAYER_DEPTH = 80;
 export const PAUSE_TITLE = 'PAUSED';
-export const PAUSE_HINT = 'タップか Space / Enter で再開';
 export const PAUSE_TITLE_SIZE = 40;
-export const PAUSE_HINT_SIZE = 18;
+/** Radius of the play icon under PAUSED (resume with a tap, Space or Enter). */
+export const PAUSE_ICON_RADIUS = 20;
 export const PAUSE_TITLE_OFFSET_Y = -30;
 export const PAUSE_HINT_OFFSET_Y = 20;
 export const PAUSE_TITLE_COLOR = '#ffffff';
-export const PAUSE_HINT_COLOR = '#aaaaaa';
 
 /** DOM key codes of the keys that resume: Space and Enter (not the letter keys typed into the input). */
 const RESUME_KEY_CODES = [32, 13] as const;

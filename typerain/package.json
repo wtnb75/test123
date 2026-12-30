@@ -37,6 +37,7 @@
     "pause": "workspace:*",
     "scene": "workspace:*",
     "screen": "workspace:*",
+    "title-demo": "workspace:*",
     "phaser": "catalog:",
     "terser": "catalog:"
   },

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { accuracyPercent, formatAccuracy, formatMaxCombo } from './result';
 
+const ASCII = /^[\x20-\x7e]+$/;
+
 describe('accuracyPercent', () => {
     it('is null when nothing was typed', () => {
         expect(accuracyPercent(0, 0)).toBeNull();
@@ -28,19 +30,29 @@ describe('accuracyPercent', () => {
 
 describe('formatAccuracy', () => {
     it('shows -- when no letter was typed', () => {
-        expect(formatAccuracy(0, 0)).toBe('正確さ --');
+        expect(formatAccuracy(0, 0)).toBe('ACCURACY --');
     });
 
     it('shows the floored percentage', () => {
-        expect(formatAccuracy(2, 3)).toBe('正確さ 66%');
-        expect(formatAccuracy(3, 3)).toBe('正確さ 100%');
-        expect(formatAccuracy(0, 4)).toBe('正確さ 0%');
+        expect(formatAccuracy(2, 3)).toBe('ACCURACY 66%');
+        expect(formatAccuracy(3, 3)).toBe('ACCURACY 100%');
+        expect(formatAccuracy(0, 4)).toBe('ACCURACY 0%');
+    });
+
+    it('is plain ASCII and has no Japanese', () => {
+        expect(formatAccuracy(0, 0)).toMatch(ASCII);
+        expect(formatAccuracy(2, 3)).toMatch(ASCII);
     });
 });
 
 describe('formatMaxCombo', () => {
     it('shows the value, including 0', () => {
-        expect(formatMaxCombo(0)).toBe('最高コンボ 0');
-        expect(formatMaxCombo(5)).toBe('最高コンボ 5');
+        expect(formatMaxCombo(0)).toBe('MAX COMBO 0');
+        expect(formatMaxCombo(5)).toBe('MAX COMBO 5');
+    });
+
+    it('is plain ASCII and has no Japanese', () => {
+        expect(formatMaxCombo(0)).toMatch(ASCII);
+        expect(formatMaxCombo(12)).toMatch(ASCII);
     });
 });

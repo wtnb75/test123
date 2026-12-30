@@ -9,11 +9,12 @@ import {
     FLOOR_SHAKE_INTENSITY,
     FLOOR_SHAKE_MS,
     FONT_COMBO,
-    FONT_HINT,
     FONT_HUD,
     FONT_POP,
     FONT_STAGE,
     FONT_WORD,
+    GUIDE_KEY_FONT,
+    GUIDE_KEY_PRESS,
     GOLD_FRAME_ALPHA,
     GOLD_FRAME_WIDTH,
     HEART_LOSE_MS,
@@ -38,10 +39,8 @@ import {
     createPause,
     isResumePress,
     PAUSE_DIM_ALPHA,
-    PAUSE_HINT,
-    PAUSE_HINT_COLOR,
     PAUSE_HINT_OFFSET_Y,
-    PAUSE_HINT_SIZE,
+    PAUSE_ICON_RADIUS,
     PAUSE_LAYER_DEPTH,
     PAUSE_TITLE,
     PAUSE_TITLE_COLOR,
@@ -53,7 +52,8 @@ import {
 import { Round, type Word } from '../logic/round';
 import { fallDistanceFor, floorYFor, wordYFor } from '../logic/screen';
 import { StageBanner, stageText } from '../logic/stage';
-import { COLOR, DEPTH, MONO_FONT, RotateGuard, UI_FONT } from './ui';
+import { firstMoveGuide } from '../logic/startGuide';
+import { COLOR, DEPTH, drawKeyboardHint, drawPlayIcon, MONO_FONT, RotateGuard, UI_FONT } from './ui';
 import { typingInput } from './typingInput';
 import { addText, glyphHeight, logicalHeight, logicalSize, RenderScaleSync, setGlyphOrigin, shake } from './render';
 import type { ResultData } from './Result';
@@ -68,7 +68,6 @@ interface WordView {
 }
 
 const HUD_MARGIN = 8;
-const HINT_TEXT = 'タップでキーボードを出す';
 
 export class Game extends Scene {
     private round!: Round;
@@ -80,9 +79,17 @@ export class Game extends Scene {
     private scoreText!: GameObjects.Text;
     private livesText!: GameObjects.Text;
     private comboText!: GameObjects.Text;
-    private hint!: GameObjects.Text;
+    private hintIcon!: GameObjects.Graphics;
     private stageBanner!: StageBanner;
     private stageText!: GameObjects.Text;
+    /** First-operation guide: a pulsing ring around the lowest word and a keycap with its first letter. */
+    private guideRing!: GameObjects.Graphics;
+    private guideKey!: GameObjects.Graphics;
+    private guideKeyText!: GameObjects.Text;
+    private guideDone = false;
+    private guideMs = 0;
+    private guideVisible = false;
+    private guideLetter = '';
     private endTimer = 0;
     private offFocus: (() => void) | null = null;
     /** Timed effects playing right now (clear / pop-up / landed flash / floor glow / lost heart / wiped word). */
@@ -93,8 +100,9 @@ export class Game extends Scene {
     private bandDx = 0;
     /** Shared auto-pause state, recreated on every play start (docs/spec/pause.md). */
     private pause = createPause();
-    /** Veil and texts shown over everything while auto-paused. */
+    /** Veil, title and play icon shown over everything while auto-paused. */
     private pauseLayer!: GameObjects.Container;
+    private pauseIcon!: GameObjects.Graphics;
     /** Whether the pause's freeze was applied to timers and tweens (compared on every frame). */
     private pauseApplied = false;
     /** Seconds to advance the game by this frame, set in `onPreUpdate` (0 while paused). */
@@ -111,6 +119,10 @@ export class Game extends Scene {
         this.endTimer = 0;
         this.effects = 0;
         this.glowTimer = null;
+        this.guideDone = false;
+        this.guideMs = 0;
+        this.guideVisible = false;
+        this.guideLetter = '';
         this.pause = createPause();
         this.pauseApplied = false;
         this.frameDt = 0;
@@ -124,8 +136,8 @@ export class Game extends Scene {
             .setOrigin(0)
             .setDepth(DEPTH.band)
             .setVisible(false);
-        const hintStyle = { fontFamily: 'sans-serif', fontSize: `${FONT_HINT}px`, color: COLOR.sub };
-        this.hint = addText(this, width / 2, 0, HINT_TEXT, hintStyle, 0.5, 0.5).setDepth(DEPTH.base);
+        this.hintIcon = this.add.graphics().setDepth(DEPTH.base);
+        drawKeyboardHint(this.hintIcon);
         const hud = { fontFamily: MONO_FONT, fontSize: `${FONT_HUD}px`, color: COLOR.text };
         this.scoreText = addText(this, HUD_MARGIN, HUD_Y, '', hud).setDepth(DEPTH.hud);
         this.livesText = addText(this, SCREEN_WIDTH - HUD_MARGIN, HUD_Y, '', hud, 1, 0).setDepth(DEPTH.hud);
@@ -135,6 +147,10 @@ export class Game extends Scene {
         this.stageText = addText(this, SCREEN_WIDTH / 2, HUD_Y, '', stageStyle, 0.5, 0)
             .setDepth(DEPTH.hud)
             .setVisible(false);
+        this.guideRing = this.add.graphics().setDepth(DEPTH.guide).setVisible(false);
+        this.guideKey = this.add.graphics().setDepth(DEPTH.guide).setVisible(false);
+        const guideKeyStyle = { fontFamily: MONO_FONT, fontSize: `${GUIDE_KEY_FONT}px`, color: COLOR.text };
+        this.guideKeyText = addText(this, 0, 0, '', guideKeyStyle, 0.5, 0.5).setDepth(DEPTH.guide).setVisible(false);
         // One heart's size, to place the heart that shrinks away when a life is lost.
         const probe = addText(this, 0, 0, '♥', hud);
         this.heart = { w: probe.width, h: glyphHeight(probe) };
@@ -179,6 +195,8 @@ export class Game extends Scene {
                 effects: { get: () => this.effects },
                 lockBand: { get: () => this.lockBand.visible },
                 stageLevel: { get: () => this.stageBanner.level },
+                guide: { get: () => this.guideVisible },
+                guideLetter: { get: () => this.guideLetter },
                 paused: { get: () => this.pause.isPaused },
                 type: { value: (text: string) => [...text].forEach((c) => this.onChar(c)) },
             });
@@ -199,8 +217,10 @@ export class Game extends Scene {
         if (this.guard.active) return; // the rotate notice holds the clock
         if (this.pause.isPaused) return; // time stands still; the last frame stays on screen
         const dt = this.frameDt;
+        this.guideMs += dt * 1000;
         if (this.round.ended) {
             this.updateStageBanner(dt);
+            this.drawGuide();
             this.endTimer += dt;
             if (this.endTimer >= RESULT_DELAY) this.finish();
             return;
@@ -214,6 +234,43 @@ export class Game extends Scene {
         if (step.wiped.length > 0) this.fadeWiped(step.wiped, fallDistance);
         if (this.round.ended) typingInput().blur();
         this.placeViews();
+        this.drawGuide();
+    }
+
+    /** The first-operation guide: a pulsing ring on the lowest word and a keycap with its first letter. */
+    private drawGuide() {
+        const view = firstMoveGuide({
+            phase: this.round.phase,
+            words: this.round.words,
+            done: this.guideDone,
+            elapsedMs: this.guideMs,
+            fallDistance: fallDistanceFor(logicalHeight(this)),
+        });
+        this.guideVisible = view.visible;
+        this.guideLetter = view.letter;
+        if (!view.visible) {
+            if (this.guideRing.visible) this.guideRing.setVisible(false);
+            if (this.guideKey.visible) this.guideKey.setVisible(false);
+            if (this.guideKeyText.visible) this.guideKeyText.setVisible(false);
+            return;
+        }
+        const ring = view.ring;
+        this.guideRing.setVisible(true).clear();
+        this.guideRing
+            .lineStyle(2, 0xffd84d, view.alpha)
+            .strokeRoundedRect(ring.x, ring.y, ring.width, ring.height, 4);
+        const key = view.key;
+        const press = GUIDE_KEY_PRESS * view.pulse;
+        this.guideKey.setVisible(true).clear();
+        this.guideKey
+            .fillStyle(COLOR.button, view.alpha)
+            .fillRoundedRect(key.x, key.y + press, key.width, key.height, 6);
+        this.guideKey.lineStyle(2, 0xffffff, view.alpha).strokeRoundedRect(key.x, key.y + press, key.width, key.height, 6);
+        if (this.guideKeyText.text !== view.letter) this.guideKeyText.setText(view.letter);
+        this.guideKeyText
+            .setVisible(true)
+            .setAlpha(view.alpha)
+            .setPosition(key.x + key.width / 2, key.y + press + key.height / 2);
     }
 
     /** Shows LEVEL n briefly when the max word length rises; the banner's clock moves with the game's dt. */
@@ -231,6 +288,7 @@ export class Game extends Scene {
     private onChar(ch: string) {
         const accepted = acceptChar(this.pause, ch, this.guard.active);
         if (accepted === null) return;
+        this.guideDone = true;
         const outcome = this.round.typeChar(accepted);
         if (outcome.kind === 'miss') shake(this, MISS_SHAKE_MS, MISS_SHAKE_INTENSITY);
         if (outcome.kind === 'clear') this.popCleared(outcome.word, outcome.points);
@@ -261,46 +319,51 @@ export class Game extends Scene {
         if (!this.guard.active && this.round.phase === 'playing') typingInput().focus();
     }
 
-    /** The veil: a dark layer with the title and the hint, fixed to the logical screen. */
+    /** The veil: a dark layer with PAUSED and a play icon, fixed to the logical screen. */
     private createPauseLayer() {
         const { height } = logicalSize(this);
-        const text = (offsetY: number, content: string, fontSize: number, color: string) => ({
-            x: SCREEN_WIDTH / 2,
-            y: height / 2 + offsetY,
-            text: content,
-            style: {
-                fontFamily: UI_FONT,
-                fontSize: `${fontSize}px`,
-                color,
-                align: 'center' as const,
-                // Room under the glyphs for descenders ("Space" has a p), like every Text in the spec.
-                padding: { bottom: TEXT_PAD_BOTTOM },
-            },
-        });
+        const titleStyle = {
+            fontFamily: UI_FONT,
+            fontSize: `${PAUSE_TITLE_SIZE}px`,
+            color: PAUSE_TITLE_COLOR,
+            align: 'center' as const,
+            // Room under the glyphs for descenders, like every Text in the spec.
+            padding: { bottom: TEXT_PAD_BOTTOM },
+        };
+        // The shared overlay always has a hint slot; the resume hint here is the play icon added below.
+        const hintStyle = { fontFamily: UI_FONT, fontSize: '1px', color: PAUSE_TITLE_COLOR, align: 'center' as const };
         this.pauseLayer = createPauseOverlay(this, {
             width: SCREEN_WIDTH,
             height,
             dimAlpha: PAUSE_DIM_ALPHA,
             depth: PAUSE_LAYER_DEPTH,
-            title: text(PAUSE_TITLE_OFFSET_Y, PAUSE_TITLE, PAUSE_TITLE_SIZE, PAUSE_TITLE_COLOR),
-            hint: text(PAUSE_HINT_OFFSET_Y, PAUSE_HINT, PAUSE_HINT_SIZE, PAUSE_HINT_COLOR),
+            title: { x: SCREEN_WIDTH / 2, y: height / 2 + PAUSE_TITLE_OFFSET_Y, text: PAUSE_TITLE, style: titleStyle },
+            hint: { x: SCREEN_WIDTH / 2, y: height / 2 + PAUSE_HINT_OFFSET_Y, text: '', style: hintStyle },
         });
-        const [, title, hint] = this.pauseLayer.list as [GameObjects.Rectangle, GameObjects.Text, GameObjects.Text];
-        for (const label of [title, hint]) {
-            // Keep the visible glyphs centred on the given y (the padding is below them).
-            setGlyphOrigin(label, 0.5, 0.5);
-        }
+        const [, title] = this.pauseLayer.list as [GameObjects.Rectangle, GameObjects.Text, GameObjects.Text];
+        // Keep the visible glyphs centred on the given y (the padding is below them).
+        setGlyphOrigin(title, 0.5, 0.5);
+        this.pauseIcon = this.add.graphics();
+        drawPlayIcon(this.pauseIcon, 0, 0, PAUSE_ICON_RADIUS);
+        this.pauseIcon.setPosition(SCREEN_WIDTH / 2, height / 2 + PAUSE_HINT_OFFSET_Y);
+        this.pauseLayer.add(this.pauseIcon);
         // The render scale camera scrolls the logical screen, so the veil keeps the default scroll factor 1 to
         // stay fixed to the logical screen (scroll factor 0 would shift it by the camera's scroll).
         this.pauseLayer.setScrollFactor(1);
     }
 
-    /** Fits the veil and its texts to a new logical height (resize while paused). */
+    /** Fits the veil, PAUSED and the play icon to a new logical height (resize while paused). */
     private layoutPauseLayer(height: number) {
-        const [veil, title, hint] = this.pauseLayer.list as [GameObjects.Rectangle, GameObjects.Text, GameObjects.Text];
+        const [veil, title, hint] = this.pauseLayer.list as [
+            GameObjects.Rectangle,
+            GameObjects.Text,
+            GameObjects.Text,
+            GameObjects.Graphics,
+        ];
         veil.setPosition(SCREEN_WIDTH / 2, height / 2).setSize(SCREEN_WIDTH, height);
         title.setPosition(SCREEN_WIDTH / 2, height / 2 + PAUSE_TITLE_OFFSET_Y);
         hint.setPosition(SCREEN_WIDTH / 2, height / 2 + PAUSE_HINT_OFFSET_Y);
+        this.pauseIcon.setPosition(SCREEN_WIDTH / 2, height / 2 + PAUSE_HINT_OFFSET_Y);
     }
 
     /**
@@ -486,7 +549,7 @@ export class Game extends Scene {
     }
 
     private refreshHint() {
-        this.hint.setVisible(!typingInput().focused);
+        this.hintIcon.setVisible(!typingInput().focused);
     }
 
     /** The logical height changed (keyboard opened or closed, device turned): re-place the floor and words. */
@@ -494,7 +557,7 @@ export class Game extends Scene {
         const { width, height } = logicalSize(this);
         const floorY = floorYFor(height);
         this.floorLine.setPosition(width / 2, floorY);
-        this.hint.setY((floorY + height) / 2);
+        this.hintIcon.setPosition(width / 2, (floorY + height) / 2);
         this.refreshHint();
         this.layoutPauseLayer(height);
         this.placeViews();
