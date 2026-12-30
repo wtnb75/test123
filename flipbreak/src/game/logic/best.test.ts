@@ -16,18 +16,43 @@ const KEY = 'flipbreak.best';
 const TODAY = () => '2026-01-01';
 const newStore = (s: MapStorage) => new BestStore(GAME_ID, { storage: () => s, today: TODAY });
 
+const JAPANESE = /[\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]/u;
+
 describe('stageLabel / formatBest', () => {
     it('writes the reached stage as "STAGE n"', () => {
         expect(stageLabel(3)).toBe('STAGE 3');
         expect(stageLabel(5)).toBe('STAGE 5');
     });
 
-    it('shows the score and the saved label in the Title / Result format', () => {
-        expect(formatBest({ score: 1200, label: 'STAGE 3' })).toBe('BEST 1200（STAGE 3）');
+    it('shows the score and the saved stage in the Title / Result format', () => {
+        expect(formatBest({ score: 1200, label: 'STAGE 3' })).toBe('BEST 1200 STAGE 3');
     });
 
     it('shows BEST --- when there is no record', () => {
         expect(formatBest(null)).toBe('BEST ---');
+    });
+
+    it('drops a label an older version saved in Japanese, keeping only BEST and the score', () => {
+        const label = String.fromCharCode(0x30b9, 0x30c6, 0x30fc, 0x30b8, 0x20, 0x33);
+        const shown = formatBest({ score: 500, label });
+        expect(shown).toBe('BEST 500');
+        expect(shown).not.toMatch(JAPANESE);
+    });
+
+    it('drops any other unexpected label rather than showing its text', () => {
+        expect(formatBest({ score: 80, label: 'TAP TO START' })).toBe('BEST 80');
+        expect(formatBest({ score: 80, label: 'STAGE' })).toBe('BEST 80');
+        expect(formatBest({ score: 80, label: 'STAGE 3A' })).toBe('BEST 80');
+        expect(formatBest({ score: 80, label: 'STAGE 0' })).toBe('BEST 80');
+        expect(formatBest({ score: 80, label: 'STAGE 11' })).toBe('BEST 80');
+        expect(formatBest({ score: 80, label: `STAGE ${'9'.repeat(30)}` })).toBe('BEST 80');
+        expect(formatBest({ score: 80, label: '' })).toBe('BEST 80');
+    });
+
+    it('keeps showing a well-formed stage label (stages 1 to 10)', () => {
+        expect(formatBest({ score: 0, label: 'STAGE 1' })).toBe('BEST 0 STAGE 1');
+        expect(formatBest({ score: 99, label: 'STAGE 9' })).toBe('BEST 99 STAGE 9');
+        expect(formatBest({ score: 99, label: 'STAGE 10' })).toBe('BEST 99 STAGE 10');
     });
 });
 
@@ -75,5 +100,19 @@ describe('recordPlay (through best-store)', () => {
         const store = newStore(s);
         expect(store.load()).toBeNull();
         expect(recordPlay(store, { score: 10, stage: 1 }).isNew).toBe(true);
+    });
+
+    it('shows no Japanese even when the saved record carries a Japanese label', () => {
+        const s = new MapStorage();
+        const label = String.fromCharCode(0x30b9, 0x30c6, 0x30fc, 0x30b8, 0x20, 0x33);
+        s.map.set(KEY, JSON.stringify({ score: 500, label, date: '2026-01-01' }));
+        const store = newStore(s);
+        const best = store.load();
+        expect(best?.score).toBe(500);
+        expect(formatBest(best)).toBe('BEST 500');
+        expect(formatBest(best)).not.toMatch(JAPANESE);
+        // A new score below the record keeps it; above it writes the English label.
+        expect(formatBest(recordPlay(store, { score: 400, stage: 2 }).best)).toBe('BEST 500');
+        expect(formatBest(recordPlay(store, { score: 600, stage: 4 }).best)).toBe('BEST 600 STAGE 4');
     });
 });

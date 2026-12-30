@@ -12,11 +12,10 @@ import {
     FIELD_W,
     FLIPPER_R,
     H,
+    GUIDE_FINGER_R,
     HARD_BLOCK_HITS,
     HARD_COLOR,
     HARD_DAMAGED_COLOR,
-    HELP_FONT_SIZE,
-    HINT_Y,
     HUD_FONT_SIZE,
     HUD_ROW_H,
     HUD_X,
@@ -27,8 +26,8 @@ import {
     LIVES,
     MULTI_BALL_MAX,
     PAUSE_DIM_ALPHA,
-    PAUSE_HINT_FONT_SIZE,
     PAUSE_HINT_Y,
+    PAUSE_ICON_RADIUS,
     PAUSE_TITLE_FONT_SIZE,
     PAUSE_TITLE_Y,
     SPECIAL_COLOR,
@@ -47,9 +46,10 @@ import { InputRouter, type PointerState } from '../logic/input';
 import { applyPause, createPause, type PauseGate } from '../logic/pause';
 import { ballText, chargeColor, scoreText, stageText } from '../logic/hud';
 import { ballAt, ballCount, blockRect, flipperTip, WALLS } from '../logic/physics';
+import { READY_BALL_X, READY_BALL_Y, readyGuide } from '../logic/guide';
 import { GameSession, type FrameInput, type ResultData } from '../logic/session';
 import { GameEffects } from './effects';
-import { addLabel, BG_COLOR, DEPTH, fadeInScene, RotateGuard, UI_FONT } from './ui';
+import { addFinger, addLabel, BG_COLOR, DEPTH, drawPlayIcon, fadeInScene, RotateGuard, UI_FONT } from './ui';
 import { resolveStage } from 'dev-stage';
 
 const WALL_COLOR = 0x5566aa;
@@ -90,7 +90,11 @@ export class Game extends Scene {
     private scoreLabel!: GameObjects.Text;
     private ballLabel!: GameObjects.Text;
     private stageLabel!: GameObjects.Text;
-    private hint!: GameObjects.Text;
+    /** The first-operation guide while the ball waits in the lane: a pulsing ring and a pointing finger. */
+    private guideRing!: GameObjects.Graphics;
+    private guideFinger!: GameObjects.Container;
+    /** Seconds of play, used for the guide pulse. */
+    private guideMs = 0;
     private message!: GameObjects.Text;
     private drawnBlocksVersion = -1;
     private drawnStage = 0;
@@ -109,6 +113,7 @@ export class Game extends Scene {
         this.drawnBlocksVersion = -1;
         this.drawnStage = 0;
         this.lastScore = 0;
+        this.guideMs = 0;
 
         this.cameras.main.setBackgroundColor(BG_COLOR);
         this.beginScene();
@@ -144,6 +149,7 @@ export class Game extends Scene {
                         balls: ballCount(s.world),
                         blocksLeft: s.world.blocks.filter((b) => b.alive).length,
                         blocksVersion: s.blocksVersion,
+                        ...this.qaExtra(),
                     };
                     if (isDemo) return snapshot;
                     return {
@@ -194,7 +200,12 @@ export class Game extends Scene {
         this.guard = new RotateGuard(this);
     }
 
-    /** The HUD (score, balls, stage and the charge hint); the demo draws none of it. */
+    /** Extra fields of the dev-only QA snapshot (`window.__qa` / `__qaDemo`); the demo adds its fingers. */
+    protected qaExtra(): Record<string, unknown> {
+        return {};
+    }
+
+    /** The HUD (score, balls, stage and the first-operation guide); the demo draws none of it. */
     protected createHud(): void {
         const style = { fontFamily: UI_FONT, fontSize: `${HUD_FONT_SIZE}px`, color: '#ffffff' };
         // SCORE grows around its left-middle; the BALL label is fixed at the left edge it has with LIVES dots.
@@ -205,9 +216,12 @@ export class Game extends Scene {
         this.ballLabel = this.add.text(0, HUD_Y, ballText(LIVES), style).setDepth(DEPTH.hud);
         this.ballLabel.setX(DEFLECTOR_X - 4 - this.ballLabel.width);
         this.stageLabel = this.add.text(HUD_X, HUD_Y + HUD_ROW_H, '', style).setDepth(DEPTH.hud);
-        this.hint = addLabel(this, FIELD_W / 2, HINT_Y, '押し続けて溜め、離して発射', HELP_FONT_SIZE, '#aab4cc').setDepth(
-            DEPTH.hint,
-        );
+        // The first-operation guide: a pulsing ring around the lane ball and a finger pointing down at it.
+        this.guideRing = this.add.graphics().setDepth(DEPTH.hint).setVisible(false);
+        this.guideFinger = addFinger(this, GUIDE_FINGER_R)
+            .setRotation(Math.PI)
+            .setDepth(DEPTH.hint)
+            .setVisible(false);
     }
 
     /** The centre message ("STAGE n CLEAR" / "ALL CLEAR"); both the game and the demo show it. */
@@ -248,6 +262,7 @@ export class Game extends Scene {
     update(_time: number, deltaMs: number) {
         const frame = this.frameInput(deltaMs);
         if (frame === null) return;
+        this.guideMs += frame.dt;
         const ev = this.session.frame(frame.input, frame.dt * 1000);
         this.playEffects(ev, frame.dt);
         this.render();
@@ -351,8 +366,12 @@ export class Game extends Scene {
             dimAlpha: PAUSE_DIM_ALPHA,
             depth: DEPTH.pause,
             title: text(PAUSE_TITLE_Y, 'PAUSED', PAUSE_TITLE_FONT_SIZE),
-            hint: text(PAUSE_HINT_Y, 'タップかキーで再開', PAUSE_HINT_FONT_SIZE, '#aaaaaa'),
+            // The resume hint is the play icon below (no text); the shared overlay still takes a hint slot.
+            hint: text(PAUSE_HINT_Y, '', 1, '#aaaaaa'),
         });
+        const play = this.add.graphics();
+        drawPlayIcon(play, FIELD_W / 2, PAUSE_HINT_Y, PAUSE_ICON_RADIUS);
+        this.pauseLayer.add(play);
     }
 
     /** Shows the veil while paused (and hides the centre message under it); drops the input in flight at the start. */
@@ -429,11 +448,22 @@ export class Game extends Scene {
     /** Redraws the HUD from the session; the demo draws no HUD. */
     protected drawHud(): void {
         const s = this.session;
-        this.hint.setVisible(s.phase === 'playing' && s.ready && !s.world.stopper);
+        this.drawGuide(readyGuide(s.phase, s.ready, s.world.stopper === true, this.guideMs));
         this.setText(this.scoreLabel, scoreText(s.score));
         this.scoreLabel.setScale(this.effects.scoreScale);
         this.setText(this.ballLabel, ballText(s.lives, this.effects.ghost));
         this.setText(this.stageLabel, stageText(s.stage));
+    }
+
+    /** The first-operation guide: a pulsing ring around the ready ball and a finger pressing down on it. */
+    private drawGuide(guide: ReturnType<typeof readyGuide>): void {
+        this.guideRing.setVisible(guide.visible);
+        this.guideFinger.setVisible(guide.visible);
+        if (!guide.visible) return;
+        this.guideFinger.setPosition(READY_BALL_X, guide.fingerY);
+        this.guideRing.clear();
+        this.guideRing.lineStyle(2, 0xffffff, guide.alpha);
+        this.guideRing.strokeCircle(READY_BALL_X, READY_BALL_Y, guide.ringRadius);
     }
 
     /** The centre message; a new one shrinks in from CLEAR_POP_FROM times its size while fading in. */

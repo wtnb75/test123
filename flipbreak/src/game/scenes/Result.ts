@@ -45,8 +45,8 @@ export class Result extends Scene {
         if (this.isNew) addLabel(this, cx, NEW_BEST_Y, 'NEW BEST!', RESULT_FONT_SIZE, '#ff9f43');
 
         const dx = (RESULT_BUTTON_W + RESULT_BUTTON_GAP) / 2;
-        addButton(this, cx - dx, BUTTONS_Y, 'もう一度', () => this.retry(), RESULT_BUTTON_W, 0, () => this.accepting());
-        addButton(this, cx + dx, BUTTONS_Y, 'タイトルへ', () => this.toTitle(), RESULT_BUTTON_W, 0, () => this.accepting());
+        addButton(this, cx - dx, BUTTONS_Y, 'RETRY', () => this.retry(), RESULT_BUTTON_W, 0, () => this.accepting());
+        addButton(this, cx + dx, BUTTONS_Y, 'TITLE', () => this.toTitle(), RESULT_BUTTON_W, 0, () => this.accepting());
         onKeyPress(this, ['ENTER', 'SPACE'], () => this.retry());
         onKeyPress(this, ['ESC'], () => this.toTitle());
         this.guard = new RotateGuard(this);
