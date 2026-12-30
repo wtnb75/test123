@@ -1,9 +1,9 @@
 import { Scale, type GameObjects, type Input, type Scene } from 'phaser';
-import { BUTTON_H, BUTTON_W, FONT_BUTTON } from '../params';
+import { BUTTON_H, BUTTON_W, FONT_BUTTON, ROTATE_ICON } from '../params';
 import { BestStore } from 'best-store';
 import { ButtonPress, buttonLook } from '../logic/buttons';
-import { promptFontSize, ROTATE_PROMPT_TEXT, rotatePromptScale } from '../logic/screen';
-import { addText, logicalSize, setGlyphOrigin, toLogical } from './render';
+import { rotatePromptScale } from '../logic/screen';
+import { addText, logicalSize, toLogical } from './render';
 
 export const UI_FONT = 'sans-serif';
 export const MONO_FONT = 'monospace';
@@ -32,7 +32,7 @@ export const COLOR = {
 } as const;
 
 /** Draw order, back to front; the rotate notice is above all of it. */
-export const DEPTH = { base: 0, band: 1, pop: 2, frame: 3, word: 4, typed: 5, fx: 6, hud: 7 } as const;
+export const DEPTH = { base: 0, band: 1, pop: 2, frame: 3, word: 4, typed: 5, fx: 6, hud: 7, guide: 8 } as const;
 
 const BUTTON_LOOK_COLOR = { normal: COLOR.button, pressed: COLOR.buttonPressed, hover: COLOR.buttonHover } as const;
 
@@ -146,16 +146,97 @@ const viewport = (scene: Scene) => ({ width: scene.scale.parentSize.width, heigh
 /** Depth of the rotate notice: above everything else. */
 const PROMPT_DEPTH = 1000;
 
+/** The rotated-phone icon: a portrait phone outline with a turning arrow around it (no text). */
+export function drawRotateIcon(g: GameObjects.Graphics, x: number, y: number): void {
+    const { phoneWidth, phoneHeight, phoneRadius, stroke, arrowRadius, arrowHead } = ROTATE_ICON;
+    g.lineStyle(stroke, 0xffffff, 1).strokeRoundedRect(
+        x - phoneWidth / 2,
+        y - phoneHeight / 2,
+        phoneWidth,
+        phoneHeight,
+        phoneRadius,
+    );
+    g.lineStyle(stroke * 0.6, 0xffffff, 1).lineBetween(
+        x - phoneWidth * 0.19,
+        y + phoneHeight / 2 - stroke * 2.5,
+        x + phoneWidth * 0.19,
+        y + phoneHeight / 2 - stroke * 2.5,
+    );
+    // The turning arrow over the top, ending in a head that points the way the phone turns.
+    const color = 0xffe680;
+    const from = Math.PI * 1.15;
+    const tip = Math.PI * 1.45;
+    g.lineStyle(stroke, color, 1).beginPath().arc(x, y, arrowRadius, from, tip).strokePath();
+    const tx = x + Math.cos(tip) * arrowRadius;
+    const ty = y + Math.sin(tip) * arrowRadius;
+    const nx = Math.cos(tip);
+    const ny = Math.sin(tip);
+    const ux = -Math.sin(tip);
+    const uy = Math.cos(tip);
+    const baseX = tx - ux * arrowHead * 0.2;
+    const baseY = ty - uy * arrowHead * 0.2;
+    g.fillStyle(color, 1).fillTriangle(
+        tx + ux * arrowHead,
+        ty + uy * arrowHead,
+        baseX + nx * arrowHead,
+        baseY + ny * arrowHead,
+        baseX - nx * arrowHead,
+        baseY - ny * arrowHead,
+    );
+}
+
+/** A play triangle in a circle: resume from pause (no text). */
+export function drawPlayIcon(g: GameObjects.Graphics, x: number, y: number, radius: number): void {
+    g.lineStyle(4, 0xffffff, 1).strokeCircle(x, y, radius);
+    g.fillStyle(0xffffff, 1).fillTriangle(
+        x - radius * 0.35,
+        y - radius * 0.5,
+        x - radius * 0.35,
+        y + radius * 0.5,
+        x + radius * 0.55,
+        y,
+    );
+}
+
 /**
- * Full-screen "rotate to portrait" notice, shown while the viewport is landscape and too small to read (for
- * instance a phone turned sideways with its keyboard open). While `active`, the Scene must ignore input and hold
- * its clock. It follows the screen size on its own and removes its listener on shutdown.
+ * The "tap to bring the keyboard back" icon: a keyboard outline with key dots and a tapping finger
+ * with a ripple ring. Drawn around (0, 0); 52 x 24 logical px (fits the 30 px band under the floor).
+ */
+export function drawKeyboardHint(g: GameObjects.Graphics): void {
+    const bodyLeft = -25;
+    const bodyTop = -11;
+    const bodyW = 38;
+    const bodyH = 21;
+    g.fillStyle(0x23324f, 1).fillRoundedRect(bodyLeft, bodyTop, bodyW, bodyH, 4);
+    g.lineStyle(2, 0xffffff, 1).strokeRoundedRect(bodyLeft, bodyTop, bodyW, bodyH, 4);
+    // Three rows of keys; the bottom row ends with a longer space bar.
+    g.fillStyle(0xffffff, 0.9);
+    for (let row = 0; row < 2; row += 1) {
+        for (let col = 0; col < 5; col += 1) {
+            g.fillRoundedRect(-21 + col * 6.5, -7.5 + row * 5.5, 4, 3, 1);
+        }
+    }
+    for (let col = 0; col < 3; col += 1) {
+        g.fillRoundedRect(-21 + col * 6.5, 3.5, 4, 3, 1);
+    }
+    g.fillRoundedRect(-1.5, 3.5, 11, 3, 1);
+    // The tapping finger over the right edge, with a ripple ring around its tip.
+    g.lineStyle(1.5, 0xffd166, 0.85).strokeCircle(17, 0, 7);
+    g.fillStyle(0xffd166, 1).fillCircle(17, 0, 4);
+    g.fillRoundedRect(14.5, 0, 5, 10, 2.2);
+    g.fillEllipse(18, 8, 11, 8);
+    g.lineStyle(1.2, 0x101830, 1).strokeCircle(17, 0, 4);
+}
+
+/**
+ * Full-screen "rotate to portrait" notice, shown while the viewport is landscape and too small to read.
+ * It shows a phone with a turning arrow and no text. Its listener is removed on Scene shutdown.
  */
 export class RotateGuard {
     active = false;
     private readonly bg: GameObjects.Rectangle;
     private readonly layer: GameObjects.Container;
-    private readonly text: GameObjects.Text;
+    private readonly icon: GameObjects.Graphics;
     private reported = false;
 
     /** `onChange` runs whenever the notice appears or disappears (and once at construction). */
@@ -165,8 +246,9 @@ export class RotateGuard {
     ) {
         // Runs past every edge so a camera shake still running when it appears never uncovers one.
         this.bg = scene.add.rectangle(0, 0, 10, 10, 0x000000, 0.92);
-        this.text = addLabel(scene, 0, 0, ROTATE_PROMPT_TEXT, 24);
-        this.layer = scene.add.container(0, 0, [this.bg, this.text]).setDepth(PROMPT_DEPTH).setVisible(false);
+        this.icon = scene.add.graphics();
+        drawRotateIcon(this.icon, 0, 0);
+        this.layer = scene.add.container(0, 0, [this.bg, this.icon]).setDepth(PROMPT_DEPTH).setVisible(false);
         this.bg.setInteractive(); // swallows taps on whatever is underneath
         scene.scale.on(Scale.Events.RESIZE, this.refresh, this);
         scene.events.once('shutdown', () => scene.scale.off(Scale.Events.RESIZE, this.refresh, this));
@@ -179,14 +261,9 @@ export class RotateGuard {
         const bleed = 40;
         this.bg.setPosition(width / 2, height / 2).setSize(width + 2 * bleed, height + 2 * bleed);
         this.bg.input?.hitArea.setSize(width + 2 * bleed, height + 2 * bleed);
-        this.text.setPosition(width / 2, height / 2);
+        this.icon.setPosition(width / 2, height / 2);
         const v = viewport(this.scene);
-        const scale = rotatePromptScale(v.width, v.height, logical);
-        const next = scale !== null;
-        if (next) {
-            this.text.setFontSize(promptFontSize(scale));
-            setGlyphOrigin(this.text, 0.5, 0.5); // the height changed with the size
-        }
+        const next = rotatePromptScale(v.width, v.height, logical) !== null;
         const changed = next !== this.active || !this.reported;
         this.active = next;
         this.layer.setVisible(next);

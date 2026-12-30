@@ -5,8 +5,15 @@ export const SCREEN_WIDTH = 360;
 export const SCREEN_HEIGHT_MIN = 240;
 export const SCREEN_HEIGHT_MAX = 800;
 export const ROTATE_PROMPT_SCALE = 0.875;
-export const PROMPT_REAL_FONT_SIZE = 18;
-export const PROMPT_MAX_FONT_SIZE = 30;
+/** The rotate notice's icon (logical px): a portrait phone with a turning arrow around it. */
+export const ROTATE_ICON = {
+    phoneWidth: 54,
+    phoneHeight: 92,
+    phoneRadius: 10,
+    stroke: 4,
+    arrowRadius: 62,
+    arrowHead: 16,
+} as const;
 /** Render scale k: the canvas has (SCREEN_WIDTH x k) by (H x k) real pixels. */
 export const RENDER_SCALE_MAX = 4;
 export const RENDER_PIXELS_MAX = 3_000_000;
@@ -83,9 +90,7 @@ export const FONT_WORD = 22;
 export const FONT_HUD = 18;
 export const FONT_COMBO = 16;
 export const FONT_STAGE = 18;
-export const FONT_HINT = 13;
 export const FONT_TITLE = 36;
-export const FONT_HELP = 14;
 export const FONT_RESULT_TITLE = 28;
 export const FONT_RESULT_SCORE = 24;
 export const FONT_RESULT = 16;
@@ -103,3 +108,27 @@ export const BUTTON_FROM_BOTTOM = 44;
 export const RESULT_BUTTON_W = 156;
 export const RESULT_BUTTON_GAP = 16;
 export const TITLE_NAME_MIN_Y = 43;
+
+// First-operation guide of a new Game: a pulsing ring on the lowest word and a keycap with its first letter.
+export const GUIDE_SHOW_MS = 6000;
+export const GUIDE_PULSE_MS = 1200;
+export const GUIDE_ALPHA_MIN = 0.4;
+export const GUIDE_RING_PAD = 2;
+export const GUIDE_KEY_W = 34;
+export const GUIDE_KEY_H = 30;
+export const GUIDE_KEY_GAP = 6;
+export const GUIDE_KEY_FONT = 18;
+export const GUIDE_KEY_PRESS = 2;
+
+// Title demo (docs/spec/title-demo.md): a compact field on the left, hearts and keycap on the right.
+export const DEMO_SIDE_W = 88;
+export const DEMO_HEART_FONT = 16;
+export const DEMO_HEART_STEP = 16;
+export const DEMO_HEART_Y_OFFSET = 12;
+export const DEMO_KEY_W = 52;
+export const DEMO_KEY_H = 36;
+export const DEMO_KEY_BOTTOM_PAD = 8;
+export const DEMO_KEY_FONT = 22;
+export const DEMO_FIELD_TOP_PAD = 2;
+export const DEMO_POP_RISE = 24;
+export const DEMO_HEART_GAIN_MS = 200;

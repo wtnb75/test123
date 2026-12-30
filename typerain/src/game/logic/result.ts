@@ -6,9 +6,9 @@ export function accuracyPercent(hits: number, keystrokes: number): number | null
     return Math.floor((hits * 100) / keystrokes);
 }
 
-export const formatMaxCombo = (maxCombo: number): string => `最高コンボ ${maxCombo}`;
+export const formatMaxCombo = (maxCombo: number): string => `MAX COMBO ${maxCombo}`;
 
 export const formatAccuracy = (hits: number, keystrokes: number): string => {
     const pct = accuracyPercent(hits, keystrokes);
-    return pct === null ? '正確さ --' : `正確さ ${pct}%`;
+    return pct === null ? 'ACCURACY --' : `ACCURACY ${pct}%`;
 };

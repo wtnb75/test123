@@ -7,7 +7,7 @@ import {
     createPause,
     isResumePress,
     keyCodeOf,
-    PAUSE_HINT,
+    PAUSE_ICON_RADIUS,
     PAUSE_TITLE,
     pauseKeyDown,
     acceptPointerDown,
@@ -171,9 +171,9 @@ function fakeDom() {
 }
 
 describe('createPause and the pause keys', () => {
-    it('exposes the veil texts', () => {
+    it('shows PAUSED and a play icon (no Japanese hint text)', () => {
         expect(PAUSE_TITLE).toBe('PAUSED');
-        expect(PAUSE_HINT).toBe('タップか Space / Enter で再開');
+        expect(PAUSE_ICON_RADIUS).toBeGreaterThan(0);
     });
 
     it('advances by the frame delta capped at DT_MAX_SEC while running', () => {

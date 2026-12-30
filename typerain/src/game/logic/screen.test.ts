@@ -1,13 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-    computeScreenSize,
-    fallDistanceFor,
-    fitScale,
-    floorYFor,
-    promptFontSize,
-    rotatePromptScale,
-    wordYFor,
-} from './screen';
+import { computeScreenSize, fallDistanceFor, fitScale, floorYFor, rotatePromptScale, wordYFor } from './screen';
 
 describe('computeScreenSize', () => {
     it.each([
@@ -61,19 +53,6 @@ describe('rotatePromptScale', () => {
         expect(rotatePromptScale(300, 400, size(300, 400))).toBeNull();
         expect(rotatePromptScale(375, 334, size(375, 334))).toBeNull();
         expect(rotatePromptScale(200, 200, size(200, 200))).toBeNull();
-    });
-});
-
-describe('promptFontSize', () => {
-    it('keeps about 18 px on screen: 29 at scale 0.625, 18 at scale 1', () => {
-        expect(promptFontSize(0.625)).toBe(29);
-        expect(promptFontSize(1)).toBe(18);
-    });
-
-    it('is capped at 30 for a tiny scale and for a scale of 0 or less', () => {
-        expect(promptFontSize(0.2)).toBe(30);
-        expect(promptFontSize(0)).toBe(30);
-        expect(promptFontSize(-1)).toBe(30);
     });
 });
 

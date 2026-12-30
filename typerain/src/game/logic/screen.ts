@@ -3,8 +3,6 @@ import { createRotatePrompt, fitScale, portraitSize, type ScreenSize } from 'scr
 import {
     FIELD_TOP,
     FLOOR_FROM_BOTTOM,
-    PROMPT_MAX_FONT_SIZE,
-    PROMPT_REAL_FONT_SIZE,
     ROTATE_PROMPT_SCALE,
     SCREEN_HEIGHT_MAX,
     SCREEN_HEIGHT_MIN,
@@ -19,14 +17,9 @@ export type { ScreenSize };
 export const computeScreenSize = (viewWidth: number, viewHeight: number): ScreenSize =>
     portraitSize(viewWidth, viewHeight, { width: SCREEN_WIDTH, minHeight: SCREEN_HEIGHT_MIN, maxHeight: SCREEN_HEIGHT_MAX });
 
-export const { rotatePromptScale, promptFontSize } = createRotatePrompt({
-    threshold: ROTATE_PROMPT_SCALE,
-    realFontPx: PROMPT_REAL_FONT_SIZE,
-    maxFontPx: PROMPT_MAX_FONT_SIZE
-});
-
-/** The notice, in two lines. */
-export const ROTATE_PROMPT_TEXT = 'ROTATE\n画面を縦にしてください';
+// The notice is an icon (no text), so the shared font-size settings are unused (1 is a placeholder).
+const prompt = createRotatePrompt({ threshold: ROTATE_PROMPT_SCALE, realFontPx: 1, maxFontPx: 1 });
+export const rotatePromptScale = prompt.rotatePromptScale;
 
 /** y of the floor line for a logical height. */
 export const floorYFor = (height: number): number => height - FLOOR_FROM_BOTTOM;

@@ -129,6 +129,8 @@ describe('best store with bad or unavailable storage', () => {
     });
 });
 
+const JAPANESE = /[\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]/u;
+
 describe('bestLabel and formatBest', () => {
     it('labels the record for the index page as SCORE <score>', () => {
         expect(bestLabel(1230)).toBe('SCORE 1230');
@@ -138,5 +140,31 @@ describe('bestLabel and formatBest', () => {
         expect(formatBest(1230)).toBe('BEST 1230');
         expect(formatBest(0)).toBe('BEST 0');
         expect(formatBest(null)).toBe('BEST ---');
+    });
+
+    it('never shows a Japanese label an older version might have saved under typerain.best', () => {
+        const label = String.fromCharCode(0x6700, 0x9ad8, 0x30b3, 0x30f3, 0x30dc, 0x20, 0x35);
+        const { storage } = fakeStorage({ [KEY]: JSON.stringify({ score: 500, label, date: TODAY }) });
+        const store = storeOf(storage);
+        const best = loadBest(store);
+        expect(best).toBe(500);
+        const shown = formatBest(best);
+        expect(shown).toBe('BEST 500');
+        expect(shown).not.toMatch(JAPANESE);
+        // A new lower score keeps the record; the screen still builds the text from the score, never the label.
+        expect(formatBest(recordBest(store, 100).best)).toBe('BEST 500');
+        // A new higher score writes the English label.
+        const updated = recordBest(store, 600);
+        expect(updated).toEqual({ best: 600, isNew: true });
+        expect(JSON.parse(storage.getItem(KEY) ?? '{}').label).toBe('SCORE 600');
+        expect(formatBest(updated.best)).toBe('BEST 600');
+    });
+
+    it('never shows a Japanese label even when the old key holds one', () => {
+        const label = String.fromCharCode(0x6700, 0x9ad8, 0x30b3, 0x30f3, 0x30dc, 0x20, 0x35);
+        const { storage } = fakeStorage({ [OLD_KEY]: JSON.stringify({ score: 500, label }) });
+        const store = storeOf(storage);
+        expect(loadBest(store)).toBeNull();
+        expect(formatBest(loadBest(store))).toBe('BEST ---');
     });
 });

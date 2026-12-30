@@ -93,8 +93,8 @@ export class Result extends Scene {
             this.toTitle?.reset();
         });
         this.exit = new SceneExit(this);
-        this.retry = addButton(this, 0, 0, 'もう一度', () => this.again(), RESULT_BUTTON_W, accepting);
-        this.toTitle = addButton(this, 0, 0, 'タイトルへ', () => this.exit.to('Title'), RESULT_BUTTON_W, accepting);
+        this.retry = addButton(this, 0, 0, 'RETRY', () => this.again(), RESULT_BUTTON_W, accepting);
+        this.toTitle = addButton(this, 0, 0, 'TITLE', () => this.exit.to('Title'), RESULT_BUTTON_W, accepting);
         onEnter(this, () => {
             if (accepting()) this.again();
         });
