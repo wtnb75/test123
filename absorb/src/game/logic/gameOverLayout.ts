@@ -1,7 +1,7 @@
 import { GAMEOVER_TITLE_H, GAMEOVER_TITLE_OFFSET, GAMEOVER_TITLE_W } from './constants';
 import type { ScreenSize } from './screen';
 
-/** Logical font sizes on the game-over screen (docs/spec.md, GameOver 画面). */
+/** Logical font sizes on the game-over screen (docs/spec.md, GameOver screen). */
 export const GAMEOVER_HEADER_FONT_SIZE = 56;
 /** Large enough that the breakdown rows stay at least 14 px on the smallest screen (667×310 viewport). */
 export const GAMEOVER_ROW_FONT_SIZE = 36;
@@ -51,7 +51,7 @@ export interface GameOverLayout {
 }
 
 /**
- * Places the game-over screen (docs/spec.md, GameOver 画面). Portrait keeps the breakdown in one
+ * Places the game-over screen (docs/spec.md, GameOver screen). Portrait keeps the breakdown in one
  * centred column; landscape splits it into two columns, the first ceil(n/2) lines on the left and the
  * rest on the right, both starting at the same top, with the total and everything below the longer column.
  */

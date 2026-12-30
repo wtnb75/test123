@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-    DEMO_HOME_Y_RATIO, DEMO_RELEASE_MIN_STOCK, DEMO_ROAM_X_PERIOD, DEMO_ROAM_Y_PERIOD, DEMO_RELEASE_RANGE, DEMO_RELEASE_STOCK, PLAYER_MIN_Y, PLAYER_RADIUS
+    DEMO_HALF_PHASE, DEMO_HALF_RELEASE_STOCK, DEMO_HOME_Y_RATIO, DEMO_RELEASE_MIN_STOCK, DEMO_ROAM_X_PERIOD,
+    DEMO_ROAM_Y_PERIOD, DEMO_RELEASE_RANGE, DEMO_RELEASE_STOCK, PLAYER_MIN_Y, PLAYER_RADIUS
 } from './constants';
 import { decideDemoInput } from './demoBot';
 import { createEnemy, type Enemy } from './enemy';
@@ -251,5 +252,43 @@ describe('decideDemoInput release', () => {
         const w = playing(512, HOME_Y);
         enemyAt(w, 512, HOME_Y - 100);
         expect(decide(w).release).toBe(false);
+    });
+});
+
+describe('decideDemoInput half release', () => {
+    it('sends half the stock in every other DEMO_HALF_PHASE window once stocked enough', () => {
+        const w = playing(512, HOME_Y);
+        w.stock = DEMO_HALF_RELEASE_STOCK;
+        enemyAt(w, 512, HOME_Y - 100);
+        w.elapsed = DEMO_HALF_PHASE;
+        expect(decide(w)).toMatchObject({ release: false, half: true });
+
+        w.elapsed = 2 * DEMO_HALF_PHASE;
+        expect(decide(w)).toMatchObject({ release: true, half: false });
+
+        w.elapsed = 3 * DEMO_HALF_PHASE;
+        expect(decide(w)).toMatchObject({ release: false, half: true });
+    });
+
+    it('does not release in the half window below DEMO_HALF_RELEASE_STOCK, even with an enemy near', () => {
+        const w = playing(512, HOME_Y);
+        w.stock = DEMO_HALF_RELEASE_STOCK - 1;
+        enemyAt(w, 512, HOME_Y - 100);
+        w.elapsed = DEMO_HALF_PHASE;
+        expect(decide(w)).toMatchObject({ release: false, half: false });
+    });
+
+    it('clears half when nothing is released', () => {
+        const w = playing(512, HOME_Y);
+        w.stock = 0;
+        w.elapsed = DEMO_HALF_PHASE;
+        expect(decide(w)).toMatchObject({ release: false, half: false });
+    });
+
+    it('releases half of a large stock in the half window without an enemy nearby', () => {
+        const w = playing(512, HOME_Y);
+        w.stock = DEMO_RELEASE_STOCK;
+        w.elapsed = DEMO_HALF_PHASE;
+        expect(decide(w)).toMatchObject({ release: false, half: true });
     });
 });

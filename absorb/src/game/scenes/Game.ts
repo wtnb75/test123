@@ -10,7 +10,8 @@ import {
 import {
     ABSORB_RING_WIDTH, ABSORB_TRAIL_COUNT, ARMORED_SHIELD_GAP, ARMORED_SHIELD_HALF_ANGLE, ARMORED_SHIELD_WIDTH, BOSS_BAR_HEIGHT, BOSS_BAR_WIDTH_RATIO, BOSS_HIT_FLASH_WIDTH, BOSS_LABEL_SIZE,
     CHAIN_BAR_W, CHAIN_FONT, CHAIN_TEXT_TOP, CHAIN_X, DEBRIS_COUNT, ENDING_DURATION,
-    ENEMY_BULLET_RADIUS, FIELD_EDGE_ALPHA, FIELD_EDGE_WIDTH, GRUNT_WARN, HUD_HEIGHT, PLAYER_RADIUS, RELEASE_RADIUS,
+    BUTTON_RADIUS, ENEMY_BULLET_RADIUS, FIELD_EDGE_ALPHA, FIELD_EDGE_WIDTH, GRUNT_WARN, GUIDE_ARROW_RADIUS,
+    GUIDE_RING_MAX, GUIDE_RING_MIN, HUD_HEIGHT, PLAYER_RADIUS, RELEASE_RADIUS,
     HIT_RING_WIDTH, MULTIKILL_FONT_BASE, PAUSE_DIM_ALPHA, RELEASE_SHAKE_AMPLITUDE, RELEASE_SHAKE_DURATION, SPLIT_RING_WIDTH,
     LEECH_PARTICLE_RADIUS, LEECH_TETHER_ALPHA, POWERUP_COLOR, POWERUP_ITEM_RADIUS, POWERUP_PICKUP_RING_WIDTH, PREVIEW_RING_ALPHA, PREVIEW_RING_COLOR, PREVIEW_RING_WIDTH, SPLITTER_CHILD_OUTLINE_ALPHA, SPLITTER_CHILD_OUTLINE_WIDTH, STOCK_MAX, type DefeatKind
 } from '../logic/constants';
@@ -38,6 +39,7 @@ import {
     resultProgress, resultRise, resultStart, reusesCounterSpot, topLimit, type KillCounter, type KillResult
 } from '../logic/multikillFx';
 import { HitEffects, edgeFrames, hitEdgeFade, hitRingAlpha, hitRingProgress, hitRingRadius, hitTintAlpha } from '../logic/hitFx';
+import { guidePulse, startGuideKind } from '../logic/startGuide';
 import {
     announceAlpha, bossEvent, defeatRingProgress, defeatRingRadius, fadeAlpha, hitFlashVisible, scorePopupProgress,
     scorePopupRise
@@ -128,6 +130,17 @@ const ARMORED_BOTTOM_RATIO = 0.5;
 const LEECH_HEIGHT_RATIO = 0.7;
 const LEECH_EYE_RATIO = 0.35;
 const SCORE_POPUP_FONT_SIZE = 32;
+/** The first-operation guide sits over the play area and under the HUD; its keyboard keycap text size. */
+const GUIDE_DEPTH = 9;
+const GUIDE_KEY_FONT_SIZE = 30;
+const GUIDE_KEY_HALF_W = 78;
+const GUIDE_KEY_HALF_H = 26;
+const GUIDE_KEY_OFFSET_Y = 74;
+/** The full release button's burst icon: eight rays from BURST_ICON_INNER to BURST_ICON_OUTER, this wide. */
+const BURST_ICON_RAYS = 8;
+const BURST_ICON_INNER = 12;
+const BURST_ICON_OUTER = 26;
+const BURST_ICON_WIDTH = 4;
 
 /** A counter's bound text, the kill count it shows and where it was last drawn. */
 interface CounterView {
@@ -168,8 +181,13 @@ export class Game extends Scene {
     private livesText: GameObjects.Text;
     private stockText: GameObjects.Text;
     private centerText: GameObjects.Text;
-    private buttonText: GameObjects.Text | null;
     private halfButtonText: GameObjects.Text | null;
+    /** The first-operation guide (docs/spec/effects.md): its graphics, text and latched player progress. */
+    private guideGfx: GameObjects.Graphics;
+    private guideText: GameObjects.Text;
+    private guideMoved = false;
+    private guideReleased = false;
+    private guideClock = 0;
     private bossGfx: GameObjects.Graphics;
     private chainGfx: GameObjects.Graphics;
     private chainText: GameObjects.Text;
@@ -272,6 +290,9 @@ export class Game extends Scene {
         this.shownScore = this.shownLives = this.shownStock = this.shownBossHp = -1;
         this.shownChain = -1;
         this.shownChainBoss = false;
+        this.guideMoved = false;
+        this.guideReleased = false;
+        this.guideClock = 0;
         this.touchRoles.clear();
         this.releaseQueued = false;
         this.halfQueued = false;
@@ -354,14 +375,14 @@ export class Game extends Scene {
         this.centerText = this.add.text(width / 2, height / 2, '', {
             fontFamily: 'monospace', fontSize: 96, color: TEXT_CSS_COLOR
         }).setOrigin(0.5).setDepth(10);
-        this.buttonText = this.touchUi
-            ? this.add.text(this.buttonX, this.buttonY, '', { fontFamily: 'monospace', fontSize: 28, color: TEXT_CSS_COLOR })
-                .setOrigin(0.5).setDepth(11)
-            : null;
         this.halfButtonText = this.touchUi
             ? this.add.text(this.halfButtonX, this.halfButtonY, '½', { fontFamily: 'monospace', fontSize: 28, color: TEXT_CSS_COLOR })
                 .setOrigin(0.5).setDepth(11)
             : null;
+        this.guideGfx = this.add.graphics().setDepth(GUIDE_DEPTH).setVisible(false);
+        this.guideText = this.add.text(0, 0, '', {
+            fontFamily: 'monospace', fontSize: GUIDE_KEY_FONT_SIZE, color: TEXT_CSS_COLOR
+        }).setOrigin(0.5).setDepth(GUIDE_DEPTH).setVisible(false);
         this.startText = this.add.text(width / 2, height / 2, '', {
             fontFamily: 'monospace', fontSize: 96, color: TEXT_CSS_COLOR
         // Twice the resolution, so the digits stay sharp while they pop in at 1.6x.
@@ -477,9 +498,14 @@ export class Game extends Scene {
         this.syncPauseLayer();
         if (this.pause.isPaused) return; // time stands still; the last frame stays on screen
         this.spinClock += dt;
+        this.guideClock += dt;
         this.trackButton(dt);
         this.readInput();
+        if (this.input_.moveX !== 0 || this.input_.moveY !== 0 || this.input_.dragX !== 0 || this.input_.dragY !== 0) {
+            this.guideMoved = true;
+        }
         this.world.step(dt, this.input_);
+        if (this.world.releases.length > 0) this.guideReleased = true;
         this.input_.dragX = 0;
         this.input_.dragY = 0;
         this.trackBoss(dt);
@@ -526,6 +552,47 @@ export class Game extends Scene {
         }
         this.drawHud();
         this.drawStartText();
+        this.drawGuide();
+    }
+
+    /** The first-operation guide: pulsing move arrows, then a release cue, drawn only by the real Game. */
+    private drawGuide(): void {
+        const kind = startGuideKind(this.world.phase, this.guideMoved, this.guideReleased, this.world.stock);
+        const g = this.guideGfx;
+        g.clear();
+        this.guideText.setVisible(false);
+        g.setVisible(kind !== 'none');
+        if (kind === 'none') return;
+        const pulse = guidePulse(this.guideClock);
+        const alpha = 0.45 + 0.55 * pulse;
+        const p = this.world.player;
+        if (kind === 'move') {
+            g.lineStyle(4, COLORS.field, alpha);
+            g.strokeCircle(p.x, p.y, GUIDE_RING_MIN + (GUIDE_RING_MAX - GUIDE_RING_MIN) * pulse);
+            g.fillStyle(COLORS.warn, alpha);
+            const dirs: readonly (readonly [number, number])[] = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+            for (const [dx, dy] of dirs) {
+                const bx = p.x + dx * GUIDE_ARROW_RADIUS;
+                const by = p.y + dy * GUIDE_ARROW_RADIUS;
+                const px = -dy * 9;
+                const py = dx * 9;
+                g.fillTriangle(bx + dx * 12, by + dy * 12, bx + px, by + py, bx - px, by - py);
+            }
+            return;
+        }
+        if (this.touchUi) {
+            g.lineStyle(6, COLORS.releaseBullet, alpha);
+            g.strokeCircle(this.buttonX, this.buttonY, BUTTON_RADIUS + 10 + pulse * 14);
+            return;
+        }
+        const width = this.world.screen.width;
+        const x = Math.min(Math.max(p.x, GUIDE_KEY_HALF_W + 8), width - GUIDE_KEY_HALF_W - 8);
+        const y = Math.max(p.y - GUIDE_KEY_OFFSET_Y, HUD_HEIGHT + GUIDE_KEY_HALF_H + 8);
+        g.fillStyle(0x263238, 0.85);
+        g.fillRoundedRect(x - GUIDE_KEY_HALF_W, y - GUIDE_KEY_HALF_H, GUIDE_KEY_HALF_W * 2, GUIDE_KEY_HALF_H * 2, 10);
+        g.lineStyle(3, 0xffffff, alpha);
+        g.strokeRoundedRect(x - GUIDE_KEY_HALF_W, y - GUIDE_KEY_HALF_H, GUIDE_KEY_HALF_W * 2, GUIDE_KEY_HALF_H * 2, 10);
+        this.guideText.setText('SPACE').setPosition(x, y).setAlpha(alpha).setVisible(true);
     }
 
     /** The run ended: show the result. A copy of the breakdown, so the game-over screen never shares state with this run's world. */
@@ -1190,7 +1257,6 @@ export class Game extends Scene {
         this.scoreText.setAlpha(alpha);
         this.livesText.setAlpha(alpha);
         this.stockText.setAlpha(alpha);
-        this.buttonText?.setAlpha(alpha);
         this.halfButtonText?.setAlpha(alpha);
     }
 
@@ -1203,11 +1269,11 @@ export class Game extends Scene {
         g.fillRect(x, GAUGE_Y, GAUGE_WIDTH, GAUGE_HEIGHT);
         g.fillStyle(this.shownStockRed ? COLORS.gaugeDrained : COLORS.gaugeFill, 1);
         g.fillRect(x, GAUGE_Y, GAUGE_WIDTH * (stock / STOCK_MAX), GAUGE_HEIGHT);
-        if (!this.buttonText) return;
+        if (!this.halfButtonText) return;
         // Each release button brightens once there is something to release, and reacts to its own press.
         this.drawReleaseButton(this.buttonX, this.buttonY, this.buttonFx, stock);
         this.drawReleaseButton(this.halfButtonX, this.halfButtonY, this.halfButtonFx, stock);
-        this.buttonText.setText(String(stock));
+        this.drawBurstIcon(this.buttonX, this.buttonY);
     }
 
     private drawReleaseButton(x: number, y: number, fx: ButtonEffects, stock: number): void {
@@ -1219,5 +1285,18 @@ export class Game extends Scene {
         g.fillCircle(x, y, radius);
         g.lineStyle(3, color, buttonStrokeAlpha(age, kind, stock));
         g.strokeCircle(x, y, radius);
+    }
+
+    /** The full release button's icon: a white burst of eight rays (the half-release button keeps its ½ text). */
+    private drawBurstIcon(x: number, y: number): void {
+        const g = this.hudGfx;
+        g.lineStyle(BURST_ICON_WIDTH, COLORS.text, 1);
+        for (let k = 0; k < BURST_ICON_RAYS; k++) {
+            const a = (Math.PI * 2 * k) / BURST_ICON_RAYS;
+            g.lineBetween(
+                x + Math.cos(a) * BURST_ICON_INNER, y + Math.sin(a) * BURST_ICON_INNER,
+                x + Math.cos(a) * BURST_ICON_OUTER, y + Math.sin(a) * BURST_ICON_OUTER
+            );
+        }
     }
 }
