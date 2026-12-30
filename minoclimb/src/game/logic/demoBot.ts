@@ -1,4 +1,4 @@
-// The bot that plays the demo behind the Title (docs/spec/title-demo.md "ボットの振る舞い").
+// The bot that plays the demo behind the Title (docs/spec/title-demo.md "bot behaviour").
 // A pure function of the Round's state and the run's elapsed time: no random numbers, no clock of its own.
 import { P } from '../params';
 import type { Grid } from './board';

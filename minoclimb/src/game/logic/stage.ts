@@ -1,5 +1,5 @@
-// The stage framework (docs/spec/stages.md): which stage a new Game starts with, and the texts and the heading
-// size that show it. Pure logic, no Phaser: the Scene passes in what it measured.
+// The stage framework (docs/spec/stages.md): which stage a new Game starts with, and the wordless
+// texts and the heading size that show it. Pure logic, no Phaser: the Scene passes in what it measured.
 
 /** What starts a Game: Title's START, the Result's "next stage", "same stage again" and "back to Title". */
 export type StageStart = 'start' | 'next' | 'again' | 'title';
@@ -21,31 +21,31 @@ export function stageAfter(how: StageStart, current: number): number {
     }
 }
 
-/** One full-width space (U+3000) between the stage and the height in the HUD line. */
-const HUD_GAP = '　';
+/** The height readout: an up arrow, the height and the goal (`↑ 7 / 15`). */
+export function heightText(height: number, goal: number): string {
+    return `↑ ${height} / ${goal}`;
+}
 
-/** The HUD line: "ステージ n", a full-width space, "高さ h / goal". The demo has no stage (`null`): height only. */
+/** The HUD line: `STAGE n` and the height, or the height only for the demo behind the Title (`stage` is null). */
 export function hudText(stage: number | null, height: number, goal: number): string {
-    const heightText = `高さ ${height} / ${goal}`;
-    return stage === null ? heightText : `ステージ ${stage}${HUD_GAP}${heightText}`;
+    const heightPart = heightText(height, goal);
+    return stage === null ? heightPart : `STAGE ${stage}  ${heightPart}`;
 }
 
 /** The stacking side's tetris score, shown small under the HUD line of `Game`. */
 export function tetrisScoreText(score: number): string {
-    return `テトリス ${score}`;
+    return `SCORE ${score}`;
 }
 
 /** The heading of a cleared stage. */
 export function clearHeading(stage: number): string {
-    return `ステージ ${stage} クリア！`;
+    return `STAGE ${stage} CLEAR`;
 }
 
-/** The prompt on the Result screen under the heading (y = 480). */
-export function resultPrompt(cleared: boolean): string {
-    return cleared ? 'タップ / スペースで次のステージへ' : 'タップ / R / スペースでリトライ';
-}
+/** The heading of a lost round. */
+export const GAME_OVER_HEADING = 'GAME OVER';
 
-/** The heading's largest font size (px, the old "クリア！" size) and the narrowest it may shrink to. */
+/** The heading's largest font size (px) and the narrowest it may shrink to. */
 export const HEADING_MAX_SIZE = 40;
 export const HEADING_MIN_SIZE = 18.3;
 /** The widest the heading may be: the 360 px canvas minus 10 px on each side. */

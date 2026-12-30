@@ -200,9 +200,10 @@ describe('the pause constants', () => {
         expect(RESUME_KEY_CODES).toEqual([32, 13]);
     });
 
-    it('shows the pause title and the resume hint', () => {
+    it('shows the pause title and a play icon as the resume mark, with no Japanese', () => {
         expect(PAUSE_TITLE).toBe('PAUSED');
-        expect(PAUSE_HINT).toContain('Space / Enter');
+        expect(PAUSE_HINT).toBe('▶');
+        expect(`${PAUSE_TITLE}${PAUSE_HINT}`).not.toMatch(/[\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]/u);
     });
 });
 

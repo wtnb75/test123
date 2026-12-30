@@ -2,7 +2,7 @@
 import { P } from '../params';
 import { isSolid, type Grid, type Piece } from './board';
 
-/** The wall kick bookkeeping carried from one update to the next (docs/spec.md "壁蹴り"). */
+/** The wall kick bookkeeping carried from one update to the next (docs/spec.md "wall kick"). */
 export interface WallKick {
     /** Side of the wall kicked last: -1 left, 1 right, 0 none yet (forgotten on landing). */
     side: -1 | 0 | 1;

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { BestStore, type KeyValueStorage } from 'best-store';
-import { titleBestText, recordRun, runRecord } from './best';
+import { P } from '../params';
+import { bestLabel, recordRun, runRecord, stageAndHeight, titleBestText } from './best';
 
 const TODAY = '2026-12-28';
+const JAPANESE = /[\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]/u;
 
 function memoryStorage(initial: Record<string, string> = {}): KeyValueStorage & { data: Record<string, string> } {
     const data = { ...initial };
@@ -20,10 +22,11 @@ const storeOf = (storage: () => KeyValueStorage | null) => new BestStore('minocl
 const stored = (storage: { data: Record<string, string> }) => JSON.parse(storage.data['minoclimb.best']);
 
 describe('best record values', () => {
-    it('scores the stage above the height and labels the record for the card and the Title', () => {
-        const gap = String.fromCharCode(0x3000); // one full-width space, like the HUD line
-        expect(runRecord(2, 9)).toEqual({ score: 2009, label: `ステージ 2${gap}高さ 9` });
-        expect(runRecord(1, 0)).toEqual({ score: 1000, label: `ステージ 1${gap}高さ 0` });
+    it('scores the stage above the height and labels the record without Japanese', () => {
+        expect(runRecord(2, 9)).toEqual({ score: 2009, label: 'STAGE 2  ↑ 9' });
+        expect(runRecord(1, 0)).toEqual({ score: 1000, label: 'STAGE 1  ↑ 0' });
+        expect(runRecord(2, 9).label).not.toMatch(JAPANESE);
+        expect(bestLabel(3, 15)).toBe('STAGE 3  ↑ 15');
     });
 
     it('scores any height of a higher stage above any height of a lower stage', () => {
@@ -32,8 +35,18 @@ describe('best record values', () => {
     });
 
     it('keeps the height a whole number of cells, never below zero', () => {
-        expect(runRecord(1, 9.7)).toEqual({ score: 1009, label: 'ステージ 1　高さ 9' });
-        expect(runRecord(1, -3)).toEqual({ score: 1000, label: 'ステージ 1　高さ 0' });
+        expect(runRecord(1, 9.7)).toEqual({ score: 1009, label: 'STAGE 1  ↑ 9' });
+        expect(runRecord(1, -3)).toEqual({ score: 1000, label: 'STAGE 1  ↑ 0' });
+    });
+
+    it('splits a score back into stage and height, clamping values outside the record range', () => {
+        expect(stageAndHeight(2009)).toEqual({ stage: 2, height: 9 });
+        expect(stageAndHeight(1000)).toEqual({ stage: 1, height: 0 });
+        expect(stageAndHeight(0)).toEqual({ stage: 1, height: 0 });
+        expect(stageAndHeight(999)).toEqual({ stage: 1, height: 0 });
+        expect(stageAndHeight(-40)).toEqual({ stage: 1, height: 0 });
+        expect(stageAndHeight(5020)).toEqual({ stage: 5, height: 20 });
+        expect(stageAndHeight(3999)).toEqual({ stage: 3, height: P.ROWS });
     });
 });
 
@@ -43,8 +56,8 @@ describe('recording a finished run', () => {
         const store = storeOf(() => storage);
         recordRun(store, 1, 0);
 
-        expect(stored(storage)).toEqual({ score: 1000, label: 'ステージ 1　高さ 0', date: TODAY });
-        expect(titleBestText(store)).toBe('最高 ステージ 1　高さ 0');
+        expect(stored(storage)).toEqual({ score: 1000, label: 'STAGE 1  ↑ 0', date: TODAY });
+        expect(titleBestText(store)).toBe('BEST  STAGE 1  ↑ 0');
     });
 
     it('updates only for a higher height in the same stage', () => {
@@ -56,11 +69,11 @@ describe('recording a finished run', () => {
         recordRun(store, 2, 9);
         recordRun(store, 2, 8);
         expect(storage.data['minoclimb.best']).toBe(saved);
-        expect(titleBestText(store)).toBe('最高 ステージ 2　高さ 9');
+        expect(titleBestText(store)).toBe('BEST  STAGE 2  ↑ 9');
 
         recordRun(store, 2, 10);
-        expect(stored(storage)).toEqual({ score: 2010, label: 'ステージ 2　高さ 10', date: TODAY });
-        expect(titleBestText(store)).toBe('最高 ステージ 2　高さ 10');
+        expect(stored(storage)).toEqual({ score: 2010, label: 'STAGE 2  ↑ 10', date: TODAY });
+        expect(titleBestText(store)).toBe('BEST  STAGE 2  ↑ 10');
     });
 
     it('updates for a higher stage even with a lower height, and never for a lower stage afterwards', () => {
@@ -69,11 +82,11 @@ describe('recording a finished run', () => {
         recordRun(store, 1, 15);
         recordRun(store, 2, 0);
 
-        expect(stored(storage)).toEqual({ score: 2000, label: 'ステージ 2　高さ 0', date: TODAY });
+        expect(stored(storage)).toEqual({ score: 2000, label: 'STAGE 2  ↑ 0', date: TODAY });
 
         recordRun(store, 1, 15);
-        expect(stored(storage)).toEqual({ score: 2000, label: 'ステージ 2　高さ 0', date: TODAY });
-        expect(titleBestText(store)).toBe('最高 ステージ 2　高さ 0');
+        expect(stored(storage)).toEqual({ score: 2000, label: 'STAGE 2  ↑ 0', date: TODAY });
+        expect(titleBestText(store)).toBe('BEST  STAGE 2  ↑ 0');
     });
 
     it('treats a corrupt stored value as no record and overwrites it with the next one', () => {
@@ -83,8 +96,8 @@ describe('recording a finished run', () => {
             expect(titleBestText(store)).toBeNull();
 
             recordRun(store, 1, 4);
-            expect(stored(storage)).toEqual({ score: 1004, label: 'ステージ 1　高さ 4', date: TODAY });
-            expect(titleBestText(store)).toBe('最高 ステージ 1　高さ 4');
+            expect(stored(storage)).toEqual({ score: 1004, label: 'STAGE 1  ↑ 4', date: TODAY });
+            expect(titleBestText(store)).toBe('BEST  STAGE 1  ↑ 4');
         }
     });
 
@@ -93,7 +106,7 @@ describe('recording a finished run', () => {
         expect(titleBestText(store)).toBeNull();
 
         recordRun(store, 2, 3);
-        expect(titleBestText(store)).toBe('最高 ステージ 2　高さ 3');
+        expect(titleBestText(store)).toBe('BEST  STAGE 2  ↑ 3');
     });
 
     it('never throws when reading or writing throws and keeps the record in memory', () => {
@@ -106,7 +119,7 @@ describe('recording a finished run', () => {
         const readFails = storeOf(() => throwingRead);
         expect(titleBestText(readFails)).toBeNull();
         recordRun(readFails, 1, 5);
-        expect(titleBestText(readFails)).toBe('最高 ステージ 1　高さ 5');
+        expect(titleBestText(readFails)).toBe('BEST  STAGE 1  ↑ 5');
 
         const throwingWrite: KeyValueStorage = {
             getItem: () => null,
@@ -116,6 +129,28 @@ describe('recording a finished run', () => {
         };
         const writeFails = storeOf(() => throwingWrite);
         recordRun(writeFails, 1, 6);
-        expect(titleBestText(writeFails)).toBe('最高 ステージ 1　高さ 6');
+        expect(titleBestText(writeFails)).toBe('BEST  STAGE 1  ↑ 6');
+    });
+});
+
+describe('a record saved by an older version with a Japanese label', () => {
+    it('shows the English Title line built from the score, with no Japanese', () => {
+        const storage = memoryStorage({
+            'minoclimb.best': JSON.stringify({ score: 2009, label: '\u30b9\u30c6\u30fc\u30b8 2\u3000\u9ad8\u3055 9', date: TODAY }),
+        });
+        const store = storeOf(() => storage);
+        const shown = titleBestText(store);
+        expect(shown).toBe('BEST  STAGE 2  ↑ 9');
+        expect(shown).not.toMatch(JAPANESE);
+    });
+
+    it('writes an English label the next time the record is beaten', () => {
+        const storage = memoryStorage({
+            'minoclimb.best': JSON.stringify({ score: 1005, label: '\u30b9\u30c6\u30fc\u30b8 1\u3000\u9ad8\u3055 5', date: TODAY }),
+        });
+        const store = storeOf(() => storage);
+        recordRun(store, 3, 0);
+        expect(stored(storage)).toEqual({ score: 3000, label: 'STAGE 3  ↑ 0', date: TODAY });
+        expect(titleBestText(store)).toBe('BEST  STAGE 3  ↑ 0');
     });
 });

@@ -51,7 +51,7 @@ export class Title extends Scene {
         this.add.text(cx, L.nameY, 'MINOCLIMB', {
             fontFamily: FONT, fontSize: `${L.nameSize}px`, color: '#ffffff',
         }).setOrigin(0.5).setDepth(DEPTH_UI);
-        // Shown only when there is a record (docs/spec.md "記録（ベスト）").
+        // Shown only when there is a record (docs/spec.md "best record").
         const bestText = titleBestText(bestStore);
         if (bestText) {
             this.add.text(cx, L.bestY, bestText, {

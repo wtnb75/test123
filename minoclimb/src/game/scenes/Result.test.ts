@@ -38,6 +38,11 @@ const stub = () => {
         fillStyle: () => object,
         lineStyle: () => object,
         fillRect: () => { object.fills++; return object; },
+        strokeRect: () => object,
+        fillCircle: () => object,
+        strokeCircle: () => object,
+        fillTriangle: () => object,
+        lineBetween: () => object,
         fillRoundedRect: () => object,
         strokeRoundedRect: () => object,
         clear: () => { object.fills = 0; return object; },
@@ -57,6 +62,7 @@ const setup = () => {
         return item;
     };
     const start = vi.fn();
+    let cleared = false;
     Object.assign(result, {
         add: {
             rectangle: () => record('rectangle', [], stub()),
@@ -71,6 +77,7 @@ const setup = () => {
         graphics = [];
         texts = [];
         order = [];
+        cleared = status === 'cleared';
         result.init({ status, reason: status === 'lost' ? 'crushed' : null, maxHeight: 3, stage: 1 });
         result.create();
     };
@@ -79,8 +86,8 @@ const setup = () => {
         open,
         run,
         start,
-        /** The confetti layer: the only Graphics besides the title button's (made last). */
-        confetti: () => (graphics.length > 1 ? graphics[0] : null),
+        /** The confetti layer: made first on a clear, right after the dimmer. */
+        confetti: () => (cleared ? graphics[0] : null),
         heading: () => texts[0],
         order: () => order,
     };

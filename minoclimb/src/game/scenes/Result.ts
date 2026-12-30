@@ -1,10 +1,14 @@
 import { resultInputReady } from 'input';
 import { GameObjects, Scene } from 'phaser';
-import { confettiPiece, headingScale } from '../logic/effects';
-import type { LoseReason } from '../logic/round';
-import { resultAction, RESULT_TITLE_RECT } from '../logic/resultInput';
 import {
-    clearHeading, fitFontSize, FIRST_STAGE, HEADING_MAX_SIZE, HEADING_MAX_WIDTH, resultPrompt, stageAfter,
+    ART_WHITE, drawShapes, lossReasonArt, resultPromptArt, titleButtonArt, TITLE_BUTTON_FILL, type ArtLabel,
+} from '../logic/art';
+import { confettiPiece, headingScale } from '../logic/effects';
+import { resultAction, RESULT_TITLE_RECT } from '../logic/resultInput';
+import type { LoseReason } from '../logic/round';
+import {
+    clearHeading, fitFontSize, FIRST_STAGE, GAME_OVER_HEADING, HEADING_MAX_SIZE, HEADING_MAX_WIDTH, heightText,
+    stageAfter,
 } from '../logic/stage';
 import { HEIGHT, P, WIDTH } from '../params';
 import { SceneInput } from './SceneInput';
@@ -17,15 +21,10 @@ export interface ResultData {
     stage: number;
 }
 
-const REASON_TEXT: Record<LoseReason, string> = {
-    crushed: 'ミノに潰された',
-    toppedOut: '積み上がりすぎた',
-};
-
-const TITLE_BUTTON_FILL = 0x3a4a6b;
-const TITLE_BUTTON_STROKE = 0xffffff;
 const TITLE_BUTTON_RADIUS = 12;
 const CONFETTI_COLORS = [0xffe040, 0x00d0d0, 0xf05090, 0x40e070, 0xf08000, 0xffffff];
+
+const TEXT_STYLE = { fontFamily: 'sans-serif', color: '#ffffff', align: 'center' as const };
 
 /**
  * Shown over the Game scene, which keeps running behind it (no progress, effects only): outcome, retry
@@ -35,7 +34,7 @@ export class Result extends Scene {
     private outcome: ResultData = { status: 'lost', reason: null, maxHeight: 0, stage: FIRST_STAGE };
     private elapsed = 0;
     private controls!: SceneInput;
-    private retryHint!: GameObjects.Text;
+    private prompt!: GameObjects.Container;
     private titleButton!: GameObjects.Container;
     private leaving = false;
     private heading!: GameObjects.Text;
@@ -56,16 +55,15 @@ export class Result extends Scene {
         this.controls = new SceneInput(this);
 
         this.add.rectangle(WIDTH / 2, HEIGHT / 2, WIDTH, HEIGHT, 0x000000, 0.65);
-        const style = { fontFamily: 'sans-serif', color: '#ffffff', align: 'center' };
         const cleared = this.outcome.status === 'cleared';
         // In front of the dimmer and behind the texts and the button, which stay readable.
         this.confetti = cleared ? this.add.graphics() : null;
 
-        const heading = this.add.text(WIDTH / 2, HEIGHT / 3, cleared ? clearHeading(this.outcome.stage) : 'ゲームオーバー', {
-            ...style, fontSize: `${HEADING_MAX_SIZE}px`,
+        const heading = this.add.text(WIDTH / 2, HEIGHT / 3, cleared ? clearHeading(this.outcome.stage) : GAME_OVER_HEADING, {
+            ...TEXT_STYLE, fontSize: `${HEADING_MAX_SIZE}px`,
         }).setOrigin(0.5);
         if (cleared) {
-            // "ステージ n クリア！" at 40 px is wider than the canvas: shrink it to fit (docs/spec/stages.md).
+            // A long cleared heading (many digits) shrinks to fit the canvas (docs/spec/stages.md).
             heading.setFontSize(fitFontSize((size) => {
                 heading.setFontSize(size);
                 return heading.width;
@@ -74,16 +72,16 @@ export class Result extends Scene {
         this.heading = heading;
         this.celebrate();
         if (!cleared) {
-            const reason = this.outcome.reason ? REASON_TEXT[this.outcome.reason] : '';
-            const goal = P.ROWS - P.GOAL_ROW;
-            this.add.text(WIDTH / 2, HEIGHT / 3 + 56, `${reason}\n高さ ${this.outcome.maxHeight} / ${goal}`, {
-                ...style, fontSize: '22px', lineSpacing: 8,
-            }).setOrigin(0.5, 0);
+            if (this.outcome.reason) {
+                const art = this.add.graphics();
+                drawShapes(art, lossReasonArt(this.outcome.reason));
+            }
+            this.add.text(WIDTH / 2, P.RESULT_HEIGHT_Y, heightText(this.outcome.maxHeight, P.ROWS - P.GOAL_ROW), {
+                ...TEXT_STYLE, fontSize: '22px',
+            }).setOrigin(0.5);
         }
-        this.retryHint = this.add.text(WIDTH / 2, (HEIGHT * 2) / 3, resultPrompt(cleared), {
-            ...style, fontSize: '20px',
-        }).setOrigin(0.5).setVisible(false);
-        this.titleButton = this.createTitleButton(style).setVisible(false);
+        this.prompt = this.createPrompt(cleared).setVisible(false);
+        this.titleButton = this.createTitleButton().setVisible(false);
 
         if (import.meta.env.DEV) {
             (window as unknown as { __qa?: unknown }).__qa = {
@@ -101,7 +99,7 @@ export class Result extends Scene {
         const accepting = resultInputReady(this.elapsed * 1000);
         const action = resultAction(this.controls.read(), accepting, this.outcome.status === 'cleared');
         if (!accepting) return;
-        this.retryHint.setVisible(true);
+        this.prompt.setVisible(true);
         this.titleButton.setVisible(true);
         if (action === null || this.leaving) return;
         this.leaving = true;
@@ -134,17 +132,32 @@ export class Result extends Scene {
         }
     }
 
+    /** A text label of the wordless art (numbers, symbols and common English words only). */
+    private addLabel(label: ArtLabel): GameObjects.Text {
+        return this.add.text(label.x, label.y, label.text, {
+            ...TEXT_STYLE, fontSize: `${label.size}px`, fontStyle: label.bold ? 'bold' : 'normal',
+        }).setOrigin(0.5);
+    }
+
+    /** The retry / next-stage prompt (docs/spec/result-screen.md): a tap icon, the action word and keycaps. */
+    private createPrompt(cleared: boolean): GameObjects.Container {
+        const art = resultPromptArt(cleared);
+        const g = this.add.graphics();
+        drawShapes(g, art.shapes);
+        return this.add.container(0, 0, [g, ...art.labels.map((label) => this.addLabel(label))]);
+    }
+
     /** The "back to Title" button (docs/spec.md "Result Scene"): a drawing only, the press is routed by `resultAction`. */
-    private createTitleButton(style: { fontFamily: string; color: string; align: string }): GameObjects.Container {
+    private createTitleButton(): GameObjects.Container {
         const r = RESULT_TITLE_RECT;
         const box = this.add.graphics()
             .fillStyle(TITLE_BUTTON_FILL, 1)
             .fillRoundedRect(r.x, r.y, r.width, r.height, TITLE_BUTTON_RADIUS)
-            .lineStyle(2, TITLE_BUTTON_STROKE, 1)
+            .lineStyle(2, ART_WHITE, 1)
             .strokeRoundedRect(r.x, r.y, r.width, r.height, TITLE_BUTTON_RADIUS);
-        const label = this.add.text(P.RESULT_TITLE_X, P.RESULT_TITLE_Y, 'タイトルへ（T）', {
-            ...style, fontSize: '24px',
-        }).setOrigin(0.5);
-        return this.add.container(0, 0, [box, label]);
+        const art = titleButtonArt();
+        const icon = this.add.graphics();
+        drawShapes(icon, art.shapes);
+        return this.add.container(0, 0, [box, icon, ...art.labels.map((label) => this.addLabel(label))]);
     }
 }
