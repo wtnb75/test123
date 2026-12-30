@@ -51,7 +51,8 @@ export const KILL_POPUP_RISE = 30;
 export const KILL_POPUP_OFFSET_Y = 30;
 export const KILL_POPUP_HALF_WIDTH = 60;
 export const KILL_POPUP_LINE = 38;
-export const KILL_POPUP_MIN_Y = 140;
+// Clear of the 4-row HUD (bottom ~114) even after the popup rises KILL_POPUP_RISE
+export const KILL_POPUP_MIN_Y = 170;
 export const KILL_POPUP_MARGIN_BOTTOM = 20;
 
 // Backdrop (retro look). Colours are per difficulty stage 1–6.
