@@ -166,10 +166,11 @@ export class Title extends Scene {
 
     /** Four arrow keycaps, and beside them a finger with a sideways drag arrow: both ways to move. */
     private drawMoveTile(g: GameObjects.Graphics, x: number, y: number, alpha: number, s: number): void {
-        const gap = 20 * s;
-        const hw = 15 * s;
-        const hh = 13 * s;
-        const kx = x - 20 * s;
+        // Keys are 24 x 22, spaced 26 apart: diagonal neighbours keep a 2 px gap (they overlap at 20).
+        const gap = 26 * s;
+        const hw = 12 * s;
+        const hh = 11 * s;
+        const kx = x - 18 * s;
         const keys: readonly [number, number, number, number][] = [
             [0, -gap, 0, -1], [0, gap, 0, 1], [-gap, 0, -1, 0], [gap, 0, 1, 0]
         ];
@@ -177,17 +178,17 @@ export class Title extends Scene {
             const cx = kx + dx;
             const cy = y + dy;
             this.drawKeycap(g, cx, cy, hw * 2, hh * 2, alpha);
-            const px = -ay * 5 * s;
-            const py = ax * 5 * s;
+            const px = -ay * 4 * s;
+            const py = ax * 4 * s;
             g.fillStyle(0xffffff, alpha);
             g.fillTriangle(
-                cx + ax * 8 * s, cy + ay * 8 * s,
-                cx - ax * 5 * s + px, cy - ay * 5 * s + py,
-                cx - ax * 5 * s - px, cy - ay * 5 * s - py
+                cx + ax * 7 * s, cy + ay * 7 * s,
+                cx - ax * 4 * s + px, cy - ay * 4 * s + py,
+                cx - ax * 4 * s - px, cy - ay * 4 * s - py
             );
         }
         // The finger and the drag arrow beside the keys (touch movement).
-        const fx = x + 40 * s;
+        const fx = x + 38 * s;
         const fy = y - 8 * s;
         g.fillStyle(0xffffff, alpha);
         g.fillCircle(fx, fy, 8 * s);

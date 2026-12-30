@@ -3,11 +3,15 @@ import { GUIDE_PULSE_PERIOD, GUIDE_RELEASE_STOCK } from './constants';
 import { guidePulse, startGuideKind } from './startGuide';
 
 describe('startGuideKind', () => {
-    it('shows how to move during ready and until the player first moves', () => {
+    it('shows how to move until the player first moves', () => {
         expect(startGuideKind('ready', false, false, 0)).toBe('move');
-        expect(startGuideKind('ready', true, false, 0)).toBe('move');
         expect(startGuideKind('playing', false, false, 0)).toBe('move');
         expect(startGuideKind('playing', false, true, 50)).toBe('move');
+    });
+
+    it('hides the move guide as soon as the player moves, even during ready', () => {
+        expect(startGuideKind('ready', true, false, 0)).toBe('none');
+        expect(startGuideKind('ready', true, false, 50)).toBe('none');
     });
 
     it('shows how to release once moved and stocked enough, until the first release', () => {

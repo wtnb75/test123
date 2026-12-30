@@ -7,14 +7,14 @@ import type { Phase } from './world';
 export type GuideKind = 'move' | 'release' | 'none';
 
 /**
- * Which cue to show: while readying and until the player first moves, show how to move; once moved,
- * show how to release as soon as there is stock to release, until the run's first release.
+ * Which cue to show: until the player first moves, show how to move; once moved, show how to release
+ * as soon as there is stock to release, until the run's first release. The move cue vanishes on the
+ * first move even during ready: following a moved player to a screen edge would cut the ring and arrows.
  */
 export function startGuideKind(phase: Phase, moved: boolean, released: boolean, stock: number): GuideKind {
-    if (phase === 'ready') return 'move';
-    if (phase !== 'playing') return 'none';
+    if (phase !== 'ready' && phase !== 'playing') return 'none';
     if (!moved) return 'move';
-    if (!released && stock >= GUIDE_RELEASE_STOCK) return 'release';
+    if (phase === 'playing' && !released && stock >= GUIDE_RELEASE_STOCK) return 'release';
     return 'none';
 }
 
