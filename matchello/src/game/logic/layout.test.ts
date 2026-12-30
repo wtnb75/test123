@@ -75,10 +75,11 @@ describe.each([720, 792, 1169, 1170])('layout at height %i', (height) => {
         // The turn pulse scales the icon by PULSE_SCALE.
         expect(hudY - HUD.iconRadius * PULSE_SCALE).toBeGreaterThanOrEqual(0);
         expect(hudY + HUD.iconRadius * PULSE_SCALE).toBeLessThan(boardTop);
-        expect(resultY - RESULT.retryHeight / 2).toBeGreaterThan(boardTop + BOARD_PIXELS);
-        expect(resultY + RESULT.retryHeight / 2).toBeLessThanOrEqual(height);
-        expect(RESULT.retryX - RESULT.retryWidth / 2).toBeGreaterThan(RESULT.labelRight);
-        expect(RESULT.retryX + RESULT.retryWidth / 2).toBeLessThanOrEqual(540);
+        expect(resultY - RESULT.buttonHeight / 2).toBeGreaterThan(boardTop + BOARD_PIXELS);
+        expect(resultY + RESULT.buttonHeight / 2).toBeLessThanOrEqual(height);
+        expect(RESULT.titleX - RESULT.buttonWidth / 2).toBeGreaterThan(RESULT.labelRight);
+        expect(RESULT.titleX + RESULT.buttonWidth / 2).toBeLessThan(RESULT.retryX - RESULT.buttonWidth / 2);
+        expect(RESULT.retryX + RESULT.buttonWidth / 2).toBeLessThanOrEqual(540);
     });
 
     it('stacks the Title name, figure and START without overlap', () => {
@@ -100,7 +101,9 @@ describe('layout values of the spec', () => {
     it('keeps the horizontal positions and sizes', () => {
         expect(TITLE).toMatchObject({ blackX: 190, whiteX: 350, startWidth: 260, startHeight: 90 });
         expect(HUD).toMatchObject({ blackIconX: 90, blackCountX: 140, whiteCountX: 400, whiteIconX: 450 });
-        expect(RESULT).toMatchObject({ labelRight: 270, retryX: 400, retryWidth: 160, retryHeight: 66 });
+        expect(RESULT).toMatchObject({
+            labelRight: 222, titleX: 304, retryX: 456, buttonWidth: 140, buttonHeight: 66,
+        });
     });
 
     it('keeps the offsets of the marks, the finger and the Title arrows', () => {

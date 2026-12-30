@@ -38,7 +38,7 @@ export const PULSE_SCALE = 1.25;
 /** How much a count grows when it has just changed. */
 export const COUNT_BUMP_SCALE = 1.3;
 export const PASS = { iconX: -110, textX: 30, iconRadius: 24, font: 64, panelWidth: 320, panelHeight: 110 };
-export const RESULT = { labelRight: 270, font: 32, retryX: 400, retryWidth: 160, retryHeight: 66 };
+export const RESULT = { labelRight: 222, font: 32, titleX: 304, retryX: 456, buttonWidth: 140, buttonHeight: 66 };
 
 export const TITLE = {
     nameFont: 64,
