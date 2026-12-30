@@ -1,4 +1,4 @@
-/** Points per digit cleared as collateral (docs/spec.md "パラメータ表" `collateralPoint`). */
+/** Points per digit cleared as collateral (docs/spec.md "parameters" `collateralPoint`). */
 export const COLLATERAL_POINT = 1;
 
 /** Upper bound of the streak bonus (docs/spec.md `streakCap`). */

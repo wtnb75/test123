@@ -63,8 +63,8 @@ Scene は増えない。`Game` に「一時停止中かどうか」を持たせ�
 
 ### 演出・UI
 
-- **見た目**: 一時停止中は、画面全体（HUD・落下中の数字・ボックス列・HOLD ボタン・ログ・演出を含む）の上に黒い暗幕を不透明度 `PAUSE_DIM_ALPHA` で重ね、その上の画面中央に白（`#ffffff`）で「PAUSED」（`PAUSE_TITLE_SIZE`）、そのすぐ下に灰色（`#aaaaaa`）で「タップか Space / Enter で再開」（`PAUSE_HINT_SIZE`）を出す。暗幕の下の画面（止まった時点のプレイ画面と HUD）は透けて見える
-- **位置**: 「PAUSED」の中心 y = 画面の中央 + `PAUSE_TITLE_OFFSET_Y`、案内の中心 y = 画面の中央 + `PAUSE_HINT_OFFSET_Y`。x は画面の中央（幅 540 ÷ 2）。最小の論理の高さ（880）でも画面の上下に収まる
+- **見た目**: 一時停止中は、画面全体（HUD・落下中の数字・ボックス列・HOLD ボタン・ログ・演出を含む）の上に黒い暗幕を不透明度 `PAUSE_DIM_ALPHA` で重ね、その上の画面中央に白（`#ffffff`）で「PAUSED」（`PAUSE_TITLE_SIZE`）、そのすぐ下に灰色（`#aaaaaa`）で再開を示す再生アイコン `▶`（`PAUSE_HINT`。文字ではなく記号。タップ、または Space / Enter で再開できることを示す。`PAUSE_HINT_SIZE`）を出す。暗幕の下の画面（止まった時点のプレイ画面と HUD）は透けて見える
+- **位置**: 「PAUSED」の中心 y = 画面の中央 + `PAUSE_TITLE_OFFSET_Y`、再生アイコンの中心 y = 画面の中央 + `PAUSE_HINT_OFFSET_Y`。x は画面の中央（幅 540 ÷ 2）。最小の論理の高さ（880）でも画面の上下に収まる
 - **描画順**: 最前面（HUD・HOLD ボタン・因数分解のポップアップ・ログより手前。深度 `PAUSE_LAYER_DEPTH`）
 - **時間の規約**: 暗幕と文字は、一時停止中ずっと同じ見た目で表示する（フェードも点滅もしない）。停止のきっかけを受けた最初のフレームで出し、再開したフレームで消す
 - **画面の範囲**: 暗幕は論理画面全体を覆い、画面に固定する（`setScrollFactor(0)`）
@@ -81,9 +81,9 @@ Scene は増えない。`Game` に「一時停止中かどうか」を持たせ�
 |---|---|---|
 | `PAUSE_DIM_ALPHA` | 0.6 | 一時停止中の暗幕（黒）の不透明度 |
 | `PAUSE_LAYER_DEPTH` | 100 | 暗幕と文字の描画順（HUD などの 0 と因数分解のポップアップの 20 より手前） |
-| `PAUSE_TITLE_SIZE` / `PAUSE_HINT_SIZE` | 48 px / 20 px | 「PAUSED」と案内の文字の大きさ（論理 px） |
-| `PAUSE_TITLE_OFFSET_Y` / `PAUSE_HINT_OFFSET_Y` | -34 px / 30 px | 画面中央からの「PAUSED」と案内の中心のずれ |
-| `PAUSE_TITLE` / `PAUSE_HINT` | `PAUSED` / `タップか Space / Enter で再開` | 幕に出す文字 |
+| `PAUSE_TITLE_SIZE` / `PAUSE_HINT_SIZE` | 48 px / 44 px | 「PAUSED」と再生アイコンの大きさ（論理 px） |
+| `PAUSE_TITLE_OFFSET_Y` / `PAUSE_HINT_OFFSET_Y` | -34 px / 30 px | 画面中央からの「PAUSED」と再生アイコンの中心のずれ |
+| `PAUSE_TITLE` / `PAUSE_HINT` | `PAUSED` / `▶` | 幕に出す文字と再生アイコン（画面に日本語は出さない） |
 | 再開キー | Space（32）・Enter（13） | 新しく押し下げると再開するキー |
 
 ## テスト観点
@@ -106,7 +106,7 @@ Scene は増えない。`Game` に「一時停止中かどうか」を持たせ�
 
 ## 完了条件
 
-- `HIDDEN` / `BLUR` のあと、待ち時間と落下が止まり、暗幕と「PAUSED」「タップか Space / Enter で再開」が出ること（テスト、実ブラウザ）
+- `HIDDEN` / `BLUR` のあと、待ち時間と落下が止まり、暗幕と「PAUSED」と再生アイコン `▶` が出ること（テスト、実ブラウザ）
 - 再開は、一時停止中のタップ・クリックか、Space / Enter の新しい押し下げで起きること。その操作は投入・左右移動・保留・掴みにならないこと（テスト、実ブラウザ）
 - ページが見えるようになった・フォーカスが戻っただけでは再開しないこと
 - 一時停止の前から Space / Enter を押し続けていても、自動リピートでは再開せず、離して押し直すと再開すること

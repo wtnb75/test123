@@ -1,5 +1,5 @@
 /**
- * Logical screen size (docs/spec.md "論理サイズ"): the width is fixed and the height follows the
+ * Logical screen size (docs/spec.md "logical size"): the width is fixed and the height follows the
  * viewport's aspect ratio (clamped), so that `Scale.FIT` leaves few black bars. Pure, no Phaser.
  */
 

@@ -1,4 +1,4 @@
-// The wait before a number falls on its own (docs/spec.md "パラメータ表" and "待ち時間"). Pure, no Phaser.
+// The wait before a number falls on its own (docs/spec.md "parameters" and "wait time"). Pure, no Phaser.
 
 export const WAIT_START_MS = 8000;
 export const WAIT_STEP_MS = 250;

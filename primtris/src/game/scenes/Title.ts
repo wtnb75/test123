@@ -3,6 +3,7 @@ import { DemoDirector } from 'title-demo';
 
 import { BEST_FONT_PX, TITLE_BEST_Y_RATIO, bestBoard, bestText } from '../logic/best';
 import { boxCapacityFor, stackDigits, type BoxKey } from '../logic/primtris';
+import { titleGuideFrame, titleGuideShapes } from '../logic/guide';
 import {
     DEMO_BOX_HEIGHT,
     DEMO_FADE_MS,
@@ -14,7 +15,6 @@ import {
     SelectionFade,
     TITLE_DEMO_OPTIONS,
     createTitleDemoGame,
-    DEMO_HINT_FONT_PX,
     demoLayout,
     hesitationStart,
     tileStateAt,
@@ -25,11 +25,12 @@ import {
     type TitleDemoState
 } from '../logic/titleDemo';
 import { BoxesView } from './boxesView';
+import { drawGuideShapes } from './guideView';
 import { showGameListLink } from 'game-list-link';
 
 const DIGIT_OPTIONS = [2, 3, 4] as const;
 
-/** Box text sizes and offsets of the demo (docs/spec/title-demo.md "レイアウト"). */
+/** Box text sizes and offsets of the demo (docs/spec/title-demo.md "layout"). */
 const DEMO_BOX_STYLE = {
     height: DEMO_BOX_HEIGHT,
     labelOffset: 8,
@@ -49,6 +50,8 @@ export class Title extends Scene
 
     // The demo (all rebuilt in create: Phaser reuses Scene instances).
     private clock = 0;
+    private guideClock = 0;
+    private guideGfx?: GameObjects.Graphics;
     private frozenAt = 0;
     private director?: Director;
     private directorStart = 0;
@@ -73,6 +76,8 @@ export class Title extends Scene
         const { width, height } = this.cameras.main;
 
         this.clock = 0;
+        this.guideClock = 0;
+        this.guideGfx = undefined;
         this.frozenAt = 0;
         this.director = undefined;
         this.boxesView = undefined;
@@ -123,7 +128,7 @@ export class Title extends Scene
 
         const updateDigitText = () => {
             const digitCount = DIGIT_OPTIONS[this.selectedDigitIndex];
-            digitText.setText(`${digitCount}桁`);
+            digitText.setText(`${digitCount} DIGITS`);
             bestLabel.setText(bestText(bestBoard.load(digitCount)));
         };
 
@@ -146,13 +151,8 @@ export class Title extends Scene
             moveSelection(1);
         });
 
-        // One hint line under START (the 4-line explanation is replaced by the demo).
-        this.add.text(width / 2, demoLayout(width, height, DIGIT_OPTIONS[this.selectedDigitIndex]).hintY, 'ドラッグで移動 / 離して投入', {
-            align: 'center',
-            color: '#d7e3fc',
-            fontFamily: 'sans-serif',
-            fontSize: `${DEMO_HINT_FONT_PX}px`
-        }).setOrigin(0.5);
+        // An icon guide under START: a finger drags along a track, then releases with a downward arrow.
+        this.guideGfx = this.add.graphics();
 
         const startButton = this.add.rectangle(width / 2, height * START_Y_RATIO, width * 0.68, START_HEIGHT, 0xffd166)
             .setInteractive({ useHandCursor: true });
@@ -189,10 +189,27 @@ export class Title extends Scene
         this.input.keyboard?.on('keydown-ENTER', startGame);
 
         this.buildDemo(DIGIT_OPTIONS[this.selectedDigitIndex], 0);
+        this.drawGuide();
+    }
+
+    /** Draws the Title's operation hint guide at the hint position under START. */
+    private drawGuide ()
+    {
+        if (!this.guideGfx) {
+            return;
+        }
+
+        const { width } = this.cameras.main;
+        drawGuideShapes(this.guideGfx, titleGuideShapes(titleGuideFrame(this.guideClock), width / 2, this.layout.hintY));
     }
 
     update (_time: number, delta: number)
     {
+        if (!this.starting) {
+            this.guideClock += delta;
+            this.drawGuide();
+        }
+
         if (import.meta.env.DEV && this.director) {
             // QA only: a read-only view of the demo (never part of the production bundle).
             (window as unknown as { __qa?: unknown }).__qa = {

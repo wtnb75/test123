@@ -1,4 +1,4 @@
-// Best score per digit count (docs/spec.md "ベスト記録"). Storage (value shape, fallbacks) is the
+// Best score per digit count (docs/spec.md "best record"). Storage (value shape, fallbacks) is the
 // shared `best-store` package; this module only decides what to save and what to show.
 import { BestStore, browserStorage, type KeyValueStorage } from 'best-store';
 
@@ -42,7 +42,7 @@ export const createBestBoard = (storage: () => KeyValueStorage | null = browserS
             const store = storeFor(digitCount);
             const previous = store.load();
             const result = store.record(score, String(score));
-            overall.record(score, `${digitCount}桁 ${score}`);
+            overall.record(score, `${digitCount} DIGITS ${score}`);
 
             return {
                 best: result?.best.score ?? previous?.score ?? null,
@@ -55,7 +55,9 @@ export const createBestBoard = (storage: () => KeyValueStorage | null = browserS
 /** The page's board, shared by Title and Result. */
 export const bestBoard = createBestBoard();
 
-export const bestText = (best: number | null): string => `ベスト ${best ?? '--'}`;
+// The screen text is built from the saved score only, so a label saved by an older version (in
+// Japanese) is never shown.
+export const bestText = (best: number | null): string => `BEST ${best ?? '--'}`;
 
 export const resultBestText = ({ best, isNew }: BestResult): string =>
-    isNew ? `新記録！\n${bestText(best)}` : bestText(best);
+    isNew ? `NEW BEST!\n${bestText(best)}` : bestText(best);

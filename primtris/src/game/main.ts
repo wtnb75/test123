@@ -26,7 +26,7 @@ const measureArea = (parent: string): { width: number; height: number } => {
 };
 
 const createConfig = (parent: string): Types.Core.GameConfig => {
-    // The logical size follows the viewport's aspect ratio (docs/spec.md "論理サイズ"); decided once at start.
+    // The logical size follows the viewport's aspect ratio (docs/spec.md "logical size"); decided once at start.
     const area = measureArea(parent);
     const size = computeScreenSize(area.width, area.height);
 

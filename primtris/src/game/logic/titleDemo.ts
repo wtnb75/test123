@@ -28,8 +28,9 @@ export const DEMO_HESITATE_SLIDE_MS = 150;
 export const DEMO_BOX_HEIGHT = 140;
 export const DEMO_REGION_GAP = 12;
 export const DEMO_HINT_Y_RATIO = 0.92;
-/** Title operation hint size in px (docs/spec/title-demo.md `demoHintFontPx`). */
-export const DEMO_HINT_FONT_PX = 20;
+/** The round (0-based in a run) that always drops correctly, and the one that always misses. */
+export const DEMO_FORCED_HIT_ROUND = 0;
+export const DEMO_FORCED_MISS_ROUND = 2;
 
 // The Title's own element positions the demo sits between (docs/spec.md "Title"): ratios of the screen height.
 export const SELECTOR_Y_RATIO = 0.38;
@@ -55,6 +56,8 @@ export interface TitleDemoState {
     boxes: Record<BoxKey, number[]>;
     distribution: DistributionState;
     queue: QueueState;
+    /** Rounds played in the current run (0-based; 0 for the first number, reset at a rebuild). */
+    round: number;
     /** Set by `plan`, cleared by `play`. The Scene reads it to animate the hesitation before the action. */
     intent: DemoIntent | null;
 }
@@ -71,8 +74,9 @@ export interface TitleDemoDetail {
 const pick = <T>(items: readonly T[], unit: number): T => items[Math.min(items.length - 1, Math.floor(unit * items.length))];
 
 /**
- * The bot's move for `value` (docs/spec/title-demo.md "ボットの手"). `rng` is drawn 3 times (4 when it hesitates):
- * r1 miss, r2 pick, r3 hesitate, [r4 decoy]. r3 / r4 never change the chosen box.
+ * The bot's move for `value` (docs/spec/title-demo.md "bot move"). `rng` is drawn 3 times (4 when it hesitates):
+ * r1 miss, r2 pick, r3 hesitate, [r4 decoy]. r3 / r4 never change the chosen box. `forcedMiss` overrides the
+ * r1 result (true = miss, false = hit) while still drawing r1.
  */
 export const chooseDemoMove = (
     value: number,
@@ -81,21 +85,31 @@ export const chooseDemoMove = (
     capacity: number,
     rng: () => number,
     missRate: number = DEMO_MISS_RATE,
-    hesitateRate: number = DEMO_HESITATE_RATE
+    hesitateRate: number = DEMO_HESITATE_RATE,
+    forcedMiss: boolean | null = null
 ): DemoIntent => {
     const active = getBoxOrder(digitCount);
     const validSet = new Set(getValidBoxes(value));
     const correct = active.filter((box) => validSet.has(box));
     const wrong = active.filter((box) => !validSet.has(box));
 
-    const miss = rng() < missRate;
+    const r1 = rng();
+    const miss = forcedMiss ?? r1 < missRate;
     const candidates = miss && wrong.length > 0 ? wrong : correct;
     const pool = candidates.length > 0 ? candidates : active;
     const r2 = rng();
 
     let box = pick(pool, r2);
-    if (!validSet.has(box) && resolvePlacement(value, box, boxes, capacity).gameOver && correct.length > 0) {
-        box = pick(correct, r2);
+    if (!validSet.has(box) && resolvePlacement(value, box, boxes, capacity).gameOver) {
+        // A forced miss still has to miss when another wrong box can hold the digits.
+        const fittingWrong = forcedMiss === true
+            ? wrong.filter((candidate) => !resolvePlacement(value, candidate, boxes, capacity).gameOver)
+            : [];
+        if (fittingWrong.length > 0) {
+            box = pick(fittingWrong, r2);
+        } else if (correct.length > 0) {
+            box = pick(correct, r2);
+        }
     }
 
     const hesitate = rng() < hesitateRate;
@@ -124,11 +138,24 @@ export const createTitleDemoGame = (
                 boxes: createEmptyBoxes(),
                 distribution,
                 queue: createQueue(difficulty, rng, distribution),
+                round: 0,
                 intent: null
             };
         },
         plan: (state) => {
-            const intent = chooseDemoMove(state.queue.current, state.digitCount, state.boxes, state.capacity, rng);
+            const forcedMiss = state.round === DEMO_FORCED_HIT_ROUND
+                ? false
+                : state.round === DEMO_FORCED_MISS_ROUND ? true : null;
+            const intent = chooseDemoMove(
+                state.queue.current,
+                state.digitCount,
+                state.boxes,
+                state.capacity,
+                rng,
+                DEMO_MISS_RATE,
+                DEMO_HESITATE_RATE,
+                forcedMiss
+            );
             state.intent = intent;
             return [intent];
         },
@@ -152,6 +179,7 @@ export const createTitleDemoGame = (
         },
         advance: (state) => {
             state.queue = advanceQueue(state.queue, difficulty, rng, state.distribution);
+            state.round += 1;
         }
     };
 };
@@ -173,6 +201,7 @@ export interface DemoLayout {
     /** Where a number tile waits: horizontal centre of the screen, and the top y. */
     tileX: number;
     tileTop: number;
+    /** Centre y of the Title's operation hint guide. */
     hintY: number;
 }
 
@@ -273,7 +302,7 @@ export const tileStateAt = (t: number, s: DemoSchedule): TileState => {
 // --- Fade when the digit count changes ---------------------------------------------------------------------
 
 /**
- * The Scene's own opacity ramp for a digit-count change (docs/spec/title-demo.md "デモの繰り返し"): fade the
+ * The Scene's own opacity ramp for a digit-count change (docs/spec/title-demo.md "demo loop"): fade the
  * current run out, swap once at 0, fade the new run in. Linear: 1 per `fadeMs`.
  */
 export class SelectionFade {

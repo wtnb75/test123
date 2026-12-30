@@ -34,7 +34,8 @@ const fakeScene = () => {
                 texts.push(object);
                 return object;
             },
-            rectangle: () => fakeObject()
+            rectangle: () => fakeObject(),
+            graphics: () => fakeObject()
         },
         input: {
             on: (name: string, handler: Tap) => taps.set(name, handler),
@@ -73,7 +74,7 @@ describe('Result', () => {
 
         expect(setItem.mock.calls.map(([key]) => key)).toEqual(['primtris.3.best', 'primtris.best']);
         expect(data.get('primtris.2.best')).toBe(saved(7));
-        expect(fake.shown()).toContain('新記録！\nベスト 42');
+        expect(fake.shown()).toContain('NEW BEST!\nBEST 42');
 
         fake.keys.get('keydown')?.({ code: 'Enter' });
         expect(setItem).toHaveBeenCalledTimes(2);
@@ -108,16 +109,40 @@ describe('Title', () => {
         const title = Object.assign(new Title(), fake.scene);
 
         title.create();
-        expect(fake.shown()).toContain('ベスト 20');
+        expect(fake.shown()).toContain('BEST 20');
+        expect(fake.shown()).toContain('2 DIGITS');
 
         fake.keys.get('keydown-RIGHT')?.();
-        expect(fake.shown()).toContain('ベスト 30');
+        expect(fake.shown()).toContain('BEST 30');
+        expect(fake.shown()).toContain('3 DIGITS');
 
         fake.keys.get('keydown-RIGHT')?.();
-        expect(fake.shown()).toContain('ベスト --');
+        expect(fake.shown()).toContain('BEST --');
 
         fake.keys.get('keydown-LEFT')?.();
-        expect(fake.shown()).toContain('ベスト 30');
+        expect(fake.shown()).toContain('BEST 30');
         expect(setItem).not.toHaveBeenCalled();
+    });
+
+    it('shows no Japanese on Title or Result when an older version saved Japanese labels', async () => {
+        const legacy = JSON.stringify({ score: 50, label: '3桁 50' });
+        data.set('primtris.2.best', legacy);
+        data.set('primtris.3.best', legacy);
+        data.set('primtris.best', legacy);
+        const japanese = /[\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]/u;
+        const { Title } = await import('./Title');
+        const { Result } = await import('./Result');
+
+        const titleFake = fakeScene();
+        Object.assign(new Title(), titleFake.scene).create();
+        expect(titleFake.shown().some((text) => japanese.test(text))).toBe(false);
+        expect(titleFake.shown()).toContain('BEST 50');
+
+        const resultFake = fakeScene();
+        const result = Object.assign(new Result(), resultFake.scene);
+        result.init({ score: 60, digitCount: 3 });
+        result.create();
+        expect(resultFake.shown().some((text) => japanese.test(text))).toBe(false);
+        expect(resultFake.shown()).toContain('NEW BEST!\nBEST 60');
     });
 });
