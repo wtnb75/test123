@@ -168,7 +168,7 @@ Title では、画面が変わって覆いを出さない状態のとき、計�
 | `BOARD_SIZE` | 8 | 8×8 の盤の 1 辺のマス数（`BOARD_PIXELS` の基準） |
 | `BOARD_PIXELS` | 512 | 盤の幅と高さ（どの大きさでも同じ） |
 | `CELL_SIZE` | 64 | 8×8 のときの 1 マスの大きさ（512 / 8。375 幅で実寸 約 44px。6 で約 85.3、4 で 128） |
-| `TITLE.sizeButton` | size 72 / gap 24 / font 24 / board 32 | Title の大きさボタンの一辺・中心の間隔・数字の大きさ・盤の絵の一辺（375×550 で実寸 約 50px） |
+| `TITLE.sizeButton` | size 72 / gap 24 / font 24 / board 32 | Title の大きさボタンの一辺・隣り合うボタンの辺どうしのすき間（中心の間隔は size + gap = 96）・数字の大きさ・盤の絵の一辺（375×550 で実寸 約 50px） |
 | `BOARD_OFFSET` | 26 | 盤を中央から下げる量 |
 | `CPU_DELAY_MS` | 600 | CPU が打つまでの待ち |
 | `MOVE_MS` | 250 | スワップで石が動く時間 |

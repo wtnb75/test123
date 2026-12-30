@@ -12,11 +12,9 @@ export interface StorageLike {
 export const isBoardSize = (value: unknown): value is BoardSize =>
     typeof value === 'number' && (BOARD_SIZES as readonly number[]).includes(value);
 
-/** Anything other than a stored 4, 6 or 8 means the default 8x8. */
-export const parseBoardSize = (raw: string | null): BoardSize => {
-    const value = raw === null || raw.trim() === '' ? Number.NaN : Number(raw);
-    return isBoardSize(value) ? value : DEFAULT_BOARD_SIZE;
-};
+/** Anything other than a stored "4", "6" or "8" means the default 8x8. */
+export const parseBoardSize = (raw: string | null): BoardSize =>
+    BOARD_SIZES.find((size) => String(size) === raw) ?? DEFAULT_BOARD_SIZE;
 
 const resolveStorage = (storage: StorageLike | null | undefined): StorageLike | null =>
     storage === undefined ? (globalThis.localStorage ?? null) : storage;

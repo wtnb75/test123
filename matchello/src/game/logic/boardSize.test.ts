@@ -34,6 +34,10 @@ describe('board size values', () => {
         ['', 8],
         ['   ', 8],
         ['8.5', 8],
+        ['4.0', 8],
+        ['04', 8],
+        ['0x6', 8],
+        [' 4 ', 8],
         [null, 8],
     ])('reads the stored value %j as %i', (raw, expected) => {
         expect(parseBoardSize(raw)).toBe(expected);
