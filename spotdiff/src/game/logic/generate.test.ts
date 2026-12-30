@@ -498,12 +498,15 @@ describe('shiftColor (spec/tone-diff.md, hand-worked values)', () => {
 });
 
 describe('diffKindsAt', () => {
-    it('has the six original kinds at stages 1-2 and adds tone from stage 3', () => {
+    it('has the six original kinds at stages 1-2, adds tone from stage 3 and saturation from satFromStage when enabled', () => {
         const six = ['color', 'move', 'size', 'missing', 'added', 'shape'];
         expect(diffKindsAt(0)).toEqual(six);
         expect(diffKindsAt(1)).toEqual(six);
         expect(diffKindsAt(2)).toEqual([...six, 'tone']);
         expect(diffKindsAt(4)).toEqual([...six, 'tone']);
+        expect(diffKindsAt(2, false, true)).toEqual([...six, 'tone', 'sat']);
+        expect(diffKindsAt(4, false, true)).toEqual([...six, 'tone', 'sat']);
+        expect(diffKindsAt(1, false, true)).toEqual(six);
     });
 });
 

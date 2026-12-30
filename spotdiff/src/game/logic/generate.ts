@@ -13,6 +13,7 @@ export type DiffKind =
     | 'added'
     | 'shape'
     | 'tone'
+    | 'sat'
     | 'motion'
     | 'rotate'
     | 'stripeDir'
@@ -81,18 +82,25 @@ const BASE_DIFF_KINDS: readonly DiffKind[] = ['color', 'move', 'size', 'missing'
 const ANGLE_TRIES = 16;
 const LIGHT_EPS = 1e-9;
 
-/** The difference kinds a candidate can get at a stage (`si` = stage - 1): the tone kind joins from `toneFromStage` on, rotate when enabled. */
-export const diffKindsAt = (si: number, rotate = false): readonly DiffKind[] => {
+/** The difference kinds a candidate can get at a stage (`si` = stage - 1): the tone kind joins from `toneFromStage` on,
+ * the saturation kind from `satFromStage` on when enabled, rotate when enabled. */
+export const diffKindsAt = (si: number, rotate = false, sat = false): readonly DiffKind[] => {
     const kinds: DiffKind[] = si + 1 >= PARAMS.toneFromStage ? [...BASE_DIFF_KINDS, 'tone'] : [...BASE_DIFF_KINDS];
+    if (sat && si + 1 >= PARAMS.satFromStage) kinds.push('sat');
     if (rotate) kinds.push('rotate');
     return kinds;
 };
 
-/** Stripe-enabled sets pick the other kinds with weights so every kind keeps an 8-25% share next to stripeDir. */
-const weightedKind = (si: number, rotate: boolean, rng: Rng): DiffKind => {
-    const entries: [DiffKind, number][] = BASE_DIFF_KINDS.map((k) => [k, k === 'move' ? PARAMS.stripeMoveWeight : 1]);
-    if (si + 1 >= PARAMS.toneFromStage) entries.push(['tone', PARAMS.stripeToneWeight]);
-    if (rotate) entries.push(['rotate', PARAMS.stripeRotateWeight]);
+/** Stripe-enabled sets pick the other kinds with weights so every kind keeps an 8-25% share next to stripeDir.
+ * From `satFromDate` on, the saturation kind joins and the rebalanced weights are used (docs/spec/saturation-diff.md). */
+const weightedKind = (si: number, rotate: boolean, sat: boolean, rng: Rng): DiffKind => {
+    const moveWeight = sat ? PARAMS.stripeSatMoveWeight : PARAMS.stripeMoveWeight;
+    const toneWeight = sat ? PARAMS.stripeSatToneWeight : PARAMS.stripeToneWeight;
+    const rotateWeight = sat ? PARAMS.stripeSatRotateWeight : PARAMS.stripeRotateWeight;
+    const entries: [DiffKind, number][] = BASE_DIFF_KINDS.map((k) => [k, k === 'move' ? moveWeight : 1]);
+    if (si + 1 >= PARAMS.toneFromStage) entries.push(['tone', toneWeight]);
+    if (sat) entries.push(['sat', PARAMS.stripeSatWeight]);
+    if (rotate) entries.push(['rotate', rotateWeight]);
     const total = entries.reduce((sum, [, w]) => sum + w, 0);
     let r = rng() * total;
     for (const [kind, w] of entries) {
@@ -120,6 +128,11 @@ export const shiftLight = (light: number, delta: number, sign: number, min: numb
     if (moved >= min - LIGHT_EPS && moved <= max + LIGHT_EPS) return moved;
     return light - sign * delta;
 };
+
+/** Saturation difference: `sat` moved by `delta` in the direction `sign` (-1 down, +1 up); the opposite direction when
+ * that would leave the shape saturation range (docs/spec/saturation-diff.md). */
+export const shiftSat = (sat: number, delta: number, sign: number): number =>
+    shiftLight(sat, delta, sign, PARAMS.shapeSat.min, PARAMS.shapeSat.max);
 
 export const clampStage = (stage: number): number => Math.min(Math.max(Math.round(stage), 1), PARAMS.stageCount);
 
@@ -190,7 +203,7 @@ const moveTarget = (src: Shape, dist: number, rng: Rng): Point => {
     return { x: src.x + Math.cos(ang) * dist, y: src.y + Math.sin(ang) * dist };
 };
 
-const propose = (si: number, index: number, src: Shape, rng: Rng, rotate = false, ring = false, stripe = false): Proposal => {
+const propose = (si: number, index: number, src: Shape, rng: Rng, rotate = false, ring = false, stripe = false, sat = false): Proposal => {
     // a circle or a ring looks the same at every angle, so it never gets the rotate kind (it keeps the six / seven ordinary kinds)
     const canRotate = rotate && src.kind !== 'circle' && src.kind !== 'ring';
     // only a striped candidate can take the stripe-direction kind; without stripes no random number is drawn
@@ -198,9 +211,9 @@ const propose = (si: number, index: number, src: Shape, rng: Rng, rotate = false
     if (stripe && src.stripe !== undefined && rng() < PARAMS.stripeDirChance) {
         kind = 'stripeDir';
     } else if (stripe) {
-        kind = weightedKind(si, canRotate, rng);
+        kind = weightedKind(si, canRotate, sat, rng);
     } else {
-        const kinds = diffKindsAt(si, canRotate);
+        const kinds = diffKindsAt(si, canRotate, sat);
         kind = kinds[Math.floor(rng() * kinds.length)];
     }
     const margin = PARAMS.hitMargin;
@@ -220,6 +233,11 @@ const propose = (si: number, index: number, src: Shape, rng: Rng, rotate = false
     if (kind === 'tone') {
         const light = shiftLight(src.light, PARAMS.toneDelta[si], sign(rng), PARAMS.toneLightMin, PARAMS.toneLightMax);
         return { dst: { ...src, light }, diff: { kind, index, x: src.x, y: src.y, r: src.size + margin } };
+    }
+    if (kind === 'sat') {
+        // only the saturation moves; hue, lightness and everything else stay (docs/spec/saturation-diff.md)
+        const nextSat = shiftSat(src.sat, PARAMS.satDelta[si], sign(rng));
+        return { dst: { ...src, sat: nextSat }, diff: { kind, index, x: src.x, y: src.y, r: src.size + margin } };
     }
     if (kind === 'move') {
         const dist = PARAMS.moveDist[si];
@@ -305,10 +323,12 @@ const chooseBgDot = (dots: readonly Dot[], shapes: readonly Shape[], rng: Rng): 
     return candidates[Math.floor(rng() * candidates.length)];
 };
 
-const buildPicture = (stage: number, rng: Rng, rotate = false, background = false, ring = false, stripe = false): Stage => {
+const buildPicture = (stage: number, rng: Rng, rotate = false, background = false, ring = false, stripe = false, sat = false): Stage => {
     const si = stage - 1;
     // stripes stay out of stages before `stripeFromStage` (and out of everything when the flag is off)
     const stripeOn = stripe && stage >= PARAMS.stripeFromStage;
+    // the saturation difference stays out of stages before `satFromStage` (and out of everything when the flag is off)
+    const satOn = sat && stage >= PARAMS.satFromStage;
     const shapes = makeShapes(rng, PARAMS.shapeCounts[si], PARAMS.shapeSizeMax[si], kindsAt(si, ring), stripeOn);
     const left: (Shape | null)[] = shapes.map((s) => ({ ...s }));
     const right: (Shape | null)[] = shapes.map((s) => ({ ...s }));
@@ -329,7 +349,7 @@ const buildPicture = (stage: number, rng: Rng, rotate = false, background = fals
     const shapeWant = want - (bgDiff ? 1 : 0);
     for (const index of shuffle(shapes.map((_, i) => i), rng)) {
         if (diffs.length >= shapeWant) break;
-        const p = propose(si, index, shapes[index], rng, rotate, ring, stripeOn);
+        const p = propose(si, index, shapes[index], rng, rotate, ring, stripeOn, satOn);
         if (bgDiff && !apart(bgDiff, p.diff)) continue;
         if (!diffs.every((d) => apart(d, p.diff))) continue;
         right[index] = p.dst;
@@ -385,8 +405,9 @@ const buildMotionPicture = (stage: number, rng: Rng): Stage => {
  * when too few fit, the whole picture is rebuilt (up to `regenMax` times) and the best attempt is kept.
  * `rotate` enables the rotation kind on still pictures (sets dated on or after `rotateFromDate`), `background`
  * allows one background difference (dated on or after `bgDiffFromDate`), `ring` mixes in the ring shape from
- * `ringFromStage` on (dated on or after `ringFromDate`), and `stripe` adds stripes and the stripe-direction kind
- * from `stripeFromStage` on (dated on or after `stripeFromDate`); motion mode ignores any of them.
+ * `ringFromStage` on (dated on or after `ringFromDate`), `stripe` adds stripes and the stripe-direction kind
+ * from `stripeFromStage` on (dated on or after `stripeFromDate`), and `sat` adds the saturation kind from
+ * `satFromStage` on (dated on or after `satFromDate`); motion mode ignores any of them.
  */
 export const generateStage = (
     stage: number,
@@ -396,11 +417,12 @@ export const generateStage = (
     background = false,
     ring = false,
     stripe = false,
+    sat = false,
 ): Stage => {
     const s = clampStage(stage);
     const build = motion
         ? buildMotionPicture
-        : (stageNo: number, source: Rng) => buildPicture(stageNo, source, rotate, background, ring, stripe);
+        : (stageNo: number, source: Rng) => buildPicture(stageNo, source, rotate, background, ring, stripe, sat);
     let best = build(s, rng);
     for (let i = 1; i <= PARAMS.regenMax && best.diffs.length < wantedDiffs(s - 1, best.left.length); i++) {
         const next = build(s, rng);
