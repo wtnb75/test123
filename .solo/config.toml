@@ -18,6 +18,7 @@ max_open_prs = 30
 max_items = 25
 review_min_lines = 0
 update_wiki = false
+allow_merge_override = true
 
 [modules.absorb]
 path = "absorb"
