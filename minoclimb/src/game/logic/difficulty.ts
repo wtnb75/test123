@@ -34,6 +34,14 @@ export const difficultyValues = (difficulty: Difficulty): DifficultyValues => ({
 export const difficultyBestMode = (difficulty: Difficulty): string | undefined =>
     (difficulty === 'slow' ? 'slow' : undefined);
 
+/**
+ * The ProgressStore mode of a level's reached-stage progress: normal keeps the unsuffixed
+ * `minoclimb.progress` (so progress saved before difficulties existed is normal's), slow has
+ * its own `minoclimb.progress.slow`.
+ */
+export const difficultyProgressMode = (difficulty: Difficulty): string | undefined =>
+    (difficulty === 'slow' ? 'slow' : undefined);
+
 export const isDifficulty = (value: unknown): value is Difficulty => value === 'slow' || value === 'normal';
 
 /** Reads a stored difficulty (`{"level": "slow" | "normal"}`); anything else is null (no saved choice). */

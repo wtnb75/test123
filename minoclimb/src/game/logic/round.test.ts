@@ -108,7 +108,7 @@ describe('Round difficulty options (docs/spec.md "難易度")', () => {
         return () => values[i++] ?? 0;
     };
 
-    it('waits the round’s telegraph time before dropping (slow: 1.3 s)', () => {
+    it('waits the round’s telegraph time before dropping (slow: 2.0 s)', () => {
         const slow = new Round(constant(0.9), { telegraphTime: P.TELEGRAPH_TIME_SLOW });
         stepUntil(slow, () => slow.flow.kind === 'telegraph');
         for (let i = 0; i < 18; i++) slow.step(DT, NONE); // 0.9 s: normal would have dropped by now
@@ -118,22 +118,22 @@ describe('Round difficulty options (docs/spec.md "難易度")', () => {
         expect(slow.flow.kind).toBe('drop');
     });
 
-    it('passes its mistake rate to the landing AI (0.3 is a mistake for slow only)', () => {
+    it('passes its mistake rate to the landing AI (0.4 is a mistake for slow only)', () => {
         const telegraphPlan = (round: Round) => {
             const flow: Flow = round.flow;
             return flow.kind === 'telegraph' ? flow.plan : null;
         };
         const planWith = (aiMistakeRate: number) => {
-            // 0.9: open column on the right; 0: mino kind I; 0.3: mistake roll; 0.999: candidate index.
-            const round = new Round(scripted([0.9, 0, 0.3, 0.999]), { aiMistakeRate });
+            // 0.9: open column on the right; 0: mino kind I; 0.4: mistake roll; 0.999: candidate index.
+            const round = new Round(scripted([0.9, 0, 0.4, 0.999]), { aiMistakeRate });
             round.flow = { kind: 'wait', timer: 0 };
             round.step(DT, NONE);
             return telegraphPlan(round);
         };
         const slow = planWith(P.AI_MISTAKE_RATE_SLOW);
         const normal = planWith(P.AI_MISTAKE_RATE);
-        expect(slow).toEqual(planPlacement(createGrid(), I, scripted([0.3, 0.999]), P.COLS - 1, { mistakeRate: 0.35 }));
-        expect(normal).toEqual(planPlacement(createGrid(), I, scripted([0.3, 0.999]), P.COLS - 1, { mistakeRate: 0.2 }));
+        expect(slow).toEqual(planPlacement(createGrid(), I, scripted([0.4, 0.999]), P.COLS - 1, { mistakeRate: P.AI_MISTAKE_RATE_SLOW }));
+        expect(normal).toEqual(planPlacement(createGrid(), I, scripted([0.4, 0.999]), P.COLS - 1, { mistakeRate: P.AI_MISTAKE_RATE }));
         expect(slow).not.toEqual(normal);
     });
 });

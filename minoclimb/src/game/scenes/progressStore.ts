@@ -1,4 +1,10 @@
 import { ProgressStore } from 'progress';
+import { difficultyProgressMode, type Difficulty } from '../logic/difficulty';
 
-/** One reached-stage store per page (key `minoclimb.progress`), shared by Title and Game (docs/spec.md "reached stage progress"). */
-export const progressStore = new ProgressStore('minoclimb');
+const stores: Record<Difficulty, ProgressStore> = {
+    normal: new ProgressStore('minoclimb'),
+    slow: new ProgressStore('minoclimb', { mode: difficultyProgressMode('slow') }),
+};
+
+/** The reached-stage store of a difficulty (docs/spec.md "reached stage progress"): normal `minoclimb.progress`, slow `minoclimb.progress.slow`. */
+export const progressStoreFor = (difficulty: Difficulty): ProgressStore => stores[difficulty];

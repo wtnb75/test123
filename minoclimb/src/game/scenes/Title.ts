@@ -9,7 +9,7 @@ import { titleBestText } from '../logic/best';
 import { difficultyArt, drawShapes } from '../logic/art';
 import { bestStoreFor } from './bestStore';
 import { difficultyStore } from './difficultyStore';
-import { progressStore } from './progressStore';
+import { progressStoreFor } from './progressStore';
 import type { Demo } from './Demo';
 import { SceneInput } from './SceneInput';
 import { showGameListLink } from 'game-list-link';
@@ -41,6 +41,7 @@ export class Title extends Scene {
     private difficulty: Difficulty = 'normal';
     private bestText!: GameObjects.Text;
     private difficultyIcons: { level: Difficulty; plate: GameObjects.Graphics; art: GameObjects.Graphics }[] = [];
+    private startButtons: GameObjects.GameObject[] = [];
 
     constructor() {
         super('Title');
@@ -52,10 +53,11 @@ export class Title extends Scene {
         this.clock = new DemoRunClock();
         this.controls = new SceneInput(this);
         this.difficultyIcons = [];
-        // The Title reads `minoclimb.progress` only; it never writes it (docs/spec.md "reached stage progress").
-        this.start = titleStart(progressStore.load());
+        this.startButtons = [];
         // The difficulty chosen last time (docs/spec.md "difficulty"); the Title writes it only on a pick.
         this.difficulty = difficultyStore.load();
+        // The Title reads the chosen difficulty's progress only; it never writes it.
+        this.start = titleStart(progressStoreFor(this.difficulty).load());
 
         const cx = L.centerX;
         const w = DEMO_WINDOW;
@@ -110,13 +112,25 @@ export class Title extends Scene {
         }
     }
 
-    /** Picks the difficulty (docs/spec.md "difficulty"): saves it right away and shows its record. */
+    /**
+     * Picks the difficulty (docs/spec.md "difficulty"): saves it right away, shows its record and
+     * rebuilds the start buttons from that difficulty's reached stage.
+     */
     private selectDifficulty(level: Difficulty): void {
         if (level === this.difficulty) return;
         this.difficulty = level;
         difficultyStore.save(level);
         this.paintDifficulty();
         this.bestText.setText(titleBestText(bestStoreFor(level)) ?? '');
+        this.start = titleStart(progressStoreFor(level).load());
+        this.clearStartButtons();
+        this.buildStartButtons();
+    }
+
+    /** Destroys the start button objects before rebuilding them for another difficulty's progress. */
+    private clearStartButtons(): void {
+        for (const object of this.startButtons) object.destroy();
+        this.startButtons = [];
     }
 
     /** The START button, or (saved stage 2 or more) the resume and `STAGE 1` buttons (docs/spec/title-demo.md). */
@@ -143,7 +157,7 @@ export class Title extends Scene {
     private addStartButton(
         x: number, y: number, width: number, height: number, label: string, maxSize: number, fill: number, color: string,
     ): void {
-        this.add.graphics().setDepth(DEPTH_UI)
+        const background = this.add.graphics().setDepth(DEPTH_UI)
             .fillStyle(fill, 1)
             .fillRoundedRect(x - width / 2, y - height / 2, width, height, BUTTON_RADIUS);
         const text = this.add.text(x, y, label, {
@@ -154,6 +168,7 @@ export class Title extends Scene {
             return text.width;
         }, width - BUTTON_LABEL_PAD, maxSize);
         text.setFontSize(size);
+        this.startButtons.push(background, text);
     }
 
     update(_time: number, deltaMs: number): void {

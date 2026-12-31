@@ -31,8 +31,8 @@ export const P = {
     HESITATE_MOD: 10,
     HESITATE_BELOW: 3,
     TELEGRAPH_TIME: 0.9,
-    // Difficulty "slow" (docs/spec.md "difficulty"): a longer telegraph and a more mistake-prone landing AI.
-    TELEGRAPH_TIME_SLOW: 1.3,
+    // Difficulty "slow" (docs/spec.md "difficulty"): a much longer telegraph and a more mistake-prone landing AI.
+    TELEGRAPH_TIME_SLOW: 2.0,
     // Times (s from the telegraph start) at which the hovering mino turns, by number of turns n.
     // Later gaps are longer, so the spin slows down before it stops (all done by 0.6 s).
     ROTATE_TIMES: [[], [0.3], [0.2, 0.45], [0.14, 0.34, 0.6]],
@@ -44,7 +44,7 @@ export const P = {
     AI_WELL_W: 1,
     AI_MISTAKE_RATE: 0.2,
     // Difficulty "slow" (docs/spec.md "difficulty"): more landing mistakes, so the field gets steps and gaps to climb.
-    AI_MISTAKE_RATE_SLOW: 0.35,
+    AI_MISTAKE_RATE_SLOW: 0.5,
     AI_MISTAKE_K: 6,
     // The stacking side's tetris score by the number of rows cleared at once (1..4; 5 or more uses the last).
     CLEAR_SCORE: [0, 100, 300, 500, 800],

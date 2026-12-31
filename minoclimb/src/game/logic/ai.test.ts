@@ -197,17 +197,17 @@ describe('the difficulty mistake rate (docs/spec.md "難易度")', () => {
     const rankedI = rankPlacements(createGrid(), I, 0);
 
     it('makes a mistake below the given rate, not at or above it, instead of AI_MISTAKE_RATE', () => {
-        // 0.34 is a mistake for slow (0.35) but not for normal (0.2).
-        const slow = planPlacement(createGrid(), O, scripted([0.34, 0.999]).rng, 0, { mistakeRate: 0.35 });
+        // 0.4 is a mistake for slow (0.5) but not for normal (0.2).
+        const slow = planPlacement(createGrid(), O, scripted([0.4, 0.999]).rng, 0, { mistakeRate: P.AI_MISTAKE_RATE_SLOW });
         expect(slow).toEqual(rankedO[P.AI_MISTAKE_K - 1].plan);
-        const normal = planPlacement(createGrid(), O, scripted([0.34, 0.999]).rng, 0, { mistakeRate: 0.2 });
+        const normal = planPlacement(createGrid(), O, scripted([0.4, 0.999]).rng, 0, { mistakeRate: P.AI_MISTAKE_RATE });
         expect(normal).toEqual(rankedO[P.AI_TOP_K - 1].plan);
-        const edge = planPlacement(createGrid(), O, scripted([0.35, 0.999]).rng, 0, { mistakeRate: 0.35 });
+        const edge = planPlacement(createGrid(), O, scripted([0.5, 0.999]).rng, 0, { mistakeRate: P.AI_MISTAKE_RATE_SLOW });
         expect(edge).toEqual(rankedO[P.AI_TOP_K - 1].plan);
     });
 
     it('planRandom passes the rate through to the placement', () => {
-        const plan = planRandom(createGrid(), scripted([0, 0.34, 0.999]).rng, 0, { mistakeRate: 0.35 });
+        const plan = planRandom(createGrid(), scripted([0, 0.4, 0.999]).rng, 0, { mistakeRate: P.AI_MISTAKE_RATE_SLOW });
         expect(plan).toEqual(rankedI[P.AI_MISTAKE_K - 1].plan);
     });
 });

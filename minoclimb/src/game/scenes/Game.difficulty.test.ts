@@ -2,7 +2,7 @@
 // Demo always plays normal. Phaser, the view and the Round are replaced by recording stubs.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const created = vi.hoisted(() => ({ options: [] as unknown[] }));
+const created = vi.hoisted(() => ({ options: [] as unknown[], viewOptions: [] as unknown[] }));
 
 vi.mock('phaser', () => ({
     Scene: class {
@@ -21,6 +21,9 @@ vi.mock('pause', () => ({
 }));
 vi.mock('./BoardView', () => ({
     BoardView: class {
+        constructor(_scene: unknown, options: unknown) {
+            created.viewOptions.push(options);
+        }
         draw(): void {}
         clearEffects(): void {}
     },
@@ -52,6 +55,7 @@ const data = new Map<string, string>();
 
 beforeEach(() => {
     created.options.length = 0;
+    created.viewOptions.length = 0;
     data.clear();
     vi.stubGlobal('localStorage', {
         getItem: (key: string) => data.get(key) ?? null,
@@ -64,6 +68,7 @@ afterEach(() => {
 });
 
 const lastOptions = (): unknown => created.options[created.options.length - 1];
+const lastViewOptions = (): unknown => created.viewOptions[created.viewOptions.length - 1];
 
 /** Runs the Scene's create with only what it touches stubbed (the Demo's camera is the one extra). */
 function createScene<T extends Game>(scene: T): T {
@@ -83,7 +88,7 @@ describe('Game: the round uses the saved difficulty', () => {
     it('starts with the slow values when slow was saved', () => {
         data.set('minoclimb.difficulty', JSON.stringify({ level: 'slow' }));
         const game = createScene(new Game());
-        expect(lastOptions()).toMatchObject({ telegraphTime: 1.3, aiMistakeRate: 0.35 });
+        expect(lastOptions()).toMatchObject({ telegraphTime: 2, aiMistakeRate: 0.5 });
         expect((game as unknown as { difficulty: string }).difficulty).toBe('slow');
     });
 
@@ -98,5 +103,27 @@ describe('Game: the round uses the saved difficulty', () => {
         const demo = createScene(new Demo());
         expect(lastOptions()).toMatchObject({ telegraphTime: 0.9, aiMistakeRate: 0.2 });
         expect((demo as unknown as { difficulty: string }).difficulty).toBe('normal');
+    });
+});
+
+describe('Game: the operation guide is only on stage 1', () => {
+    it('shows hints on stage 1 and hides them on stage 2 and later', () => {
+        createScene(new Game());
+        expect(lastViewOptions()).toMatchObject({ hints: true, stage: 1 });
+
+        const stage2 = new Game();
+        stage2.init({ stage: 2 });
+        createScene(stage2);
+        expect(lastViewOptions()).toMatchObject({ hints: false, stage: 2 });
+
+        const stage5 = new Game();
+        stage5.init({ stage: 5 });
+        createScene(stage5);
+        expect(lastViewOptions()).toMatchObject({ hints: false, stage: 5 });
+    });
+
+    it('never shows the guide in the demo behind the Title', () => {
+        createScene(new Demo());
+        expect(lastViewOptions()).toMatchObject({ hints: false, stage: null });
     });
 });

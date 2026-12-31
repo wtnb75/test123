@@ -8,9 +8,9 @@ export interface KeyValueStorage {
     setItem(key: string, value: string): void;
 }
 
-/** The storage key of a game's progress: `<game-dir>.progress`. */
-export function progressKey(game: string): string {
-    return `${game}.progress`;
+/** The storage key of a game's progress: `<game-dir>.progress`, or `<game-dir>.progress.<mode>` for one mode. */
+export function progressKey(game: string, mode?: string): string {
+    return mode === undefined ? `${game}.progress` : `${game}.progress.${mode}`;
 }
 
 function isReached(value: unknown): value is number {
@@ -40,6 +40,8 @@ export function browserStorage(): KeyValueStorage | null {
 }
 
 export interface ProgressStoreOptions {
+    /** Keeps separate progress for one mode of the game (such as a difficulty). */
+    mode?: string;
     /** Read on every call, so a storage that appears or disappears later is handled. */
     storage?: () => KeyValueStorage | null;
 }
@@ -51,7 +53,7 @@ export class ProgressStore {
     private readonly storage: () => KeyValueStorage | null;
 
     constructor(game: string, options: ProgressStoreOptions = {}) {
-        this.key = progressKey(game);
+        this.key = progressKey(game, options.mode);
         this.storage = options.storage ?? browserStorage;
     }
 

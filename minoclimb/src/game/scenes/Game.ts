@@ -15,7 +15,7 @@ import { saveReachedStage } from '../logic/progress';
 import { BoardView, type BoardViewOptions } from './BoardView';
 import { bestStoreFor } from './bestStore';
 import { difficultyStore } from './difficultyStore';
-import { progressStore } from './progressStore';
+import { progressStoreFor } from './progressStore';
 import type { ResultData } from './Result';
 import { SceneInput } from './SceneInput';
 import { resolveStage } from 'dev-stage';
@@ -182,9 +182,9 @@ export class Game extends Scene {
         };
     }
 
-    /** What the Scene shows: the hints are for the player, not for the demo. */
+    /** What the Scene shows: the guide is for the player's first stage only, never for the demo. */
     protected viewOptions(): BoardViewOptions {
-        return { hints: true, stage: this.stage };
+        return { hints: this.stage === FIRST_STAGE, stage: this.stage };
     }
 
     /** Listens to the player. Keys and fingers held right now stay ignored until released. */
@@ -215,8 +215,8 @@ export class Game extends Scene {
         // Both a game over and a clear record the best (docs/spec.md "best record"); the demo never does.
         if (!this.isDemo) {
             recordRun(bestStoreFor(this.difficulty), this.stage, this.round.maxHeight);
-            // A clear saves the next stage to resume from (docs/spec.md "reached stage progress"); a loss never writes.
-            if (this.round.status === 'cleared') saveReachedStage(progressStore, this.stage);
+            // A clear saves the next stage to resume from under this difficulty's progress; a loss never writes.
+            if (this.round.status === 'cleared') saveReachedStage(progressStoreFor(this.difficulty), this.stage);
         }
         const data: ResultData = {
             status: this.round.status === 'cleared' ? 'cleared' : 'lost',

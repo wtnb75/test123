@@ -3,7 +3,8 @@ import { BestStore, type KeyValueStorage } from 'best-store';
 import { P } from '../params';
 import { titleBestText } from './best';
 import {
-    DEFAULT_DIFFICULTY, DIFFICULTIES, DIFFICULTY_VALUES, DifficultyStore, difficultyBestMode, difficultyValues,
+    DEFAULT_DIFFICULTY, DIFFICULTIES, DIFFICULTY_VALUES, DifficultyStore,
+    difficultyBestMode, difficultyProgressMode, difficultyValues,
     isDifficulty, parseDifficulty, type Difficulty,
 } from './difficulty';
 
@@ -22,8 +23,8 @@ const storeOf = (storage: () => KeyValueStorage | null) => new DifficultyStore('
 const TODAY = '2026-12-31';
 
 describe('difficulty values (docs/spec.md "難易度")', () => {
-    it('gives slow a longer telegraph and more landing mistakes, and keeps normal at today’s values', () => {
-        expect(difficultyValues('slow')).toEqual({ telegraphTime: 1.3, aiMistakeRate: 0.35 });
+    it('gives slow a much longer telegraph and more landing mistakes, and keeps normal at today’s values', () => {
+        expect(difficultyValues('slow')).toEqual({ telegraphTime: 2, aiMistakeRate: 0.5 });
         expect(difficultyValues('normal')).toEqual({ telegraphTime: 0.9, aiMistakeRate: 0.2 });
         expect(difficultyValues('slow')).toEqual({
             telegraphTime: P.TELEGRAPH_TIME_SLOW, aiMistakeRate: P.AI_MISTAKE_RATE_SLOW,
@@ -41,7 +42,7 @@ describe('difficulty values (docs/spec.md "難易度")', () => {
     it('hands out a copy, so a caller cannot change the table', () => {
         const values = difficultyValues('slow');
         values.telegraphTime = 99;
-        expect(DIFFICULTY_VALUES.slow.telegraphTime).toBe(1.3);
+        expect(DIFFICULTY_VALUES.slow.telegraphTime).toBe(2);
     });
 });
 
@@ -153,5 +154,10 @@ describe('best records per difficulty (docs/spec.md "難易度", "記録（ベ�
 
         normal.record(1001, 'STAGE 1  ↑ 1');
         expect(titleBestText(slow)).toBe('BEST  STAGE 1  ↑ 10');
+    });
+
+    it('keeps progress on the unsuffixed key for normal and gives slow its own key', () => {
+        expect(difficultyProgressMode('normal')).toBeUndefined();
+        expect(difficultyProgressMode('slow')).toBe('slow');
     });
 });
