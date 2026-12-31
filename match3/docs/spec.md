@@ -96,10 +96,11 @@ Game の入力の細部:
 
 ### Title
 
-- 配置は [Title とデモ](spec/title-demo.md) の「Title の配置」のとおり（ゲーム名・`MATCH 3`・デモ窓・説明 3 行・自己ベスト・START を上から順に置く。START の中心 y = H − `TITLE_BUTTON_FROM_BOTTOM`）。
+- 配置は [Title とデモ](spec/title-demo.md) の「Title の配置」のとおり（ゲーム名・`MATCH 3`・デモ窓・モード選択・説明 3 行・自己ベスト・START を上から順に置く。START の中心 y = H − `TITLE_BUTTON_FROM_BOTTOM`）。
 - 説明（3 行）:「となり合う石を入れかえて」「同じ色を 3 つ以上そろえて消そう」「手数 30。連鎖と 4 個以上でボーナス」（手数は `MOVES` の値から作る）。得点の計算式は書かない（プレイテストで、常設の説明は要らないとされた。点数はポップアップで見せる）。
-- 自己ベスト: `BEST` と数字（記録が無ければ `BEST ---`）。
-- START ボタン: 画面の幅の中央、大きさ `BUTTON_W` × `BUTTON_H`。
+- モード選択: `STAGE`（12 面のステージ）と `DAILY`（日替わりの盤面）の 2 ボタン（[日替わりの盤面](spec/daily-board.md)）。
+- 自己ベスト: `STAGE` では `BEST` と数字（記録が無ければ `BEST ---`）。`DAILY` ではその日のベストを `DAILY BEST` と数字で出す（記録が無ければ `DAILY BEST ---`）。
+- START ボタン: 画面の幅の中央、大きさ `BUTTON_W` × `BUTTON_H`。選んでいるモードのプレイを始める。
 
 ### Game
 
@@ -263,7 +264,7 @@ Game の入力の細部:
 | `RESULT_BUTTON_W` / `RESULT_BUTTON_GAP` / `RESULT_BUTTON_FROM_BOTTOM` | 156 / 16 / 70 | Result の 2 つのボタン（中心 y = H − この値） |
 | `RESULT_BLOCK_H` / `RESULT_BLOCK_GAP` | 200 / 24 | Result の文字のかたまりの高さ / ボタンの上端との間 |
 | `CURSOR_START` | 行 3・列 3 | キーボードのカーソルの最初の位置（0 始まり） |
-| 保存キー | `match3.best` | 自己ベストの保存キー（`best-store` の約束） |
+| 保存キー | `match3.best` | 自己ベストの保存キー（`best-store` の約束）。日替わりのベストは `match3.best.daily`（[日替わりの盤面](spec/daily-board.md)） |
 
 ## MVP範囲（初版で作る範囲）
 
@@ -287,7 +288,7 @@ Game の入力の細部:
 ## 技術要件
 
 - Phaser 4 + Vite + TypeScript。描画は Phaser の Graphics / Text で行い、画像アセットは使わない（スキャフォールドのテンプレートの画像は使わなければ消す）。石は Graphics で描いたテクスチャ（色ごとの輪郭とハイライト）を使い回してよい
-- 自己ベストは共有パッケージ `best-store` を使う（`package.json` に `"best-store": "workspace:*"` を宣言する。AGENTS.md 2.1 節）
+- 自己ベストは共有パッケージ `best-store` を使う（`package.json` に `"best-store": "workspace:*"` を宣言する。AGENTS.md 2.1 節）。日替わりのベストは同じ `best-store` のモード別の記録（`match3.best.daily`。[日替わりの盤面](spec/daily-board.md)）
 - ESLint エラー 0、Vitest のカバレッジは 4 指標とも 90% 以上
 - Scene は Title / Game / Result に分け、`preload` / `create` / `update` の責務を混ぜない。入力イベントは Scene の終了時に外す。毎フレームの処理は最小にする（アニメーションは Phaser の tween・timer に任せ、`update` で石を動かさない）。Phaser の機能で足りるもの（tween・timer・camera）は自前で作らない
 - Phaser に依存しない純ロジック（役割ごとのモジュールに分ける）:
@@ -363,3 +364,4 @@ Game の入力の細部:
 - [石の形](spec/gem-shapes.md) — 色ごとに石の輪郭の形を変え、色だけに頼らず見分けられるようにする（見た目だけ）
 - [Title とデモ](spec/title-demo.md) — Title の配置（デモ窓つき）と、ボットが遊ぶ縮小盤面のデモ（見た目だけ。ルール・得点は変えない）
 - [ステージ](spec/stages.md) — 面ごとに目標（スコア）と手数を持ち、手数のうちに達すれば次の面へ進み、足りなければ失敗する。12 面クリアで全クリア。1〜3 面は上下左右の隣、4〜6 面はナナメの隣、7〜9 面は桂馬の位置と交換し、10〜12 面は行か列のスライド（[スライド](spec/column-slide.md)）。進行は保存しない
+- [日替わりの盤面](spec/daily-board.md) — Title のモード選択（`STAGE` / `DAILY`）。`DAILY` は日付から決まる種で毎回同じ初期盤面・同じ打ち方なら同じ補充になる 30 手のスコア勝負。その日のベストだけを別に保存する

@@ -57,6 +57,17 @@ describe('titleLayout (docs/spec/title-demo.md "Title の配置" 手計算)', ()
         expect(t.buttonY).toBe(button);
     });
 
+    it.each([
+        [528, 324],
+        [520, 316],
+        [779, 575],
+    ])('H = %i: the mode row sits at y %i, its buttons centred at x 120 and 240', (h, modeY) => {
+        const t = titleLayout(h);
+        expect(t.modeY).toBe(modeY);
+        expect(t.modeLeftX).toBe(120);
+        expect(t.modeRightX).toBe(240);
+    });
+
     it('puts the START top at H - 74', () => {
         for (const h of [520, 528, 779]) expect(titleLayout(h).buttonY - BUTTON_H / 2).toBe(h - 74);
     });
@@ -73,32 +84,28 @@ describe('titleLayout (docs/spec/title-demo.md "Title の配置" 手計算)', ()
 describe('demoWindow (docs/spec/title-demo.md 手計算の表)', () => {
     it.each([
         // H, cell, side, x, y
-        [528, 27, 224, 68, 119],
-        [779, 38, 312, 24, 200],
-        [520, 26, 216, 72, 119],
-        [466, 20, 168, 96, 116],
+        [528, 21, 176, 92, 116],
+        [779, 38, 312, 24, 173],
+        [520, 20, 168, 96, 116],
+        [800, 38, 312, 24, 184],
     ])('H = %i: cell %i, side %i, left %i, top %i', (h, cell, side, x, y) => {
         expect(demoWindow(h)).toEqual({ cell, side, x, y, boardX: x + 4, boardY: y + 4 });
     });
 
-    it('is not placed one pixel below the smallest cell: H = 465 gives a cell of 19', () => {
-        expect(demoWindow(465)).toBeNull();
+    it('still has a window at the smallest logical height H = 520, and none one pixel below (cell 19)', () => {
+        expect(demoWindow(520)?.cell).toBe(20);
+        expect(demoWindow(519)).toBeNull();
     });
 
-    it('never exceeds the width limit (312) on the tallest screen, H = 800: cell 38, top 211', () => {
-        const w = demoWindow(800);
-        expect(w?.side).toBe(312);
-        expect(w?.y).toBe(211);
-    });
-
-    it('stays inside its range and keeps 6 or more from the texts above and below, for every H from 520 to 800', () => {
+    it('stays inside its range and keeps clear of the subtitle, the mode row and the help lines, for every H from 520 to 800', () => {
         for (let h = 520; h <= 800; h++) {
             const w = demoWindow(h);
             if (!w) expect.fail(`no window at H = ${h}`);
             const t = titleLayout(h);
-            if (w.y < 116 || w.y + w.side > h - 182) expect.fail(`H = ${h}: window ${w.y}..${w.y + w.side} is out of range`);
+            if (w.y < 116 || w.y + w.side > h - 236) expect.fail(`H = ${h}: window ${w.y}..${w.y + w.side} is out of range`);
             if (w.y - (t.subY + 10) < 6) expect.fail(`H = ${h}: window touches the subtitle`);
-            if (t.helpY[0] - 9 - (w.y + w.side) < 6) expect.fail(`H = ${h}: window touches the help lines`);
+            if (t.modeY - 22 - (w.y + w.side) < 6) expect.fail(`H = ${h}: window touches the mode row`);
+            if (t.helpY[0] - 9 - (t.modeY + 22) < 6) expect.fail(`H = ${h}: mode row touches the help lines`);
             if (w.x < 24 || w.cell < 20 || w.cell > 40) expect.fail(`H = ${h}: bad window ${JSON.stringify(w)}`);
         }
     });

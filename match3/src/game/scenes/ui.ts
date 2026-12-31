@@ -1,7 +1,7 @@
 import { BestStore } from 'best-store';
 import { Scale, type GameObjects, type Input, type Scene } from 'phaser';
 import { BUTTON_H, BUTTON_PRESS_SCALE, BUTTON_W, FONT_BUTTON, GAME_ID } from '../params';
-import { ButtonPress, buttonLook } from '../logic/buttons';
+import { ButtonPress, buttonLook, type ButtonLook } from '../logic/buttons';
 import {
     computeScreenSize,
     promptFontSize,
@@ -26,6 +26,10 @@ export const COLOR = {
     button: 0x2f6fd6,
     buttonPressed: 0x2557ab,
     buttonHover: 0x4a86e8,
+    /** The unselected mode button: the plate colour with a muted frame (docs/spec/daily-board.md). */
+    modeStroke: 0x9fb3c8,
+    modeHover: 0x34455f,
+    modePressed: 0x1f2a3c,
     selection: 0xffffff,
     cursor: 0xffd166,
     noticeBg: 0x000000,
@@ -109,36 +113,22 @@ export interface ButtonHandle {
     refresh(): void;
 }
 
-/**
- * A tappable button (docs/spec.md "ボタン（Title・Result）"): it acts when a pointer that went down on it while
- * `accepting()` is released over it. It shows pressed / hover looks; the look scales, the tap area doesn't.
- */
-export function addButton(
+/** A button's press wiring: look from the press and hover, act on a release over the button, clean up on exit. */
+function wireButton(
     scene: Scene,
-    x: number,
-    y: number,
-    label: string,
+    zone: GameObjects.Zone,
+    press: ButtonPress,
+    accepting: () => boolean,
+    render: (look: ButtonLook) => void,
     onPress: () => void,
-    width: number = BUTTON_W,
-    accepting: () => boolean = () => true,
 ): ButtonHandle {
-    const box = scene.add.rectangle(0, 0, width, BUTTON_H, COLOR.button).setStrokeStyle(3, 0xffffff);
-    const text = addLabel(scene, 0, 0, label, FONT_BUTTON);
-    const visual = scene.add.container(x, y, [box, text]);
-    // The tap area is a separate zone so scaling the look doesn't change it.
-    const zone = scene.add.zone(x, y, width, BUTTON_H).setInteractive({ useHandCursor: true });
-    const press = new ButtonPress();
     // Hover belongs to the mouse only: a finger's events never change it.
     let hover = false;
     const mouseIsOver = () => {
         const mouse = scene.input.mousePointer;
         return !mouse.isDown && zone.getBounds().contains(mouse.x, mouse.y);
     };
-    const refresh = () => {
-        const look = buttonLook(press.isPressed, hover, accepting());
-        box.setFillStyle(BUTTON_LOOK_COLOR[look]);
-        visual.setScale(look === 'pressed' ? BUTTON_PRESS_SCALE : 1);
-    };
+    const refresh = () => render(buttonLook(press.isPressed, hover, accepting()));
     zone.on('pointerdown', (p: Input.Pointer) => {
         // Only the left mouse button (or a touch) presses a button: a right click is not a tap.
         if (!p.wasTouch && !p.leftButtonDown()) return;
@@ -183,6 +173,83 @@ export function addButton(
             refresh();
         },
     };
+}
+
+/**
+ * A tappable button (docs/spec.md "ボタン（Title・Result）"): it acts when a pointer that went down on it while
+ * `accepting()` is released over it. It shows pressed / hover looks; the look scales, the tap area doesn't.
+ */
+export function addButton(
+    scene: Scene,
+    x: number,
+    y: number,
+    label: string,
+    onPress: () => void,
+    width: number = BUTTON_W,
+    accepting: () => boolean = () => true,
+): ButtonHandle {
+    const box = scene.add.rectangle(0, 0, width, BUTTON_H, COLOR.button).setStrokeStyle(3, 0xffffff);
+    const text = addLabel(scene, 0, 0, label, FONT_BUTTON);
+    const visual = scene.add.container(x, y, [box, text]);
+    // The tap area is a separate zone so scaling the look doesn't change it.
+    const zone = scene.add.zone(x, y, width, BUTTON_H).setInteractive({ useHandCursor: true });
+    return wireButton(
+        scene,
+        zone,
+        new ButtonPress(),
+        accepting,
+        (look) => {
+            box.setFillStyle(BUTTON_LOOK_COLOR[look]);
+            visual.setScale(look === 'pressed' ? BUTTON_PRESS_SCALE : 1);
+        },
+        onPress,
+    );
+}
+
+/**
+ * A mode button on the Title (docs/spec/daily-board.md): the selected one is filled in the button colour
+ * with a white frame, the other sits in the plate colour with a muted frame.
+ */
+export function addModeButton(
+    scene: Scene,
+    x: number,
+    y: number,
+    label: string,
+    selected: () => boolean,
+    onPress: () => void,
+    width: number,
+    height: number,
+    accepting: () => boolean,
+): ButtonHandle {
+    const box = scene.add.rectangle(0, 0, width, height, COLOR.panel).setStrokeStyle(2, COLOR.modeStroke);
+    const text = addLabel(scene, 0, 0, label, FONT_BUTTON);
+    const visual = scene.add.container(x, y, [box, text]);
+    const zone = scene.add.zone(x, y, width, height).setInteractive({ useHandCursor: true });
+    return wireButton(
+        scene,
+        zone,
+        new ButtonPress(),
+        accepting,
+        (look) => {
+            const on = selected();
+            const fill = on
+                ? look === 'pressed'
+                    ? COLOR.buttonPressed
+                    : look === 'hover'
+                      ? COLOR.buttonHover
+                      : COLOR.button
+                : look === 'pressed'
+                  ? COLOR.modePressed
+                  : look === 'hover'
+                    ? COLOR.modeHover
+                    : COLOR.panel;
+            box.setFillStyle(fill);
+            box.setStrokeStyle(on ? 3 : 2, on ? 0xffffff : COLOR.modeStroke);
+            text.setColor(on ? COLOR.text : COLOR.sub);
+            visual.setScale(look === 'pressed' ? BUTTON_PRESS_SCALE : 1);
+        },
+        onPress,
+    );
 }
 
 /** Depth of the rotate notice: above everything else. */

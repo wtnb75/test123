@@ -113,9 +113,14 @@ export const TITLE_SUB_Y = 100;
 export const TITLE_HELP_FROM_BOTTOM = [167, 143, 119] as const;
 export const TITLE_BEST_FROM_BOTTOM = 93;
 export const TITLE_BUTTON_FROM_BOTTOM = 48;
+/** The mode row (STAGE / DAILY) between the demo window and the help lines (docs/spec/daily-board.md). */
+export const TITLE_MODE_FROM_BOTTOM = 204;
+export const TITLE_MODE_W = 108;
+export const TITLE_MODE_H = 44;
+export const TITLE_MODE_GAP = 12;
 /** The demo window sits between these (top y, and the bottom counted up from the screen's bottom). */
 export const DEMO_TOP = 116;
-export const DEMO_BOTTOM_FROM_BOTTOM = 182;
+export const DEMO_BOTTOM_FROM_BOTTOM = 236;
 export const DEMO_SIDE_MARGIN = 24;
 /** The gap between the window's edge and the 8 x 8 board (each side). */
 export const DEMO_PAD = 4;
