@@ -146,6 +146,12 @@ describe('CPU levels', () => {
             expect(chooseCpuMove(state, rolls(0.5, 0.99), 'weak')).toEqual(moves[0]);
             expect(chooseCpuMove(state, rolls(0.99, 0.99), 'weak')).toEqual(moves[0]);
         });
+
+        it('picks among tied scored moves with the injected random number when the roll is not below the rate', () => {
+            const state = initialState();
+            expect(chooseCpuMove(state, rolls(0.5, 0), 'weak')).toEqual(chooseCpuMove(state, () => 0, 'normal'));
+            expect(chooseCpuMove(state, rolls(0.5, 0.99), 'weak')).toEqual(chooseCpuMove(state, () => 0.99, 'normal'));
+        });
     });
 
     describe('normal', () => {
