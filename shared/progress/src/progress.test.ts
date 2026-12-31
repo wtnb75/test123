@@ -16,6 +16,10 @@ describe('progressKey', () => {
     it('uses <game-dir>.progress', () => {
         expect(progressKey('calc1')).toBe('calc1.progress');
     });
+
+    it('uses <game-dir>.progress.<mode> for one mode', () => {
+        expect(progressKey('calc1', 'slow')).toBe('calc1.progress.slow');
+    });
 });
 
 describe('parseProgress', () => {
@@ -107,6 +111,22 @@ describe('ProgressStore', () => {
         expect(storage.data).toEqual({});
         store.reach(2);
         for (const value of [0, -1, 1.5, Number.NaN]) expect(store.reach(value)).toBe(2);
+    });
+
+    it('keeps progress separate for a mode, leaving the base key for the default mode', () => {
+        const storage = memoryStorage();
+        const base = new ProgressStore('calc1', { storage: () => storage });
+        const slow = new ProgressStore('calc1', { storage: () => storage, mode: 'slow' });
+        expect(base.key).toBe('calc1.progress');
+        expect(slow.key).toBe('calc1.progress.slow');
+
+        base.reach(4);
+        expect(slow.load()).toBeNull();
+        slow.reach(2);
+        expect(JSON.parse(storage.data['calc1.progress'])).toEqual({ reached: 4 });
+        expect(JSON.parse(storage.data['calc1.progress.slow'])).toEqual({ reached: 2 });
+        expect(base.load()).toBe(4);
+        expect(slow.load()).toBe(2);
     });
 
     it('reads an existing record from storage', () => {

@@ -10,7 +10,7 @@
 
 | 項目 | 内容 |
 |---|---|
-| キー | `<game-dir>.progress`（例: `calc1.progress`） |
+| キー | `<game-dir>.progress`（例: `calc1.progress`）。モード別に分けるときは `<game-dir>.progress.<mode>`（例: `minoclimb.progress.slow`） |
 | 値 | JSON `{ "reached": number }`。`reached` は 1 以上の整数 |
 | 意味 | 到達した最高の番号（次に続きから遊ぶときの番号） |
 | 更新 | 今の値より大きいときだけ書く。同じ・小さい値は無視する |
@@ -29,13 +29,19 @@ progress.load();                             // 到達した最高の番号、�
 progress.reach(3);                           // 3 を保存（今の値より大きいときだけ）。今の値を返す
 ```
 
+モード（難易度など）ごとに進行を分けるときは、`mode` を渡す。値の形と更新の規則は同じ。
+
+```ts
+const slow = new ProgressStore('mygame', { mode: 'slow' }); // key: "mygame.progress.slow"
+```
+
 ゲームの Scene やモジュールで 1 つだけ `new ProgressStore(...)` を作り、読み書きで使い回す（書けないときのメモリが、そのページの間ずっと残るようにする）。
 
 使うゲームは `package.json` に `"progress": "workspace:*"` と宣言する。
 
 ## API
 
-- `new ProgressStore(game, { storage? })` — `storage` は `() => KeyValueStorage | null`（既定は `browserStorage`）。呼ぶたびに読むので、あとから使えなくなっても落ちない。
+- `new ProgressStore(game, { mode?, storage? })` — `mode` はモード別の進行の名前。`storage` は `() => KeyValueStorage | null`（既定は `browserStorage`）。呼ぶたびに読むので、あとから使えなくなっても落ちない。
 - `load()` — 今の最高の番号（保存済みか、メモリ上のもののうち大きい方）。記録がなければ `null`。
 - `reach(value)` — `value` を到達として記録する。1 以上の整数でない値は無視する。今の値以下のときは書かずに今の値を返す。保存の書き込みに失敗しても、メモリに残して `value` を返す。
-- `progressKey(game)` / `parseProgress(raw)` / `browserStorage()` — 同じ約束で読むための部品。
+- `progressKey(game, mode?)` / `parseProgress(raw)` / `browserStorage()` — 同じ約束で読むための部品。

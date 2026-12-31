@@ -1,12 +1,15 @@
 import { Scene, type GameObjects } from 'phaser';
 import { P } from '../params';
 import { DemoRunClock } from '../logic/demoRun';
+import { DIFFICULTIES, type Difficulty } from '../logic/difficulty';
 import { DEV_MAX_STAGE, fitFontSize, titleStart, type TitleStart } from '../logic/stage';
-import { DEMO_WINDOW, TITLE_LAYOUT as L } from '../logic/titleLayout';
-import { titleStartStage } from '../logic/titleStart';
+import { DEMO_WINDOW, difficultyX, TITLE_LAYOUT as L } from '../logic/titleLayout';
+import { titleDifficultyPick, titleStartStage } from '../logic/titleStart';
 import { titleBestText } from '../logic/best';
-import { bestStore } from './bestStore';
-import { progressStore } from './progressStore';
+import { difficultyArt, drawShapes } from '../logic/art';
+import { bestStoreFor } from './bestStore';
+import { difficultyStore } from './difficultyStore';
+import { progressStoreFor } from './progressStore';
 import type { Demo } from './Demo';
 import { SceneInput } from './SceneInput';
 import { showGameListLink } from 'game-list-link';
@@ -26,15 +29,19 @@ const FONT = 'sans-serif';
 
 /**
  * The first screen: the name, a small window in which a bot plays the real game (the Demo scene, drawn
- * into that window) and the start buttons: START, or (saved stage 2 or more) the resume `▶ STAGE n` and
- * `STAGE 1`. A black curtain over the window hides the rebuilds of the demo (docs/spec/title-demo.md).
- * Nothing here overlaps the demo.
+ * into that window), the two difficulty icons (turtle = slow, rabbit = normal) and the start buttons:
+ * START, or (saved stage 2 or more) the resume `▶ STAGE n` and `STAGE 1`. A black curtain over the window
+ * hides the rebuilds of the demo (docs/spec/title-demo.md). Nothing here overlaps the demo.
  */
 export class Title extends Scene {
     private clock = new DemoRunClock();
     private controls: SceneInput | null = null;
     private curtain!: GameObjects.Rectangle;
     private start: TitleStart = titleStart(null);
+    private difficulty: Difficulty = 'normal';
+    private bestText!: GameObjects.Text;
+    private difficultyIcons: { level: Difficulty; plate: GameObjects.Graphics; art: GameObjects.Graphics }[] = [];
+    private startButtons: GameObjects.GameObject[] = [];
 
     constructor() {
         super('Title');
@@ -45,8 +52,12 @@ export class Title extends Scene {
         // The Scene instance is reused when the Title comes back, so every per-visit field is reset here.
         this.clock = new DemoRunClock();
         this.controls = new SceneInput(this);
-        // The Title reads `minoclimb.progress` only; it never writes it (docs/spec.md "reached stage progress").
-        this.start = titleStart(progressStore.load());
+        this.difficultyIcons = [];
+        this.startButtons = [];
+        // The difficulty chosen last time (docs/spec.md "difficulty"); the Title writes it only on a pick.
+        this.difficulty = difficultyStore.load();
+        // The Title reads the chosen difficulty's progress only; it never writes it.
+        this.start = titleStart(progressStoreFor(this.difficulty).load());
 
         const cx = L.centerX;
         const w = DEMO_WINDOW;
@@ -60,13 +71,11 @@ export class Title extends Scene {
         this.add.text(cx, L.nameY, 'MINOCLIMB', {
             fontFamily: FONT, fontSize: `${L.nameSize}px`, color: '#ffffff',
         }).setOrigin(0.5).setDepth(DEPTH_UI);
-        // Shown only when there is a record (docs/spec.md "best record").
-        const bestText = titleBestText(bestStore);
-        if (bestText) {
-            this.add.text(cx, L.bestY, bestText, {
-                fontFamily: FONT, fontSize: `${L.bestSize}px`, color: '#ffe066',
-            }).setOrigin(0.5).setDepth(DEPTH_UI);
-        }
+        // Shown only when the chosen difficulty has a record (docs/spec.md "best record", "difficulty").
+        this.bestText = this.add.text(cx, L.bestY, titleBestText(bestStoreFor(this.difficulty)) ?? '', {
+            fontFamily: FONT, fontSize: `${L.bestSize}px`, color: '#ffe066',
+        }).setOrigin(0.5).setDepth(DEPTH_UI);
+        this.buildDifficultyIcons();
         this.buildStartButtons();
 
         this.events.once('shutdown', () => {
@@ -75,6 +84,53 @@ export class Title extends Scene {
         });
         this.scene.launch('Demo');
         this.scene.bringToTop();
+    }
+
+    /** The two difficulty icons (turtle = slow, rabbit = normal) between the demo window and the buttons. */
+    private buildDifficultyIcons(): void {
+        for (const level of DIFFICULTIES) {
+            const plate = this.add.graphics().setDepth(DEPTH_UI);
+            const art = this.add.graphics().setDepth(DEPTH_UI + 1);
+            drawShapes(art, difficultyArt(level, difficultyX(level), L.difficultyY));
+            this.difficultyIcons.push({ level, plate, art });
+        }
+        this.paintDifficulty();
+    }
+
+    /** Paints the selected difficulty's plate yellow; the other is grey and its icon is dimmed. */
+    private paintDifficulty(): void {
+        const half = L.difficultyPlateSize / 2;
+        for (const { level, plate, art } of this.difficultyIcons) {
+            const on = level === this.difficulty;
+            plate.clear()
+                .fillStyle(on ? BUTTON_COLOR : SECONDARY_BUTTON_COLOR, 1)
+                .fillRoundedRect(
+                    difficultyX(level) - half, L.difficultyY - half,
+                    L.difficultyPlateSize, L.difficultyPlateSize, BUTTON_RADIUS,
+                );
+            art.setAlpha(on ? 1 : 0.55);
+        }
+    }
+
+    /**
+     * Picks the difficulty (docs/spec.md "difficulty"): saves it right away, shows its record and
+     * rebuilds the start buttons from that difficulty's reached stage.
+     */
+    private selectDifficulty(level: Difficulty): void {
+        if (level === this.difficulty) return;
+        this.difficulty = level;
+        difficultyStore.save(level);
+        this.paintDifficulty();
+        this.bestText.setText(titleBestText(bestStoreFor(level)) ?? '');
+        this.start = titleStart(progressStoreFor(level).load());
+        this.clearStartButtons();
+        this.buildStartButtons();
+    }
+
+    /** Destroys the start button objects before rebuilding them for another difficulty's progress. */
+    private clearStartButtons(): void {
+        for (const object of this.startButtons) object.destroy();
+        this.startButtons = [];
     }
 
     /** The START button, or (saved stage 2 or more) the resume and `STAGE 1` buttons (docs/spec/title-demo.md). */
@@ -101,7 +157,7 @@ export class Title extends Scene {
     private addStartButton(
         x: number, y: number, width: number, height: number, label: string, maxSize: number, fill: number, color: string,
     ): void {
-        this.add.graphics().setDepth(DEPTH_UI)
+        const background = this.add.graphics().setDepth(DEPTH_UI)
             .fillStyle(fill, 1)
             .fillRoundedRect(x - width / 2, y - height / 2, width, height, BUTTON_RADIUS);
         const text = this.add.text(x, y, label, {
@@ -112,13 +168,17 @@ export class Title extends Scene {
             return text.width;
         }, width - BUTTON_LABEL_PAD, maxSize);
         text.setFontSize(size);
+        this.startButtons.push(background, text);
     }
 
     update(_time: number, deltaMs: number): void {
         if (this.clock.leaving) return;
 
         // Presses (a key, a tap anywhere) are latched by SceneInput, so even a very short one counts.
-        const stage = titleStartStage(this.controls!.read(), this.start);
+        const raw = this.controls!.read();
+        const picked = titleDifficultyPick(raw);
+        if (picked !== null) this.selectDifficulty(picked);
+        const stage = titleStartStage(raw, this.start);
         if (stage !== null && this.clock.requestStart()) {
             this.scene.stop('Demo');
             // Dev only: `?stage=N` picks the first stage (shared/dev-stage).
@@ -151,6 +211,7 @@ export class Title extends Scene {
                 curtain: this.curtain.alpha,
                 startStage: this.start.primary.stage,
                 secondaryStage: this.start.secondary?.stage ?? null,
+                difficulty: this.difficulty,
             };
         }
     }

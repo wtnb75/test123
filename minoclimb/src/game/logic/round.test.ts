@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { P } from '../params';
-import type { Piece } from './board';
+import { planPlacement } from './ai';
+import { createGrid, type Piece } from './board';
 import { shapeCells } from './pieces';
 import { createPlayer, feetY, type MoveInput, type Player } from './player';
-import { Round } from './round';
+import { Round, type Flow } from './round';
 
 const O = 1;
 const I = 0;
@@ -97,6 +98,43 @@ describe('Round flow', () => {
         const round = newRound();
         round.step(10, NONE);
         expect(round.flow).toEqual({ kind: 'wait', timer: P.SPAWN_DELAY - P.MAX_DT });
+    });
+});
+
+describe('Round difficulty options (docs/spec.md "難易度")', () => {
+    /** Returns the values in order (then 0), like the ai tests. */
+    const scripted = (values: number[]): (() => number) => {
+        let i = 0;
+        return () => values[i++] ?? 0;
+    };
+
+    it('waits the round’s telegraph time before dropping (slow: 2.0 s)', () => {
+        const slow = new Round(constant(0.9), { telegraphTime: P.TELEGRAPH_TIME_SLOW });
+        stepUntil(slow, () => slow.flow.kind === 'telegraph');
+        for (let i = 0; i < 18; i++) slow.step(DT, NONE); // 0.9 s: normal would have dropped by now
+        expect(slow.flow.kind).toBe('telegraph');
+        const t = stepUntil(slow, () => slow.flow.kind === 'drop');
+        expect(t).toBeCloseTo(P.TELEGRAPH_TIME_SLOW - 0.9, 9);
+        expect(slow.flow.kind).toBe('drop');
+    });
+
+    it('passes its mistake rate to the landing AI (0.4 is a mistake for slow only)', () => {
+        const telegraphPlan = (round: Round) => {
+            const flow: Flow = round.flow;
+            return flow.kind === 'telegraph' ? flow.plan : null;
+        };
+        const planWith = (aiMistakeRate: number) => {
+            // 0.9: open column on the right; 0: mino kind I; 0.4: mistake roll; 0.999: candidate index.
+            const round = new Round(scripted([0.9, 0, 0.4, 0.999]), { aiMistakeRate });
+            round.flow = { kind: 'wait', timer: 0 };
+            round.step(DT, NONE);
+            return telegraphPlan(round);
+        };
+        const slow = planWith(P.AI_MISTAKE_RATE_SLOW);
+        const normal = planWith(P.AI_MISTAKE_RATE);
+        expect(slow).toEqual(planPlacement(createGrid(), I, scripted([0.4, 0.999]), P.COLS - 1, { mistakeRate: P.AI_MISTAKE_RATE_SLOW }));
+        expect(normal).toEqual(planPlacement(createGrid(), I, scripted([0.4, 0.999]), P.COLS - 1, { mistakeRate: P.AI_MISTAKE_RATE }));
+        expect(slow).not.toEqual(normal);
     });
 });
 

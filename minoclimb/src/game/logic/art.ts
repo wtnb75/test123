@@ -1,6 +1,8 @@
 // Wordless pictograms (docs/spec/effects.md, docs/spec/result-screen.md): the danger marker, the lose-reason
-// pictures, the result prompts and the back-to-Title button art. Pure shape lists, so the Scenes only draw them.
+// pictures, the result prompts, the back-to-Title button and the Title's difficulty icons. Pure shape lists,
+// so the Scenes only draw them.
 import { P, WIDTH } from '../params';
+import type { Difficulty } from './difficulty';
 import type { LoseReason } from './round';
 
 /** The part of Phaser's Graphics the shape drawer needs (a Scene's Graphics fits it). */
@@ -52,6 +54,10 @@ export const TITLE_BUTTON_FILL = 0x3a4a6b;
 const MINO_CYAN = 0x00d0d0;
 const MINO_YELLOW = 0xf0d000;
 const MINO_PURPLE = 0xa000d0;
+const TURTLE_SHELL = 0x2f9e4f;
+const TURTLE_BODY = 0x8ad896;
+const RABBIT_FUR = 0xf2f2f2;
+const RABBIT_PINK = 0xf08090;
 
 /** Draws every shape in order onto `g`. */
 export function drawShapes(g: ShapeGraphics, shapes: readonly ArtShape[]): void {
@@ -195,6 +201,36 @@ export function resultPromptArt(cleared: boolean): PromptArt {
             { text: 'SPACE', x: 254, y, size: 16 },
         ],
     };
+}
+
+/**
+ * The Title's difficulty icon (docs/spec.md "difficulty"): a turtle for slow (left) and a rabbit for normal
+ * (right). Centred on (cx, cy), both fit inside the 84 x 84 plate, and neither uses text.
+ */
+export function difficultyArt(difficulty: Difficulty, cx: number, cy: number): ArtShape[] {
+    if (difficulty === 'slow') {
+        return [
+            // legs, shell with two scutes, head and eye (facing right)
+            { kind: 'round', x: cx - 16, y: cy + 8, w: 10, h: 12, radius: 4, color: TURTLE_BODY },
+            { kind: 'round', x: cx + 4, y: cy + 8, w: 10, h: 12, radius: 4, color: TURTLE_BODY },
+            { kind: 'round', x: cx - 22, y: cy - 12, w: 40, h: 28, radius: 14, color: TURTLE_SHELL },
+            { kind: 'circle', x: cx - 8, y: cy + 2, r: 5, color: TURTLE_BODY },
+            { kind: 'circle', x: cx + 4, y: cy + 2, r: 5, color: TURTLE_BODY },
+            { kind: 'circle', x: cx + 21, y: cy - 2, r: 8, color: TURTLE_BODY },
+            { kind: 'circle', x: cx + 24, y: cy - 4, r: 2, color: DARK },
+        ];
+    }
+    return [
+        // two long ears (with pink insides), body, head, eye and nose (facing right)
+        { kind: 'round', x: cx - 10, y: cy - 30, w: 8, h: 24, radius: 4, color: RABBIT_FUR },
+        { kind: 'round', x: cx + 1, y: cy - 32, w: 8, h: 24, radius: 4, color: RABBIT_FUR },
+        { kind: 'round', x: cx - 8, y: cy - 27, w: 4, h: 16, radius: 2, color: RABBIT_PINK },
+        { kind: 'round', x: cx + 3, y: cy - 29, w: 4, h: 16, radius: 2, color: RABBIT_PINK },
+        { kind: 'round', x: cx - 15, y: cy + 8, w: 28, h: 16, radius: 8, color: RABBIT_FUR },
+        { kind: 'circle', x: cx - 2, y: cy - 2, r: 13, color: RABBIT_FUR },
+        { kind: 'circle', x: cx + 3, y: cy - 4, r: 2, color: DARK },
+        { kind: 'circle', x: cx + 10, y: cy + 1, r: 2.5, color: RABBIT_PINK },
+    ];
 }
 
 /**

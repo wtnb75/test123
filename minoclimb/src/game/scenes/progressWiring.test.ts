@@ -92,11 +92,13 @@ function mountTitle(scene: object) {
 }
 
 const data = new Map<string, string>();
-/** Values written to minoclimb.progress (the best record writes minoclimb.best too, and is not ours). */
+/** Values written to the progress keys (the best record and difficulty stores write their own keys). */
 const progressWrites: string[] = [];
+const isProgressKey = (key: string): boolean =>
+    key === 'minoclimb.progress' || key === 'minoclimb.progress.slow';
 const setItem = vi.fn((key: string, value: string) => {
     data.set(key, value);
-    if (key === 'minoclimb.progress') progressWrites.push(value);
+    if (isProgressKey(key)) progressWrites.push(value);
 });
 
 beforeEach(() => {
@@ -255,6 +257,99 @@ describe('Title with no saved stage or a saved stage of 1', () => {
     });
 });
 
+describe('Title difficulty wiring (docs/spec.md "難易度")', () => {
+    beforeEach(() => {
+        data.set('minoclimb.best', JSON.stringify({ score: 1000, label: 'STAGE 1  ↑ 0', date: '2026-12-28' }));
+        data.set('minoclimb.best.slow', JSON.stringify({ score: 3000, label: 'STAGE 3  ↑ 0', date: '2026-12-28' }));
+    });
+
+    it('shows the record of the saved difficulty and publishes it in __qa', async () => {
+        const normal = await openTitle();
+        expect(normal.harness.texts.map((text) => text.text)).toContain('BEST  STAGE 1  ↑ 0');
+        expect(normal.harness.texts.map((text) => text.text)).not.toContain('BEST  STAGE 3  ↑ 0');
+        press();
+        normal.scene.update(0, 16);
+        const qa = (globalThis as unknown as { window: { __qa?: Record<string, unknown> } }).window.__qa;
+        expect(qa?.difficulty).toBe('normal');
+        expect(qa?.startStage).toBe(1);
+
+        data.set('minoclimb.difficulty', JSON.stringify({ level: 'slow' }));
+        const slow = await openTitle();
+        expect(slow.harness.texts.map((text) => text.text)).toContain('BEST  STAGE 3  ↑ 0');
+        expect(slow.harness.texts.map((text) => text.text)).not.toContain('BEST  STAGE 1  ↑ 0');
+    });
+
+    it('picks a difficulty by tapping its icon, saves it and does not start the game', async () => {
+        const { scene, harness } = await openTitle();
+        press([], [[126, 552]]); // the turtle (slow) on the left
+        scene.update(0, 16);
+        expect(harness.start).not.toHaveBeenCalled();
+        expect(JSON.parse(data.get('minoclimb.difficulty') ?? 'null')).toEqual({ level: 'slow' });
+        expect(harness.texts.map((text) => text.text)).toContain('BEST  STAGE 3  ↑ 0');
+        const qa = (globalThis as unknown as { window: { __qa?: Record<string, unknown> } }).window.__qa;
+        expect(qa?.difficulty).toBe('slow');
+
+        press([], [[234, 552]]); // the rabbit (normal) on the right
+        scene.update(0, 16);
+        expect(harness.start).not.toHaveBeenCalled();
+        expect(JSON.parse(data.get('minoclimb.difficulty') ?? 'null')).toEqual({ level: 'normal' });
+        expect(harness.texts.map((text) => text.text)).toContain('BEST  STAGE 1  ↑ 0');
+
+        press(['Space']);
+        scene.update(0, 16);
+        expect(harness.start).toHaveBeenCalledExactlyOnceWith('Game', { stage: 1 });
+    });
+
+    it('does not save or start when the icon of the already chosen difficulty is tapped', async () => {
+        const { scene, harness } = await openTitle();
+        press([], [[234, 552]]);
+        scene.update(0, 16);
+        expect(harness.start).not.toHaveBeenCalled();
+        expect(setItem).not.toHaveBeenCalled();
+        expect(data.has('minoclimb.difficulty')).toBe(false);
+    });
+
+    it('shows and switches the resumed stage of the chosen difficulty', async () => {
+        data.set('minoclimb.progress', JSON.stringify({ reached: 4 }));
+        data.set('minoclimb.progress.slow', JSON.stringify({ reached: 2 }));
+        const { scene, harness } = await openTitle();
+        expect(harness.texts.map((text) => text.text)).toContain('▶ STAGE 4');
+        press();
+        scene.update(0, 16);
+        expect((globalThis as unknown as { window: { __qa?: Record<string, unknown> } }).window.__qa?.startStage).toBe(4);
+
+        press([], [[126, 552]]); // pick the turtle (slow)
+        scene.update(0, 16);
+        expect(harness.start).not.toHaveBeenCalled();
+        expect(progressWrites).toEqual([]);
+        expect(harness.texts.map((text) => text.text)).toContain('▶ STAGE 2');
+        const qa = (globalThis as unknown as { window: { __qa?: Record<string, unknown> } }).window.__qa;
+        expect(qa?.difficulty).toBe('slow');
+        expect(qa?.startStage).toBe(2);
+        expect(qa?.secondaryStage).toBe(1);
+
+        press(['Space']);
+        scene.update(0, 16);
+        expect(harness.start).toHaveBeenCalledExactlyOnceWith('Game', { stage: 2 });
+    });
+
+    it('shows START on slow when only normal has progress, and switches back to normal progress', async () => {
+        data.set('minoclimb.progress', JSON.stringify({ reached: 4 }));
+        data.set('minoclimb.difficulty', JSON.stringify({ level: 'slow' }));
+        const { scene, harness } = await openTitle();
+        expect(harness.texts.map((text) => text.text)).toContain('START');
+        expect(harness.texts.map((text) => text.text)).not.toContain('▶ STAGE 4');
+        press();
+        scene.update(0, 16);
+        expect((globalThis as unknown as { window: { __qa?: Record<string, unknown> } }).window.__qa?.startStage).toBe(1);
+
+        press([], [[234, 552]]); // pick the rabbit (normal)
+        scene.update(0, 16);
+        expect(harness.texts.map((text) => text.text)).toContain('▶ STAGE 4');
+        expect((globalThis as unknown as { window: { __qa?: Record<string, unknown> } }).window.__qa?.startStage).toBe(4);
+    });
+});
+
 interface RoundLike {
     status: 'playing' | 'cleared' | 'lost';
     loseReason: 'crushed' | 'toppedOut' | null;
@@ -262,13 +357,16 @@ interface RoundLike {
 }
 
 /** Ends a round of a fresh Game or Demo scene with only what `onRoundEnd` reads. */
-async function endRound(sceneName: 'Game' | 'Demo', status: 'cleared' | 'lost', stage: number): Promise<void> {
+async function endRound(
+    sceneName: 'Game' | 'Demo', status: 'cleared' | 'lost', stage: number, difficulty: 'slow' | 'normal' = 'normal',
+): Promise<void> {
     const { Game } = await import('./Game');
     const { Demo } = await import('./Demo');
     const scene = sceneName === 'Game' ? new Game() : new Demo();
     const round: RoundLike = { status, loseReason: status === 'lost' ? 'crushed' : null, maxHeight: 15 };
     Object.assign(scene, {
         stage,
+        difficulty,
         round,
         scene: { launch: vi.fn() },
         cameras: { main: { shake: vi.fn() } },
@@ -295,6 +393,25 @@ describe('Game progress wiring', () => {
         expect(progressWrites).toEqual([]);
     });
 
+    it('saves a slow clear into minoclimb.progress.slow only, leaving normal progress alone', async () => {
+        const normal = JSON.stringify({ reached: 6 });
+        data.set('minoclimb.progress', normal);
+        data.set('minoclimb.progress.slow', JSON.stringify({ reached: 3 }));
+        await endRound('Game', 'cleared', 3, 'slow');
+        expect(JSON.parse(data.get('minoclimb.progress.slow') ?? 'null')).toEqual({ reached: 4 });
+        expect(data.get('minoclimb.progress')).toBe(normal);
+        expect(progressWrites).toEqual([JSON.stringify({ reached: 4 })]);
+    });
+
+    it('does not lower slow progress when normal reaches a higher stage', async () => {
+        const slow = JSON.stringify({ reached: 5 });
+        data.set('minoclimb.progress.slow', slow);
+        await endRound('Game', 'cleared', 1, 'slow');
+        expect(data.get('minoclimb.progress.slow')).toBe(slow);
+        expect(data.has('minoclimb.progress')).toBe(false);
+        expect(progressWrites).toEqual([]);
+    });
+
     it('does not write or lower progress on a game over from stage 1', async () => {
         const saved = JSON.stringify({ reached: 5 });
         data.set('minoclimb.progress', saved);
@@ -313,6 +430,7 @@ describe('Game progress wiring', () => {
         await endRound('Demo', 'cleared', 2);
         await endRound('Demo', 'lost', 1);
         expect(data.has('minoclimb.progress')).toBe(false);
+        expect(data.has('minoclimb.progress.slow')).toBe(false);
         expect(progressWrites).toEqual([]);
     });
 });

@@ -67,20 +67,26 @@ export const rankPlacements = (grid: Grid, kind: number, wellCol: number): Optio
     return options.sort((a, b) => b.score - a.score);
 };
 
+export interface PlanOptions {
+    /** The mistake probability of this call (docs/spec.md "difficulty"); defaults to AI_MISTAKE_RATE. */
+    mistakeRate?: number;
+}
+
 /**
- * Picks a placement: usually one of the best AI_TOP_K; with probability AI_MISTAKE_RATE a "mistake"
- * from the best AI_MISTAKE_K instead. Placements that top out are only chosen when nothing else is left.
- * Consumes one random number (two when a non-topping-out placement exists and the mistake roll is made).
+ * Picks a placement: usually one of the best AI_TOP_K; with probability AI_MISTAKE_RATE (or the
+ * difficulty's rate) a "mistake" from the best AI_MISTAKE_K instead. Placements that top out are only
+ * chosen when nothing else is left. Consumes one random number (two when a non-topping-out placement
+ * exists and the mistake roll is made).
  */
-export const planPlacement = (grid: Grid, kind: number, rng: () => number, wellCol: number): Plan => {
+export const planPlacement = (grid: Grid, kind: number, rng: () => number, wellCol: number, options: PlanOptions = {}): Plan => {
     const ranked = rankPlacements(grid, kind, wellCol);
     const safe = ranked.filter((o) => o.score > TOP_OUT_SCORE);
     const pool = safe.length > 0 ? safe : ranked;
-    const mistake = safe.length > 0 && rng() < P.AI_MISTAKE_RATE;
+    const mistake = safe.length > 0 && rng() < (options.mistakeRate ?? P.AI_MISTAKE_RATE);
     const k = Math.min(mistake ? P.AI_MISTAKE_K : P.AI_TOP_K, pool.length);
     return pool[Math.floor(rng() * k)].plan;
 };
 
 /** Plans a random kind of mino. */
-export const planRandom = (grid: Grid, rng: () => number, wellCol: number): Plan =>
-    planPlacement(grid, Math.floor(rng() * KIND_COUNT), rng, wellCol);
+export const planRandom = (grid: Grid, rng: () => number, wellCol: number, options: PlanOptions = {}): Plan =>
+    planPlacement(grid, Math.floor(rng() * KIND_COUNT), rng, wellCol, options);
