@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { analyzeSolvability } from './solver';
 import { roomCountFor, roomLevels } from './floorTree';
 import { generateFloor, generateStage, roomAspectFor, roomParams, stageParams } from './generator';
-import { aspectDimensions } from './roomAspect';
+import { ROOM_ASPECTS, aspectDimensions } from './roomAspect';
 
 // docs/spec/rooms-and-floors.md "部屋の難しさ": the hand-worked values (`deep` = true: a room 2 or more tree steps from room A).
 describe('roomParams', () => {
@@ -41,9 +41,54 @@ describe('roomParams', () => {
     expect(pick(20, true)).toEqual([28, 28, 125, 5]);
   });
 
-  it('stage 100: baseline 107x107; deep 108x108 with round(11664 x 0.18) = 2100 bombs (the density is capped at 0.18)', () => {
-    expect(pick(100, false).slice(0, 2)).toEqual([107, 107]);
-    expect(pick(100, true)).toEqual([108, 108, 2100, 5]);
+  it('stage 100: the size, density and bomb count are capped at stage 30 (37x37 with 233 bombs; deep 38x38 with 245 bombs)', () => {
+    expect(pick(100, false)).toEqual([37, 37, 233, 5]);
+    expect(pick(100, true)).toEqual([38, 38, 245, 5]);
+  });
+
+  it('stages 31, 50 and 100 have the same size and bomb count as stage 30 for the same kind and aspect, with the real floor number and depth target kept', () => {
+    for (const aspect of ROOM_ASPECTS) {
+      for (const deep of [false, true]) {
+        const capped = roomParams(30, deep, aspect);
+        for (const n of [31, 50, 100]) {
+          const p = roomParams(n, deep, aspect);
+          expect([p.width, p.height, p.bombCount, p.depthTarget]).toEqual([
+            capped.width,
+            capped.height,
+            capped.bombCount,
+            capped.depthTarget
+          ]);
+          expect(p.stageNo).toBe(n);
+          expect(p.depthTarget).toBe(5);
+        }
+      }
+    }
+    for (const n of [31, 50, 100]) {
+      expect(roomCountFor(n)).toBe(8);
+    }
+  });
+
+  it('a generated room above stage 30 uses the stage 30 dimensions and bomb count', () => {
+    for (const n of [31, 50, 100]) {
+      for (const aspect of ['1:1', '3:2'] as const) {
+        for (const deep of [false, true]) {
+          const room = generateStage(n, {
+            seed: 3,
+            role: 'B',
+            heading: 'E',
+            aspect,
+            deep,
+            maxRetries: 1,
+            maxGenerationMs: 600_000
+          });
+          const expected = roomParams(30, deep, aspect);
+          const bombs = room.cells.filter((cell) => cell.hasBomb).length;
+          expect([room.width, room.height, bombs]).toEqual([expected.width, expected.height, expected.bombCount]);
+          expect(room.stageNo).toBe(n);
+          expect(room.generation.depthTarget).toBe(5);
+        }
+      }
+    }
   });
 
   it('the baseline is exactly what stageParams gives (the existing call is unchanged)', () => {
@@ -53,12 +98,13 @@ describe('roomParams', () => {
     }
   });
 
-  it('the deep room is the same bomb formula on the bigger area, with the linear term and density of stage n', () => {
+  it('the deep room is the same bomb formula on the bigger area, with the linear term and density of stage min(n, 30)', () => {
     for (const n of [1, 4, 9, 15, 40]) {
+      const capped = Math.min(n, 30);
       const down = roomParams(n, true);
-      const density = Math.min(0.18, 0.14 + 0.001 * n);
+      const density = Math.min(0.18, 0.14 + 0.001 * capped);
 
-      expect(down.bombCount).toBe(Math.max(6, 4 + 4 * n, Math.round((8 + n) * (8 + n) * density)));
+      expect(down.bombCount).toBe(Math.max(6, 4 + 4 * capped, Math.round((8 + capped) * (8 + capped) * density)));
     }
   });
 });
