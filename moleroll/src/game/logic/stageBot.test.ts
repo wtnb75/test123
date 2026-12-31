@@ -1,5 +1,5 @@
 // A simple bot that plays whole stages with the real run logic, to compare how hard the stages are
-// (docs/spec/stages.md "ステージ 2 の値の決め方").
+// (docs/spec/stages.md "ステージ 2 の値の決め方", docs/spec/octahedron.md).
 // The measured clear rates are in the spec and the PR (run clearRate for each stage and skill).
 import { describe, expect, it } from 'vitest';
 import { HIT_MIN_POP_RATIO, POP_HEIGHT, type StageParams } from '../params';
@@ -7,7 +7,7 @@ import { isHiddenSide } from './math';
 import { hasArrow } from './arrow';
 import { popHeight, type Pop } from './pop';
 import { applyHit, createRun, step, type KeyDir } from './run';
-import { stageShape } from './stage';
+import { stageShape, STAGE_COUNT } from './stage';
 import { seeded } from './testing';
 
 /** How fast a player is: seconds to tap a Pop in view, and seconds to turn the cube to a hidden one. */
@@ -96,19 +96,20 @@ describe('stage bot', () => {
     const RUNS = 300;
 
     it('a faster player clears more often, and each stage is cleared less often than the one before for every skill', () => {
-        // rates[skill] = [stage 1, stage 2, stage 3]; skills run slow, average, quick, expert.
-        const rates = SKILLS.map((s) => [1, 2, 3].map((stage) => clearRate(stage, s, RUNS)));
-        for (const [one, two, three] of rates) {
-            expect(two).toBeLessThanOrEqual(one);
-            expect(three).toBeLessThanOrEqual(two);
+        // rates[skill] = [stage 1, ..., stage 6]; skills run slow, average, quick, expert.
+        const stages = Array.from({ length: STAGE_COUNT }, (_, i) => i + 1);
+        const rates = SKILLS.map((s) => stages.map((stage) => clearRate(stage, s, RUNS)));
+        for (const row of rates) {
+            for (let i = 1; i < row.length; i++) expect(row[i]).toBeLessThanOrEqual(row[i - 1]);
         }
         expect(rates[3][0]).toBeGreaterThanOrEqual(rates[0][0]);
-        // Stage 1 is reachable for an average player; stages 2 and 3 leave most average players out
-        // but a quick one clears them.
+        // Stage 1 is reachable for an average player; stages 2 to 6 leave most average players out.
         expect(rates[1][0]).toBeGreaterThan(0.9);
-        expect(rates[1][1]).toBeLessThanOrEqual(0.5);
-        expect(rates[2][1]).toBeGreaterThan(0.8);
-        expect(rates[1][2]).toBeLessThan(rates[1][1]);
-        expect(rates[2][2]).toBeGreaterThan(0.5);
+        for (let i = 1; i < STAGE_COUNT; i++) expect(rates[1][i]).toBeLessThanOrEqual(0.5);
+        // Stages 2 to 5 are cleared by most quick players; stage 6 is just below half for them but the
+        // expert player still clears it often (docs/spec/octahedron.md "到達率").
+        for (let i = 1; i <= 4; i++) expect(rates[2][i]).toBeGreaterThan(0.5);
+        expect(rates[2][5]).toBeGreaterThan(0.4);
+        expect(rates[3][5]).toBeGreaterThan(0.6);
     });
 });

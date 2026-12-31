@@ -70,8 +70,8 @@ export const TETRA_VERTICES: readonly Vec3[] = [
     [-1, -1, 1],
 ];
 const TETRA_FACE_D = 1 / Math.sqrt(3);
-/** Face-local (u, v) hole offsets: top, bottom-left, bottom-right, all HOLE_SPACING apart. */
-const TETRA_HOLE_OFFSETS: readonly (readonly [number, number])[] = (() => {
+/** Face-local (u, v) hole offsets shared by the triangular faces: top, bottom-left, bottom-right, all HOLE_SPACING apart. */
+const TRIANGLE_HOLE_OFFSETS: readonly (readonly [number, number])[] = (() => {
     const h = (HOLE_SPACING * Math.sqrt(3)) / 2;
     return [
         [0, (-2 * h) / 3],
@@ -112,7 +112,7 @@ export function buildTetrahedron(): Shape {
         const faceIndex = faces.length;
         faces.push({ normal, d, u, v, corners });
         const center = scale(normal, d);
-        for (const [a, b] of TETRA_HOLE_OFFSETS) {
+        for (const [a, b] of TRIANGLE_HOLE_OFFSETS) {
             holes.push({
                 id: holes.length,
                 faceIndex,
@@ -122,6 +122,60 @@ export function buildTetrahedron(): Shape {
                 v,
                 center: add(add(center, u, a), v, b),
             });
+        }
+    }
+    return { faces, holes };
+}
+
+// Regular octahedron (docs/spec/octahedron.md "形状（正八面体）").
+const OCTA_AXIS_RADIUS = Math.sqrt(3);
+
+function octaCorner(axisIndex: number, sign: number): Vec3 {
+    return axis(axisIndex, sign * OCTA_AXIS_RADIUS);
+}
+
+/**
+ * The regular octahedron: 8 triangular faces (one per octant, normals (±1, ±1, ±1)/√3, plane distance 1)
+ * with 3 holes each, 24 in all, numbered in face order (top, bottom-left, bottom-right).
+ * Faces are ordered by the sign triple from (-,-,-) to (+,+,+) with x varying fastest, then y, then z.
+ */
+export function buildOctahedron(): Shape {
+    const faces: Face[] = [];
+    const holes: Hole[] = [];
+    const d = 1;
+    for (const sz of [-1, 1]) {
+        for (const sy of [-1, 1]) {
+            for (const sx of [-1, 1]) {
+                const normal: Vec3 = [sx / Math.sqrt(3), sy / Math.sqrt(3), sz / Math.sqrt(3)];
+                const a = octaCorner(0, sx);
+                const b = octaCorner(1, sy);
+                const c = octaCorner(2, sz);
+                const corners = [a, b, c];
+                // Keep the outline facing outward (the cross product points along the normal).
+                const e1 = sub(corners[1], corners[0]);
+                const e2 = sub(corners[2], corners[0]);
+                const outward = cross(e1, e2);
+                if (outward[0] * normal[0] + outward[1] * normal[1] + outward[2] * normal[2] < 0) {
+                    corners[1] = c;
+                    corners[2] = b;
+                }
+                const u = unit(sub(corners[1], corners[0]));
+                const v = cross(normal, u);
+                const faceIndex = faces.length;
+                faces.push({ normal, d, u, v, corners });
+                const center = scale(normal, d);
+                for (const [oa, ob] of TRIANGLE_HOLE_OFFSETS) {
+                    holes.push({
+                        id: holes.length,
+                        faceIndex,
+                        normal,
+                        d,
+                        u,
+                        v,
+                        center: add(add(center, u, oa), v, ob),
+                    });
+                }
+            }
         }
     }
     return { faces, holes };

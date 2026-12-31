@@ -16,8 +16,8 @@ export const CLOCK_BONUS_SEC = 3;
 /** Moles that come out together in a combo (pickCombo builds triples). */
 export const COMBO_SIZE = 3;
 
-// Stages (docs/spec/stages.md, docs/spec/tetrahedron.md). Index 0 is stage 1.
-// Stages 1 and 2 use the cube, stage 3 the regular tetrahedron (see stageShape in stage.ts).
+// Stages (docs/spec/stages.md, docs/spec/tetrahedron.md, docs/spec/octahedron.md). Index 0 is stage 1.
+// Stages 1 and 2 use the cube, 3 and 4 the regular tetrahedron, 5 and 6 the regular octahedron (stageShape).
 export interface StageParams {
     /** Progress needed to clear. */
     norma: number;
@@ -36,9 +36,12 @@ export const STAGES: readonly StageParams[] = [
     { norma: 15, timeLimitSec: 45, catRatio: 0.2, decoyRatio: 0.5, maxActive: 4, comboRatio: 0.2 },
     { norma: 22, timeLimitSec: 40, catRatio: 0.35, decoyRatio: 0.7, maxActive: 5, comboRatio: 0.1 },
     { norma: 22, timeLimitSec: 38, catRatio: 0.4, decoyRatio: 0.8, maxActive: 5, comboRatio: 0.2 },
+    { norma: 23, timeLimitSec: 38, catRatio: 0.41, decoyRatio: 0.8, maxActive: 5, comboRatio: 0.2 },
+    { norma: 23, timeLimitSec: 38, catRatio: 0.42, decoyRatio: 0.8, maxActive: 5, comboRatio: 0.2 },
+    { norma: 23, timeLimitSec: 37, catRatio: 0.43, decoyRatio: 0.8, maxActive: 5, comboRatio: 0.2 },
 ];
 
-// Solid and holes (lengths in solid units: the cube's half edge and the tetrahedron's circumradius are 1)
+// Solid and holes (lengths in solid units: the cube's half edge is 1; the tetrahedron and octahedron have circumradius √3)
 export const HOLES_PER_SIDE = 3;
 export const HOLE_SPACING = 0.62;
 export const HOLE_RADIUS = 0.2;
@@ -66,6 +69,9 @@ export const INITIAL_TURN_Y = 0.7;
 /** Initial pose of the regular tetrahedron (docs/spec/tetrahedron.md: two faces visible). */
 export const TETRA_INITIAL_TILT_X = 0.25;
 export const TETRA_INITIAL_TURN_Y = 0.6;
+/** Initial pose of the regular octahedron (docs/spec/octahedron.md: three faces visible). */
+export const OCTA_INITIAL_TILT_X = 0.25;
+export const OCTA_INITIAL_TURN_Y = 0.6;
 export const HIDDEN_NORMAL_Z = 0.25;
 
 // Input

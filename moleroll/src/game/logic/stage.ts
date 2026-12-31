@@ -1,17 +1,20 @@
 // Stages (docs/spec/stages.md): the parameter table lookup, the shape and pose of a stage, and where Result leads.
 import {
+    OCTA_INITIAL_TILT_X,
+    OCTA_INITIAL_TURN_Y,
     STAGES,
     TETRA_INITIAL_TILT_X,
     TETRA_INITIAL_TURN_Y,
     type StageParams,
 } from '../params';
 import { initialRotation, mul, rotX, rotY, type Mat3 } from './math';
-import { buildCube, buildTetrahedron, type Shape } from './shape';
+import { buildCube, buildOctahedron, buildTetrahedron, type Shape } from './shape';
 import type { Outcome } from './run';
 
 export const STAGE_COUNT = STAGES.length;
 const CUBE = buildCube();
 const TETRAHEDRON = buildTetrahedron();
+const OCTAHEDRON = buildOctahedron();
 
 /** A stage number from outside (Scene data): an integer in 1..STAGE_COUNT, else 1. */
 export function normalizeStage(stage: unknown): number {
@@ -24,15 +27,19 @@ export function stageParams(stage: number): StageParams {
     return STAGES[normalizeStage(stage) - 1];
 }
 
-/** The solid a stage is played on: the cube for stages 1 and 2, the regular tetrahedron for stage 3. */
+/** The solid a stage is played on: cube for 1-2, tetrahedron for 3-4, octahedron for 5-6. */
 export function stageShape(stage: number): Shape {
-    return normalizeStage(stage) === 3 ? TETRAHEDRON : CUBE;
+    const s = normalizeStage(stage);
+    if (s <= 2) return CUBE;
+    return s <= 4 ? TETRAHEDRON : OCTAHEDRON;
 }
 
-/** The pose a stage starts in (docs/spec/tetrahedron.md "見える面・裏側・初期姿勢"). */
+/** The pose a stage starts in (docs/spec/tetrahedron.md, docs/spec/octahedron.md "初期姿勢"). */
 export function stageInitialRotation(stage: number): Mat3 {
-    if (normalizeStage(stage) !== 3) return initialRotation();
-    return mul(rotX(TETRA_INITIAL_TILT_X), rotY(TETRA_INITIAL_TURN_Y));
+    const s = normalizeStage(stage);
+    if (s <= 2) return initialRotation();
+    if (s <= 4) return mul(rotX(TETRA_INITIAL_TILT_X), rotY(TETRA_INITIAL_TURN_Y));
+    return mul(rotX(OCTA_INITIAL_TILT_X), rotY(OCTA_INITIAL_TURN_Y));
 }
 
 export type ResultKind = 'next' | 'retry' | 'complete';

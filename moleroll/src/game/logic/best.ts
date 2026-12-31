@@ -88,14 +88,23 @@ export class BestRecords {
         return { text: `${NEW_BEST_TEXT} のこり ${result.best.score}秒`, isNew: true };
     }
 
-    /** The self-best line of Title: `自己ベスト 1:13秒 2:-- 3:--` (a stage with no record shows `--`). */
+    /**
+     * The self-best lines of Title, split into two lines so up to 10 stages fit (a stage with no record shows `--`):
+     * `自己ベスト 1:13秒 2:-- 3:--\n4:-- 5:-- 6:--`.
+     */
     titleText(): string {
-        const parts: string[] = [];
-        for (let s = 1; s <= STAGE_COUNT; s++) {
-            const best = this.stageBest(s);
-            parts.push(`${s}:${best === null ? '--' : `${best}秒`}`);
+        const perLine = Math.ceil(STAGE_COUNT / 2);
+        const lines: string[] = [];
+        for (let start = 1; start <= STAGE_COUNT; start += perLine) {
+            const parts: string[] = [];
+            for (let s = start; s < Math.min(start + perLine, STAGE_COUNT + 1); s++) {
+                const best = this.stageBest(s);
+                parts.push(`${s}:${best === null ? '--' : `${best}秒`}`);
+            }
+            lines.push(parts.join(' '));
         }
-        return `自己ベスト ${parts.join(' ')}`;
+        lines[0] = `自己ベスト ${lines[0]}`;
+        return lines.join('\n');
     }
 
     private store(stage: number): BestStore {

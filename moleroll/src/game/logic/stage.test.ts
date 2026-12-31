@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { STAGES } from '../params';
+import { OCTA_INITIAL_TILT_X, OCTA_INITIAL_TURN_Y, STAGES, TETRA_INITIAL_TILT_X, TETRA_INITIAL_TURN_Y } from '../params';
+import { mul, rotX, rotY, type Mat3 } from './math';
 import { createRun, step } from './run';
 import {
     normalizeStage,
@@ -11,25 +12,27 @@ import {
     stageShape,
     STAGE_COUNT,
 } from './stage';
-import { TETRA, popIn, SHAPE, seeded } from './testing';
+import { OCTA, popIn, SHAPE, TETRA, seeded } from './testing';
 import { isFacing } from './math';
 
 describe('the stage table', () => {
-    it('has three stages and stage 1 keeps the original values', () => {
-        expect(STAGE_COUNT).toBe(3);
+    it('has six stages and stage 1 keeps the original values', () => {
+        expect(STAGE_COUNT).toBe(6);
         expect(STAGES[0]).toEqual({ norma: 15, timeLimitSec: 45, catRatio: 0.2, decoyRatio: 0.5, maxActive: 4, comboRatio: 0.2 });
     });
 
-    it('stage 2 is harder than stage 1, stage 3 is harder than stage 2, and every ratio stays a valid share', () => {
-        const [one, two, three] = STAGES;
+    it('each stage is harder than the one before, and every ratio stays a valid share', () => {
         // Harder: a higher bar (norma per second), more cats or decoys, or more Pops to sort out.
         const pace = (s: (typeof STAGES)[number]) => s.norma / s.timeLimitSec;
-        expect(pace(two)).toBeGreaterThan(pace(one));
-        expect(two.catRatio).toBeGreaterThan(one.catRatio);
-        expect(two.decoyRatio).toBeGreaterThan(one.decoyRatio);
-        expect(pace(three)).toBeGreaterThan(pace(two));
-        expect(three.catRatio).toBeGreaterThan(two.catRatio);
-        expect(three.decoyRatio).toBeGreaterThan(two.decoyRatio);
+        for (let i = 1; i < STAGES.length; i++) {
+            const prev = STAGES[i - 1];
+            const cur = STAGES[i];
+            expect(pace(cur)).toBeGreaterThanOrEqual(pace(prev));
+            expect(cur.catRatio).toBeGreaterThanOrEqual(prev.catRatio);
+            expect(cur.decoyRatio).toBeGreaterThanOrEqual(prev.decoyRatio);
+            const harder = pace(cur) > pace(prev) || cur.catRatio > prev.catRatio || cur.decoyRatio > prev.decoyRatio;
+            expect(harder).toBe(true);
+        }
         for (const s of STAGES) {
             expect(s.catRatio).toBeGreaterThanOrEqual(0);
             expect(s.catRatio).toBeLessThanOrEqual(1);
@@ -49,9 +52,12 @@ describe('normalizeStage / stageParams', () => {
         [1, 1],
         [2, 2],
         [3, 3],
+        [4, 4],
+        [5, 5],
+        [6, 6],
         [undefined, 1],
         [0, 1],
-        [4, 1],
+        [7, 1],
         [-1, 1],
         [1.5, 1],
         [NaN, 1],
@@ -63,13 +69,16 @@ describe('normalizeStage / stageParams', () => {
     it('stageParams reads the table row of the stage (an invalid number reads stage 1)', () => {
         expect(stageParams(2)).toBe(STAGES[1]);
         expect(stageParams(3)).toBe(STAGES[2]);
+        expect(stageParams(4)).toBe(STAGES[3]);
+        expect(stageParams(5)).toBe(STAGES[4]);
+        expect(stageParams(6)).toBe(STAGES[5]);
         expect(stageParams(1)).toBe(STAGES[0]);
         expect(stageParams(9)).toBe(STAGES[0]);
     });
 });
 
 describe('stage shapes and poses', () => {
-    it('stages 1 and 2 use the cube, stage 3 the tetrahedron', () => {
+    it('stages 1 and 2 use the cube, 3 and 4 the tetrahedron, 5 and 6 the octahedron', () => {
         expect(stageShape(1).faces).toHaveLength(6);
         expect(stageShape(1).holes).toHaveLength(54);
         expect(stageShape(2)).toBe(stageShape(1));
@@ -77,19 +86,41 @@ describe('stage shapes and poses', () => {
         expect(stageShape(3).holes).toHaveLength(12);
         expect(stageShape(3).faces).toEqual(TETRA.faces);
         expect(stageShape(3).holes).toEqual(TETRA.holes);
+        expect(stageShape(4)).toBe(stageShape(3));
+        expect(stageShape(5).faces).toHaveLength(8);
+        expect(stageShape(5).holes).toHaveLength(24);
+        expect(stageShape(5).faces).toEqual(OCTA.faces);
+        expect(stageShape(5).holes).toEqual(OCTA.holes);
+        expect(stageShape(6)).toBe(stageShape(5));
     });
 
-    it('stage 3 starts with two tetrahedron faces visible (faces 1 and 2)', () => {
-        const rot = stageInitialRotation(3);
-        const visible = stageShape(3).faces.map((f, i) => (isFacing(rot, f) ? i : -1)).filter((i) => i >= 0);
-        expect(visible).toEqual([1, 2]);
+    it('stage 3 and 4 start with two tetrahedron faces visible (faces 1 and 2)', () => {
+        for (const stage of [3, 4]) {
+            const rot = stageInitialRotation(stage);
+            const visible = stageShape(stage).faces.map((f, i) => (isFacing(rot, f) ? i : -1)).filter((i) => i >= 0);
+            expect(visible).toEqual([1, 2]);
+        }
     });
 
-    it('stages 1 and 2 keep the cube initial pose; an invalid stage falls back to it', () => {
+    it('stages 5 and 6 start with three octahedron faces visible (faces 4, 5 and 6)', () => {
+        for (const stage of [5, 6]) {
+            const rot = stageInitialRotation(stage);
+            const visible = stageShape(stage).faces.map((f, i) => (isFacing(rot, f) ? i : -1)).filter((i) => i >= 0);
+            expect(visible).toEqual([4, 5, 6]);
+        }
+    });
+
+    it('uses the tetrahedron and octahedron initial rotations and keeps the cube pose for 1 and 2', () => {
         const cube = stageInitialRotation(1);
         expect(stageInitialRotation(2)).toEqual(cube);
         expect(stageInitialRotation(9)).toEqual(cube);
         expect(cube).toEqual(createRun(1).rot);
+        const tetra: Mat3 = mul(rotX(TETRA_INITIAL_TILT_X), rotY(TETRA_INITIAL_TURN_Y));
+        expect(stageInitialRotation(3)).toEqual(tetra);
+        expect(stageInitialRotation(4)).toEqual(tetra);
+        const octa: Mat3 = mul(rotX(OCTA_INITIAL_TILT_X), rotY(OCTA_INITIAL_TURN_Y));
+        expect(stageInitialRotation(5)).toEqual(octa);
+        expect(stageInitialRotation(6)).toEqual(octa);
     });
 });
 
@@ -101,28 +132,25 @@ describe('Result transitions', () => {
     });
 
     it('failing a stage repeats the same stage ("もう一度")', () => {
-        expect(resultKind(1, 'fail')).toBe('retry');
-        expect(primaryStage(1, 'fail')).toBe(1);
-        expect(resultKind(2, 'fail')).toBe('retry');
-        expect(primaryStage(2, 'fail')).toBe(2);
+        for (let stage = 1; stage <= STAGE_COUNT; stage++) {
+            expect(resultKind(stage, 'fail')).toBe('retry');
+            expect(primaryStage(stage, 'fail')).toBe(stage);
+        }
         expect(PRIMARY_LABEL.retry).toBe('もう一度');
     });
 
-    it('clearing stage 2 leads to stage 3 ("次のステージ")', () => {
-        expect(resultKind(2, 'clear')).toBe('next');
-        expect(primaryStage(2, 'clear')).toBe(3);
+    it('clearing stages 2 to 5 leads to the next stage', () => {
+        for (const stage of [2, 3, 4, 5]) {
+            expect(resultKind(stage, 'clear')).toBe('next');
+            expect(primaryStage(stage, 'clear')).toBe(stage + 1);
+        }
     });
 
-    it('clearing the last stage (3) completes the game and "最初から" starts stage 1', () => {
-        expect(STAGE_COUNT).toBe(3);
-        expect(resultKind(3, 'clear')).toBe('complete');
-        expect(primaryStage(3, 'clear')).toBe(1);
+    it('clearing the last stage (6) completes the game and "最初から" starts stage 1', () => {
+        expect(STAGE_COUNT).toBe(6);
+        expect(resultKind(6, 'clear')).toBe('complete');
+        expect(primaryStage(6, 'clear')).toBe(1);
         expect(PRIMARY_LABEL.complete).toBe('最初から');
-    });
-
-    it('failing stage 3 repeats stage 3', () => {
-        expect(resultKind(3, 'fail')).toBe('retry');
-        expect(primaryStage(3, 'fail')).toBe(3);
     });
 
     it('a missing stage number is stage 1', () => {
@@ -141,6 +169,18 @@ describe('a Run of a stage', () => {
         expect(third.timeLeft).toBe(STAGES[2].timeLimitSec);
         expect(third.params).toBe(STAGES[2]);
         expect(third.rot).toEqual(stageInitialRotation(3));
+        const fourth = createRun(4);
+        expect(fourth.stage).toBe(4);
+        expect(fourth.params).toBe(STAGES[3]);
+        expect(fourth.rot).toEqual(stageInitialRotation(4));
+        const fifth = createRun(5);
+        expect(fifth.stage).toBe(5);
+        expect(fifth.params).toBe(STAGES[4]);
+        expect(fifth.rot).toEqual(stageInitialRotation(5));
+        const sixth = createRun(6);
+        expect(sixth.stage).toBe(6);
+        expect(sixth.params).toBe(STAGES[5]);
+        expect(sixth.rot).toEqual(stageInitialRotation(6));
     });
 
     it('defaults to stage 1 and treats an invalid number as stage 1', () => {
@@ -165,6 +205,19 @@ describe('a Run of a stage', () => {
         expect(step(run, 0.01, { x: 0, y: 0 }, stageShape(3), seeded(1))).toBe('ended');
         expect(run.outcome).toBe('clear');
         expect(run.pops.every((p) => p.hole.id < 12)).toBe(true);
+    });
+
+    it('stages 4 to 6 use their stage item order, shape and norma', () => {
+        for (const stage of [4, 5, 6]) {
+            const run = createRun(stage);
+            const shape = stageShape(stage);
+            run.progress = STAGES[stage - 1].norma - 1;
+            expect(step(run, 0.01, { x: 0, y: 0 }, shape, seeded(1))).toBe('none');
+            run.progress = STAGES[stage - 1].norma;
+            expect(step(run, 0.01, { x: 0, y: 0 }, shape, seeded(1))).toBe('ended');
+            expect(run.outcome).toBe('clear');
+            expect(run.pops.every((p) => p.hole.id < shape.holes.length)).toBe(true);
+        }
     });
 
     it('spawns no more than the stage maxActive Pops at once', () => {
