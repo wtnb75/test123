@@ -1,5 +1,6 @@
 import { MAX_DT, PLAYER_SPEED } from '../core/constants';
 import { decideDemoInput, demoMineHazards } from '../core/demoBot';
+import { frameRuns } from '../core/pause';
 import { Game } from './Game';
 
 /**
@@ -50,7 +51,7 @@ export class Demo extends Game {
     }
 
     override update(_time: number, delta: number): void {
-        if (this.gameOver) return;
+        if (!frameRuns(this.pause, this.gameOver)) return;
         this.frameDt = Math.min(Math.max(0, delta), MAX_DT * 1000) / 1000;
         const input = decideDemoInput({
             px: this.px,

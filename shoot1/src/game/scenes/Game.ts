@@ -14,7 +14,9 @@ import {
     HUD_FONT_PX, BOMB_LABEL_FONT_PX
 } from '../core/constants';
 import { bindPauseTriggers, createPauseOverlay } from 'pause';
-import { createPause, gameKeyDown, pauseKeyDown, acceptPointerDown, rotatePromptChanged } from '../core/pause';
+import {
+    createPause, gameKeyDown, pauseKeyDown, acceptPointerDown, rotatePromptChanged, frameRuns
+} from '../core/pause';
 import { RotateGuard } from './rotateGuard';
 import { MoveKeys, TouchControls, type Direction } from '../core/input';
 import { advanceStar, backdropColorOf, ENEMY_SHAPE, PLAYER_SHAPE, TOUGH_SHAPE } from '../core/look';
@@ -130,7 +132,7 @@ export class Game extends Scene {
     private readonly moveKeys = new MoveKeys();
 
     // 自動一時停止（docs/spec/pause.md）
-    private pause = createPause();
+    protected pause = createPause();
     private pauseLayer!: Phaser.GameObjects.Container;
     /** Whether the pause's freeze was applied to timers and tweens (compared on every frame). */
     private pauseApplied = false;
@@ -828,13 +830,12 @@ export class Game extends Scene {
     }
 
     update(_time: number, _delta: number) {
-        if (this.pause.isPaused) return; // time stands still; the last frame stays on screen
+        if (!frameRuns(this.pause, this.gameOver)) return; // time stands still; the last frame stays on screen
         this.stepUpdate();
     }
 
     /** One frame of the run, with `frameDt` set by the caller. */
     protected stepUpdate(): void {
-        if (this.gameOver) return;
         this.framePopups = [];
 
         const dt = this.frameDt;

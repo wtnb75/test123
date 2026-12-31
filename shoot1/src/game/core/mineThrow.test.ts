@@ -4,6 +4,7 @@ import {
 } from './constants';
 import { createFieldState, type BulletState, type EnemyState, type FieldState } from './field';
 import { canPlaceMine, createMineState, placeMine } from './mine';
+import { createPause, frameRuns } from './pause';
 import {
     addMineAt, createMinefield, mineFlightPosition, mineLandingPoint, stepMinefield, throwMineAt,
     type Explosion, type Minefield, type MinefieldHooks
@@ -277,30 +278,34 @@ describe('throwMineAt: grace and timeout count from landing', () => {
 });
 
 describe('flight in the Game update (pause and game over)', () => {
-    // Game.update returns while paused, and Game.stepUpdate returns when the game is over: in both cases
-    // stepMinefield is not called, so a flying mine does not advance or land (docs/spec.md 地雷, pause.md).
-    const FRAME = 0.05; // MAX_DT
-    type Sim = { m: Minefield; f: FieldState; paused: boolean; gameOver: boolean };
+    // Game.update (and Demo.update) runs a frame only when `frameRuns` says so, and the pause time comes
+    // from the auto-pause itself: on a paused frame or after game over stepMinefield is not called, so a
+    // flying mine does not advance or land (docs/spec.md 地雷, pause.md).
+    const FRAME_MS = 50; // MAX_DT = 0.05 s
+    type Sim = { m: Minefield; f: FieldState; pause: ReturnType<typeof createPause>; gameOver: boolean };
     function frame(sim: Sim): void {
-        if (sim.paused || sim.gameOver) return;
-        stepMinefield(sim.m, sim.f, { dt: FRAME, ...FAR }, hooks());
+        const dt = sim.pause.frame(FRAME_MS);
+        if (!frameRuns(sim.pause, sim.gameOver)) return;
+        stepMinefield(sim.m, sim.f, { dt, ...FAR }, hooks());
     }
 
     it('does not advance the flight while paused and lands it after the remaining air time', () => {
-        const sim: Sim = { m: createMinefield(), f: fieldOf(), paused: false, gameOver: false };
+        const sim: Sim = { m: createMinefield(), f: fieldOf(), pause: createPause(), gameOver: false };
         throwMineAt(sim.m, 240, 500);
         for (let i = 0; i < 2; i += 1) frame(sim); // 0.1 s in the air
         expect(sim.m.mines[0].flight?.elapsed).toBeCloseTo(0.1, 9);
         expect(sim.m.mines[0].y).toBeCloseTo(500 - MINE_THROW_DISTANCE / 3, 9);
 
-        sim.paused = true;
-        for (let i = 0; i < 600; i += 1) frame(sim); // 30 s paused
+        sim.pause.trigger();
+        for (let i = 0; i < 600; i += 1) frame(sim); // 30 s paused (the first frame applies the pause)
+        expect(sim.pause.isPaused).toBe(true);
         expect(sim.m.mines[0].flight?.elapsed).toBeCloseTo(0.1, 9);
         expect(sim.m.mines[0].flight).toBeDefined();
         expect(sim.m.mines[0].y).toBeCloseTo(500 - MINE_THROW_DISTANCE / 3, 9);
 
-        sim.paused = false;
+        expect(sim.pause.acceptPointerDown()).toBe(false); // a tap resumes and has no game effect
         for (let i = 0; i < 3; i += 1) frame(sim); // 0.25 s in the air
+        expect(sim.pause.isPaused).toBe(false);
         expect(sim.m.mines[0].flight).toBeDefined();
         frame(sim); // 0.3 s: lands
         expect(sim.m.mines[0].flight).toBeUndefined();
@@ -310,7 +315,7 @@ describe('flight in the Game update (pause and game over)', () => {
     });
 
     it('does not land a flying mine after the game is over', () => {
-        const sim: Sim = { m: createMinefield(), f: fieldOf(), paused: false, gameOver: false };
+        const sim: Sim = { m: createMinefield(), f: fieldOf(), pause: createPause(), gameOver: false };
         throwMineAt(sim.m, 240, 500);
         for (let i = 0; i < 2; i += 1) frame(sim); // 0.1 s in the air
         sim.gameOver = true;

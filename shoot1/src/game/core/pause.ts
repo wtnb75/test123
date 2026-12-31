@@ -15,6 +15,15 @@ export function createPause(): PauseState {
 }
 
 /**
+ * Whether a frame advances the run: false while the auto-pause holds the frame and after game over
+ * (Game.update / Game.stepUpdate return). On such a frame the world, including a mine still in the
+ * air, stays exactly where it was (docs/spec.md 地雷, pause.md).
+ */
+export function frameRuns(pause: PauseState, gameOver: boolean): boolean {
+    return !pause.isPaused && !gameOver;
+}
+
+/**
  * A keydown while the game is running. Returns true when the game treats it as a normal press:
  * false while the auto-pause takes input, and false while the rotate notice is shown (the notice
  * takes every key, so it neither acts nor resumes; docs/spec/pause.md 停止のきっかけ).
