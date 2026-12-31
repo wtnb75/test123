@@ -92,9 +92,7 @@ export class Wordbook extends Scene {
                 () => !this.guard.active,
             ),
         );
-        onKeyDown(this, (key, event) => {
-            // Escape has not closed the word book while an IME is on (the browser reports Process then).
-            if (key === 'Escape' && event.key !== 'Escape') return;
+        onKeyDown(this, (key) => {
             if (key === ' ' || key === 'Enter' || key === 'Escape') this.back();
         });
         onKeyDown(
