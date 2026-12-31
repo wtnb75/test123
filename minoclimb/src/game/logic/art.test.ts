@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { P, WIDTH } from '../params';
 import {
-    boardDangerArt, drawShapes, lossReasonArt, resultPromptArt, titleButtonArt, type ArtShape, type ShapeGraphics,
+    boardDangerArt, difficultyArt, drawShapes, lossReasonArt, resultPromptArt, titleButtonArt, type ArtShape,
+    type ShapeGraphics,
 } from './art';
+import { DIFFICULTY_RECTS, TITLE_LAYOUT } from './titleLayout';
 
 const JAPANESE = /[\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]/u;
 
@@ -167,6 +169,40 @@ describe('resultPromptArt (retry / next stage with icons and keycaps)', () => {
                 expect(label.x + label.size).toBeLessThanOrEqual(WIDTH);
             }
         }
+    });
+});
+
+describe('difficultyArt (the Title’s turtle and rabbit icons, no text)', () => {
+    it('draws each icon inside its 84 x 84 plate and inside its tap rectangle', () => {
+        for (const level of ['slow', 'normal'] as const) {
+            const r = DIFFICULTY_RECTS[level];
+            const cx = r.x + r.width / 2;
+            const cy = r.y + r.height / 2;
+            const shapes = difficultyArt(level, cx, cy);
+            expect(shapes.length).toBeGreaterThan(4);
+            const b = bounds(shapes);
+            const plate = TITLE_LAYOUT.difficultyPlateSize / 2;
+            expect(b.minX).toBeGreaterThanOrEqual(cx - plate);
+            expect(b.maxX).toBeLessThanOrEqual(cx + plate);
+            expect(b.minY).toBeGreaterThanOrEqual(cy - plate);
+            expect(b.maxY).toBeLessThanOrEqual(cy + plate);
+            expect(b.minX).toBeGreaterThanOrEqual(r.x);
+            expect(b.maxX).toBeLessThanOrEqual(r.x + r.width);
+            expect(b.minY).toBeGreaterThanOrEqual(r.y);
+            expect(b.maxY).toBeLessThanOrEqual(r.y + r.height);
+            expect(b.minX).toBeGreaterThanOrEqual(0);
+            expect(b.maxX).toBeLessThanOrEqual(WIDTH);
+        }
+    });
+
+    it('tells the turtle (slow) and the rabbit (normal) apart', () => {
+        const cx = TITLE_LAYOUT.difficultySlowX;
+        const cy = TITLE_LAYOUT.difficultyY;
+        const turtle = difficultyArt('slow', cx, cy);
+        const rabbit = difficultyArt('normal', TITLE_LAYOUT.difficultyNormalX, cy);
+        expect(turtle).not.toEqual(rabbit);
+        // The turtle is a low, wide shell; the rabbit stands on long ears above its head.
+        expect(bounds(turtle).maxY - bounds(turtle).minY).toBeLessThan(bounds(rabbit).maxY - bounds(rabbit).minY);
     });
 });
 

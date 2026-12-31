@@ -255,6 +255,59 @@ describe('Title with no saved stage or a saved stage of 1', () => {
     });
 });
 
+describe('Title difficulty wiring (docs/spec.md "難易度")', () => {
+    beforeEach(() => {
+        data.set('minoclimb.best', JSON.stringify({ score: 1000, label: 'STAGE 1  ↑ 0', date: '2026-12-28' }));
+        data.set('minoclimb.best.slow', JSON.stringify({ score: 3000, label: 'STAGE 3  ↑ 0', date: '2026-12-28' }));
+    });
+
+    it('shows the record of the saved difficulty and publishes it in __qa', async () => {
+        const normal = await openTitle();
+        expect(normal.harness.texts.map((text) => text.text)).toContain('BEST  STAGE 1  ↑ 0');
+        expect(normal.harness.texts.map((text) => text.text)).not.toContain('BEST  STAGE 3  ↑ 0');
+        press();
+        normal.scene.update(0, 16);
+        const qa = (globalThis as unknown as { window: { __qa?: Record<string, unknown> } }).window.__qa;
+        expect(qa?.difficulty).toBe('normal');
+        expect(qa?.startStage).toBe(1);
+
+        data.set('minoclimb.difficulty', JSON.stringify({ level: 'slow' }));
+        const slow = await openTitle();
+        expect(slow.harness.texts.map((text) => text.text)).toContain('BEST  STAGE 3  ↑ 0');
+        expect(slow.harness.texts.map((text) => text.text)).not.toContain('BEST  STAGE 1  ↑ 0');
+    });
+
+    it('picks a difficulty by tapping its icon, saves it and does not start the game', async () => {
+        const { scene, harness } = await openTitle();
+        press([], [[126, 552]]); // the turtle (slow) on the left
+        scene.update(0, 16);
+        expect(harness.start).not.toHaveBeenCalled();
+        expect(JSON.parse(data.get('minoclimb.difficulty') ?? 'null')).toEqual({ level: 'slow' });
+        expect(harness.texts.map((text) => text.text)).toContain('BEST  STAGE 3  ↑ 0');
+        const qa = (globalThis as unknown as { window: { __qa?: Record<string, unknown> } }).window.__qa;
+        expect(qa?.difficulty).toBe('slow');
+
+        press([], [[234, 552]]); // the rabbit (normal) on the right
+        scene.update(0, 16);
+        expect(harness.start).not.toHaveBeenCalled();
+        expect(JSON.parse(data.get('minoclimb.difficulty') ?? 'null')).toEqual({ level: 'normal' });
+        expect(harness.texts.map((text) => text.text)).toContain('BEST  STAGE 1  ↑ 0');
+
+        press(['Space']);
+        scene.update(0, 16);
+        expect(harness.start).toHaveBeenCalledExactlyOnceWith('Game', { stage: 1 });
+    });
+
+    it('does not save or start when the icon of the already chosen difficulty is tapped', async () => {
+        const { scene, harness } = await openTitle();
+        press([], [[234, 552]]);
+        scene.update(0, 16);
+        expect(harness.start).not.toHaveBeenCalled();
+        expect(setItem).not.toHaveBeenCalled();
+        expect(data.has('minoclimb.difficulty')).toBe(false);
+    });
+});
+
 interface RoundLike {
     status: 'playing' | 'cleared' | 'lost';
     loseReason: 'crushed' | 'toppedOut' | null;

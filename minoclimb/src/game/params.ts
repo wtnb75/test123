@@ -31,6 +31,8 @@ export const P = {
     HESITATE_MOD: 10,
     HESITATE_BELOW: 3,
     TELEGRAPH_TIME: 0.9,
+    // Difficulty "slow" (docs/spec.md "difficulty"): a longer telegraph and a more mistake-prone landing AI.
+    TELEGRAPH_TIME_SLOW: 1.3,
     // Times (s from the telegraph start) at which the hovering mino turns, by number of turns n.
     // Later gaps are longer, so the spin slows down before it stops (all done by 0.6 s).
     ROTATE_TIMES: [[], [0.3], [0.2, 0.45], [0.14, 0.34, 0.6]],
@@ -41,6 +43,8 @@ export const P = {
     AI_LINES_W: 3,
     AI_WELL_W: 1,
     AI_MISTAKE_RATE: 0.2,
+    // Difficulty "slow" (docs/spec.md "difficulty"): more landing mistakes, so the field gets steps and gaps to climb.
+    AI_MISTAKE_RATE_SLOW: 0.35,
     AI_MISTAKE_K: 6,
     // The stacking side's tetris score by the number of rows cleared at once (1..4; 5 or more uses the last).
     CLEAR_SCORE: [0, 100, 300, 500, 800],
@@ -92,11 +96,11 @@ export const P = {
     DEMO_END_HOLD_MS: 1200,
     START_W: 200,
     START_H: 64,
-    // The demo window sits below the best record line (docs/spec/title-demo.md "layout").
-    DEMO_VIEW_X: 60,
+    // The demo window sits below the best record line and above the difficulty icons (docs/spec/title-demo.md "layout").
+    DEMO_VIEW_X: 85,
     DEMO_VIEW_Y: 116,
-    DEMO_VIEW_W: 240,
-    DEMO_VIEW_H: 480,
+    DEMO_VIEW_W: 190,
+    DEMO_VIEW_H: 380,
     DEMO_ROAM_CENTER: 5,
     DEMO_ROAM_AMPLITUDE: 3.5,
     DEMO_ROAM_PERIOD_S: 12.6,

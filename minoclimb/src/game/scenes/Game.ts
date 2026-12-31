@@ -10,9 +10,11 @@ import { Round } from '../logic/round';
 import { risingEnabled } from '../logic/rising';
 import { DEV_MAX_STAGE, FIRST_STAGE } from '../logic/stage';
 import { recordRun } from '../logic/best';
+import { difficultyValues, type Difficulty } from '../logic/difficulty';
 import { saveReachedStage } from '../logic/progress';
 import { BoardView, type BoardViewOptions } from './BoardView';
-import { bestStore } from './bestStore';
+import { bestStoreFor } from './bestStore';
+import { difficultyStore } from './difficultyStore';
 import { progressStore } from './progressStore';
 import type { ResultData } from './Result';
 import { SceneInput } from './SceneInput';
@@ -55,6 +57,8 @@ export class Game extends Scene {
 
     /** The stage being played (docs/spec/stages.md): shown, and from stage 2 on rows rise (docs/spec/rising.md). */
     protected stage = FIRST_STAGE;
+    /** The difficulty of this run (docs/spec.md "difficulty"): read when the Game starts, normal for the demo. */
+    protected difficulty: Difficulty = 'normal';
 
     constructor(key = 'Game') {
         super(key);
@@ -72,9 +76,12 @@ export class Game extends Scene {
         this.playSec = 0;
         this.sinceEnd = 0;
         this.pause = createPause();
+        // The difficulty the Title last selected (docs/spec.md "difficulty"); the demo always plays normal.
+        this.difficulty = this.isDemo ? 'normal' : difficultyStore.load();
         // Rows rise from stage 2 on, never in the demo behind the Title (docs/spec/rising.md).
         this.round = new Round(Math.random, {
             swayRng: Math.random, rising: !this.isDemo && risingEnabled(this.stage), riseRng: Math.random,
+            ...difficultyValues(this.difficulty),
         });
         this.view = new BoardView(this, this.viewOptions());
         this.pauseLayer = this.createPauseLayer();
@@ -166,6 +173,7 @@ export class Game extends Scene {
             round: this.round,
             paused: this.pause.isPaused,
             ...(this.isDemo ? {} : {
+                difficulty: this.difficulty,
                 gotoStage: (n: unknown) => {
                     const stage = resolveStage(n, DEV_MAX_STAGE);
                     if (stage !== null) this.scene.restart({ stage });
@@ -206,7 +214,7 @@ export class Game extends Scene {
     protected onRoundEnd(): void {
         // Both a game over and a clear record the best (docs/spec.md "best record"); the demo never does.
         if (!this.isDemo) {
-            recordRun(bestStore, this.stage, this.round.maxHeight);
+            recordRun(bestStoreFor(this.difficulty), this.stage, this.round.maxHeight);
             // A clear saves the next stage to resume from (docs/spec.md "reached stage progress"); a loss never writes.
             if (this.round.status === 'cleared') saveReachedStage(progressStore, this.stage);
         }

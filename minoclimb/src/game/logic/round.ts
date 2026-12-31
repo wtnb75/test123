@@ -66,6 +66,10 @@ export interface RoundOptions {
     rising?: boolean;
     /** The random source of the rising row's hole column, apart from the field's. The game passes Math.random. */
     riseRng?: () => number;
+    /** The telegraph time of this round in seconds (docs/spec.md "difficulty"); defaults to TELEGRAPH_TIME. */
+    telegraphTime?: number;
+    /** The landing AI's mistake probability of this round (docs/spec.md "difficulty"); defaults to AI_MISTAKE_RATE. */
+    aiMistakeRate?: number;
 }
 
 export class Round {
@@ -95,6 +99,10 @@ export class Round {
     private readonly sideWall: boolean;
     private readonly swayRng: () => number;
     private readonly riseRng: () => number;
+    /** How long a mino hovers before it drops (TELEGRAPH_TIME unless a difficulty sets it). */
+    private readonly telegraphTime: number;
+    /** The probability the landing AI makes a mistake (AI_MISTAKE_RATE unless a difficulty sets it). */
+    private readonly aiMistakeRate: number;
     /** Whether rows rise in this round (stage 2 and later). */
     readonly rising: boolean;
     /** Seconds on the rise timer: from the start of the round or the last rise (counted only while `rising`). */
@@ -116,6 +124,8 @@ export class Round {
         this.swayRng = options.swayRng ?? fixedStream(1);
         this.riseRng = options.riseRng ?? fixedStream(2);
         this.rising = options.rising ?? false;
+        this.telegraphTime = options.telegraphTime ?? P.TELEGRAPH_TIME;
+        this.aiMistakeRate = options.aiMistakeRate ?? P.AI_MISTAKE_RATE;
     }
 
     /** Hands the pending events to `handle`, oldest first, and forgets them. */
@@ -155,11 +165,15 @@ export class Round {
         if (flow.kind === 'wait') {
             flow.timer -= dt;
             if (flow.timer <= 0) {
-                this.flow = { kind: 'telegraph', plan: planRandom(this.grid, this.nextRandom, this.wellCol), t: 0 };
+                this.flow = {
+                    kind: 'telegraph',
+                    plan: planRandom(this.grid, this.nextRandom, this.wellCol, { mistakeRate: this.aiMistakeRate }),
+                    t: 0,
+                };
             }
         } else if (flow.kind === 'telegraph') {
             flow.t += dt;
-            if (flow.t >= P.TELEGRAPH_TIME) {
+            if (flow.t >= this.telegraphTime) {
                 const { kind, rot, col } = flow.plan;
                 const piece: Piece = { kind, rot, cells: shapeCells(kind, rot), col, y: 0 };
                 this.hold = 0;
@@ -191,7 +205,7 @@ export class Round {
             if (i === this.drawn.length) this.drawn.push(this.rng());
             return this.drawn[i++];
         };
-        return planRandom(board, peek, this.wellCol);
+        return planRandom(board, peek, this.wellCol, { mistakeRate: this.aiMistakeRate });
     }
 
     /**
