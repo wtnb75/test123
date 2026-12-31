@@ -13,7 +13,7 @@ export const aspectFromDraw = (r: number): RoomAspect =>
 
 /**
  * The whole-pixel width and height of a room whose baseline side is `side` (the side of the square it is shaped
- * from: 7 + stageNo, plus one for a deep room) at `aspect`. The real dimensions are `side * pw / sqrt(pw * ph)` and
+ * from: 7 + min(stageNo, 30), plus one for a deep room) at `aspect`. The real dimensions are `side * pw / sqrt(pw * ph)` and
  * `side * ph / sqrt(pw * ph)`, each rounded to the nearest integer; the area stays within one column of `side²`.
  */
 export const aspectDimensions = (side: number, aspect: RoomAspect): { width: number; height: number } => {

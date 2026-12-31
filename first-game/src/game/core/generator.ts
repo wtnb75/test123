@@ -13,6 +13,11 @@ import { roomDoors } from './walls';
 const BASE_BOMB_DENSITY = 0.14;
 const DENSITY_INCREASE_PER_STAGE = 0.001;
 const MAX_BOMB_DENSITY = 0.18;
+/**
+ * Size, density and the linear bomb term stop growing at this floor (docs/spec/rooms-and-floors.md "部屋の難しさ").
+ * Floors above it use the same values as floor 30; the real floor number still drives the depth target and the seeds.
+ */
+const PARAM_STAGE_CAP = 30;
 /** The seed of a stage is the base seed plus the stage number times this; room B and the corridor add an offset. */
 const STAGE_SEED_STRIDE = 9973;
 const CORRIDOR_SEED_OFFSET = 2;
@@ -80,7 +85,8 @@ export const roomParams = (stageNo: number, deep: boolean, aspect: RoomAspect = 
 /**
  * The parameters of a room of stage `stageNo` (docs/spec/rooms-and-floors.md "部屋の難しさ"). `deep`: a deep room
  * is `DEEP_ROOM_EXTRA_SIZE` bigger; the bomb formula is the same on the bigger area
- * (its linear term and density stay those of stage `stageNo`). `aspect`: the room's width:height shape, taken on
+ * (its linear term and density stay those of stage `min(stageNo, 30)`). Size, density and the linear term use
+ * `min(stageNo, 30)`, so floors above 30 keep the floor 30 values. `aspect`: the room's width:height shape, taken on
  * the baseline side (a deep room's larger side) with both edges rounded to whole cells. `depthTarget` is what the
  * generation starts from.
  */
@@ -90,11 +96,12 @@ export const stageParams = (
   deep = false,
   aspect: RoomAspect = SQUARE
 ): StageParams => {
-  const side = 7 + stageNo + (deep ? DEEP_ROOM_EXTRA_SIZE : 0);
+  const paramStage = Math.min(stageNo, PARAM_STAGE_CAP);
+  const side = 7 + paramStage + (deep ? DEEP_ROOM_EXTRA_SIZE : 0);
   const { width, height } = aspectDimensions(side, aspect);
   const area = width * height;
-  const density = Math.min(MAX_BOMB_DENSITY, BASE_BOMB_DENSITY + stageNo * DENSITY_INCREASE_PER_STAGE);
-  const linearBombs = 4 + stageNo * 4;
+  const density = Math.min(MAX_BOMB_DENSITY, BASE_BOMB_DENSITY + paramStage * DENSITY_INCREASE_PER_STAGE);
+  const linearBombs = 4 + paramStage * 4;
   const densityBombs = Math.round(area * density);
   const bombCount = Math.max(6, Math.max(linearBombs, densityBombs));
 
