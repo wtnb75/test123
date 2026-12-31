@@ -22,7 +22,9 @@ import {
     visibleHint,
 } from '../logic/moveHint';
 import { dropsOf, type Move, movesOf } from '../logic/moves';
+import { resign, resignInput } from '../logic/resign';
 import { applyMove, type GameState, newGame } from '../logic/rules';
+import { applyUndo, undoPlies } from '../logic/undo';
 import {
     BOARD_SIZE,
     CELL,
@@ -56,6 +58,7 @@ interface Snapshot {
     record: Move[];
     hint: HintState;
     mode: GameMode;
+    undoUsed: [boolean, boolean];
 }
 
 interface GameData {
@@ -94,6 +97,10 @@ export class Game extends Scene {
     private dangerOn = false;
     /** The move hint (recommended move) shown on the board, or null. */
     private hint: HintState = NO_HINT;
+    /** Which sides have already used their one takeback (owner 0, owner 1). */
+    private undoUsed: [boolean, boolean] = [false, false];
+    /** True between the first and the second press of the resign button. */
+    private resignArmed = false;
 
     private layout!: GameLayout;
     private guard!: RotateGuard;
@@ -130,6 +137,8 @@ export class Game extends Scene {
         this.keyboardUsed = data.resume?.keyboardUsed ?? false;
         this.promoteFocus = data.resume?.promoteFocus ?? true;
         this.hint = data.resume?.hint ?? NO_HINT;
+        this.undoUsed = data.resume ? [data.resume.undoUsed[0], data.resume.undoUsed[1]] : [false, false];
+        this.resignArmed = false;
         this.flow = 'idle';
     }
 
@@ -180,6 +189,11 @@ export class Game extends Scene {
                     }),
                 },
                 promoteButtons: { get: () => ({ yes: rectCenter(this.layout.promote), no: rectCenter(this.layout.keep) }) },
+                toolButtons: {
+                    get: () => ({ undo: rectCenter(this.layout.undo), resign: rectCenter(this.layout.resign) }),
+                },
+                undoUsed: { get: () => [...this.undoUsed] },
+                resignArmed: { get: () => this.resignArmed },
                 dangerHint: { get: () => this.dangerOn },
                 dangerButton: { get: () => rectCenter(this.layout.danger) },
                 dangerMarks: { get: () => dangerOverlay(this.state, this.ix, this.dangerOn, this.mode) },
@@ -265,6 +279,30 @@ export class Game extends Scene {
     private onPointer(p: PhaserInput.Pointer) {
         if (!p.wasTouch && !p.leftButtonDown()) return; // only the left mouse button or a touch plays
         const l = this.layout;
+        // While choosing a promotion the tool buttons cannot be pressed, so their rects are HUD taps that cancel it.
+        if (this.accepting() && this.ix.phase === 'promote') {
+            this.cursor = null;
+            this.keyboardUsed = false;
+            this.disarmResign();
+            if (rectContains(l.promote, p.x, p.y)) this.apply({ kind: 'choose', promote: true });
+            else if (rectContains(l.keep, p.x, p.y)) this.apply({ kind: 'choose', promote: false });
+            else this.apply({ kind: 'away' });
+            return;
+        }
+        if (rectContains(l.undo, p.x, p.y)) {
+            this.cursor = null;
+            this.keyboardUsed = false;
+            this.disarmResign();
+            this.pressUndo();
+            return;
+        }
+        if (rectContains(l.resign, p.x, p.y)) {
+            this.cursor = null;
+            this.keyboardUsed = false;
+            this.pressResign();
+            return;
+        }
+        this.disarmResign();
         if (
             !this.guard.active &&
             this.flow !== 'ended' &&
@@ -285,12 +323,6 @@ export class Game extends Scene {
         if (!this.accepting()) return;
         this.cursor = null;
         this.keyboardUsed = false;
-        if (this.ix.phase === 'promote') {
-            if (rectContains(l.promote, p.x, p.y)) this.apply({ kind: 'choose', promote: true });
-            else if (rectContains(l.keep, p.x, p.y)) this.apply({ kind: 'choose', promote: false });
-            else this.apply({ kind: 'away' });
-            return;
-        }
         if (rectContains(l.stone, p.x, p.y)) {
             this.apply({ kind: 'stone' });
             return;
@@ -300,6 +332,18 @@ export class Game extends Scene {
     }
 
     private onKey(key: string) {
+        if (key === 'z' || key === 'Z') {
+            this.keyboardUsed = true;
+            this.disarmResign();
+            this.pressUndo();
+            return;
+        }
+        if (key === 'r' || key === 'R') {
+            this.keyboardUsed = true;
+            this.pressResign();
+            return;
+        }
+        this.disarmResign();
         if (!this.guard.active && this.flow !== 'ended' && this.ix.phase !== 'promote' && isDangerHintKey(key)) {
             this.keyboardUsed = true;
             this.toggleDanger();
@@ -354,6 +398,66 @@ export class Game extends Scene {
         this.render();
     }
 
+    /** Whether the takeback button can be pressed now (not while the rotate notice or a promotion shows). */
+    private undoAvailable(): boolean {
+        return !this.guard.active && this.ix.phase !== 'promote' && undoPlies(this.state, this.record, this.mode, this.undoUsed) > 0;
+    }
+
+    /** Whether the resign button can be pressed now (on a side's turn, not while promoting or covered). */
+    private resignAvailable(): boolean {
+        return !this.guard.active && this.flow === 'idle' && this.ix.phase !== 'promote';
+    }
+
+    /** Any other input cancels a resignation waiting for its second press. */
+    private disarmResign() {
+        if (!this.resignArmed) return;
+        this.resignArmed = resignInput(this.resignArmed, 'other').armed;
+        this.render();
+    }
+
+    /** Takes back the last moves of the record (CPU: two plies, hotseat: one) and returns them to the board. */
+    private pressUndo() {
+        if (!this.undoAvailable()) {
+            this.render();
+            return;
+        }
+        const result = applyUndo(this.state, this.record, this.mode, this.undoUsed);
+        this.state = result.state;
+        this.record = result.record;
+        this.undoUsed = result.used;
+        this.ix = IDLE;
+        this.cursor = null;
+        this.hint = NO_HINT;
+        this.last = null;
+        this.promoteFocus = true;
+        this.tweens.killTweensOf(this.flash);
+        this.flash.clear();
+        for (const sprite of this.pops) {
+            this.tweens.killTweensOf(sprite.box);
+            sprite.box.setVisible(false);
+        }
+        this.afterMove();
+    }
+
+    /** The resign button: the first press arms it, the second ends the game as a loss for the side to move. */
+    private pressResign() {
+        if (!this.resignAvailable()) {
+            this.render();
+            return;
+        }
+        const next = resignInput(this.resignArmed, 'press');
+        this.resignArmed = next.armed;
+        if (!next.confirmed) {
+            this.render();
+            return;
+        }
+        this.state = resign(this.state);
+        this.cursor = null;
+        this.ix = IDLE;
+        this.hint = NO_HINT;
+        this.afterMove();
+    }
+
     private apply(input: Input) {
         const { next, commit } = step(this.ix, input, this.view());
         this.ix = next;
@@ -365,14 +469,17 @@ export class Game extends Scene {
     private onResize() {
         // Rebuild at the new logical size, keeping the game in progress.
         if (screenSizeChanged(this)) {
-            const { state, last, ix, cursor, keyboardUsed, promoteFocus, record, hint, mode } = this;
-            this.exit.to('Game', { resume: { state, last, ix, cursor, keyboardUsed, promoteFocus, record, hint, mode } });
+            const { state, last, ix, cursor, keyboardUsed, promoteFocus, record, hint, mode, undoUsed } = this;
+            this.exit.to('Game', {
+                resume: { state, last, ix, cursor, keyboardUsed, promoteFocus, record, hint, mode, undoUsed },
+            });
         }
     }
 
     // --- game flow -----------------------------------------------------------------------------------------
 
     private play(move: Move) {
+        this.resignArmed = false;
         const result = applyMove(this.state, move);
         this.state = result.state;
         this.record.push(move);
@@ -603,6 +710,59 @@ export class Game extends Scene {
             this.drawDangerButton(g);
             this.drawHintButton(g);
         }
+        if (!ended) this.drawTools(g);
+    }
+
+    /** The takeback and resign icon buttons in the HUD corners (hidden once the game has ended). */
+    private drawTools(g: GameObjects.Graphics) {
+        const undoOn = this.undoAvailable();
+        this.drawIconButton(g, this.layout.undo, undoOn ? 0xffffff : COLOR.disabled, COLOR.buttonDim);
+        this.drawUndoIcon(g, this.layout.undo, undoOn ? 0xffffff : COLOR.iconDim);
+        const resignOn = this.resignAvailable();
+        const armed = resignOn && this.resignArmed;
+        this.drawIconButton(
+            g,
+            this.layout.resign,
+            armed ? COLOR.accentFrame : resignOn ? 0xffffff : COLOR.disabled,
+            armed ? COLOR.resignActive : COLOR.buttonDim,
+        );
+        this.drawResignIcon(g, this.layout.resign, resignOn ? 0xffffff : COLOR.iconDim);
+    }
+
+    private drawIconButton(g: GameObjects.Graphics, r: Rect, frame: number, fill: number) {
+        g.fillStyle(fill, 1);
+        g.fillRect(r.x, r.y, r.w, r.h);
+        g.lineStyle(3, frame, 1);
+        g.strokeRect(r.x, r.y, r.w, r.h);
+    }
+
+    /** A counter-clockwise circular arrow over the top: the takeback icon. */
+    private drawUndoIcon(g: GameObjects.Graphics, r: Rect, color: number) {
+        const cx = r.x + r.w / 2;
+        const cy = r.y + r.h / 2;
+        const radius = 15;
+        const start = Math.PI * 0.3;
+        const end = start - Math.PI * 1.25;
+        g.lineStyle(6, color, 1);
+        g.beginPath();
+        g.arc(cx, cy, radius, start, end, true);
+        g.strokePath();
+        const ex = cx + Math.cos(end) * radius;
+        const ey = cy + Math.sin(end) * radius;
+        const dx = Math.sin(end);
+        const dy = -Math.cos(end);
+        g.fillStyle(color, 1);
+        g.fillTriangle(ex + dx * 13, ey + dy * 13, ex - dy * 8, ey + dx * 8, ex + dy * 8, ey - dx * 8);
+    }
+
+    /** A white flag: the resignation icon. */
+    private drawResignIcon(g: GameObjects.Graphics, r: Rect, color: number) {
+        const cx = r.x + r.w / 2;
+        const cy = r.y + r.h / 2;
+        g.lineStyle(5, color, 1);
+        g.lineBetween(cx - 10, cy - 18, cx - 10, cy + 20);
+        g.fillStyle(color, 1);
+        g.fillTriangle(cx - 10, cy - 18, cx - 10, cy - 2, cx + 16, cy - 10);
     }
 
     /** The recommended-move toggle: purple with a bright frame while shown, dim when it cannot be pressed. */

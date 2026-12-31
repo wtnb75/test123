@@ -2,8 +2,8 @@ import { MOVE_LIMIT, STONE_STOCK } from '../params';
 import { type Board, type Cell, cloneBoard, countPieces, createBoard, opponent, type Owner, type Piece } from './board';
 import { allMoves, flippedBy, type Move } from './moves';
 
-/** `king`: the king was flipped. `taken`: the king was captured. */
-export type EndReason = 'king' | 'taken' | 'limit' | 'stuck';
+/** `king`: the king was flipped. `taken`: the king was captured. `resign`: the side to move resigned. */
+export type EndReason = 'king' | 'taken' | 'limit' | 'stuck' | 'resign';
 
 export interface Outcome {
     /** Who won; a draw only happens at the move limit with equal piece counts. */

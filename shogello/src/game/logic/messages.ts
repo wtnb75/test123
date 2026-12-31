@@ -67,6 +67,7 @@ export const stoneButtonLabel = (stones: number, stoneMode: boolean): string =>
     stoneMode ? STONE_MODE_LABEL : `石を打つ（持ち石 ${stones}）`;
 
 export function reasonText(outcome: Outcome, mine: number, theirs: number, mode: GameMode = 'cpu'): string {
+    if (outcome.reason === 'resign') return '投了';
     if (mode === 'hotseat') {
         if (outcome.reason === 'limit') return `手数制限（${SENTE_MARK} ${mine} 対 ${GOTE_MARK} ${theirs}）`;
         if (outcome.reason === 'king') return '王を寝返らせた';

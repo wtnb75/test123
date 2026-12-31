@@ -261,7 +261,7 @@ function oracleFlips(board: Board, x: number, y: number, mover: Owner): string[]
 }
 
 describe('seeded random games (oracle and invariants)', () => {
-    const stats = { games: 0, plies: 0, drops: 0, captures: 0, promotions: 0, flipMoves: 0, king: 0, taken: 0, limit: 0, stuck: 0, draws: 0 };
+    const stats = { games: 0, plies: 0, drops: 0, captures: 0, promotions: 0, flipMoves: 0, king: 0, taken: 0, limit: 0, stuck: 0, resign: 0, draws: 0 };
 
     it('keeps every rule invariant over 300 random games, and the games really cover the rules', () => {
         for (let seed = 1; seed <= 300; seed++) {

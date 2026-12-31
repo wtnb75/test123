@@ -7,6 +7,7 @@ import {
     BUTTON_W,
     CELL,
     HUD_HEIGHT,
+    SCREEN_WIDTH,
 } from '../params';
 import type { Cell } from './board';
 
@@ -17,6 +18,10 @@ export const DANGER_BUTTON_W = 120;
 export const HINT_BUTTON_W = 100;
 /** Gap between buttons in the action row. */
 export const BUTTON_GAP = 8;
+/** Side of the square icon buttons (takeback and resignation) in the Game HUD (logical px; 44px on screen at 375). */
+export const ICON_BUTTON = 64;
+/** Top edge of the icon buttons inside the HUD. */
+const ICON_TOP = 12;
 
 export interface Rect {
     x: number;
@@ -39,6 +44,10 @@ export interface GameLayout {
     danger: Rect;
     promote: Rect;
     keep: Rect;
+    /** The takeback icon button, in the top-left corner of the HUD. */
+    undo: Rect;
+    /** The resignation icon button, in the top-right corner of the HUD. */
+    resign: Rect;
 }
 
 /** Layout of the Game Scene for a logical height: HUD on top, the board centred between HUD and buttons. */
@@ -59,6 +68,8 @@ export function gameLayout(height: number): GameLayout {
         danger: { x: BOARD_MARGIN + BUTTON_W - DANGER_BUTTON_W, y, w: DANGER_BUTTON_W, h: BUTTON_H },
         promote: { x: BOARD_MARGIN, y, w: half, h: BUTTON_H },
         keep: { x: BOARD_MARGIN + half + BUTTON_GAP, y, w: half, h: BUTTON_H },
+        undo: { x: BOARD_MARGIN, y: ICON_TOP, w: ICON_BUTTON, h: ICON_BUTTON },
+        resign: { x: SCREEN_WIDTH - BOARD_MARGIN - ICON_BUTTON, y: ICON_TOP, w: ICON_BUTTON, h: ICON_BUTTON },
     };
 }
 

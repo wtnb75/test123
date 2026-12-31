@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BOARD_MARGIN, BOARD_SIZE, BUTTON_H, CELL, FONT_BUTTON, FONT_MAIN, SCREEN_HEIGHT_MAX, SCREEN_HEIGHT_MIN, SCREEN_WIDTH } from '../params';
-import { STONE_MODE_LABEL, stoneButtonLabel } from './messages';
+import { hudLines, STONE_MODE_LABEL, stoneButtonLabel } from './messages';
+import { newGame } from './rules';
 import {
     BOARD_PX,
     cellAt,
@@ -8,6 +9,7 @@ import {
     DANGER_BUTTON_W,
     gameLayout,
     HINT_BUTTON_W,
+    ICON_BUTTON,
     LESSON_BLURB_OFFSET,
     LESSON_ITEM_PITCH,
     LESSON_LIST_HEIGHT,
@@ -116,6 +118,42 @@ describe('gameLayout', () => {
 
     it('makes the buttons at least 44px tall on screen at the 375px-wide scale (about 0.694)', () => {
         expect(BUTTON_H * (375 / SCREEN_WIDTH)).toBeGreaterThanOrEqual(44);
+    });
+
+    it('puts the undo and resign icon buttons in the HUD corners, square, 44px on screen at 375px and clear of each other', () => {
+        const scale = 375 / SCREEN_WIDTH;
+        for (const h of HEIGHTS) {
+            const l = gameLayout(h);
+            expect(l.undo.w).toBe(ICON_BUTTON);
+            expect(l.undo.h).toBe(ICON_BUTTON);
+            expect(l.resign.w).toBe(ICON_BUTTON);
+            expect(l.resign.h).toBe(ICON_BUTTON);
+            expect(l.undo.y).toBe(l.resign.y);
+            expect(l.undo.x).toBe(BOARD_MARGIN);
+            expect(l.resign.x + l.resign.w).toBe(BOARD_MARGIN + BOARD_PX);
+            expect(l.undo.x + l.undo.w).toBeLessThan(l.resign.x);
+            expect(l.undo.y).toBeGreaterThanOrEqual(0);
+            expect(l.undo.y + l.undo.h).toBeLessThanOrEqual(110); // inside the HUD, above the board
+            expect(l.undo.w * scale).toBeGreaterThanOrEqual(44);
+            expect(l.undo.h * scale).toBeGreaterThanOrEqual(44);
+            expect(l.resign.w * scale).toBeGreaterThanOrEqual(44);
+            expect(l.resign.h * scale).toBeGreaterThanOrEqual(44);
+            // The longest HUD line stays between the two buttons for every height (the text is centred).
+            const widthOf = (text: string) =>
+                [...text].reduce((sum, ch) => sum + (/[0-9 ]/.test(ch) ? 0.55 : 1) * FONT_MAIN, 0);
+            const states = [
+                { ...newGame(), stock: [30, 30] as [number, number], plies: 100 },
+                { ...newGame(), stock: [30, 30] as [number, number], plies: 99, turn: 1 as const },
+            ];
+            const lines = states
+                .flatMap((s) => [hudLines(s), hudLines(s, 'hotseat')])
+                .flatMap((hud) => [hud.pieces, hud.turn, hud.stones]);
+            for (const line of lines) {
+                const half = widthOf(line) / 2;
+                expect(SCREEN_WIDTH / 2 - half).toBeGreaterThan(l.undo.x + l.undo.w);
+                expect(SCREEN_WIDTH / 2 + half).toBeLessThan(l.resign.x);
+            }
+        }
     });
 
     it('keeps the three HUD lines inside the 110px HUD area, in order, with a gap above the board', () => {

@@ -59,7 +59,7 @@ export class Result extends Scene {
         addLabel(this, cx, layout.pliesY, texts.plies, FONT_RESULT_INFO);
         this.guard = new RotateGuard(this);
         this.exit = new SceneExit(this);
-        this.kifu = formatKifu(this.data0.record, DEFAULT_KIFU_CONFIG, mode);
+        this.kifu = formatKifu(this.data0.record, DEFAULT_KIFU_CONFIG, mode, this.data0.state.outcome?.reason === 'resign');
         this.copyStatus = addLabel(this, cx, layout.copyStatusY, '', FONT_BUTTON, COLOR.accent);
         const accepting = () => !this.guard.active && !isKifuOverlayOpen() && resultInputReady(this.shownMs);
         addButton(this, layout.review, '感想戦', () => this.review(), accepting);
