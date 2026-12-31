@@ -38,7 +38,7 @@ prompt = """Confirm the game has its own favicon: `cmp -s {{arg.package}}/public
 goto = "card"
 
 [states.card]
-prompt = """Check the top-page card data: the `index` field of `{{arg.package}}/package.json` (`{ name, title, summary, tags }`; `name` is the game's name, the same as the title screen's, and the card heading; see `SKILL.md` \"Top-page card\" for the conventions). Compare it with `docs/spec.md` and `README.md` (what the game is now, not what it was at the prototype). Missing: add it. Present but stale or off-convention: change it. Otherwise leave it alone (don't churn wording that is fine). On a post-publish revision re-check it too: an extension that adds a mode or an input method (or a balance change that alters the pitch) can make the card wrong, and the change belongs in this PR."""
+prompt = """Check the top-page card data: the `index` field of `{{arg.package}}/package.json` (`{ name, title, summary, tags }`; `name` is the game's name, the same as the title screen's, and the card heading; see `SKILL.md` \"Top-page card\" for the conventions). Compare it with `docs/spec.md` and `README.md` (what the game is now, not what it was at the prototype). Missing: add it. Present but stale or off-convention: change it. Otherwise leave it alone (don't churn wording that is fine). Also write `index.en` with the English `name` / `title` / `summary` / `tags` (same shape and same tone; `tags` in the same order as `index.tags`; the English name matches the title screen's English name/subtitle when it has one, otherwise the directory name). A new game must have all of it; missing English fields fall back to Japanese on the page. On a post-publish revision re-check it too: an extension that adds a mode or an input method (or a balance change that alters the pitch) can make the card wrong, and the change belongs in this PR."""
 
 [[states.card.choices]]
 label = "first"
@@ -195,7 +195,7 @@ prompt = "Run `task game:status:set PACKAGE={{arg.package}} STAGE=publish VALUE=
 end = true
 
 [states.completion]
-prompt = """Check: `package.json`'s `index` is present and matches the game; for a first publish the game is in `LAB_GAMES` (not `GAMES`, unless the user asked for the top page), the user confirmed the listing, and the items that missed the MVP are in `docs/solo/`; for a post-publish revision `README.md` is current and `Taskfile.yml` is untouched; the PR is open and the commit contains `status_publish: done`.
+prompt = """Check: `package.json`'s `index` is present and matches the game, and its English version `index.en` (`name` / `title` / `summary` / `tags`, tags in the same order as `index.tags`) is present and matches it; for a first publish the game is in `LAB_GAMES` (not `GAMES`, unless the user asked for the top page), the user confirmed the listing, and the items that missed the MVP are in `docs/solo/`; for a post-publish revision `README.md` is current and `Taskfile.yml` is untouched; the PR is open and the commit contains `status_publish: done`.
 Tell the user this game's workflow is complete (`task game:dashboard` shows `next=complete` once the PR is merged) and that the next options are `solo:refine` / `solo:loop` (add a feature from the backlog) or `game-balance` (another tuning pass), same as `game-next` offers."""
 end = true
 

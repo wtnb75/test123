@@ -48,6 +48,17 @@
       "タッチ",
       "マウス",
       "キーボード"
-    ]
+    ],
+    "en": {
+      "name": "absorb",
+      "title": "Bullet \"H-hey, stop absorbing me!\"",
+      "summary": "Don't dodge, absorb! Soak up enemy bullets and fire them all back. Get hit and hit back harder, with interest.",
+      "tags": [
+        "Shooter",
+        "Touch",
+        "Mouse",
+        "Keyboard"
+      ]
+    }
   }
 }

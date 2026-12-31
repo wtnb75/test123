@@ -47,6 +47,18 @@
       "タッチ",
       "マウス",
       "キーボード"
-    ]
+    ],
+    "en": {
+      "name": "digdle",
+      "title": "Prime \"Think you can guess who I am?\"",
+      "summary": "Guess the 2- to 6-digit prime number. All you get are color hints. You might even make friends with primes.",
+      "tags": [
+        "Puzzle",
+        "Math",
+        "Touch",
+        "Mouse",
+        "Keyboard"
+      ]
+    }
   }
 }

@@ -53,6 +53,18 @@
       "タッチ",
       "マウス",
       "キーボード"
-    ]
+    ],
+    "en": {
+      "name": "Flipbreak",
+      "title": "Block \"Oops, I ended up at Pinball's place\"",
+      "summary": "Fire the ball with the flippers and smash every block. A glorious collision of breakout and pinball. Welcome to the wreckage!",
+      "tags": [
+        "Breakout",
+        "Pinball",
+        "Touch",
+        "Mouse",
+        "Keyboard"
+      ]
+    }
   }
 }

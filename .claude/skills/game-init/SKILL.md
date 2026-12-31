@@ -41,6 +41,10 @@ Run this skill as a step-by-step flow:
 - The `GAMES` line `task newgame` leaves is commented out on purpose:
   `game-publish` moves it into `LAB_GAMES` (labs.html, the default for a
   first publish). The top page (`GAMES`) is a later, separate step.
+- When `<game-dir>/package.json` gets the top-page card data (`index`:
+  `name` / `title` / `summary` / `tags`), also write its English version
+  `index.en` with the same fields and tag order (see `game-publish`'s
+  "Top-page card"). `game-publish` requires it before the first publish.
 
 ## Added by the flow conversion
 

@@ -48,6 +48,17 @@
       "タッチ",
       "マウス",
       "キーボード"
-    ]
+    ],
+    "en": {
+      "name": "BRICK DODGE",
+      "title": "Ball \"Go on, try stepping on me\"",
+      "summary": "Dodge the falling balls, stomp them, and break holes in the blocks underfoot! You're the one being demolished, so in the end all you can do is smash through the floor and run.",
+      "tags": [
+        "Action",
+        "Touch",
+        "Mouse",
+        "Keyboard"
+      ]
+    }
   }
 }

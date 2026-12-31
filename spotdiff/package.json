@@ -47,6 +47,16 @@
       "パズル",
       "タッチ",
       "マウス"
-    ]
+    ],
+    "en": {
+      "name": "SpotDiff",
+      "title": "🔺 \"Actually, I was 🟡\"",
+      "summary": "Find every difference between the two pictures before time runs out. The further you go, the subtler they get, and your eyes get tired.",
+      "tags": [
+        "Puzzle",
+        "Touch",
+        "Mouse"
+      ]
+    }
   }
 }

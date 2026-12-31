@@ -10,7 +10,18 @@
       "戦略",
       "タッチ",
       "マウス"
-    ]
+    ],
+    "en": {
+      "name": "Maru Match",
+      "title": "Stone \"Quit lining me up on your own\"",
+      "summary": "Place a stone or swap it with a neighbor! Line up 3 and be first to 3 points. Don't accidentally hand your opponent a point as a gift, okay?",
+      "tags": [
+        "Puzzle",
+        "Strategy",
+        "Touch",
+        "Mouse"
+      ]
+    }
   },
   "version": "0.1.0",
   "type": "module",

@@ -49,6 +49,17 @@
       "タワーディフェンス",
       "タッチ",
       "マウス"
-    ]
+    ],
+    "en": {
+      "name": "Maze TD",
+      "title": "Enemy \"Wait, this maze goes on?!\"",
+      "summary": "Bend the path with walls and shoot enemies down with turrets. Force them the long way around while you enjoy the view.",
+      "tags": [
+        "Strategy",
+        "Tower Defense",
+        "Touch",
+        "Mouse"
+      ]
+    }
   }
 }

@@ -62,6 +62,13 @@ the prototype):
   `マウス` (touch and mouse are the same Phaser pointer events). Reuse
   existing tags — list them with `rg -N -A8 '"tags"' */package.json` —
   and add a new one only when none fits.
+- `index.en` is the English version of the same card: `{ name, title, summary, tags }`.
+  Write all four fields for every game (they are what the English page shows; a
+  missing field falls back to the Japanese one). Keep the same tone and meaning as
+  the Japanese text; `tags` is in the same order as `index.tags` (the page uses the
+  Japanese tag as the filter key and shows the English tag). `name` is the English
+  game name: the English name or subtitle shown on the title screen when the game
+  has one (e.g. `WORDFALL`, `MATCH 3`, `STEPUP`), otherwise the directory name.
 - Keep `description` (what the game is, for developers) separate from
   `summary` (what the player sees on the card); don't copy one to the other
   blindly.

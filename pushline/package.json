@@ -49,6 +49,18 @@
       "タッチ",
       "マウス",
       "キーボード"
-    ]
+    ],
+    "en": {
+      "name": "pushline",
+      "title": "Block \"Don't push me, okay? Seriously, don't push me\"",
+      "summary": "Push blocks over and over and line them up to clear them. The more you clear, the more you can keep pushing.",
+      "tags": [
+        "Puzzle",
+        "Sokoban",
+        "Touch",
+        "Mouse",
+        "Keyboard"
+      ]
+    }
   }
 }

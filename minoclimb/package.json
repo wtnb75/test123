@@ -50,6 +50,17 @@
       "タッチ",
       "マウス",
       "キーボード"
-    ]
+    ],
+    "en": {
+      "name": "MINOCLIMB",
+      "title": "Mino \"Let's take this up to the roof\"",
+      "summary": "Dodge the falling minos and climb the pile of fallen ones. Head for the top! The goal line is up on the roof!",
+      "tags": [
+        "Action",
+        "Touch",
+        "Mouse",
+        "Keyboard"
+      ]
+    }
   }
 }

@@ -51,6 +51,17 @@
       "タッチ",
       "マウス",
       "キーボード"
-    ]
+    ],
+    "en": {
+      "name": "STEPUP",
+      "title": "Platform \"Yours for just 3 seconds\"",
+      "summary": "No platforms? Just make them. Grow footholds in midair, dodge bullets, and climb all 200 m. They vanish in 3 seconds, though!",
+      "tags": [
+        "Action",
+        "Touch",
+        "Mouse",
+        "Keyboard"
+      ]
+    }
   }
 }

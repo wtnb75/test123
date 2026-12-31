@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import {
     LABS_PAGE,
     TOP_PAGE,
@@ -654,4 +655,128 @@ test('setupReset asks in the page language at the time of the click', () => {
     doc.documentElement.lang = 'en';
     click();
     assert.deepEqual(asked, [UI_TEXT.confirm.ja, UI_TEXT.confirm.en]);
+});
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const LISTED = [
+    'kogodrop',
+    'primtris',
+    'first-game',
+    'digdle',
+    'calc1',
+    'absorb',
+    'spotdiff',
+    'pushline',
+    'minoclimb',
+    'bouncewave',
+    'moleroam',
+    'shoot1',
+    'mazetd',
+    'wordfall',
+    'typerain',
+    'match3',
+    'stepup',
+    'flipbreak',
+    'moleroll',
+    'shogello',
+    'brickdodge',
+    'marumatch',
+    'matchello',
+];
+const EN_NAMES = {
+    kogodrop: 'KogoDrop',
+    primtris: 'Primtris',
+    'first-game': 'Minefield Rogue',
+    digdle: 'digdle',
+    calc1: 'Calc Rush',
+    absorb: 'absorb',
+    spotdiff: 'SpotDiff',
+    pushline: 'pushline',
+    minoclimb: 'MINOCLIMB',
+    bouncewave: 'Bouncewave',
+    moleroam: 'Moleroam',
+    shoot1: 'shoot1',
+    mazetd: 'Maze TD',
+    wordfall: 'WORDFALL',
+    typerain: 'TYPE RAIN',
+    match3: 'MATCH 3',
+    stepup: 'STEPUP',
+    flipbreak: 'Flipbreak',
+    moleroll: 'Moleroll',
+    shogello: 'Shogello',
+    brickdodge: 'BRICK DODGE',
+    marumatch: 'Maru Match',
+    matchello: 'MATCHELLO',
+};
+const EN_TAGS = {
+    学習: 'Learning',
+    パズル: 'Puzzle',
+    数学: 'Math',
+    タッチ: 'Touch',
+    マウス: 'Mouse',
+    キーボード: 'Keyboard',
+    ローグライク: 'Roguelike',
+    シューティング: 'Shooter',
+    倉庫番: 'Sokoban',
+    アクション: 'Action',
+    ブロック崩し: 'Breakout',
+    戦略: 'Strategy',
+    タワーディフェンス: 'Tower Defense',
+    ボードゲーム: 'Board Game',
+    オセロ: 'Othello',
+    CPU対戦: 'vs CPU',
+    ピンボール: 'Pinball',
+};
+// Japanese letters and full-width punctuation.
+const JAPANESE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3000-\u303f\uff00-\uffef]/u;
+
+test('every listed game has an English card (index.en) with no Japanese characters', () => {
+    assert.equal(LISTED.length, 23);
+    for (const dir of LISTED) {
+        // Read the raw package.json: cardOf() falls back to Japanese, which would hide missing English fields.
+        const pkg = JSON.parse(readFileSync(join(ROOT, dir, 'package.json'), 'utf8'));
+        const index = pkg.index;
+        assert.ok(index && typeof index === 'object', `${dir} index is missing`);
+        assert.ok(index.en && typeof index.en === 'object', `${dir} index.en is missing`);
+        const en = index.en;
+        assert.equal(en.name, EN_NAMES[dir], `${dir} name`);
+        for (const field of ['name', 'title', 'summary']) {
+            assert.ok(typeof en[field] === 'string' && en[field].length > 0, `${dir} ${field} is missing`);
+            assert.ok(!JAPANESE.test(en[field]), `${dir} ${field} has Japanese: ${en[field]}`);
+        }
+        assert.ok(Array.isArray(index.tags), `${dir} index.tags is missing`);
+        assert.ok(Array.isArray(en.tags), `${dir} index.en.tags is missing`);
+        assert.equal(en.tags.length, index.tags.length, `${dir} tag count`);
+        for (const [i, tag] of en.tags.entries()) {
+            assert.ok(typeof tag === 'string' && tag.length > 0, `${dir} tag ${i} is missing`);
+            assert.ok(!JAPANESE.test(tag), `${dir} tag has Japanese: ${tag}`);
+            assert.equal(tag, EN_TAGS[index.tags[i]], `${dir} tag ${index.tags[i]}`);
+        }
+        // The Japanese card text stays Japanese (not overwritten by the English copy).
+        assert.ok(JAPANESE.test(index.title), `${dir} ja title`);
+        assert.ok(JAPANESE.test(index.summary), `${dir} ja summary`);
+        for (const tag of index.tags) assert.ok(JAPANESE.test(tag), `${dir} ja tag ${tag}`);
+    }
+});
+
+const escapeAttr = (text) =>
+    String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+test('a page built from the real cards carries the English card text and keeps tag keys Japanese', () => {
+    const cards = LISTED.map((dir) => cardOf(dir, ROOT));
+    const html = pageHtml(cards, TOP_PAGE);
+    for (const game of cards) {
+        for (const field of ['name', 'title', 'summary']) {
+            const pair = `data-ja="${escapeAttr(game[field])}" data-en="${escapeAttr(game.en[field])}"`;
+            assert.ok(html.includes(pair), `${game.dir} ${field}`);
+        }
+        assert.ok(html.includes(`data-tags="${escapeAttr(JSON.stringify(game.tags))}"`), `${game.dir} tags`);
+    }
+    for (const [ja, en] of Object.entries(EN_TAGS)) {
+        assert.ok(html.includes(`data-tag="${ja}"`), `tag key ${ja}`);
+        assert.ok(html.includes(`data-ja="${ja}" data-en="${en}"`), `tag text ${ja} -> ${en}`);
+        assert.ok(!html.includes(`data-tag="${en}"`), `tag key must stay Japanese: ${en}`);
+    }
+    // The cards stay filterable by the Japanese tag keys in both languages.
+    assert.ok(html.includes('data-tags="[&quot;アクション&quot;,&quot;学習&quot;'));
 });

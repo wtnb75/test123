@@ -51,6 +51,18 @@
       "タッチ",
       "マウス",
       "キーボード"
-    ]
+    ],
+    "en": {
+      "name": "TYPE RAIN",
+      "title": "English Word \"No umbrella needed, just give me your fingers\"",
+      "summary": "Type, type, and type some more as English words rain down. If one hits the floor before your fingers catch up, you're out.",
+      "tags": [
+        "Action",
+        "Learning",
+        "Touch",
+        "Mouse",
+        "Keyboard"
+      ]
+    }
   }
 }

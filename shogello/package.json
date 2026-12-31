@@ -23,7 +23,18 @@
       "タッチ",
       "マウス",
       "キーボード"
-    ]
+    ],
+    "en": {
+      "name": "Shogello",
+      "title": "Pawn \"Sorry, I'm switching sides\"",
+      "summary": "Capture to gain stones, sandwich to make allies. Lose your king or get sandwiched, and it's over right there! Can you really trust your pieces?",
+      "tags": [
+        "Strategy",
+        "Touch",
+        "Mouse",
+        "Keyboard"
+      ]
+    }
   },
   "scripts": {
     "dev": "vite --config vite/config.dev.mjs",
