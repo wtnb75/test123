@@ -279,6 +279,16 @@ export class Game extends Scene {
     private onPointer(p: PhaserInput.Pointer) {
         if (!p.wasTouch && !p.leftButtonDown()) return; // only the left mouse button or a touch plays
         const l = this.layout;
+        // While choosing a promotion the tool buttons cannot be pressed, so their rects are HUD taps that cancel it.
+        if (this.accepting() && this.ix.phase === 'promote') {
+            this.cursor = null;
+            this.keyboardUsed = false;
+            this.disarmResign();
+            if (rectContains(l.promote, p.x, p.y)) this.apply({ kind: 'choose', promote: true });
+            else if (rectContains(l.keep, p.x, p.y)) this.apply({ kind: 'choose', promote: false });
+            else this.apply({ kind: 'away' });
+            return;
+        }
         if (rectContains(l.undo, p.x, p.y)) {
             this.cursor = null;
             this.keyboardUsed = false;
@@ -313,12 +323,6 @@ export class Game extends Scene {
         if (!this.accepting()) return;
         this.cursor = null;
         this.keyboardUsed = false;
-        if (this.ix.phase === 'promote') {
-            if (rectContains(l.promote, p.x, p.y)) this.apply({ kind: 'choose', promote: true });
-            else if (rectContains(l.keep, p.x, p.y)) this.apply({ kind: 'choose', promote: false });
-            else this.apply({ kind: 'away' });
-            return;
-        }
         if (rectContains(l.stone, p.x, p.y)) {
             this.apply({ kind: 'stone' });
             return;
@@ -413,7 +417,10 @@ export class Game extends Scene {
 
     /** Takes back the last moves of the record (CPU: two plies, hotseat: one) and returns them to the board. */
     private pressUndo() {
-        if (!this.undoAvailable()) return;
+        if (!this.undoAvailable()) {
+            this.render();
+            return;
+        }
         const result = applyUndo(this.state, this.record, this.mode, this.undoUsed);
         this.state = result.state;
         this.record = result.record;
@@ -434,7 +441,10 @@ export class Game extends Scene {
 
     /** The resign button: the first press arms it, the second ends the game as a loss for the side to move. */
     private pressResign() {
-        if (!this.resignAvailable()) return;
+        if (!this.resignAvailable()) {
+            this.render();
+            return;
+        }
         const next = resignInput(this.resignArmed, 'press');
         this.resignArmed = next.armed;
         if (!next.confirmed) {
