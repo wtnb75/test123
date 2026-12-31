@@ -2,8 +2,7 @@
 # Share the game changed on a remote branch through a Cloudflare Quick Tunnel, without touching the current checkout.
 #
 # Usage: scripts/share-branch.sh [branch]
-# Env:   ALL_GAMES  space-separated game directories (the Taskfile passes it)
-#        PORT       dev server port (default: the first free one from 5191)
+# Env:   PORT       dev server port (default: the first free one from 5191)
 #
 # Flow: pick branch and game (_branch-game.sh) -> temporary detached worktree under /tmp -> pnpm install ->
 # scripts/qa/share.sh.

@@ -2,8 +2,7 @@
 # Run the dev server of the game changed on a remote branch, locally, without touching the current checkout.
 #
 # Usage: scripts/dev-branch.sh [branch]
-# Env:   ALL_GAMES  space-separated game directories (the Taskfile passes it)
-#        PORT       dev server port (default 8080)
+# Env:   PORT       dev server port (default 8080)
 #
 # Flow: pick branch and game (_branch-game.sh) -> temporary detached worktree under /tmp -> pnpm install ->
 # pnpm run dev (Vite's default host: localhost only).
