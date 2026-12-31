@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PARAMS } from '../params';
-import { hslToHex } from './color';
+import { CVD_KINDS, deltaE2000, hslToLab } from './cvd';
+import type { CvdKind } from './cvd';
 import { diffKindsAt, generateStage, shiftLight, shiftSat } from './generate';
 import type { Shape, Stage } from './generate';
 import { judgeClick } from './judge';
@@ -314,104 +315,12 @@ describe('saturation: shares of the difference kinds', () => {
     });
 });
 
-// --- colour difference under normal vision and P / D / T simulations (Machado 2009, severity 1.0) ---
-
-const srgbToLinear = (c: number): number => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-
-const CVD: Record<string, number[][]> = {
-    normal: [
-        [1, 0, 0],
-        [0, 1, 0],
-        [0, 0, 1],
-    ],
-    protan: [
-        [0.152286, 1.052583, -0.204868],
-        [0.114503, 0.786281, 0.099216],
-        [-0.003882, -0.048116, 1.051998],
-    ],
-    deutan: [
-        [0.367322, 0.860646, -0.227968],
-        [0.280085, 0.672501, 0.047413],
-        [-0.011820, 0.042940, 0.968881],
-    ],
-    tritan: [
-        [1.255528, -0.076749, -0.178779],
-        [-0.078411, 0.930809, 0.147602],
-        [0.004733, 0.691367, 0.303900],
-    ],
-};
-const WHITE = [0.95047, 1.0, 1.08883];
-const fLab = (t: number) => (t > 216 / 24389 ? Math.cbrt(t) : ((24389 / 27) * t + 16) / 116);
-
-const hslToLab = (h: number, s: number, l: number, kind: string): [number, number, number] => {
-    const hex = hslToHex(h, s, l);
-    const rgb = [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255].map((v) => srgbToLinear(v / 255));
-    const m = CVD[kind];
-    const lin = [0, 1, 2].map((i) => Math.min(1, Math.max(0, m[i][0] * rgb[0] + m[i][1] * rgb[1] + m[i][2] * rgb[2])));
-    const xyz = [
-        0.4124564 * lin[0] + 0.3575761 * lin[1] + 0.1804375 * lin[2],
-        0.2126729 * lin[0] + 0.7151522 * lin[1] + 0.072175 * lin[2],
-        0.0193339 * lin[0] + 0.119192 * lin[1] + 0.9503041 * lin[2],
-    ];
-    const fx = fLab(xyz[0] / WHITE[0]);
-    const fy = fLab(xyz[1] / WHITE[1]);
-    const fz = fLab(xyz[2] / WHITE[2]);
-    return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
-};
-
-/** CIEDE2000 between two CIELAB colours. */
-const de2000 = (lab1: readonly number[], lab2: readonly number[]): number => {
-    const [L1, a1, b1] = lab1;
-    const [L2, a2, b2] = lab2;
-    const rad = Math.PI / 180;
-    const C1 = Math.hypot(a1, b1);
-    const C2 = Math.hypot(a2, b2);
-    const Cbar = (C1 + C2) / 2;
-    const G = 0.5 * (1 - Math.sqrt(Cbar ** 7 / (Cbar ** 7 + 25 ** 7)));
-    const a1p = (1 + G) * a1;
-    const a2p = (1 + G) * a2;
-    const C1p = Math.hypot(a1p, b1);
-    const C2p = Math.hypot(a2p, b2);
-    const h1p = C1p === 0 ? 0 : (Math.atan2(b1, a1p) / rad + 360) % 360;
-    const h2p = C2p === 0 ? 0 : (Math.atan2(b2, a2p) / rad + 360) % 360;
-    const dLp = L2 - L1;
-    const dCp = C2p - C1p;
-    let dhp = 0;
-    if (C1p * C2p !== 0) {
-        dhp = h2p - h1p;
-        if (dhp > 180) dhp -= 360;
-        else if (dhp < -180) dhp += 360;
-    }
-    const dHp = 2 * Math.sqrt(C1p * C2p) * Math.sin((dhp / 2) * rad);
-    const Lbarp = (L1 + L2) / 2;
-    const Cbarp = (C1p + C2p) / 2;
-    let hbarp = h1p + h2p;
-    if (C1p * C2p !== 0) {
-        if (Math.abs(h1p - h2p) <= 180) hbarp = (h1p + h2p) / 2;
-        else if (h1p + h2p < 360) hbarp = (h1p + h2p + 360) / 2;
-        else hbarp = (h1p + h2p - 360) / 2;
-    }
-    const T =
-        1 -
-        0.17 * Math.cos((hbarp - 30) * rad) +
-        0.24 * Math.cos(2 * hbarp * rad) +
-        0.32 * Math.cos((3 * hbarp + 6) * rad) -
-        0.2 * Math.cos((4 * hbarp - 63) * rad);
-    const dTheta = 30 * Math.exp(-(((hbarp - 275) / 25) ** 2));
-    const Rc = 2 * Math.sqrt(Cbarp ** 7 / (Cbarp ** 7 + 25 ** 7));
-    const Sl = 1 + (0.015 * (Lbarp - 50) ** 2) / Math.sqrt(20 + (Lbarp - 50) ** 2);
-    const Sc = 1 + 0.045 * Cbarp;
-    const Sh = 1 + 0.015 * Cbarp * T;
-    const Rt = -Math.sin(2 * dTheta * rad) * Rc;
-    return Math.sqrt((dLp / Sl) ** 2 + (dCp / Sc) ** 2 + (dHp / Sh) ** 2 + Rt * (dCp / Sc) * (dHp / Sh));
-};
+// --- colour difference under normal vision and P / D / T simulations (cvd.ts) ---
 
 const median = (values: number[]): number => {
     const s = [...values].sort((a, b) => a - b);
     return s[Math.floor(s.length / 2)];
 };
-
-const KINDS = ['normal', 'protan', 'deutan', 'tritan'];
 
 describe('saturation: colour difference under normal, P, D and T vision (spec/saturation-diff.md reference values)', () => {
     const N = 3000;
@@ -425,17 +334,17 @@ describe('saturation: colour difference under normal, P, D and T vision (spec/sa
     }));
     const toneLight = (l: number, d: number, s: number) => shiftLight(l, d, s, PARAMS.toneLightMin, PARAMS.toneLightMax);
     const satShift = (v: number, d: number, s: number) => shiftSat(v, d, s);
-    const medDe = (kind: string, make: (s: (typeof samples)[number]) => [number, number, number]) =>
+    const medDe = (kind: CvdKind, make: (s: (typeof samples)[number]) => [number, number, number]) =>
         median(samples.map((s) => {
             const [h, sat, light] = make(s);
-            return de2000(hslToLab(s.hue, s.sat, s.light, kind), hslToLab(h, sat, light, kind));
+            return deltaE2000(hslToLab(s.hue, s.sat, s.light, kind), hslToLab(h, sat, light, kind));
         }));
 
     it('measures CIEDE2000 of zero for identical colours and reproduces the documented values', () => {
-        expect(de2000(hslToLab(120, 0.7, 0.5, 'normal'), hslToLab(120, 0.7, 0.5, 'normal'))).toBeCloseTo(0, 9);
+        expect(deltaE2000(hslToLab(120, 0.7, 0.5, 'normal'), hslToLab(120, 0.7, 0.5, 'normal'))).toBeCloseTo(0, 9);
         // spec/saturation-diff.md: tone-diff's lower bound (stage 5, delta 0.15) is far above the largest possible saturation shift
         const satDelta = PARAMS.satDelta[PARAMS.stageCount - 1];
-        for (const kind of KINDS) {
+        for (const kind of CVD_KINDS) {
             const tone = medDe(kind, (s) => [s.hue, s.sat, toneLight(s.light, 0.15, s.sign)]);
             const sat = medDe(kind, (s) => [s.hue, satShift(s.sat, satDelta, s.sign), s.light]);
             expect(tone, `${kind} tone 0.15`).toBeGreaterThan(10);
@@ -445,17 +354,17 @@ describe('saturation: colour difference under normal, P, D and T vision (spec/sa
             expect(tone / sat, `${kind} gap`).toBeGreaterThan(2);
         }
         // the larger tone deltas of stages 3-4 are further above
-        for (const kind of KINDS) {
+        for (const kind of CVD_KINDS) {
             const tone = medDe(kind, (s) => [s.hue, s.sat, toneLight(s.light, 0.22, s.sign)]);
             expect(tone, `${kind} tone 0.22`).toBeGreaterThan(14);
         }
     });
 
     it('shows the protanopia collapse around hue 329 degrees', () => {
-        const atHue = (kind: string, hue: number) =>
+        const atHue = (kind: CvdKind, hue: number) =>
             median(samples.map((s) => {
                 const sat2 = satShift(s.sat, 0.175, s.sign);
-                return de2000(hslToLab(hue, s.sat, s.light, kind), hslToLab(hue, sat2, s.light, kind));
+                return deltaE2000(hslToLab(hue, s.sat, s.light, kind), hslToLab(hue, sat2, s.light, kind));
             }));
         expect(atHue('normal', 329)).toBeGreaterThan(3);
         expect(atHue('protan', 329)).toBeLessThan(1.5);
