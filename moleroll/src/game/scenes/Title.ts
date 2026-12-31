@@ -22,8 +22,10 @@ import {
 /** Title layout, relative to the screen centre O (docs/spec.md "レイアウト方針"). */
 const NAME_DY = -170;
 const TAGLINE_DY = -105;
-const HOW_TO_DY = [-35, -5, 25];
-const BEST_DY = 68;
+const HOW_TO_DY = [-45, -15, 15];
+/** The self-best rows (two lines for up to 10 stages), centred on these offsets from O. */
+const BEST_DY = 52;
+const BEST_LINE_GAP = 30;
 const BEST_FONT_PX = 26;
 const START_DY = 140;
 const HOW_TO = ['ドラッグで立体を回す', '裏のモグラは矢印の向きへ', 'モグラをタップ。ネコはダメ'];
@@ -60,7 +62,10 @@ export class Title extends Scene {
         addLabel(this, o.x, o.y + NAME_DY, 'モグラロール', 56);
         addLabel(this, o.x, o.y + TAGLINE_DY, '矢印の先は、モグラとは限らない！', 24);
         HOW_TO.forEach((line, i) => addLabel(this, o.x, o.y + HOW_TO_DY[i], line, 22, '#d6dcea'));
-        addLabel(this, o.x, o.y + BEST_DY, bestRecords.titleText(), BEST_FONT_PX, '#ffe066');
+        bestRecords
+            .titleText()
+            .split('\n')
+            .forEach((line, i) => addLabel(this, o.x, o.y + BEST_DY + i * BEST_LINE_GAP, line, BEST_FONT_PX, '#ffe066'));
         addButton(this, o.x, o.y + START_DY, 'START', () => this.start());
         onKeyPress(this, ['ENTER', 'SPACE'], () => this.start());
 

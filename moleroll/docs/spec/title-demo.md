@@ -2,7 +2,7 @@
 
 ## 概要
 
-Title の背後で、立方体をゆっくり回し、モグラが出て叩かれる様子を流す簡略描画のデモ。本物の `Game` は動かさず、固定の手順（乱数・ボットなし）で 12 秒周期に繰り返す。遊ぶ前に「立方体が回ってモグラが出て、叩くゲームだ」ことが伝わるようにする。Title の文言・位置・ボタン・自己ベスト・一覧へのリンク、Game・Result の挙動と数値は変えない。
+Title の背後で、立方体をゆっくり回し、モグラが出て叩かれる様子を流す簡略描画のデモ。本物の `Game` は動かさず、固定の手順（乱数・ボットなし）で 12 秒周期に繰り返す。遊ぶ前に「立方体が回ってモグラが出て、叩くゲームだ」ことが伝わるようにする。Title の文言・位置・ボタン・自己ベスト（今は 2 行。位置は [`../spec.md`](../spec.md) の「レイアウト方針」）・一覧へのリンク、Game・Result の挙動と数値は変えない。
 
 ## 操作仕様
 
@@ -18,7 +18,7 @@ Scene は増えない（Title / Game / Result）。デモは Title の中に描�
 ### 配置
 
 - 論理サイズは従来どおり（`docs/spec.md`「画面の大きさ」）。立方体の中心は画面の中心 O（`screenCenter`。Game と同じ）。
-- デモは Title の「背後」に描く: 同じ Scene に、Game の立体と同じ描画（`ShapeView`、形状はステージ 1 の立方体、`cubeScalePx`、`cameraDistance`、穴・盛り土・影・Pop の立体表現）で描く。Title の文字・自己ベスト・START ボタン・「← ゲーム一覧」のリンク（HTML）は従来の位置のままで、デモより手前に描く（デモを先に作り、文字・ボタンを後に作る）。
+- デモは Title の「背後」に描く: 同じ Scene に、Game の立体と同じ描画（`ShapeView`、形状はステージ 1 の立方体、`cubeScalePx`、`cameraDistance`、穴・盛り土・影・Pop の立体表現）で描く。Title の文字・自己ベスト・START ボタン・「← ゲーム一覧」のリンク（HTML）の位置は [`../spec.md`](../spec.md) の「レイアウト方針」のとおりで、デモより手前に描く（デモを先に作り、文字・ボタンを後に作る）。
 - デモ全体を暗くする: デモの層（立方体・Pop・叩いた輪）の不透明度は `DEMO_ALPHA`（0.4）。Title の文字・ボタンは不透明度 1 のまま（暗くしない）。背景色は従来のまま。
 - 置けない画面はない（デモは背景。立体の広がりは半径およそ 235px 以内で、論理サイズの短い辺 540 の中央に収まる）。画面の大きさごとの論理サイズと O（手計算の例）:
 
@@ -121,7 +121,7 @@ Scene は増えない（Title / Game / Result）。デモは Title の中に描�
 - 回転と繰り返し: `demoAt(0)` の回転は `initialRotation()` と一致（誤差 1e-9）。`t` と `t + 12000`・`t + 24000`・`t + 36000` で同じ結果。負の時間は周回して正の時間と同じ（`demoAt(-1000)` = `demoAt(11000)`）。1 周期で回転が 2π 進む（`t = 6000` で半回転）。
 - 時計（`TitleDemoRunner` と `TITLE_DEMO_GAME` / `TITLE_DEMO_OPTIONS`）: 上の時刻列のとおり（6000 action、12000 fade-out、12300 fade-in、18600 action、24600 fade-out）。`runner.opacity()` は 12000 で 1、12150 で 0.5、12300 で 0、12450 で 0.5、12600 で 1。最初の `requestStart()` だけ true、以後 false、`update` は null を返して時計が止まる（121000 ms まで進めたあとでも）。`requestStart()` のあとに `createRun()` で作る Game の初期状態は、デモをどれだけ進めても同じ（ステージ 1、残り 45 秒、`progress` 0、Pop なし、`spawnTimer` 0.3）。
 - 保存しない: デモのロジック・表示・時計（`demo.ts`・`TitleDemoView.ts`・`TitleDemoRunner`）を動かしてもブラウザのストレージに触らない（`localStorage` / `sessionStorage` / `indexedDB` の読み書きが 0 回）。デモのソースに保存の呼び出しがない。
-- 回帰: 既存の単体テストは期待値を変えずに通る（Game・Result・回転・叩き・出現・矢印・画面サイズ・ベスト記録）。Title の文言と位置（ゲーム名 56px・一言 24px・操作 3 行 22px・自己ベスト 26px・ボタン 260 × 80、O からの相対位置）は変えない。Title の `__qa` は従来の `scene` に `demoVisible`・`demoPhase`・`demoRounds`・`demoElapsed` を足す。
+- 回帰: 既存の単体テストは期待値を変えずに通る（Game・Result・回転・叩き・出現・矢印・画面サイズ・ベスト記録）。Title の文言と位置（ゲーム名 56px・一言 24px・操作 3 行 22px・自己ベスト 26px の 2 行・ボタン 260 × 80、O からの相対位置は [`../spec.md`](../spec.md) の「レイアウト方針」）は変えない。Title の `__qa` は従来の `scene` に `demoVisible`・`demoPhase`・`demoRounds`・`demoElapsed` を足す。
 
 ## 完了条件
 

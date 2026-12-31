@@ -1,9 +1,10 @@
 // Test helpers shared by the unit tests (no game logic here).
 import type { Pop, Kind } from './pop';
-import { buildCube, buildTetrahedron } from './shape';
+import { buildCube, buildOctahedron, buildTetrahedron } from './shape';
 
 export const SHAPE = buildCube();
 export const TETRA = buildTetrahedron();
+export const OCTA = buildOctahedron();
 
 /** A Pop in the hole with this id. */
 export const popIn = (holeId: number, kind: Kind = 'mole', age = 1, decoy = false): Pop => ({
