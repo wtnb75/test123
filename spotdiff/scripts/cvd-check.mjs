@@ -28,8 +28,12 @@ const firstSet = Number(argValue('first-set', '1'));
 const setCount = Number(argValue('sets', '300'));
 const stages = argValue('stages', '1,2,3,4,5').split(',').map(Number);
 const valid = Number.isInteger(date) && Number.isInteger(firstSet) && Number.isInteger(setCount) && setCount >= 1;
-if (!valid || stages.some((s) => !Number.isInteger(s) || s < 1)) {
-  console.error('Invalid --date, --first-set, --sets (integers, sets >= 1) or --stages (comma-separated stage numbers).');
+const validStages =
+  stages.length >= 1 &&
+  stages.every((s) => Number.isInteger(s) && s >= 1 && s <= 5) &&
+  new Set(stages).size === stages.length;
+if (!valid || !validStages) {
+  console.error('Invalid --date, --first-set, --sets (integers, sets >= 1) or --stages (comma-separated unique stage numbers 1-5).');
   process.exit(1);
 }
 

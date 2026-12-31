@@ -49,7 +49,7 @@
 
 **参考値（色差の計算。仕様を決める値ではなく、決めた変化量の根拠と、満たせなかった条件の記録）**
 
-- 方法: 図形 20,000 個（色相 0〜359、彩度 0.55〜0.9、明度 0.4〜0.6、乱数シード 1、向きは ± を等確率）について、色を sRGB に直し、通常の色覚と Machado, Oliveira, Fernandes (2009) の重症度 1.0 の行列を線形 sRGB に適用した P（protanopia）・D（deuteranopia）・T（tritanopia）の見え方を計算し、CIELAB（D65）での CIEDE2000 の中央値を出した（`spotdiff/src/game/logic/saturation.test.ts` に同じ計算を小さめのサンプル数で入れてある）。
+- 方法: 図形 20,000 個（色相 0〜359、彩度 0.55〜0.9、明度 0.4〜0.6、乱数シード 1、向きは ± を等確率）について、色を sRGB に直し、通常の色覚と Machado, Oliveira, Fernandes (2009) の重症度 1.0 の行列を線形 sRGB に適用した P（protanopia）・D（deuteranopia）・T（tritanopia）の見え方を計算し、CIELAB（D65）での CIEDE2000 の中央値を出した（この計算は `spotdiff/src/game/logic/cvd.ts` にあり、`spotdiff/src/game/logic/saturation.test.ts` が同じ計算を小さめのサンプル数で確かめている）。
 - 明るさの差分（`tone-diff`。明度だけを `toneLightMin`〜`toneLightMax` 0.2〜0.8 の中でずらす）と彩度の差分（0.175）の中央値:
 
   | 差分 | 通常 | P 型 | D 型 | T 型 |
@@ -90,4 +90,4 @@
 
 - 符号を決める乱数の使い方（何回引くか、種類の抽選のあとに符号を引くこと）、重み付き抽選の実装手段、`satFromDate` 以降のセットで重みを再調整するためのパラメータの名前と分け方（既存の重みのパラメータを変えず、`stripeSat*Weight` を別に持つ）。
 - 図形の色の計算の内部表現（既存の `shape.sat` を使う前提。描画のコードは変えない）。
-- 色差の計算手段（CIEDE2000 の CIELAB、色覚シミュレーションの行列の選び方）。数値の計算はテストに入れ、`spotdiff` の `src` には置かない。
+- 色差の計算手段（CIEDE2000 の CIELAB、色覚シミュレーションの行列の選び方）。計算は `spotdiff/src/game/logic/cvd.ts` に置き（ゲームの実行時には使わない測定用）、単体テストと `spotdiff/scripts/cvd-check.mjs` から使う。
