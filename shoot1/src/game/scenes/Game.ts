@@ -8,7 +8,6 @@ import {
     MINE_TIMEOUT_SEC, MINE_BLINK_SEC,
     MINE_INITIAL_COUNT,
     KILL_POPUP_FONT_PX, KILL_POPUP_MS, KILL_POPUP_RISE,
-    MINE_RIPPLE_START_RADIUS, MINE_RIPPLE_ALPHA,
     ITEM_RADIUS, BARRIER_RING_MARGIN,
     BG_STAR_COUNT, BG_STAR_SPEED_MIN, BG_STAR_SPEED_MAX, BG_SCANLINE_GAP, BG_SCANLINE_ALPHA,
     PAUSE_DIM_ALPHA,
@@ -30,7 +29,7 @@ import {
     createFieldState, stepField,
     type BulletState, type EnemyState, type FieldEvents
 } from '../core/field';
-import { addMineAt, createMinefield, stepMinefield, type Explosion, type MineBody } from '../core/minefield';
+import { createMinefield, stepMinefield, throwMineAt, type Explosion, type MineBody } from '../core/minefield';
 import { canPlaceMine, placeMine, replenishMine, createMineState, type MineState } from '../core/mine';
 import {
     addMine, advanceBarrier, advanceBlastBoost, advanceItemY, blastRadiusMultiplier, blastRemainingFraction,
@@ -518,14 +517,12 @@ export class Game extends Scene {
     private tryPlaceMine() {
         if (!canPlaceMine(this.mineState, this.gameOver)) return;
 
-        // a mine is not placed where it would overlap one already there
-        const mine = addMineAt(this.minefield, this.px, this.py);
+        // thrown up from the player: not when its landing point would overlap one already there (or still flying)
+        const mine = throwMineAt(this.minefield, this.px, this.py);
         if (!mine) return;
 
-        const gfx = this.add.circle(this.px, this.py, MINE_RADIUS, 0xffdd00).setDepth(5);
-        const ripple = this.add.circle(this.px, this.py, MINE_RIPPLE_START_RADIUS)
-            .setStrokeStyle(2, 0xffdd00, MINE_RIPPLE_ALPHA).setDepth(MINE_RING_DEPTH);
-        this.mineViews.set(mine.id, { gfx, ripple, countdown: null, warning: null });
+        const gfx = this.add.circle(mine.x, mine.y, MINE_RADIUS, 0xffdd00).setDepth(5);
+        this.mineViews.set(mine.id, { gfx, ripple: null, countdown: null, warning: null });
         this.mineState = placeMine(this.mineState);
     }
 
@@ -540,6 +537,11 @@ export class Game extends Scene {
 
     private updateMineRings(mine: MineBody, view: MineView) {
         const ripple = rippleState(mine.age);
+        if (!view.ripple && ripple) {
+            // the placement ripple starts at the landing point, when the thrown mine becomes a mine
+            view.ripple = this.add.circle(mine.x, mine.y, ripple.radius)
+                .setStrokeStyle(2, 0xffdd00, ripple.alpha).setDepth(MINE_RING_DEPTH);
+        }
         if (view.ripple && ripple) {
             view.ripple.setRadius(ripple.radius);
             view.ripple.setStrokeStyle(2, 0xffdd00, ripple.alpha);
@@ -688,11 +690,13 @@ export class Game extends Scene {
         });
     }
 
-    /** Blinks the last seconds and updates the rings of the mines still on the field. */
+    /** Moves the mines, blinks the last seconds and updates the rings of the mines landed on the field. */
     private updateMineViews() {
         for (const mine of this.minefield.mines) {
             const view = this.mineViews.get(mine.id);
             if (!view) continue;
+            view.gfx.setPosition(mine.x, mine.y);
+            if (mine.flight) continue; // in the air: no blink, no rings, no warning
             const remaining = MINE_TIMEOUT_SEC - mine.age;
             if (remaining <= MINE_BLINK_SEC) {
                 const freq = 2 + (1 - remaining / MINE_BLINK_SEC) * 8;

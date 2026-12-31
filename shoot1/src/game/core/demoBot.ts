@@ -2,6 +2,7 @@ import {
     BULLET_RADIUS, ENEMY_RADIUS, GAME_HEIGHT, GAME_WIDTH, PLAYER_RADIUS, PLAYER_SPEED
 } from './constants';
 import { canPlaceMine, type MineState } from './mine';
+import { mineLandingPoint, type MineBody } from './minefield';
 
 // The Title demo's bot (docs/spec/title-demo.md "ボット"). Pure: no randomness and no Phaser.
 
@@ -32,6 +33,14 @@ export const DEMO_MINE_PLACE_BULLET_CLEAR = 70;
 export type DemoEnemy = { x: number; y: number; vx: number; vy: number };
 export type DemoBullet = { x: number; y: number; vx: number; vy: number };
 export type DemoMine = { x: number; y: number };
+
+/**
+ * The mines as the bot sees them: a mine on the field at its place, a mine still in the air at its landing
+ * point (the bot keeps away from where the blast will be, not where the thrown mine passes).
+ */
+export function demoMineHazards(mines: readonly MineBody[]): DemoMine[] {
+    return mines.map((m) => (m.flight ? { x: m.flight.toX, y: m.flight.toY } : { x: m.x, y: m.y }));
+}
 
 export type DemoInputState = {
     px: number;
@@ -88,8 +97,10 @@ function wantsMine(state: DemoInputState): boolean {
         py - DEMO_MINE_PLACE_FAR_Y < e.y && e.y < py - DEMO_MINE_PLACE_NEAR_Y
         && Math.abs(e.x - px) < DEMO_MINE_PLACE_DX);
     if (!enemyNear) return false;
+    // the mine lands MINE_THROW_DISTANCE above the player: keep that landing point clear of other mines (no chain)
+    const land = mineLandingPoint(px, py);
     for (const mine of state.mines) {
-        if (Math.hypot(px - mine.x, py - mine.y) < MINE_PLACE_CLEAR) return false;
+        if (Math.hypot(land.x - mine.x, land.y - mine.y) < MINE_PLACE_CLEAR) return false;
     }
     for (const bullet of state.bullets) {
         if (Math.hypot(px - bullet.x, py - bullet.y) < DEMO_MINE_PLACE_BULLET_CLEAR) return false;

@@ -1,5 +1,5 @@
 import { MAX_DT, PLAYER_SPEED } from '../core/constants';
-import { decideDemoInput } from '../core/demoBot';
+import { decideDemoInput, demoMineHazards } from '../core/demoBot';
 import { Game } from './Game';
 
 /**
@@ -58,7 +58,7 @@ export class Demo extends Game {
             elapsedSec: this.elapsedMs / 1000,
             enemies: this.field.enemies,
             bullets: this.field.bullets,
-            mines: this.minefield.mines,
+            mines: demoMineHazards(this.minefield.mines),
             mineState: this.mineState
         });
         this.demoVx = input.moveX * PLAYER_SPEED;
