@@ -3,11 +3,15 @@ import { onKeyDown } from 'input';
 import { Scene } from 'phaser';
 import { SceneExit } from 'scene';
 import { readBoardSize, writeBoardSize } from '../logic/boardSize';
-import { sizeChoiceCenters, TITLE, TITLE_ARROW_RADIUS, titleLayout, titleNeedsRebuild } from '../logic/layout';
-import { BLACK, WHITE } from '../logic/rules';
-import { BOARD_SIZES, type BoardSize, MOVE_MS, TITLE_SWAP_PERIOD_MS } from '../params';
+import { readCpuLevel, writeCpuLevel } from '../logic/cpuLevel';
 import {
-    addButton, addLabel, addRotateOverlay, addSizeOption, addStone, applyScreenSize, drawSwapArrows, SizeOption,
+    levelChoiceCenters, sizeChoiceCenters, TITLE, TITLE_ARROW_RADIUS, titleLayout, titleNeedsRebuild,
+} from '../logic/layout';
+import { BLACK, WHITE } from '../logic/rules';
+import { BOARD_SIZES, type BoardSize, CPU_LEVELS, type CpuLevel, MOVE_MS, TITLE_SWAP_PERIOD_MS } from '../params';
+import {
+    addButton, addLabel, addLevelOption, addRotateOverlay, addSizeOption, addStone, applyScreenSize, drawChip, drawSwapArrows,
+    LevelOption, SizeOption,
 } from './ui';
 
 export class Title extends Scene {
@@ -19,7 +23,7 @@ export class Title extends Scene {
         showGameListLink(this);
         const size = applyScreenSize(this);
         const cx = size.width / 2;
-        const { nameY, figureY, sizeY, startY } = titleLayout(size.height);
+        const { nameY, levelY, figureY, sizeY, startY } = titleLayout(size.height);
         addLabel(this, cx, nameY, 'MATCHELLO', TITLE.nameFont);
 
         // Added first, so that the swapping stones pass in front of the arrows.
@@ -35,6 +39,21 @@ export class Title extends Scene {
             },
         });
 
+        let selectedLevel: CpuLevel = readCpuLevel();
+        const levelCenters = levelChoiceCenters(cx);
+        // A chip on the left marks the row as the CPU's strength rather than another board choice.
+        drawChip(this.add.graphics(), levelCenters[0] - TITLE.levelButton.size / 2 - 32, levelY, 32);
+        const levelOptions: LevelOption[] = [];
+        const selectLevel = (picked: CpuLevel) => {
+            selectedLevel = picked;
+            writeCpuLevel(picked);
+            levelOptions.forEach((option) => option.setSelected(option.level === selectedLevel));
+        };
+        CPU_LEVELS.forEach((level, i) => {
+            levelOptions.push(addLevelOption(this, levelCenters[i], levelY, level, () => selectLevel(level)));
+        });
+        levelOptions.forEach((option) => option.setSelected(option.level === selectedLevel));
+
         let selected: BoardSize = readBoardSize();
         const centers = sizeChoiceCenters(cx);
         const options: SizeOption[] = [];
@@ -49,7 +68,7 @@ export class Title extends Scene {
         options.forEach((option) => option.setSelected(option.size === selected));
 
         const exit = new SceneExit(this);
-        const start = () => exit.to('Play', { size: selected });
+        const start = () => exit.to('Play', { size: selected, level: selectedLevel });
         const button = { width: TITLE.startWidth, height: TITLE.startHeight, font: TITLE.startFont };
         addButton(this, cx, startY, button, 'START', start);
         // The layout depends on the height, so rebuild when the viewport asks for another one.

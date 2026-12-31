@@ -1,8 +1,8 @@
 // Screen size and coordinates, in logical pixels.
 import { createRotatePrompt, portraitSize, type ScreenSize } from 'screen';
 import {
-    BOARD_OFFSET, BOARD_SIZE, BOARD_SIZES, CELL_SIZE, DEFAULT_BOARD_SIZE, ROTATE_PROMPT_SCALE, SCREEN_HEIGHT_MAX,
-    SCREEN_HEIGHT_MIN, SCREEN_WIDTH, type BoardSize,
+    BOARD_OFFSET, BOARD_SIZE, BOARD_SIZES, CELL_SIZE, CPU_LEVELS, DEFAULT_BOARD_SIZE, ROTATE_PROMPT_SCALE,
+    SCREEN_HEIGHT_MAX, SCREEN_HEIGHT_MIN, SCREEN_WIDTH, type BoardSize,
 } from '../params';
 
 export type { BoardSize, ScreenSize };
@@ -56,6 +56,8 @@ export const TITLE = {
     startFont: 40,
     /** The 4 / 6 / 8 choice: a square button with a small board picture and the digit. */
     sizeButton: { size: 72, gap: 24, font: 24, board: 32 },
+    /** The weak / normal / strong choice: a square button with 1, 2 or 3 bars. */
+    levelButton: { size: 64, gap: 16 },
 };
 
 /** Centre of the mark on a used cell, from the cell's top-left corner. */
@@ -69,6 +71,8 @@ export const HINTS = { placeRadius: 10, swapRadius: 13, arrowReach: 11, selectWi
 
 export interface TitleLayout {
     nameY: number;
+    /** Between the bottom of the name and the top of the figure. */
+    levelY: number;
     figureY: number;
     /** Between the bottom of the figure and the top of START. */
     sizeY: number;
@@ -79,16 +83,25 @@ export const titleLayout = (height: number): TitleLayout => {
     const nameY = height * 0.22;
     const figureY = height * 0.47;
     const startY = height * 0.75;
+    const levelY = (nameY + TITLE.nameFont / 2 + figureY - TITLE.stoneRadius) / 2;
     const sizeY = (figureY + TITLE.stoneRadius + startY - TITLE.startHeight / 2) / 2;
-    return { nameY, figureY, sizeY, startY };
+    return { nameY, levelY, figureY, sizeY, startY };
+};
+
+/** Centres of `count` square buttons of `size` with `gap` between them, centred on `centerX`. */
+const rowCenters = (centerX: number, count: number, size: number, gap: number): number[] => {
+    const step = size + gap;
+    const first = centerX - ((count - 1) * step) / 2;
+    return Array.from({ length: count }, (_, i) => first + i * step);
 };
 
 /** Centres of the 4 / 6 / 8 buttons, in the order of `BOARD_SIZES`. */
-export const sizeChoiceCenters = (centerX: number): number[] => {
-    const step = TITLE.sizeButton.size + TITLE.sizeButton.gap;
-    const first = centerX - ((BOARD_SIZES.length - 1) * step) / 2;
-    return BOARD_SIZES.map((_, i) => first + i * step);
-};
+export const sizeChoiceCenters = (centerX: number): number[] =>
+    rowCenters(centerX, BOARD_SIZES.length, TITLE.sizeButton.size, TITLE.sizeButton.gap);
+
+/** Centres of the weak / normal / strong buttons, in the order of `CPU_LEVELS`. */
+export const levelChoiceCenters = (centerX: number): number[] =>
+    rowCenters(centerX, CPU_LEVELS.length, TITLE.levelButton.size, TITLE.levelButton.gap);
 
 export interface PlayLayout {
     boardTop: number;
