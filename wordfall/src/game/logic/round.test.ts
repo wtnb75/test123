@@ -83,6 +83,21 @@ describe('Round.pick', () => {
         expect(r.completedWords).toEqual(['CAT', 'CUP']);
     });
 
+    it('completes another on-screen word when a completion removes the panel that was blocking it', () => {
+        const r = new Round(zero);
+        r.targets = [w('CAT'), w('HAT'), w('DOG')];
+        r.tray = ['AT', 'HA', 'T']; // AT sits in CAT first; in HAT it blocks HA, so HAT is not complete yet
+        const res = r.pick('C');
+        expect(res.kind === 'picked' && res.completed.map((x) => x.en)).toEqual(['CAT', 'HAT']);
+        expect(res.kind === 'picked' && res.rows).toEqual([0, 1]);
+        expect(r.score).toBe(scoreFor(3) + scoreFor(3) + 100);
+        expect(r.timeLeft).toBe(60 + bonusFor(3) + bonusFor(3) + 5);
+        expect(r.completedCount).toBe(2);
+        expect(r.completedWords).toEqual(['CAT', 'HAT']);
+        expect(r.tray).toEqual([]);
+        expect(r.targets.map((t) => t.en)).toEqual(['SUN', 'CAT', 'DOG']);
+    });
+
     it('adds no multi bonus for a single completion', () => {
         const r = new Round(zero);
         pickAll(r, 'CAT');
