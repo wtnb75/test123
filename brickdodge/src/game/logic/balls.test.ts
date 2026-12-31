@@ -17,22 +17,30 @@ const noAim = () => 0.99;
 
 describe('ball speed and count', () => {
     it.each([
-        [0, 240],
-        [10, 270],
-        [80, 480],
-        [500, 480],
-    ])('at %s s the speed is %s px/s', (time, speed) => {
-        expect(ballSpeed(time)).toBe(speed);
+        [1, 0, 240],
+        [2, 0, 270],
+        [3, 0, 300],
+        [1, 10, 270],
+        [2, 10, 300],
+        [3, 10, 330],
+        [3, 60, 480],
+        [1, 500, 480],
+    ])('on stage %s at %s s in the stage the speed is %s px/s', (stage, time, speed) => {
+        expect(ballSpeed(stage, time)).toBe(speed);
     });
 
     it.each([
-        [0, 1],
-        [19.99, 1],
-        [20, 2],
-        [80, 5],
-        [1000, 5],
-    ])('at %s s there are %s balls', (time, count) => {
-        expect(ballCount(time)).toBe(count);
+        [1, 0, 1],
+        [1, 19.99, 1],
+        [1, 20, 2],
+        [2, 0, 2],
+        [2, 20, 3],
+        [3, 0, 2],
+        [3, 20, 3],
+        [3, 60, 5],
+        [1, 1000, 5],
+    ])('on stage %s at %s s in the stage there are %s balls', (stage, time, count) => {
+        expect(ballCount(stage, time)).toBe(count);
     });
 });
 
@@ -110,12 +118,14 @@ describe('walls and edges', () => {
 });
 
 describe('a ball in flight', () => {
-    it('takes the speed of the current time and moves by it', () => {
+    it('takes the speed of the stage and its time in it, not the total time', () => {
         const state = emptyState();
-        state.time = 10;
+        state.stage = 2;
+        state.stageTime = 10;
+        state.time = 500;
         const b = ball({ vx: 60, vy: 80 });
         moveBall(b, state, 0.5, noAim);
-        expect(Math.hypot(b.vx, b.vy)).toBeCloseTo(270);
+        expect(Math.hypot(b.vx, b.vy)).toBeCloseTo(300);
         expect([b.x, b.y]).toEqual([270 + b.vx * 0.5, 300 + b.vy * 0.5]);
     });
 });

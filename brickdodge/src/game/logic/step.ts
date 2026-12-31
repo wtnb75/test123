@@ -13,16 +13,17 @@ import { ballCount, moveBall } from './balls';
 import { resolveContacts } from './contacts';
 import { movePaddle } from './paddle';
 import { movePlayer } from './player';
-import { STAGE_COUNT, stageBlocks, stageTop } from './stages';
+import { STAGE_COUNT, stageBallCount, stageBlocks, stageTop } from './stages';
 import { waitingBall, type GameEvent, type Input, type Rng, type State } from './state';
 
-/** Moves the run to the given stage: its board, the player on top, the paddle in the middle, balls waiting. */
+/** Moves the run to the given stage: its board, the player on top, the paddle in the middle, its start balls waiting. */
 function enterStage(state: State, stage: number): void {
     state.stage = stage;
+    state.stageTime = 0;
     state.blocks = stageBlocks(stage);
     state.player = { x: SCREEN_WIDTH / 2, y: stageTop(stage) - PLAYER_H / 2, vy: 0, onGround: true, jumping: false };
     state.paddleX = SCREEN_WIDTH / 2;
-    state.balls = state.balls.map(() => waitingBall());
+    state.balls = Array.from({ length: stageBallCount(stage) }, waitingBall);
 }
 
 /** Advances the run by `dt` seconds (docs/spec.md "1 ステップの順番"). Does nothing once it has ended. */
@@ -30,8 +31,9 @@ export function step(state: State, input: Input, dt: number, rng: Rng): GameEven
     const events: GameEvent[] = [];
     if (state.result) return events;
     state.time += dt;
+    state.stageTime += dt;
     state.steps += 1;
-    while (state.balls.length < ballCount(state.time)) state.balls.push(waitingBall());
+    while (state.balls.length < ballCount(state.stage, state.stageTime)) state.balls.push(waitingBall());
     movePlayer(state, input, dt, events);
     movePaddle(state, dt);
     for (const ball of state.balls) moveBall(ball, state, dt, rng);

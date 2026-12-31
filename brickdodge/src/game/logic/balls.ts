@@ -5,8 +5,6 @@ import {
     BALL_RADIUS,
     BALL_SPEED_GAIN,
     BALL_SPEED_MAX,
-    BALL_SPEED_START,
-    BALL_START,
     BLOCK_BOTTOM,
     BLOCK_H,
     BLOCK_W,
@@ -20,15 +18,17 @@ import {
     SCREEN_WIDTH,
 } from '../params';
 import { hitBlock, isStanding, type Block } from './blocks';
-import { blocksTop, stageAimRate } from './stages';
+import { blocksTop, stageAimRate, stageBallCount, stageBallSpeed } from './stages';
 import { waitingBall, type Ball, type Rng, type State } from './state';
 
-export function ballSpeed(time: number): number {
-    return Math.min(BALL_SPEED_MAX, BALL_SPEED_START + BALL_SPEED_GAIN * time);
+/** Ball speed in px/s on a stage, `time` seconds after entering it. */
+export function ballSpeed(stage: number, time: number): number {
+    return Math.min(BALL_SPEED_MAX, stageBallSpeed(stage) + BALL_SPEED_GAIN * time);
 }
 
-export function ballCount(time: number): number {
-    return Math.min(BALL_MAX, BALL_START + Math.floor(time / BALL_ADD_EVERY));
+/** Balls in play on a stage, `time` seconds after entering it. */
+export function ballCount(stage: number, time: number): number {
+    return Math.min(BALL_MAX, stageBallCount(stage) + Math.floor(time / BALL_ADD_EVERY));
 }
 
 /** Sets the ball's speed, keeping its direction away from near-horizontal and near-vertical loops. */
@@ -100,7 +100,7 @@ export function hitNearestBlock(ball: Ball, blocks: Block[][]): void {
 }
 
 export function moveBall(ball: Ball, state: State, dt: number, rng: Rng): void {
-    const speed = ballSpeed(state.time);
+    const speed = ballSpeed(state.stage, state.stageTime);
     if (ball.wait > 0) {
         ball.wait -= dt;
         if (ball.wait <= 0) serve(ball, state, speed, rng);

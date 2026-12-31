@@ -37,8 +37,22 @@ const STAGE_AIM_RATES = [0.15, 0.3, 0.55];
 /** Paddle colour by stage, distinct from the ball, the player and the background. */
 const STAGE_PADDLE_COLORS = [0xffffff, 0x00e676, 0xff4081];
 
+/** Balls at the start of each stage, whatever time was spent in the earlier stages. */
+const STAGE_BALL_COUNTS = [1, 2, 2];
+
+/** Ball speed in px/s at the start of each stage. */
+const STAGE_BALL_SPEEDS = [240, 270, 300];
+
 export function stageAimRate(stage: number): number {
     return STAGE_AIM_RATES[stage - 1];
+}
+
+export function stageBallCount(stage: number): number {
+    return STAGE_BALL_COUNTS[stage - 1];
+}
+
+export function stageBallSpeed(stage: number): number {
+    return STAGE_BALL_SPEEDS[stage - 1];
 }
 
 export function stagePaddleColor(stage: number): number {

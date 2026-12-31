@@ -1,7 +1,7 @@
 // State of one run (pure; no Phaser).
-import { BALL_START, PLAYER_H, RESPAWN_DELAY, SCREEN_WIDTH } from '../params';
+import { PLAYER_H, RESPAWN_DELAY, SCREEN_WIDTH } from '../params';
 import type { Block } from './blocks';
-import { stageBlocks, stageTop } from './stages';
+import { stageBallCount, stageBlocks, stageTop } from './stages';
 
 export interface Ball {
     x: number;
@@ -34,7 +34,10 @@ export interface State {
     player: Player;
     balls: Ball[];
     paddleX: number;
+    /** Seconds since the run began (kept across stages). */
     time: number;
+    /** Seconds since the current stage began; ball speed and count grow with this. */
+    stageTime: number;
     /** Simulation steps so far; whole seconds are counted from this, free of float drift. */
     steps: number;
     stepOvers: number;
@@ -64,9 +67,10 @@ export function createState(): State {
         stage: 1,
         blocks: stageBlocks(1),
         player: { x: SCREEN_WIDTH / 2, y: stageTop(1) - PLAYER_H / 2, vy: 0, onGround: true, jumping: false },
-        balls: Array.from({ length: BALL_START }, waitingBall),
+        balls: Array.from({ length: stageBallCount(1) }, waitingBall),
         paddleX: SCREEN_WIDTH / 2,
         time: 0,
+        stageTime: 0,
         steps: 0,
         stepOvers: 0,
         stomps: 0,

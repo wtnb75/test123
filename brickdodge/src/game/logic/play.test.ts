@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BALL_RADIUS, BLOCK_BOTTOM, BLOCK_TOP, FIXED_STEP, GRAVITY, PADDLE_Y, PLAYER_H } from '../params';
-import { moveBall } from './balls';
+import { ballCount, ballSpeed, moveBall } from './balls';
 import type { Block } from './blocks';
 import { isStomp, resolveContacts, steppedOver, touches } from './contacts';
 import { movePaddle, paddleTarget } from './paddle';
@@ -283,15 +283,26 @@ describe('a whole step', () => {
 
     it('advances time, adds balls when they are due and serves them after a second', () => {
         const state = createState();
-        state.time = 20 - FIXED_STEP / 2;
+        state.stageTime = 20 - FIXED_STEP / 2;
         step(state, IDLE, FIXED_STEP, rng);
         expect(state.balls).toHaveLength(2);
         expect(state.steps).toBe(1);
-        expect(state.time).toBeCloseTo(20 + FIXED_STEP / 2);
+        expect(state.stageTime).toBeCloseTo(20 + FIXED_STEP / 2);
+        expect(state.time).toBeCloseTo(FIXED_STEP);
         expect(state.balls[1].wait).toBeCloseTo(1 - FIXED_STEP);
         for (let i = 0; i < 120; i++) step(state, IDLE, FIXED_STEP, rng);
         expect(state.balls[1].wait).toBeLessThanOrEqual(0);
         expect(state.balls[1].vy).toBeGreaterThan(0);
+    });
+
+    it('adds balls by the time in the stage and keeps the stage start count as the floor', () => {
+        const state = createState();
+        state.stage = 2;
+        state.balls = Array.from({ length: 2 }, waitingBall);
+        state.stageTime = 20 - FIXED_STEP / 2;
+        step(state, IDLE, FIXED_STEP, rng);
+        expect(state.balls).toHaveLength(3);
+        expect(ballCount(state.stage, state.stageTime)).toBe(3);
     });
 
     it('moves the paddle towards a ball that is coming up', () => {
@@ -368,13 +379,14 @@ describe('stages', () => {
 
     it('keeps time and score across stages, also on a miss', () => {
         const state = createState();
-        Object.assign(state, { steps: 240, stepOvers: 2, stomps: 3 });
+        Object.assign(state, { steps: 240, stepOvers: 2, stomps: 3, time: 30, stageTime: 30 });
         const before = score(state);
         state.player.y = BLOCK_BOTTOM + PLAYER_H / 2 + 1;
         state.player.onGround = false;
         step(state, IDLE, FIXED_STEP, rng);
         expect(state.stage).toBe(2);
         expect(state.steps).toBe(241);
+        expect(state.time).toBeCloseTo(30 + FIXED_STEP);
         expect(score(state)).toEqual({
             survival: before.survival,
             stepOver: before.stepOver,
@@ -385,6 +397,32 @@ describe('stages', () => {
         state.result = 'hit';
         expect(score(state).escape).toBe(1000);
         expect(score(state).total).toBe(before.total + 1000);
+    });
+
+    it('starts each stage from its own ball count and speed, whatever the time spent before', () => {
+        const state = createState();
+        Object.assign(state, { time: 100, stageTime: 100 });
+        state.balls = Array.from({ length: 5 }, waitingBall);
+        const escape = () => {
+            state.player.y = BLOCK_BOTTOM + PLAYER_H / 2 + 1;
+            state.player.onGround = false;
+            step(state, IDLE, FIXED_STEP, rng);
+        };
+        escape();
+        expect(state.stage).toBe(2);
+        expect(state.stageTime).toBe(0);
+        expect(state.balls).toHaveLength(2);
+        expect(state.balls.every((b) => b.wait > 0)).toBe(true);
+        expect(ballSpeed(state.stage, state.stageTime)).toBe(270);
+        expect(ballCount(state.stage, state.stageTime)).toBe(2);
+        Object.assign(state, { stageTime: 100, time: 200 });
+        state.balls = Array.from({ length: 5 }, waitingBall);
+        escape();
+        expect(state.stage).toBe(3);
+        expect(state.stageTime).toBe(0);
+        expect(state.balls).toHaveLength(2);
+        expect(ballSpeed(state.stage, state.stageTime)).toBe(300);
+        expect(ballCount(state.stage, state.stageTime)).toBe(2);
     });
 
     it('starts a retry from stage 1 with no points', () => {
