@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { indexOf, neighbors8 } from './board';
-import { HEADING_VECTOR, oppositeHeading, placementFitsApart } from './floorLayout';
+import { HEADING_VECTOR, placementFitsApart } from './floorLayout';
 import { corridorFrom } from './floorGraph';
 import { LOOP_COUNT_MAX, LOOP_DOOR_MIN_DISTANCE, LOOP_MAX_LENGTH, LOOP_MIN_LENGTH, enterableDoors } from './floorLoops';
 import { generateFloor, type Floor } from './generator';
@@ -25,6 +25,13 @@ const touchesWall = (room: Stage, p: Position, side: string) =>
   (side === 'W' && p.x === 0) ||
   (side === 'S' && p.y === room.height - 1) ||
   (side === 'N' && p.y === 0);
+
+/** The index of the room whose rectangle holds `cell` on the floor grid, or -1 when none does. */
+const roomAtCell = (floor: Floor, cell: Position): number =>
+  floor.rooms.findIndex((room, index) => {
+    const origin = floor.layout.roomOrigin[index];
+    return cell.x >= origin.x && cell.x < origin.x + room.width && cell.y >= origin.y && cell.y < origin.y + room.height;
+  });
 
 describe('generateFloor with loops', () => {
   it('produces loops: some floors have none, some one, some two (never more than LoopCountMax)', () => {
@@ -55,33 +62,62 @@ describe('generateFloor with loops', () => {
     }
   });
 
-  it('lays each loop as a straight corridor of 3..26 cells between two doors that face each other, on the floor grid', () => {
+  it('lays each loop as a 1-cell-wide path of 3..26 cells from a facing wall to the other room\'s facing wall, inside the floor', () => {
+    let bent = 0;
     for (const { floor } of withLoops) {
       for (const loop of floor.loops) {
-        const d = HEADING_VECTOR[loop.heading];
         const fromOrigin = floor.layout.roomOrigin[loop.from];
         const toOrigin = floor.layout.roomOrigin[loop.to];
+        const fromCell = { x: fromOrigin.x + loop.fromDoor.cell.x, y: fromOrigin.y + loop.fromDoor.cell.y };
+        const toCell = { x: toOrigin.x + loop.toDoor.cell.x, y: toOrigin.y + loop.toDoor.cell.y };
+        const out = HEADING_VECTOR[loop.fromDoor.side];
+        const back = HEADING_VECTOR[loop.toDoor.side];
 
         expect(loop.cells.length).toBe(loop.length);
         expect(loop.length).toBeGreaterThanOrEqual(LOOP_MIN_LENGTH);
         expect(loop.length).toBeLessThanOrEqual(LOOP_MAX_LENGTH);
-        loop.cells.forEach((cell, i) => {
-          expect(cell).toEqual({
-            x: fromOrigin.x + loop.fromDoor.cell.x + d.x * (1 + i),
-            y: fromOrigin.y + loop.fromDoor.cell.y + d.y * (1 + i)
-          });
-        });
+        expect(loop.heading).toBe(loop.fromDoor.side);
+        expect(loop.cells[0]).toEqual({ x: fromCell.x + out.x, y: fromCell.y + out.y });
         const last = loop.cells[loop.cells.length - 1];
-        expect({ x: last.x + d.x, y: last.y + d.y }).toEqual({
-          x: toOrigin.x + loop.toDoor.cell.x,
-          y: toOrigin.y + loop.toDoor.cell.y
-        });
-        expect(loop.fromDoor.side).toBe(loop.heading);
-        expect(loop.toDoor.side).toBe(oppositeHeading(loop.heading));
+        expect(last).toEqual({ x: toCell.x + back.x, y: toCell.y + back.y });
         expect(touchesWall(floor.rooms[loop.from], loop.fromDoor.cell, loop.fromDoor.side)).toBe(true);
         expect(touchesWall(floor.rooms[loop.to], loop.toDoor.cell, loop.toDoor.side)).toBe(true);
+        // Doors are on the walls facing the other room (both separated axes when the rooms lie diagonally).
+        const fromWalls: string[] = [];
+        const toWalls: string[] = [];
+        if (fromCell.x < toCell.x) { fromWalls.push('E'); toWalls.push('W'); }
+        if (toCell.x < fromCell.x) { fromWalls.push('W'); toWalls.push('E'); }
+        if (fromCell.y < toCell.y) { fromWalls.push('S'); toWalls.push('N'); }
+        if (toCell.y < fromCell.y) { fromWalls.push('N'); toWalls.push('S'); }
+        expect(fromWalls.length).toBeGreaterThan(0);
+        expect(fromWalls).toContain(loop.fromDoor.side);
+        expect(toWalls).toContain(loop.toDoor.side);
+        // A simple path: consecutive cells touch by a side, other cells do not touch by a side.
+        loop.cells.forEach((cell, i) => {
+          expect(cell.x).toBeGreaterThanOrEqual(0);
+          expect(cell.x).toBeLessThan(floor.layout.cols);
+          expect(cell.y).toBeGreaterThanOrEqual(0);
+          expect(cell.y).toBeLessThan(floor.layout.rows);
+          expect(roomAtCell(floor, cell)).toBe(-1);
+          loop.cells.forEach((other, j) => {
+            if (j === i + 1) {
+              expect(Math.abs(cell.x - other.x) + Math.abs(cell.y - other.y)).toBe(1);
+            } else if (j > i + 1) {
+              expect(Math.abs(cell.x - other.x) + Math.abs(cell.y - other.y)).toBeGreaterThan(1);
+            }
+          });
+        });
+        const steps = new Set<string>();
+        loop.cells.slice(1).forEach((cell, i) => {
+          steps.add(`${cell.x - loop.cells[i].x},${cell.y - loop.cells[i].y}`);
+        });
+        if (steps.size > 1) {
+          bent += 1;
+        }
       }
     }
+    // A loop corridor can bend (and in these seeds some do).
+    expect(bent).toBeGreaterThan(0);
   });
 
   it('keeps every room and corridor (loops included) apart', () => {

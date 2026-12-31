@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FloorGraph } from './floorGraph';
 import type { FloorPlacement, PlacedRoom } from './floorLayout';
+import { HEADING_VECTOR } from './floorLayout';
 import {
   LOOP_COUNT_MAX,
   LOOP_MAX_LENGTH,
@@ -9,25 +10,47 @@ import {
   enterableDoors,
   loopCandidates,
   loopCountFromDraw,
-  placeLoops
+  placeLoops,
+  type LoopCandidate,
+  type LoopRoute
 } from './floorLoops';
-import type { StageDoor } from './types';
+import type { Position, StageDoor } from './types';
 
 // docs/spec/rooms-and-floors.md "輪": the hand-worked examples (8x8 rooms) of the "テスト観点".
 const room = (doors: StageDoor[] = []): PlacedRoom => ({ width: 8, height: 8, doors });
 const FAR = { x: 60, y: 60 };
+const MANHATTAN_STEP = (a: Position, b: Position): number => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
 /** Room 0 (the start room: never in a loop) far away, then rooms 1.. at the given top-left cells. */
-const floorOf = (origins: { x: number; y: number }[], rooms: PlacedRoom[] = origins.map(() => room())) => ({
+const floorOf = (
+  origins: { x: number; y: number }[],
+  rooms: PlacedRoom[] = origins.map(() => room()),
+  box: { cols: number; rows: number } = { cols: 100, rows: 100 }
+) => ({
   rooms: [room(), ...rooms],
   placement: {
     roomOrigin: [FAR, ...origins],
     corridors: [],
-    cols: 100,
-    rows: 100
+    cols: box.cols,
+    rows: box.rows
   } as FloorPlacement,
   graph: { startRoom: 0, corridors: [] } as FloorGraph
 });
+
+/** True when the path is a 1-cell-wide simple path: consecutive cells touch by a side, other pairs do not. */
+const isSimplePath = (cells: readonly Position[]): boolean => {
+  for (let i = 0; i < cells.length; i += 1) {
+    for (let j = i + 1; j < cells.length; j += 1) {
+      const distance = MANHATTAN_STEP(cells[i], cells[j]);
+      if (j === i + 1 ? distance !== 1 : distance <= 1) {
+        return false;
+      }
+    }
+  }
+  return true;
+};
+
+const cellsOfRoute = (route: LoopRoute): string[] => route.cells.map((cell) => `${cell.x},${cell.y}`);
 
 describe('loopCountFromDraw', () => {
   it('is floor(r * (max + 1)): 0, 1 and 2 are equally likely', () => {
@@ -45,84 +68,177 @@ describe('loopCountFromDraw', () => {
 });
 
 describe('loopCandidates', () => {
-  it('offers a horizontal pair with the rows both rooms contain (P (0,0), Q (14,2): gap 6, rows 2..7)', () => {
+  it('offers a horizontal pair with one route per east-wall door, straight where the rows line up', () => {
     const { rooms, placement, graph } = floorOf([{ x: 0, y: 0 }, { x: 14, y: 2 }]);
+    const candidates = loopCandidates(rooms, placement, graph);
 
-    expect(loopCandidates(rooms, placement, graph)).toEqual([
-      { from: 1, to: 2, heading: 'E', length: 6, lines: [2, 3, 4, 5, 6, 7] }
-    ]);
+    expect(candidates).toHaveLength(1);
+    expect(candidates[0].from).toBe(1);
+    expect(candidates[0].to).toBe(2);
+    const routes = candidates[0].routes;
+    expect(routes).toHaveLength(8);
+    expect(routes.map((route) => route.fromDoor)).toEqual(
+      [0, 1, 2, 3, 4, 5, 6, 7].map((y) => ({ cell: { x: 7, y }, side: 'E' }))
+    );
+    // Rows 2..7 of P face Q's west wall: a straight 6-cell corridor. Row 1 is 7 and row 0 is 8 cells (a bend).
+    expect(routes.map((route) => route.length)).toEqual([8, 7, 6, 6, 6, 6, 6, 6]);
+    const straight = routes[2];
+    expect(straight).toEqual({
+      fromDoor: { cell: { x: 7, y: 2 }, side: 'E' },
+      toDoor: { cell: { x: 0, y: 0 }, side: 'W' },
+      heading: 'E',
+      length: 6,
+      cells: [8, 9, 10, 11, 12, 13].map((x) => ({ x, y: 2 }))
+    });
+    const bent = routes[0];
+    expect(bent.toDoor).toEqual({ cell: { x: 0, y: 0 }, side: 'W' });
+    expect(bent.length).toBe(8);
+    expect(bent.cells[0]).toEqual({ x: 8, y: 0 });
+    expect(bent.cells[bent.cells.length - 1]).toEqual({ x: 13, y: 2 });
+    expect(isSimplePath(bent.cells)).toBe(true);
+    for (const route of routes) {
+      expect(isSimplePath(route.cells)).toBe(true);
+      expect(route.cells).toHaveLength(route.length);
+      expect(route.cells[0]).toEqual({
+        x: 7 + 1,
+        y: route.fromDoor.cell.y
+      });
+      const last = route.cells[route.cells.length - 1];
+      const to = HEADING_VECTOR[route.toDoor.side];
+      expect(last.x - to.x).toBe(14 + route.toDoor.cell.x);
+      expect(last.y - to.y).toBe(2 + route.toDoor.cell.y);
+    }
   });
 
-  it('offers a vertical pair with the columns both rooms contain (P (0,0), Z (2,12): gap 4, columns 2..7)', () => {
+  it('offers a vertical pair (P above Q): south and north doors, straight where the columns line up', () => {
     const { rooms, placement, graph } = floorOf([{ x: 0, y: 0 }, { x: 2, y: 12 }]);
+    const candidates = loopCandidates(rooms, placement, graph);
 
-    expect(loopCandidates(rooms, placement, graph)).toEqual([
-      { from: 1, to: 2, heading: 'S', length: 4, lines: [2, 3, 4, 5, 6, 7] }
-    ]);
+    expect(candidates).toHaveLength(1);
+    const routes = candidates[0].routes;
+    expect(routes.map((route) => route.fromDoor.cell)).toEqual(
+      [0, 1, 2, 3, 4, 5, 6, 7].map((x) => ({ x, y: 7 }))
+    );
+    expect(routes.every((route) => route.fromDoor.side === 'S')).toBe(true);
+    expect(routes.every((route) => route.toDoor.side === 'N')).toBe(true);
+    expect(routes.map((route) => route.length)).toEqual([6, 5, 4, 4, 4, 4, 4, 4]);
+    expect(routes[2].cells).toEqual([8, 9, 10, 11].map((y) => ({ x: 2, y })));
+    expect(routes[2].toDoor).toEqual({ cell: { x: 0, y: 0 }, side: 'N' });
   });
 
-  it('heads left or up when the room with the smaller index lies to the right or below', () => {
-    const across = floorOf([{ x: 14, y: 2 }, { x: 0, y: 0 }]);
-    const down = floorOf([{ x: 2, y: 12 }, { x: 0, y: 0 }]);
+  it('also joins diagonal rooms, through the walls of both separated axes, and a door may sit on a corner', () => {
+    const { rooms, placement, graph } = floorOf([{ x: 0, y: 0 }, { x: 14, y: 12 }]);
+    const candidates = loopCandidates(rooms, placement, graph);
 
-    expect(loopCandidates(across.rooms, across.placement, across.graph)[0]).toMatchObject({ heading: 'W', length: 6 });
-    expect(loopCandidates(down.rooms, down.placement, down.graph)[0]).toMatchObject({ heading: 'N', length: 4 });
+    expect(candidates).toHaveLength(1);
+    const routes = candidates[0].routes;
+    const doors = routes.map((route) => `${route.fromDoor.cell.x},${route.fromDoor.cell.y},${route.fromDoor.side}`);
+    // P's east wall first (rows 0..6), then the south wall (row 7, columns 0..6); the corner (7, 7) twice (E then S).
+    expect(routes[0].fromDoor).toEqual({ cell: { x: 7, y: 0 }, side: 'E' });
+    expect(routes[routes.length - 3].fromDoor).toEqual({ cell: { x: 6, y: 7 }, side: 'S' });
+    expect(routes[routes.length - 2].fromDoor).toEqual({ cell: { x: 7, y: 7 }, side: 'E' });
+    expect(routes[routes.length - 1].fromDoor).toEqual({ cell: { x: 7, y: 7 }, side: 'S' });
+    expect(doors).toHaveLength(8 + 8);
+    const sides = new Set(routes.map((route) => `${route.fromDoor.side}>${route.toDoor.side}`));
+    expect(sides).toEqual(new Set(['E>W', 'S>W']));
+    // The route from P's corner bends around: east along the top, then south beside Q.
+    expect(routes[routes.length - 2].cells[0]).toEqual({ x: 8, y: 7 });
+    expect(routes[routes.length - 2].cells[routes[routes.length - 2].cells.length - 1]).toEqual({ x: 13, y: 12 });
+    for (const route of routes) {
+      expect(route.length).toBeGreaterThanOrEqual(LOOP_MIN_LENGTH);
+      expect(route.length).toBeLessThanOrEqual(LOOP_MAX_LENGTH);
+      expect(isSimplePath(route.cells)).toBe(true);
+    }
   });
 
-  it('needs a gap of LoopMinLength..LoopMaxLength cells (2 and 27 are out, 3 and 26 are in)', () => {
-    const gap = (g: number) => {
-      const { rooms, placement, graph } = floorOf([{ x: 0, y: 0 }, { x: 8 + g, y: 2 }]);
-      return loopCandidates(rooms, placement, graph).map((c) => c.length);
+  it('keeps 3..26 cells: a 1-cell gap bends to 3 cells, a 26-cell gap is straight, a 27-cell gap has no route', () => {
+    const routeLengths = (gap: number): number[] => {
+      const { rooms, placement, graph } = floorOf([{ x: 0, y: 0 }, { x: 8 + gap, y: 2 }]);
+      return loopCandidates(rooms, placement, graph).flatMap((pair) => pair.routes.map((route) => route.length));
     };
 
-    expect([gap(2), gap(3), gap(26), gap(27)]).toEqual([[], [3], [26], []]);
+    // Gap 1: the doors are 2 rows apart at least (LoopMinLength 3), so the 3-cell corridor runs down the gap.
+    expect(routeLengths(1)).toEqual([3, 3, 3, 3, 3, 3, 3, 3]);
+    const gapOne = floorOf([{ x: 0, y: 0 }, { x: 9, y: 2 }]);
+    const [gapOneRoute] = loopCandidates(gapOne.rooms, gapOne.placement, gapOne.graph)[0].routes;
+    expect(gapOneRoute.cells).toEqual([{ x: 8, y: 0 }, { x: 8, y: 1 }, { x: 8, y: 2 }]);
+    expect(gapOneRoute.toDoor).toEqual({ cell: { x: 0, y: 0 }, side: 'W' });
+    expect(routeLengths(3)).toEqual([5, 4, 3, 3, 3, 3, 3, 3]);
+    expect(routeLengths(26)).toEqual([26, 26, 26, 26, 26, 26]);
+    expect(routeLengths(27)).toEqual([]);
     expect([LOOP_MIN_LENGTH, LOOP_MAX_LENGTH]).toEqual([3, 26]);
   });
 
-  it('offers nothing for rooms that share no row or column (Q (14,10) against P (0,0))', () => {
-    const { rooms, placement, graph } = floorOf([{ x: 0, y: 0 }, { x: 14, y: 10 }]);
+  it('offers nothing when two rooms are diagonal and too far apart for 26 cells', () => {
+    const { rooms, placement, graph } = floorOf([{ x: 0, y: 0 }, { x: 30, y: 30 }]);
 
     expect(loopCandidates(rooms, placement, graph)).toEqual([]);
   });
 
-  it('drops a row whose corridor would cross or touch a third room: every row 2..7 is blocked by R at (9,3)', () => {
-    // R is 4x4 (x 9..12, y 3..6): rows 3..6 run through it, rows 2 and 7 touch it (also diagonally).
+  it('keeps a loop door 2 away from the room\'s other doors and ends 2 away from the other room\'s doors', () => {
+    const { rooms, placement, graph } = floorOf(
+      [{ x: 0, y: 0 }, { x: 14, y: 2 }],
+      [room([{ cell: { x: 7, y: 3 }, side: 'E' }]), room([{ cell: { x: 0, y: 2 }, side: 'W' }])]
+    );
+    const routes = loopCandidates(rooms, placement, graph)[0].routes;
+
+    // P's east wall: rows 2, 3 and 4 are within Chebyshev 2 of the door at (7, 3).
+    expect(routes.map((route) => route.fromDoor.cell.y)).toEqual([0, 1, 5, 6, 7]);
+    // Q's door at local (0, 2) is floor row 4: its west wall ends leave rows 2, 3, 4, 5 out.
+    for (const route of routes) {
+      const floorY = 2 + route.toDoor.cell.y;
+      expect(Math.abs(floorY - 4)).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it('offers nothing when every door cell on a facing wall is too near an existing door', () => {
+    const blocked = (x: number): StageDoor[] => [0, 2, 4, 6].map((y) => ({ cell: { x, y }, side: x === 7 ? 'E' : 'W' }));
+    const noStarts = floorOf([{ x: 0, y: 0 }, { x: 14, y: 2 }], [room(blocked(7)), room()]);
+    const noEnds = floorOf([{ x: 0, y: 0 }, { x: 14, y: 2 }], [room(), room(blocked(0))]);
+
+    expect(loopCandidates(noStarts.rooms, noStarts.placement, noStarts.graph)).toEqual([]);
+    expect(loopCandidates(noEnds.rooms, noEnds.placement, noEnds.graph)).toEqual([]);
+  });
+
+  it('drops the routes of a pair a third room keeps apart: R at (9, 3) blocks every path between P and Q', () => {
+    // R is 4x4 (x 9..12, y 3..6): its expanded rectangle blocks every cell between P and Q.
     const { rooms, placement, graph } = floorOf(
       [{ x: 0, y: 0 }, { x: 14, y: 2 }, { x: 9, y: 3 }],
       [room(), room(), { width: 4, height: 4, doors: [] }]
     );
+    const pairs = loopCandidates(rooms, placement, graph).map((pair) => [pair.from, pair.to]);
 
-    expect(loopCandidates(rooms, placement, graph)).toEqual([]);
+    expect(pairs).not.toContainEqual([1, 2]);
+    expect(pairs).toEqual(expect.arrayContaining([[1, 3], [2, 3]]));
   });
 
-  it('drops the rows that touch another corridor: a cell at (10,5) leaves rows 2, 3 and 7', () => {
-    const { rooms, placement } = floorOf([{ x: 0, y: 0 }, { x: 14, y: 2 }]);
+  it('bends around a cell of another corridor (a cell at (10, 5) lengthens the rows 4..6 routes)', () => {
+    const { rooms, placement, graph } = floorOf([{ x: 0, y: 0 }, { x: 14, y: 2 }]);
     const withCorridor: FloorPlacement = { ...placement, corridors: [[{ x: 10, y: 5 }]] };
-    const linkedGraph: FloorGraph = {
-      startRoom: 0,
-      corridors: [{ from: { room: 0, door: 0 }, to: { room: 1, door: 0 } }]
-    };
+    const routes = loopCandidates(rooms, withCorridor, graph)[0].routes;
 
-    expect(loopCandidates(rooms, withCorridor, linkedGraph).map((c) => c.lines)).toEqual([[2, 3, 7]]);
+    expect(routes).toHaveLength(8);
+    for (const route of routes) {
+      for (const cell of route.cells) {
+        expect(MANHATTAN_STEP(cell, { x: 10, y: 5 })).toBeGreaterThan(1);
+      }
+      expect(isSimplePath(route.cells)).toBe(true);
+    }
+    // Row 4 must go around (10, 5) and the cells beside it: longer than the straight 6.
+    expect(routes.find((route) => route.fromDoor.cell.y === 4)!.length).toBeGreaterThan(6);
+    expect(routes.find((route) => route.fromDoor.cell.y === 3)!.length).toBe(6);
   });
 
-  it('keeps a door cell 2 apart from the room\'s other doors (an exit at (7,3) leaves (7,5), (7,6), (7,7))', () => {
+  it('keeps the path inside the floor\'s bounding rectangle (a detour above the box is not taken)', () => {
+    // P and Q stand side by side in a box 8 rows tall; R blocks every row between them.
     const { rooms, placement, graph } = floorOf(
-      [{ x: 0, y: 0 }, { x: 14, y: 2 }],
-      [room([{ cell: { x: 7, y: 3 }, side: 'E' }]), room()]
+      [{ x: 0, y: 0 }, { x: 14, y: 0 }, { x: 9, y: 0 }],
+      [room(), room(), { width: 4, height: 8, doors: [] }],
+      { cols: 22, rows: 8 }
     );
+    const pairs = loopCandidates(rooms, placement, graph).map((pair) => [pair.from, pair.to]);
 
-    expect(loopCandidates(rooms, placement, graph).map((c) => c.lines)).toEqual([[5, 6, 7]]);
-  });
-
-  it('also keeps the far door cell apart from the other room\'s doors', () => {
-    // Q's west wall: local (0, y - 2); a door at (0, 2) is on floor row 4: rows 3, 4 and 5 are too near.
-    const { rooms, placement, graph } = floorOf(
-      [{ x: 0, y: 0 }, { x: 14, y: 2 }],
-      [room(), room([{ cell: { x: 0, y: 2 }, side: 'W' }])]
-    );
-
-    expect(loopCandidates(rooms, placement, graph).map((c) => c.lines)).toEqual([[2, 6, 7]]);
+    expect(pairs).not.toContainEqual([1, 2]);
   });
 
   it('never joins room 0, a pair a corridor already joins, or a pair of rooms that touch', () => {
@@ -136,77 +252,42 @@ describe('loopCandidates', () => {
 
     // Room 0 (the start room) is at (0,0) and room 1 lies across from it: no loop for room 0.
     expect(loopCandidates([room(), room()], withRoomA, near.graph)).toEqual([]);
-    expect(loopCandidates(joined.rooms, { ...joined.placement, corridors: [[{ x: 8, y: 2 }]] }, linked)).toEqual([]);
+    expect(loopCandidates(joined.rooms, joined.placement, linked)).toEqual([]);
   });
 });
 
 describe('chooseLoop', () => {
-  const horizontal = floorOf([{ x: 0, y: 0 }, { x: 14, y: 2 }]);
-  const vertical = floorOf([{ x: 0, y: 0 }, { x: 2, y: 12 }]);
+  const { rooms, placement, graph } = floorOf([{ x: 0, y: 0 }, { x: 14, y: 2 }]);
+  const [candidate] = loopCandidates(rooms, placement, graph);
 
-  it('puts a horizontal loop on row 4: P (7,4) east, cells (8,4)..(13,4), Q (0,2) west', () => {
-    const [candidate] = loopCandidates(horizontal.rooms, horizontal.placement, horizontal.graph);
-    const loop = chooseLoop(horizontal.rooms, horizontal.placement, [candidate], 0, 0.34);
+  it('takes the pair floor(r1 * pairs) and the route floor(r2 * routes), and heads out of the from door', () => {
+    const loop = chooseLoop(rooms, placement, [candidate], 0, 0.34);
 
-    expect(loop).toEqual({
+    expect(loop).toMatchObject({
       from: 1,
       to: 2,
       heading: 'E',
       length: 6,
-      cells: [8, 9, 10, 11, 12, 13].map((x) => ({ x, y: 4 })),
-      fromDoor: { cell: { x: 7, y: 2 + 2 }, side: 'E' },
-      toDoor: { cell: { x: 0, y: 2 }, side: 'W' }
+      fromDoor: { cell: { x: 7, y: 2 }, side: 'E' },
+      toDoor: { cell: { x: 0, y: 0 }, side: 'W' }
     });
+    expect(loop.cells).toEqual([8, 9, 10, 11, 12, 13].map((x) => ({ x, y: 2 })));
   });
 
-  it('puts a vertical loop on column 5: P (5,7) south, cells (5,8)..(5,11), Z (3,0) north', () => {
-    const [candidate] = loopCandidates(vertical.rooms, vertical.placement, vertical.graph);
-    const loop = chooseLoop(vertical.rooms, vertical.placement, [candidate], 0, 0.5);
-
-    expect(loop.cells).toEqual([8, 9, 10, 11].map((y) => ({ x: 5, y })));
-    expect(loop.fromDoor).toEqual({ cell: { x: 5, y: 7 }, side: 'S' });
-    expect(loop.toDoor).toEqual({ cell: { x: 3, y: 0 }, side: 'N' });
-  });
-
-  it('walks left from a P that lies to the right: P (0,2) west, cells (13,4)..(8,4), Q (7,4) east', () => {
-    const across = floorOf([{ x: 14, y: 2 }, { x: 0, y: 0 }]);
-    const [candidate] = loopCandidates(across.rooms, across.placement, across.graph);
-    const loop = chooseLoop(across.rooms, across.placement, [candidate], 0, 0.34);
-
-    expect(loop.heading).toBe('W');
-    expect(loop.fromDoor).toEqual({ cell: { x: 0, y: 2 }, side: 'W' });
-    expect(loop.cells).toEqual([13, 12, 11, 10, 9, 8].map((x) => ({ x, y: 4 })));
-    expect(loop.toDoor).toEqual({ cell: { x: 7, y: 4 }, side: 'E' });
-  });
-
-  it('walks up from a P below: P (3,0) north, cells (5,11)..(5,8), Q (5,7) south', () => {
-    const below = floorOf([{ x: 2, y: 12 }, { x: 0, y: 0 }]);
-    const [candidate] = loopCandidates(below.rooms, below.placement, below.graph);
-    const loop = chooseLoop(below.rooms, below.placement, [candidate], 0, 0.5);
-
-    expect(loop.heading).toBe('N');
-    expect(loop.fromDoor).toEqual({ cell: { x: 3, y: 0 }, side: 'N' });
-    expect(loop.cells).toEqual([11, 10, 9, 8].map((y) => ({ x: 5, y })));
-    expect(loop.toDoor).toEqual({ cell: { x: 5, y: 7 }, side: 'S' });
-  });
-
-  it('picks the pair floor(r1 * pairs) and the line floor(r2 * lines), and stays inside the list for a draw of 1', () => {
-    const candidates = [
-      { from: 1, to: 2, heading: 'E' as const, length: 6, lines: [2, 3, 4, 5, 6, 7] },
-      { from: 1, to: 3, heading: 'E' as const, length: 6, lines: [2, 3] }
-    ];
-    const three = floorOf([{ x: 0, y: 0 }, { x: 14, y: 2 }, { x: 14, y: 20 }]);
-    // Pair 1 (to room 3) needs room 3 to the right of room 1 with overlapping rows: use rows from the list only.
-    const placement: FloorPlacement = {
-      ...three.placement,
-      roomOrigin: [FAR, { x: 0, y: 0 }, { x: 14, y: 2 }, { x: 14, y: 0 }]
+  it('picks a bent route when the draw lands on it, and stays inside the lists for a draw of 1', () => {
+    const bent = chooseLoop(rooms, placement, [candidate], 0, 0);
+    const pair: LoopCandidate = {
+      from: 1,
+      to: 2,
+      routes: [
+        { ...candidate.routes[0], heading: 'E', length: 1, cells: [{ x: 8, y: 0 }] },
+        { ...candidate.routes[1], heading: 'S', length: 2, cells: [{ x: 8, y: 1 }, { x: 8, y: 2 }] }
+      ]
     };
-    const rooms = three.rooms;
 
-    expect(chooseLoop(rooms, placement, candidates, 0.49, 0).to).toBe(2);
-    expect(chooseLoop(rooms, placement, candidates, 0.5, 0).to).toBe(3);
-    expect(chooseLoop(rooms, placement, candidates, 0.99, 0.99).fromDoor.cell.y).toBe(3);
-    expect(chooseLoop(rooms, placement, candidates, 1, 1).fromDoor.cell.y).toBe(3);
+    expect(bent.fromDoor).toEqual({ cell: { x: 7, y: 0 }, side: 'E' });
+    expect(cellsOfRoute(bent)).toEqual(['8,0', '9,0', '10,0', '11,0', '12,0', '13,0', '13,1', '13,2']);
+    expect(chooseLoop(rooms, placement, [pair], 1, 1).toDoor).toEqual(pair.routes[1].toDoor);
   });
 });
 
@@ -242,6 +323,7 @@ describe('placeLoops', () => {
     expect(looped.graph.corridors).toEqual([{ from: { room: 1, door: 1 }, to: { room: 2, door: 1 } }]);
     expect(looped.rooms[1].doors).toEqual([rooms[1].doors[0], looped.loops[0].fromDoor]);
     expect(looped.rooms[2].doors).toEqual([rooms[2].doors[0], looped.loops[0].toDoor]);
+    expect(looped.loops[0].cells).toEqual([8, 9, 10, 11, 12, 13].map((x) => ({ x, y: 2 })));
     // The inputs are not changed.
     expect(rooms[1].doors).toHaveLength(1);
     expect(graph.corridors).toHaveLength(0);
@@ -263,6 +345,7 @@ describe('placeLoops', () => {
 
     expect(looped.loops.map((loop) => [loop.from, loop.to])).toEqual([[1, 2], [1, 3]]);
     expect(looped.graph.corridors.map((link) => link.from.door)).toEqual([1, 2]);
+    expect(looped.placement.corridors).toHaveLength(2);
   });
 });
 
