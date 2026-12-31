@@ -4,7 +4,7 @@
 /** What starts a Game: Title's START, the Result's "next stage", "same stage again" and "back to Title". */
 export type StageStart = 'start' | 'next' | 'again' | 'title';
 
-/** The first stage, and the one every START from the Title begins with. */
+/** The first stage, and the one the Title's `STAGE 1` button (or START with no saved stage) begins with. */
 export const FIRST_STAGE = 1;
 /** Highest stage the dev stage selection accepts (the game itself has no last stage). */
 export const DEV_MAX_STAGE = 99;
@@ -19,6 +19,35 @@ export function stageAfter(how: StageStart, current: number): number {
         default:
             return FIRST_STAGE;
     }
+}
+
+/** The Title start button: the label and the stage it starts. */
+export interface TitleStartButton {
+    label: string;
+    stage: number;
+}
+
+export interface TitleStart {
+    primary: TitleStartButton;
+    /** The `STAGE 1` button, shown only when there is a saved stage to resume from. */
+    secondary: TitleStartButton | null;
+}
+
+/**
+ * The Title start choices: `▶ STAGE n` + `STAGE 1` when the saved reached stage is 2 or more; otherwise
+ * the single START button (stage 1).
+ */
+export function titleStart(savedStage: number | null): TitleStart {
+    if (savedStage !== null && savedStage >= 2) {
+        return {
+            primary: { label: `▶ STAGE ${savedStage}`, stage: savedStage },
+            secondary: { label: `STAGE ${FIRST_STAGE}`, stage: FIRST_STAGE },
+        };
+    }
+    return {
+        primary: { label: 'START', stage: FIRST_STAGE },
+        secondary: null,
+    };
 }
 
 /** The height readout: an up arrow, the height and the goal (`↑ 7 / 15`). */

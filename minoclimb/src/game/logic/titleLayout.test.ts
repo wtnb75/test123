@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HEIGHT, P, WIDTH } from '../params';
-import { DEMO_WINDOW, TITLE_LAYOUT } from './titleLayout';
+import { DEMO_WINDOW, onSecondaryButton, TITLE_LAYOUT, TITLE_SECONDARY_RECT } from './titleLayout';
 
 /** The scale Phaser's FIT gives the 360 x 720 canvas in a window of `w` x `h` CSS px. */
 const fitScale = (w: number, h: number): number => Math.min(w / WIDTH, h / HEIGHT);
@@ -91,6 +91,58 @@ describe('the Title layout', () => {
         expect(DEMO_WINDOW.y).toBe(116);
         expect(TITLE_LAYOUT.centerX - P.START_W / 2).toBeGreaterThanOrEqual(0);
         expect(TITLE_LAYOUT.centerX).toBe(WIDTH / 2);
+    });
+
+    describe('the two resume buttons (saved stage 2 or more)', () => {
+        const top = TITLE_LAYOUT.resumeY - TITLE_LAYOUT.resumeHeight / 2;
+        const bottom = TITLE_LAYOUT.resumeY + TITLE_LAYOUT.resumeHeight / 2;
+        const primaryLeft = TITLE_LAYOUT.resumePrimaryX - TITLE_LAYOUT.resumeWidth / 2;
+        const primaryRight = TITLE_LAYOUT.resumePrimaryX + TITLE_LAYOUT.resumeWidth / 2;
+        const secondaryLeft = TITLE_LAYOUT.resumeSecondaryX - TITLE_LAYOUT.resumeWidth / 2;
+        const secondaryRight = TITLE_LAYOUT.resumeSecondaryX + TITLE_LAYOUT.resumeWidth / 2;
+
+        it('sits side by side below the demo window, inside the canvas, without overlap', () => {
+            expect(top).toBe(608);
+            expect(bottom).toBe(712);
+            expect(top).toBeGreaterThan(windowBottom);
+            expect(bottom).toBeLessThanOrEqual(HEIGHT);
+            expect(primaryLeft).toBe(10);
+            expect(primaryRight).toBe(174);
+            expect(secondaryLeft).toBe(186);
+            expect(secondaryRight).toBe(350);
+            expect(primaryRight).toBeLessThan(secondaryLeft);
+            expect(primaryLeft).toBeGreaterThanOrEqual(0);
+            expect(secondaryRight).toBeLessThanOrEqual(WIDTH);
+            expect(primaryLeft).toBe(WIDTH - secondaryRight);
+            expect(TITLE_LAYOUT.resumePrimaryX + TITLE_LAYOUT.resumeSecondaryX).toBe(WIDTH);
+        });
+
+        it('is at least 44 CSS px in both directions on every target screen', () => {
+            const sizes: [number, number][] = [[375, 550], [667, 310], [390, 844], [1280, 720]];
+            for (const [w, h] of sizes) {
+                expect(cssLength(TITLE_LAYOUT.resumeWidth, w, h)).toBeGreaterThanOrEqual(44);
+                expect(cssLength(TITLE_LAYOUT.resumeHeight, w, h)).toBeGreaterThanOrEqual(44);
+            }
+        });
+
+        it('keeps the labels at least 11 CSS px on every target screen', () => {
+            const sizes: [number, number][] = [[375, 550], [667, 310], [390, 844], [1280, 720]];
+            for (const [w, h] of sizes) {
+                expect(cssLength(TITLE_LAYOUT.resumeLabelSize, w, h)).toBeGreaterThanOrEqual(11);
+            }
+        });
+
+        it('owns the STAGE 1 button left and top edges, and not its right and bottom edges', () => {
+            expect(TITLE_SECONDARY_RECT).toEqual({ x: 186, y: 608, width: 164, height: 104 });
+            expect(onSecondaryButton(186, 608)).toBe(true);
+            expect(onSecondaryButton(270, 660)).toBe(true);
+            expect(onSecondaryButton(349.9, 711.9)).toBe(true);
+            expect(onSecondaryButton(350, 660)).toBe(false);
+            expect(onSecondaryButton(268, 712)).toBe(false);
+            expect(onSecondaryButton(185, 660)).toBe(false);
+            expect(onSecondaryButton(268, 607)).toBe(false);
+            expect(onSecondaryButton(100, 660)).toBe(false);
+        });
     });
 
     it('shrinks the board by the same factor in both directions', () => {
