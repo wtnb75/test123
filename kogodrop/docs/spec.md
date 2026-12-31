@@ -434,7 +434,7 @@ NEXT プレビューはタイルと同じフィールドを表示する:
 - 例文引き当て:
   - 単語の `word` を `highlights[].word` に含む例文が返ること
   - `verified: false` の例文が引き当て結果に含まれないこと
-  - 該当例文が複数ある場合は先頭1件を返すこと
+  - 該当例文が複数ある場合は先頭1件を返すこと（`findExampleSentence`。Review は `findExampleSentences` で先頭から最大 2 件）
   - 該当例文がない場合は `undefined` を返すこと
   - `source` フィールドが存在する例文と存在しない例文の両方を正しく返すこと
   - `highlights[].form` が `sentence` に完全部分一致すること（活用形の検証）
