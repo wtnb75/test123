@@ -17,10 +17,8 @@ export const JUMP_VELOCITY = 490;
 export const GRAVITY = 1800;
 
 export const BALL_RADIUS = 9;
-export const BALL_SPEED_START = 240;
 export const BALL_SPEED_GAIN = 3;
 export const BALL_SPEED_MAX = 480;
-export const BALL_START = 1;
 export const BALL_ADD_EVERY = 20;
 export const BALL_MAX = 5;
 export const MIN_VERTICAL_RATIO = 0.35;

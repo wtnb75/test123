@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { BLOCK_BOTTOM, BLOCK_H, BLOCK_TOP, COLS, ROWS } from '../params';
 import { isStanding, type Block } from './blocks';
-import { STAGE_COUNT, stageAimRate, stageBlocks, stagePaddleColor, stageRows, stageTop } from './stages';
+import {
+    STAGE_COUNT,
+    stageAimRate,
+    stageBallCount,
+    stageBallSpeed,
+    stageBlocks,
+    stagePaddleColor,
+    stageRows,
+    stageTop,
+} from './stages';
 
 const CHARS: Record<Block, string> = { empty: '.', normal: '#', hard: 'H', cracked: 'h', explosive: 'X' };
 const pattern = (stage: number) =>
@@ -46,6 +55,11 @@ describe('stages', () => {
 
     it('gives each stage its own aim rate', () => {
         expect([1, 2, 3].map(stageAimRate)).toEqual([0.15, 0.3, 0.55]);
+    });
+
+    it('gives each stage its own ball start count and speed', () => {
+        expect([1, 2, 3].map(stageBallCount)).toEqual([1, 2, 2]);
+        expect([1, 2, 3].map(stageBallSpeed)).toEqual([240, 270, 300]);
     });
 
     it('gives each paddle a colour of its own, away from the ball, the player and the background', () => {
