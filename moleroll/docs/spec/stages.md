@@ -123,7 +123,7 @@ Result は Game が渡す `{ stage, outcome, progress, timeLeft }` で決まる�
 - ステージごとの値が表になり、ステージ 1 は今の値（単体テスト）。
 - クリアで次のステージ、時間切れで同じステージ、ステージ 2〜5 のクリアで次のステージ、ステージ 6 のクリアで全クリア、Title からの START はステージ 1（単体テスト。Scene の遷移はブラウザ QA）。
 - Result の主ボタンと「タイトルへ」が押しやすく（実寸 44px 以上。位置は従来の「もう一度」「タイトルへ」と同じ）、Enter／Space・Esc の割り当てが変わらない（ブラウザ QA）。
-- ステージ 2〜6 の値を決めたボットの到達率が、この文書と [正 4 面体](tetrahedron.md)・[正八面体](octahedron.md) と PR 本文にある。
+- ステージ 2〜6 の値を決めたボットの到達率が、この文書と [正 4 面体](tetrahedron.md)・[正八面体](octahedron.md) にある。
 - ステージ 4〜6 の形状・遷移・正 8 面体の定義に単体テストがある（[正八面体](octahedron.md)）。
 - `moleroll` で `npm run lint`・`npm run build`・`npm run test:coverage`（4 指標すべて 90% 以上）が通る。
 
