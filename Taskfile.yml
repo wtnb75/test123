@@ -214,7 +214,6 @@ tasks:
     vars:
       PORT: '{{ .PORT }}'
     env:
-      ALL_GAMES: '{{ .ALL_GAMES | replace "\n" " " }}'
       PORT: '{{ .PORT }}'
     interactive: true
     cmds:
@@ -224,7 +223,6 @@ tasks:
     vars:
       PORT: '{{ .PORT | default 8080 }}'
     env:
-      ALL_GAMES: '{{ .ALL_GAMES | replace "\n" " " }}'
       PORT: '{{ .PORT }}'
     interactive: true
     cmds:

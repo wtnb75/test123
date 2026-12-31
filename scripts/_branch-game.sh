@@ -1,13 +1,12 @@
 # shellcheck shell=bash
 # Sourced by share-branch.sh and dev-branch.sh: pick a remote branch and the game it changes.
 #
-# Needs: ALL_GAMES  space-separated game directories (the Taskfile passes it)
 # Args:  $1         branch (optional; asked with fzf, or `select` without fzf)
 # Sets:  BRANCH, GAME (exits on failure)
 #
-# Flow: list live remote branches -> pick one -> `git diff --name-only origin/main...origin/<branch>` -> the games
-# whose directory appears in it.
-GAMES="${ALL_GAMES:?ALL_GAMES is required (run through: task share:branch / task dev:branch)}"
+# Flow: list live remote branches -> pick one -> read the game list from the branch's pnpm-workspace.yaml
+# (so a game that exists only on the branch counts, and a game deleted on it does not) ->
+# `git diff --name-only origin/main...origin/<branch>` -> the games whose directory appears in it.
 
 git fetch --prune origin >&2
 
@@ -43,7 +42,13 @@ fi
 [ -n "$BRANCH" ] || { echo "no branch selected" >&2; exit 1; }
 git rev-parse --verify --quiet "origin/$BRANCH" >/dev/null || { echo "no such remote branch: $BRANCH" >&2; exit 1; }
 
-# Games whose directory has a changed file (shared/* and the like never match: only ALL_GAMES entries count)
+# The game list of the branch itself: a new game is not in main's pnpm-workspace.yaml yet, and a game deleted
+# on the branch must not be a candidate. Entries with a `/` are shared packages, not games.
+WORKSPACE="$(git show "origin/$BRANCH:pnpm-workspace.yaml" 2>/dev/null)" ||
+  { echo "origin/$BRANCH has no pnpm-workspace.yaml" >&2; exit 1; }
+GAMES="$(printf '%s\n' "$WORKSPACE" | sed -n "s/^- '\([^/]*\)'\$/\1/p")"
+
+# Games whose directory has a changed file (shared/* and the like never match: only game entries count)
 CHANGED="$(git diff --name-only "origin/main...origin/$BRANCH")"
 FOUND=()
 for g in $GAMES; do
