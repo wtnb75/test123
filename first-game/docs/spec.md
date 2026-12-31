@@ -390,7 +390,7 @@ dev（`import.meta.env.DEV` が真。`npm run dev` と `share.sh` が起動す�
 - [Title 画面](spec/title.md) — ゲームを開いたときに最初に出る画面（ゲーム名・デモ・Start）
 - [Title のデモ](spec/title-demo.md) — Title の中央で、ボットが推理してフロア 1〜3 を自動プレイする（presentation-only）
 - [盤面の描画](spec/board-render.md) — `Game` と `Title` のデモが共有する盤面の描画を、大きい盤面でも軽くする（presentation-only）
-- [部屋と通路](spec/rooms-and-floors.md) — 1 フロアを `RoomCount` 個の部屋の木と輪（▲ と扉 2 つ / 入口と出口 / 扉と ▼ / 扉だけの行き止まり。輪は部屋どうしをまっすぐつなぐ近道）にし、通路の自動移動でつなぐ。部屋は行き来できる
+- [部屋と通路](spec/rooms-and-floors.md) — 1 フロアを `RoomCount` 個の部屋の木と輪（▲ と扉 2 つ / 入口と出口 / 扉と ▼ / 扉だけの行き止まり。輪は部屋どうしを曲がってもよい経路でつなぐ近道）にし、通路の自動移動でつなぐ。部屋は行き来できる
 - [HUD のメッセージとステータス](spec/hud.md) — `Game` の上部の HUD（メッセージ行・ステータス行・凡例の行・帯）の文言・配置・描画順
 - [最初の一手の誘導](spec/start-guide.md) — ゲームが始まったときに、入力の種類とパッドの表示設定に合わせて最初の操作を絵で示す（presentation-only）
 - [ゲームオーバーの表示](spec/game-over.md) — 死亡時の全爆弾の開示・色分けと、RETRY / NEW GAME / TITLE のボタン・入力
