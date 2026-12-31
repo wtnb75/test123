@@ -53,8 +53,6 @@ onKeyPress(this, ['ENTER', 'SPACE'], () => this.start());
 
 キーの名前は `event.key` です。IME がオンで `Process` が来たときは、文字・Enter・Space・Escape・Backspace・矢印を `event.code` から求めます。
 
-`{ raw: true }` は、`event.key` をそのまま渡します。変換中はどのキーも無視し、再配信は除きません（shogello の挙動）。
-
 `onKeyPress(scene, keys, handler)` は、`keydown-<キー>`（Phaser のキー名）を受けます。無視するのは自動リピートだけです。
 
 使うゲームは `package.json` に `"input": "workspace:*"` と宣言する。

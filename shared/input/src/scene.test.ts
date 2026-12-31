@@ -82,28 +82,17 @@ describe('onKeyDown', () => {
         expect(handler).toHaveBeenCalledTimes(1);
     });
 
-    it('with raw, passes event.key as typed and delivers a re-sent event again', () => {
+    it('acts once on a re-sent IME Process event, naming the key by event.code', () => {
         const { scene, send } = fakeScene();
         const handler = vi.fn();
-        onKeyDown(scene, handler, { raw: true });
+        onKeyDown(scene, handler);
         const event = press({ key: 'Process', code: 'KeyB' });
 
         send('keydown', event);
         send('keydown', event);
 
-        expect(handler.mock.calls.map(([key]) => key)).toEqual(['Process', 'Process']);
-    });
-
-    it('with raw, ignores every composing key, auto-repeat and shortcuts', () => {
-        const { scene, send } = fakeScene();
-        const handler = vi.fn();
-        onKeyDown(scene, handler, { raw: true });
-
-        send('keydown', press({ isComposing: true }));
-        send('keydown', press({ repeat: true }));
-        send('keydown', press({ ctrlKey: true }));
-
-        expect(handler).not.toHaveBeenCalled();
+        expect(handler).toHaveBeenCalledTimes(1);
+        expect(handler).toHaveBeenCalledWith('B', event);
     });
 
     it('stops listening on shutdown', () => {

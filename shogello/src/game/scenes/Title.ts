@@ -78,7 +78,7 @@ export class Title extends Scene {
                     if (next !== current) this.choose(next);
                 }
             }
-        }, { raw: true });
+        });
         // Rotating the device on Title re-decides the logical size (the Scene is rebuilt at the new size).
         this.scale.on(Scale.Events.RESIZE, this.onResize, this);
         this.events.once('shutdown', () => this.scale.off(Scale.Events.RESIZE, this.onResize, this));

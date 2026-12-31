@@ -17,11 +17,6 @@ export interface KeySceneLike {
 export interface KeyDownOptions {
     /** Also run on auto-repeat (a held key). */
     allowRepeat?: boolean;
-    /**
-     * Hand over `event.key` as typed: no IME stand-in, every key is ignored while composing, and an event that
-     * Phaser delivers again runs the handler again.
-     */
-    raw?: boolean;
 }
 
 function listen(scene: KeySceneLike, names: readonly string[], listener: Listener): void {
@@ -41,15 +36,15 @@ function listen(scene: KeySceneLike, names: readonly string[], listener: Listene
 export function onKeyDown(
     scene: KeySceneLike,
     handler: (key: string, event: KeyboardEvent) => void,
-    { allowRepeat = false, raw = false }: KeyDownOptions = {},
+    { allowRepeat = false }: KeyDownOptions = {},
 ): void {
     const isNew = firstTimeOnly<KeyboardEvent>();
     listen(scene, ['keydown'], (event) => {
-        if (!raw && !isNew(event)) return; // Phaser re-delivers earlier events when keys arrive within one frame
+        if (!isNew(event)) return; // Phaser re-delivers earlier events when keys arrive within one frame
         if (event.ctrlKey || event.metaKey || event.altKey) return; // browser shortcuts, not play
         if (!allowRepeat && event.repeat) return;
-        const key = raw ? event.key : keyName(event);
-        if (raw ? event.isComposing : isImeCommitKey(key, event.isComposing)) return; // IME text, not a game key
+        const key = keyName(event);
+        if (isImeCommitKey(key, event.isComposing)) return; // IME text, not a game key
         handler(key, event);
     });
 }

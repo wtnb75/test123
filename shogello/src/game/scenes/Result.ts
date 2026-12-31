@@ -71,7 +71,7 @@ export class Result extends Scene {
             if (key === 'Enter') this.again();
             else if (key === 'Escape') this.toTitle();
             else if (key === 'c' || key === 'C') void this.copy();
-        }, { raw: true });
+        });
         this.alive = true;
         this.scale.on(Scale.Events.RESIZE, this.onResize, this);
         this.events.once('shutdown', () => {

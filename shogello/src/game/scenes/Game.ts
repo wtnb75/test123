@@ -142,7 +142,7 @@ export class Game extends Scene {
         this.exit = new SceneExit(this);
         this.input.on('pointerdown', this.onPointer, this);
         this.events.once('shutdown', () => this.input.off('pointerdown', this.onPointer, this));
-        onKeyDown(this, (key) => this.onKey(key), { raw: true });
+        onKeyDown(this, (key) => this.onKey(key));
         this.scale.on(Scale.Events.RESIZE, this.onResize, this);
         this.events.once('shutdown', () => this.scale.off(Scale.Events.RESIZE, this.onResize, this));
         this.render();
