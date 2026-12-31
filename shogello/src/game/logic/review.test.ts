@@ -262,3 +262,24 @@ describe('branching', () => {
         expect(r.record).toEqual(snapshot);
     });
 });
+
+describe('createReview with a resignation', () => {
+    const record = [mv(2, 6, 2, 5)];
+    const resigned = { winner: 0 as const, reason: 'resign' as const, kingCell: null };
+
+    it('shows the resignation outcome at the final position, and not at earlier ones', () => {
+        const r = createReview(record, newGame(), resigned);
+        expect(r.state.outcome).toEqual(resigned);
+        const before = stepBack(r);
+        expect(before.state.outcome).toBeNull();
+        expect(stepForward(before).state.outcome).toEqual(resigned);
+        // A move can no longer be tried from the resigned final position.
+        expect(playInReview(r, record[0])).toEqual(r);
+    });
+
+    it('also applies a resignation before any move', () => {
+        const r = createReview([], newGame(), resigned);
+        expect(r.state.outcome).toEqual(resigned);
+        expect(r.state.plies).toBe(0);
+    });
+});

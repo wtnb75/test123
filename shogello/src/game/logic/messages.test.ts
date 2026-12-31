@@ -90,6 +90,12 @@ describe('reasonText', () => {
         expect(reasonText(outcome(1, 'limit'), 18, 22)).toBe('手数制限（18 対 22）');
         expect(reasonText(outcome('draw', 'limit'), 21, 21)).toBe('手数制限（21 対 21）');
     });
+
+    it('words a resignation as 投了 in both modes', () => {
+        expect(reasonText(outcome(1, 'resign'), 5, 6)).toBe('投了');
+        expect(reasonText(outcome(0, 'resign'), 5, 6, 'hotseat')).toBe('投了');
+        expect(reasonText(outcome(1, 'resign'), 5, 6, 'hotseat')).toBe('投了');
+    });
 });
 
 describe('reviewLines', () => {

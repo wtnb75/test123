@@ -1,6 +1,6 @@
 // Post-game review (docs/spec/review.md): replay a finished game's record, and try other moves from any position.
 import { allMoves, type Move, sameMove } from './moves';
-import { applyMove, type GameState, newGame } from './rules';
+import { applyMove, type GameState, newGame, type Outcome } from './rules';
 
 /** A review of a game: the main-line record and the position shown (the main line at `cursor`, then `branch`). */
 export interface Review {
@@ -14,6 +14,8 @@ export interface Review {
     state: GameState;
     /** The opening the record is replayed from (kept to replay the main line when stepping back). */
     readonly initial: GameState;
+    /** An outcome the moves alone do not produce (a resignation), shown only at the final position. */
+    readonly finalOutcome: Outcome | null;
 }
 
 function replay(initial: GameState, moves: readonly Move[]): GameState {
@@ -22,11 +24,21 @@ function replay(initial: GameState, moves: readonly Move[]): GameState {
     return state;
 }
 
-const mainState = (r: Review): GameState => replay(r.initial, r.record.slice(0, r.cursor));
+/** Applies the recorded ending (a resignation) to a main-line position only at the end of the record. */
+const withFinalOutcome = (r: Review, cursor: number, state: GameState): GameState =>
+    cursor === r.record.length && r.finalOutcome && !state.outcome ? { ...state, outcome: r.finalOutcome } : state;
+
+const mainState = (r: Review): GameState => withFinalOutcome(r, r.cursor, replay(r.initial, r.record.slice(0, r.cursor)));
 
 /** Opens the review of `record` at its final position, replaying from `initial` (the opening by default). */
-export function createReview(record: readonly Move[], initial: GameState = newGame()): Review {
-    return { record: [...record], cursor: record.length, branch: [], state: replay(initial, record), initial };
+export function createReview(
+    record: readonly Move[],
+    initial: GameState = newGame(),
+    finalOutcome: Outcome | null = null,
+): Review {
+    const state = replay(initial, record);
+    const shown = finalOutcome && !state.outcome ? { ...state, outcome: finalOutcome } : state;
+    return { record: [...record], cursor: record.length, branch: [], state: shown, initial, finalOutcome };
 }
 
 export const isBranching = (r: Review): boolean => r.branch.length > 0;
@@ -50,7 +62,8 @@ export function stepBack(r: Review): Review {
 export function stepForward(r: Review): Review {
     if (!canStepForward(r)) return r;
     const move = r.record[r.cursor];
-    return { ...r, cursor: r.cursor + 1, state: applyMove(r.state, move).state };
+    const cursor = r.cursor + 1;
+    return { ...r, cursor, state: withFinalOutcome(r, cursor, applyMove(r.state, move).state) };
 }
 
 /** Drops the branch and returns to the main-line position where it started. */

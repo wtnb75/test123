@@ -33,6 +33,8 @@ export const COLOR = {
     blunderMark: 0xd32f2f,
     blunderText: '#ff9a8a',
     disabled: 0x555555,
+    iconDim: 0x8a8a8a,
+    resignActive: 0xc0392b,
     feedbackRight: '#8be28b',
     feedbackWrong: '#ff9a8a',
 } as const;

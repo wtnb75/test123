@@ -96,7 +96,11 @@ export class Review extends Scene {
         this.data0 = data;
         this.review =
             data.resume?.review ??
-            createReview(data.record, newGame(STONE_STOCK, data.finalState.moveLimit));
+            createReview(
+                data.record,
+                newGame(STONE_STOCK, data.finalState.moveLimit),
+                data.finalState.outcome?.reason === 'resign' ? data.finalState.outcome : null,
+            );
         this.ix = data.resume?.ix ?? IDLE;
         this.analysis =
             data.resume?.analysis ?? createBlunderAnalysis(this.review.record, this.review.initial);

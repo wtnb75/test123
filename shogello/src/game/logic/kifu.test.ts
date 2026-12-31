@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { seeded } from './fixtures';
 import { formatKifu, parseKifu, pieceName } from './kifu';
 import { allMoves, type Move } from './moves';
+import { resign } from './resign';
 import { applyMove, type GameState, newGame } from './rules';
 
 const mv = (fx: number, fy: number, tx: number, ty: number, promote = false): Move => ({
@@ -131,6 +132,18 @@ describe('formatKifu', () => {
         const text = formatKifu([mv(2, 6, 2, 5), mv(6, 2, 6, 3)], { stoneStock: 10, moveLimit: 2 });
         expect(text.split('\n').pop()).toBe('まで2手で引き分け');
     });
+
+    it('writes a resignation as the next-numbered 投了 line before the end line', () => {
+        const text = formatKifu(OPENING, undefined, 'cpu', true);
+        expect(text).toBe([...HEADER, '   1 ７六歩(77)', '   2 ３四歩(33)', '   3 ２二角成(88)', '   4 ２二銀(31)', '   5 投了', 'まで4手で後手の勝ち'].join('\n'));
+    });
+
+    it('writes a resignation before any move as move 1 and names the winner by the remaining side', () => {
+        expect(formatKifu([], undefined, 'cpu', true)).toBe([...HEADER, '   1 投了', 'まで0手で後手の勝ち'].join('\n'));
+        const hotseat = formatKifu([], undefined, 'hotseat', true);
+        expect(hotseat.split('\n').slice(3, 5)).toEqual(['先手：▲', '後手：△']);
+        expect(hotseat.split('\n').slice(-2)).toEqual(['   1 投了', 'まで0手で後手の勝ち']);
+    });
 });
 
 describe('parseKifu: round trip', () => {
@@ -175,6 +188,30 @@ describe('parseKifu: round trip', () => {
             if (s.outcome) seen.ended++;
         }
         for (const [kind, n] of Object.entries(seen)) expect(n, kind).toBeGreaterThan(0);
+    });
+
+    it('reads a record with 投了 back to the same moves and the resignation outcome', () => {
+        const r = parseKifu(formatKifu(OPENING, undefined, 'cpu', true));
+        expect(r).toMatchObject({ ok: true, moves: OPENING });
+        if (!r.ok) return;
+        expect(r.state).toEqual(resign(play(OPENING)));
+        expect(r.state.outcome).toEqual({ winner: 1, reason: 'resign', kingCell: null });
+        expect(r.state.plies).toBe(4);
+        // The same record read without 投了 still ends as an ongoing game.
+        const ongoing = parseKifu(formatKifu(OPENING));
+        expect(ongoing.ok && ongoing.state.outcome).toBe(null);
+    });
+
+    it('reads 投了 at the start, without a number, and with a leading mark', () => {
+        const early = parseKifu('投了');
+        expect(early).toMatchObject({ ok: true, moves: [] });
+        if (early.ok) {
+            expect(early.state.outcome).toEqual({ winner: 1, reason: 'resign', kingCell: null });
+            expect(early.state.plies).toBe(0);
+        }
+        const one = parseKifu([...HEADER, '1 ７六歩(77)', '2 ▲投了'].join('\n'));
+        expect(one).toMatchObject({ ok: true, moves: [mv(2, 6, 2, 5)] });
+        if (one.ok) expect(one.state.outcome).toEqual({ winner: 0, reason: 'resign', kingCell: null });
     });
 
     it('reads a finished game, ignoring the end line, and judges it again from the moves', () => {
@@ -293,8 +330,23 @@ describe('parseKifu: rejections', () => {
         expect(reject(OPENING_TEXT.replace('v1', 'v2'))).toMatchObject({ kind: 'version', line: 1, ply: null });
     });
 
-    it.each(['投了', '同　歩(76)', '7六歩', '中断'])('rejects the line "%s" it cannot read, with its line number', (line) => {
+    it.each(['同　歩(76)', '7六歩', '中断'])('rejects the line "%s" it cannot read, with its line number', (line) => {
         expect(reject(withLines('1 ７六歩(77)', line))).toMatchObject({ kind: 'syntax', line: 8, ply: null });
+    });
+
+    it('rejects a move after 投了 and a 投了 after the game already ended', () => {
+        expect(reject(withLines('1 ７六歩(77)', '2 投了', '3 ３四歩(33)'))).toMatchObject({
+            kind: 'after-end',
+            line: 9,
+            ply: 2,
+        });
+        const over = ['# 持ち石：10　手数上限：2', '1 ７六歩(77)', '2 ３四歩(33)', '3 投了'].join('\n');
+        expect(reject(over)).toMatchObject({ kind: 'after-end', line: 4 });
+    });
+
+    it('still reports an unreadable line as a syntax error even after the game has ended', () => {
+        const over = ['# 持ち石：10　手数上限：2', '1 ７六歩(77)', '2 ３四歩(33)', 'なにこれ'].join('\n');
+        expect(reject(over)).toMatchObject({ kind: 'syntax', line: 4 });
     });
 
     it.each(['# 持ち石：abc', '# 持ち石：', '# 手数上限：0', '# 手数上限：-5', '# 手数上限：x'])('rejects the header "%s"', (header) => {

@@ -3,6 +3,7 @@ import { MOVE_LIMIT, STONE_STOCK } from '../params';
 import type { Piece } from './board';
 import type { GameMode } from './mode';
 import { allMoves, type Move } from './moves';
+import { resign } from './resign';
 import { applyMove, type GameState, newGame, type Outcome } from './rules';
 
 export const KIFU_VERSION = 1;
@@ -47,6 +48,7 @@ export function formatKifu(
     moves: readonly Move[],
     config: KifuConfig = DEFAULT_KIFU_CONFIG,
     mode: GameMode = 'cpu',
+    resigned = false,
 ): string {
     const players = PLAYER_NAMES[mode];
     const lines = [
@@ -63,7 +65,12 @@ export function formatKifu(
         lines.push(`${String(i + 1).padStart(4)} ${moveText(move, piece)}`);
         state = applyMove(state, move).state;
     });
-    if (state.outcome) lines.push(winnerLine(state.outcome, state.plies));
+    if (resigned && !state.outcome) {
+        lines.push(`${String(state.plies + 1).padStart(4)} 投了`);
+        lines.push(winnerLine(resign(state).outcome!, state.plies));
+    } else if (state.outcome) {
+        lines.push(winnerLine(state.outcome, state.plies));
+    }
     return lines.join('\n');
 }
 
@@ -130,6 +137,11 @@ export function parseKifu(text: string): KifuResult {
         if (norm === '' || norm.startsWith('#') || norm.startsWith('まで') || IGNORED_LINE.test(norm)) continue;
         const ply = moves.length + 1;
         const body = norm.replace(MOVE_MARK, '').replace(/^\d+\s+/, '').replace(MOVE_MARK, '');
+        if (body === '投了') {
+            if (state.outcome) return fail('after-end', line, ply, `${ply}手目: 終局した後の手です`);
+            state = resign(state);
+            continue;
+        }
         const parsed = parseMove(body);
         if (!parsed) return fail('syntax', line, null, `${line}行目: 解釈できない行です: ${lines[i].trim()}`);
         if (state.outcome) return fail('after-end', line, ply, `${ply}手目: 終局した後の手です`);
