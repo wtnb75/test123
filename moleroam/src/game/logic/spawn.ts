@@ -10,6 +10,8 @@ export type Kind = 'mole' | 'cat' | 'clock' | 'bomb' | 'golden';
 export interface SpawnPlan {
     hole: number;
     kind: Kind;
+    /** Start delay in ms before this pop begins telegraphing (sequence combo); absent means 0 (immediate). */
+    delayMs?: number;
 }
 
 export interface RampPhase {
@@ -136,19 +138,26 @@ const comboHoles = (free: readonly number[], rand: () => number, layout: Layout)
     return holes;
 };
 
-/** The four combo shapes (docs/spec/combo-patterns.md). */
-export type ComboPattern = 'cluster' | 'line' | 'surround' | 'distant';
+/** The five combo shapes (docs/spec/combo-patterns.md). */
+export type ComboPattern = 'cluster' | 'line' | 'surround' | 'distant' | 'sequence';
 
-/** The pattern for a random value in [0, 1): `r` times the weight total picks cluster, line, surround, then distant. */
-export const pickComboPattern = (r: number): ComboPattern => {
+/**
+ * The pattern for a random value in [0, 1): `r` times the weight total picks cluster, line, surround, distant,
+ * then sequence. Sequence is left out of the total when no straight run is free (`hasSequence` false), so the
+ * type is never picked when it cannot be laid out.
+ */
+export const pickComboPattern = (r: number, hasSequence = true): ComboPattern => {
     const cluster = PARAMS.comboWeightCluster;
     const line = cluster + PARAMS.comboWeightLine;
     const surround = line + PARAMS.comboWeightSurround;
-    const total = surround + PARAMS.comboWeightDistant;
+    const distant = surround + PARAMS.comboWeightDistant;
+    const total = hasSequence ? distant + PARAMS.comboWeightSequence : distant;
     const x = r * total;
     if (x < cluster) return 'cluster';
     if (x < line) return 'line';
-    return x < surround ? 'surround' : 'distant';
+    if (x < surround) return 'surround';
+    if (x < distant) return 'distant';
+    return hasSequence ? 'sequence' : 'distant';
 };
 
 /** Line directions as (column, row) steps: right, down, down-right, down-left. */
@@ -184,12 +193,17 @@ export const lineCandidates = (free: readonly number[], layout: Layout = LANDSCA
     return runs;
 };
 
-/** Three moles in a line: one draw picks the run, no kind draws. Null when no free run exists. */
-const linePlan = (free: readonly number[], rand: () => number, layout: Layout): SpawnPlan[] | null => {
-    const runs = lineCandidates(free, layout);
-    if (runs.length === 0) return null;
-    return runs[pick(runs.length, rand)].map((hole) => ({ hole, kind: 'mole' as const }));
-};
+/** Three moles on one run: one draw picks the run (start to end), no kind draws. */
+const linePlan = (runs: readonly number[][], rand: () => number): SpawnPlan[] =>
+    runs[pick(runs.length, rand)].map((hole) => ({ hole, kind: 'mole' as const }));
+
+/** Three moles on one run, started `comboSequenceDelayMs` apart in run order; one draw picks the run, no kind draws. */
+const sequencePlan = (runs: readonly number[][], rand: () => number): SpawnPlan[] =>
+    runs[pick(runs.length, rand)].map((hole, i) => ({
+        hole,
+        kind: 'mole' as const,
+        delayMs: i * PARAMS.comboSequenceDelayMs,
+    }));
 
 /** Distance between two holes in grid cells (column and row differences), independent of the board size. */
 const cellDistance = (a: number, b: number, layout: Layout): number => {
@@ -230,10 +244,15 @@ const surroundPlan = (free: readonly number[], rand: () => number, layout: Layou
 const clusterPlan = (free: readonly number[], rand: () => number, layout: Layout, friendRate: number): SpawnPlan[] =>
     comboHoles(free, rand, layout).map((hole) => ({ hole, kind: toKind(rand, friendRate) }));
 
-/** A combo spawn: the pattern draw, then that pattern's draws; a line or distant with no candidate becomes a cluster. */
+/**
+ * A combo spawn: the pattern draw, then that pattern's draws. Sequence is only in the draw when a free run
+ * exists; a line or distant with no candidate becomes a cluster.
+ */
 const comboPlan = (free: readonly number[], rand: () => number, layout: Layout, friendRate: number): SpawnPlan[] => {
-    const pattern = pickComboPattern(rand());
-    if (pattern === 'line') return linePlan(free, rand, layout) ?? clusterPlan(free, rand, layout, friendRate);
+    const runs = lineCandidates(free, layout);
+    const pattern = pickComboPattern(rand(), runs.length > 0);
+    if (pattern === 'line') return runs.length > 0 ? linePlan(runs, rand) : clusterPlan(free, rand, layout, friendRate);
+    if (pattern === 'sequence') return sequencePlan(runs, rand);
     if (pattern === 'surround') return surroundPlan(free, rand, layout);
     if (pattern === 'distant') return distantPlan(free, rand, layout) ?? clusterPlan(free, rand, layout, friendRate);
     return clusterPlan(free, rand, layout, friendRate);

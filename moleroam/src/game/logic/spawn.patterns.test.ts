@@ -3,8 +3,8 @@ import { PARAMS } from '../params';
 import { LANDSCAPE, PORTRAIT, stageLayout } from './layout';
 import { distantCandidates, lineCandidates, pickComboPattern, planSpawn, rollDecoys, type SpawnPlan } from './spawn';
 
-// docs/spec/combo-patterns.md: the combo shapes (cluster, line, surround, distant). Expected values are worked by
-// hand from the spec; the board is 8 x 6 (hole = row * 8 + col) unless a test says portrait (6 x 8).
+// docs/spec/combo-patterns.md: the combo shapes (cluster, line, surround, distant, sequence). Expected values are
+// worked by hand from the spec; the board is 8 x 6 (hole = row * 8 + col) unless a test says portrait (6 x 8).
 
 /** A rand() that returns the given values in order and fails if asked for more; `calls` counts the draws. */
 const seq = (values: number[]): { rand: () => number; calls: () => number } => {
@@ -23,54 +23,78 @@ const kindsOf = (plan: SpawnPlan[]): string[] => plan.map((p) => p.kind);
 const range = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
 
 const COMBO = 0.1; // under comboRate (0.2): a combo
-const CLUSTER = 0; // pattern draws (equal weights 1:1:1:1): [0, 1/4) cluster, [1/4, 1/2) line, [1/2, 3/4) surround, [3/4, 1) distant
+// pattern draws (equal weights 1:1:1:1:1): [0, 1/5) cluster, [1/5, 2/5) line, [2/5, 3/5) surround,
+// [3/5, 4/5) distant, [4/5, 1) sequence
+const CLUSTER = 0;
 const LINE = 0.3;
-const SURROUND = 0.6;
-const DISTANT = 0.9;
+const SURROUND = 0.5;
+const DISTANT = 0.7;
+const SEQUENCE = 0.9;
+const SEQUENCE_DELAYS = [0, PARAMS.comboSequenceDelayMs, 2 * PARAMS.comboSequenceDelayMs];
 
-describe('pickComboPattern (equal weights: r * 4 against 1, 2 and 3)', () => {
-    it('picks cluster up to just under a quarter', () => {
+describe('pickComboPattern (equal weights: r * 5 against 1, 2, 3 and 4)', () => {
+    it('picks cluster up to just under a fifth', () => {
         expect(pickComboPattern(0)).toBe('cluster');
-        expect(pickComboPattern(0.2499)).toBe('cluster'); // 0.9996 < 1
+        expect(pickComboPattern(0.1999)).toBe('cluster'); // 0.9995 < 1
     });
 
-    it('picks line from a quarter up to just under a half', () => {
-        expect(pickComboPattern(0.25)).toBe('line'); // 1 is not below 1; below 2
-        expect(pickComboPattern(0.4999)).toBe('line'); // 1.9996
+    it('picks line from a fifth up to just under two fifths', () => {
+        expect(pickComboPattern(0.2)).toBe('line'); // 1 is not below 1; below 2
+        expect(pickComboPattern(0.3999)).toBe('line'); // 1.9995
     });
 
-    it('picks surround from a half up to just under three quarters', () => {
-        expect(pickComboPattern(0.5)).toBe('surround'); // 2 is not below 2; below 3
-        expect(pickComboPattern(0.7499)).toBe('surround'); // 2.9996
+    it('picks surround from two fifths up to just under three fifths', () => {
+        expect(pickComboPattern(0.4)).toBe('surround'); // 2 is not below 2; below 3
+        expect(pickComboPattern(0.5999)).toBe('surround'); // 2.9995
     });
 
-    it('picks distant from three quarters up', () => {
-        expect(pickComboPattern(0.75)).toBe('distant'); // 3 is not below 3
-        expect(pickComboPattern(0.9999)).toBe('distant');
+    it('picks distant from three fifths up to just under four fifths', () => {
+        expect(pickComboPattern(0.6)).toBe('distant'); // 3 is not below 3; below 4
+        expect(pickComboPattern(0.7999)).toBe('distant'); // 3.9995
     });
 
-    it('follows the weights in PARAMS: with 2:1:1:1 (total 5), 0.3999 is cluster, 0.4 is line, 0.6 is surround, 0.8 is distant', () => {
+    it('picks sequence from four fifths up', () => {
+        expect(pickComboPattern(0.8)).toBe('sequence'); // 4 is not below 4
+        expect(pickComboPattern(0.9999)).toBe('sequence');
+    });
+
+    it('leaves sequence out of the draw when there is no run: r * 4 against 1, 2 and 3', () => {
+        expect(pickComboPattern(0.2499, false)).toBe('cluster');
+        expect(pickComboPattern(0.25, false)).toBe('line');
+        expect(pickComboPattern(0.4999, false)).toBe('line');
+        expect(pickComboPattern(0.5, false)).toBe('surround');
+        expect(pickComboPattern(0.7499, false)).toBe('surround');
+        expect(pickComboPattern(0.75, false)).toBe('distant');
+        expect(pickComboPattern(0.9999, false)).toBe('distant');
+        expect(pickComboPattern(1, false)).toBe('distant'); // a draw of 1 is tolerated
+    });
+
+    it('follows the weights in PARAMS: with 2:1:1:1:1 (total 6), the thresholds sit at 2, 3, 4 and 5 sixths', () => {
         const params = PARAMS as unknown as Record<string, number>;
         const saved = [
             params.comboWeightCluster,
             params.comboWeightLine,
             params.comboWeightSurround,
             params.comboWeightDistant,
+            params.comboWeightSequence,
         ];
         try {
             params.comboWeightCluster = 2;
-            expect(pickComboPattern(0.3999)).toBe('cluster'); // 1.9995 < 2
-            expect(pickComboPattern(0.4)).toBe('line'); // 2 is not below 2; below 3
-            expect(pickComboPattern(0.5999)).toBe('line'); // 2.9995 < 3
-            expect(pickComboPattern(0.6)).toBe('surround'); // 3 is not below 3; below 4
-            expect(pickComboPattern(0.7999)).toBe('surround'); // 3.9995 < 4
-            expect(pickComboPattern(0.8)).toBe('distant'); // 4 is not below 4
+            expect(pickComboPattern(0.3333)).toBe('cluster'); // 1.9998 < 2
+            expect(pickComboPattern(0.3334)).toBe('line'); // 2.0004
+            expect(pickComboPattern(0.4999)).toBe('line'); // 2.9994 < 3
+            expect(pickComboPattern(0.5)).toBe('surround'); // 3 is not below 3; below 4
+            expect(pickComboPattern(0.6666)).toBe('surround'); // 3.9996 < 4
+            expect(pickComboPattern(0.6667)).toBe('distant'); // 4.0002
+            expect(pickComboPattern(0.8333)).toBe('distant'); // 4.9998 < 5
+            expect(pickComboPattern(0.8334)).toBe('sequence'); // 5.0004
         } finally {
             [
                 params.comboWeightCluster,
                 params.comboWeightLine,
                 params.comboWeightSurround,
                 params.comboWeightDistant,
+                params.comboWeightSequence,
             ] = saved;
         }
     });
@@ -227,6 +251,83 @@ describe('planSpawn: line combo', () => {
         expect(holesOf(plan)).toEqual([0, 1]);
         expect(kindsOf(plan)).toEqual(['mole', 'mole']);
         expect(r.calls()).toBe(12);
+    });
+});
+
+describe('planSpawn: sequence combo', () => {
+    it('makes three moles on the run picked by one draw, delayed by comboSequenceDelayMs each, with no kind or decoy draws', () => {
+        expect(PARAMS.comboSequenceDelayMs).toBe(250);
+        // 116 runs: draw 0 -> the first run (0, 1, 2)
+        const r = seq([COMBO, SEQUENCE, 0]);
+        const plan = planSpawn([], r.rand);
+        expect(plan).toEqual([
+            { hole: 0, kind: 'mole', delayMs: 0 },
+            { hole: 1, kind: 'mole', delayMs: 250 },
+            { hole: 2, kind: 'mole', delayMs: 500 },
+        ]);
+        expect(plan.map((p) => p.delayMs)).toEqual(SEQUENCE_DELAYS);
+        expect(r.calls()).toBe(3);
+        // the decoy step draws nothing for a plan of moles (a fourth draw would throw)
+        expect(rollDecoys(plan, r.rand).map((p) => p.decoy)).toEqual([false, false, false]);
+        expect(r.calls()).toBe(3);
+    });
+
+    it('picks the run by floor(draw * count): 0.5 -> index 58, and a draw of 1 -> the last run', () => {
+        const runs = lineCandidates(range(48), LANDSCAPE);
+        expect(holesOf(planSpawn([], seq([COMBO, SEQUENCE, 0.5]).rand))).toEqual(runs[58]);
+        expect(holesOf(planSpawn([], seq([COMBO, SEQUENCE, 1]).rand))).toEqual(runs[115]);
+    });
+
+    it('lists the three holes from the start of the run to its end, for a down-left run', () => {
+        const runs = lineCandidates(range(48), LANDSCAPE);
+        const index = runs.findIndex((r) => r.join() === '2,9,16');
+        const plan = planSpawn([], seq([COMBO, SEQUENCE, (index + 0.5) / runs.length]).rand);
+        expect(holesOf(plan)).toEqual([2, 9, 16]);
+        expect(kindsOf(plan)).toEqual(['mole', 'mole', 'mole']);
+    });
+
+    it('stays inside the portrait board and does not wrap', () => {
+        const runs = lineCandidates(range(48), PORTRAIT);
+        const plan = planSpawn([], seq([COMBO, SEQUENCE, 0.5]).rand, PORTRAIT);
+        expect(holesOf(plan)).toEqual(runs[58]);
+        expect(runs.map((r) => r.join())).not.toContain('4,5,6');
+    });
+
+    it('never uses a used hole: every run through hole 1 is out, so draw 0 gives the first free run', () => {
+        const plan = planSpawn([1], seq([COMBO, SEQUENCE, 0]).rand);
+        expect(holesOf(plan)).toEqual([0, 8, 16]);
+    });
+
+    it('is not chosen when no straight run of three free holes exists, and drops its weight from the draw', () => {
+        // free holes 0, 1 and 4 have no straight run of three; only the distant pair [0, 4] is left:
+        // without sequence the weights total 4, so 0.9 selects distant (not 0.7 as with five patterns)
+        const blocked = range(48).filter((h) => h !== 0 && h !== 1 && h !== 4);
+        const r = seq([COMBO, 0.9, 0]);
+        const plan = planSpawn([], r.rand, LANDSCAPE, 4, blocked);
+        expect(plan).toEqual([
+            { hole: 0, kind: 'mole' },
+            { hole: 4, kind: 'mole' },
+        ]);
+        expect(r.calls()).toBe(3);
+    });
+
+    it('is not chosen when the room is under comboSize: the roll is not even drawn, a normal single spawn instead', () => {
+        // used [0, 1] leaves room 2 (< comboSize 3); free holes start at 2, and 0.1 * 46 -> index 4 -> hole 6
+        const r = seq([0.1, 0.9, 0.99, 0.99, 0.99]);
+        const plan = planSpawn([0, 1], r.rand, LANDSCAPE, 4);
+        expect(plan).toEqual([{ hole: 6, kind: 'mole' }]);
+        expect(r.calls()).toBe(5); // hole draw, then four kind rolls — no combo or pattern draw
+    });
+
+    it('reserves all three slots when the pattern is chosen: one pop out leaves room 3 and the sequence fills the cap', () => {
+        // used [47], cap 4: room 3, exactly enough for the sequence (0, 1, 2)
+        const plan = planSpawn([47], seq([COMBO, SEQUENCE, 0]).rand, LANDSCAPE, 4);
+        expect(plan.map((p) => p.hole)).toEqual([0, 1, 2]);
+        // the three pending holes count as used from now on: cap 4 is full, so the next check spawns nothing
+        expect(planSpawn([47, 0, 1, 2], seq([]).rand, LANDSCAPE, 4)).toEqual([]);
+        // with one more slot (cap 5) the room is 1, under comboSize: a single spawn, not a combo
+        const next = planSpawn([47, 0, 1, 2], seq([0, 0.9, 0.99, 0.99, 0.99]).rand, LANDSCAPE, 5);
+        expect(next).toEqual([{ hole: 3, kind: 'mole' }]);
     });
 });
 
@@ -390,8 +491,9 @@ describe('planSpawn: distant combo', () => {
     });
 
     it('picks the only pair when exactly one is far enough apart (free 0 and 4)', () => {
+        // no straight run is free, so the sequence weight is out: 0.8 * 4 is in the distant range
         const used = range(48).filter((h) => h !== 0 && h !== 4);
-        const r = seq([COMBO, DISTANT, 0]);
+        const r = seq([COMBO, 0.8, 0]);
         expect(planSpawn(used, r.rand, LANDSCAPE, 49)).toEqual([
             { hole: 0, kind: 'mole' },
             { hole: 4, kind: 'mole' },
@@ -403,7 +505,7 @@ describe('planSpawn: distant combo', () => {
         // free holes 0 and 1 only: distance 1 < 4, so no pair; the cluster draws anchor 0, near 1, then two kinds
         const used = range(48).filter((h) => h > 1);
         const tail = [0, 0, 0.9, 0.99, 0.99, 0.99, 0.9, 0.99, 0.99, 0.99];
-        const r = seq([COMBO, DISTANT, ...tail]);
+        const r = seq([COMBO, 0.8, ...tail]); // no free run: 0.8 * 4 -> distant
         const plan = planSpawn(used, r.rand, LANDSCAPE, 49);
         const asCluster = planSpawn(used, seq([COMBO, CLUSTER, ...tail]).rand, LANDSCAPE, 49);
         expect(plan).toEqual(asCluster);
@@ -418,7 +520,7 @@ describe('planSpawn: distant combo', () => {
         // 0 and 3 are 3 apart (no pair) and not neighbours, so the cluster takes just the anchor 0
         const used = range(48).filter((h) => h !== 0 && h !== 3);
         const tail = [0, 0.9, 0.99, 0.99, 0.99];
-        const r = seq([COMBO, DISTANT, ...tail]);
+        const r = seq([COMBO, 0.8, ...tail]); // no free run: 0.8 * 4 -> distant
         const plan = planSpawn(used, r.rand, LANDSCAPE, 49);
         expect(plan).toEqual([{ hole: 0, kind: 'mole' }]);
         expect(plan).toEqual(planSpawn(used, seq([COMBO, CLUSTER, ...tail]).rand, LANDSCAPE, 49));
@@ -440,9 +542,9 @@ describe('combo patterns over many seeded plans (oracle: board geometry)', () =>
     it.each([
         ['landscape', LANDSCAPE],
         ['portrait', PORTRAIT],
-    ])('on the %s board every combo is a cluster, a line of moles, a mole with two cats or two far-apart moles, on free holes', (_name, layout) => {
+    ])('on the %s board every combo is a cluster, a line of moles, a mole with two cats, two far-apart moles or three delayed moles in a line, on free holes', (_name, layout) => {
         const rand = seeded(777);
-        const counts = { cluster: 0, line: 0, surround: 0, distant: 0 };
+        const counts = { cluster: 0, line: 0, surround: 0, distant: 0, sequence: 0 };
         for (let trial = 0; trial < 20000; trial++) {
             const used = new Set<number>();
             const usedCount = Math.floor(rand() * 4); // 0..3 out: a combo needs room 3 in the early phase
@@ -466,14 +568,22 @@ describe('combo patterns over many seeded plans (oracle: board geometry)', () =>
                 plan.length === 2 &&
                 kinds.every((k) => k === 'mole') &&
                 gridDistance(holes[0], holes[1], layout) >= PARAMS.comboDistantMinCells;
+            const delayed = plan.map((p) => p.delayMs);
             if (farMoles) {
                 counts.distant++;
+                if (delayed.some((d) => d !== undefined)) expect.fail(`delays on distant ${holes}`);
+            } else if (kinds.every((k) => k === 'mole') && straight && delayed.some((d) => d !== undefined)) {
+                if (delayed.join() !== SEQUENCE_DELAYS.join()) expect.fail(`bad sequence delays ${delayed}`);
+                counts.sequence++;
             } else if (kinds.every((k) => k === 'mole') && straight && !near(2)) {
+                if (delayed.some((d) => d !== undefined)) expect.fail(`delays on line ${holes}`);
                 counts.line++;
             } else if (kinds[0] === 'mole' && kinds.slice(1).every((k) => k === 'cat')) {
+                if (delayed.some((d) => d !== undefined)) expect.fail(`delays on surround ${holes}`);
                 if (!pos.slice(1).every((_p, i) => near(i + 1))) expect.fail(`cats not around the mole ${holes}`);
                 counts.surround++;
             } else {
+                if (delayed.some((d) => d !== undefined)) expect.fail(`delays on cluster ${holes}`);
                 if (!pos.slice(1).every((_p, i) => near(i + 1))) expect.fail(`cluster not adjacent ${holes}`);
                 counts.cluster++;
             }
@@ -483,5 +593,6 @@ describe('combo patterns over many seeded plans (oracle: board geometry)', () =>
         expect(counts.line).toBeGreaterThan(0);
         expect(counts.surround).toBeGreaterThan(0);
         expect(counts.distant).toBeGreaterThan(0);
+        expect(counts.sequence).toBeGreaterThan(0);
     });
 });

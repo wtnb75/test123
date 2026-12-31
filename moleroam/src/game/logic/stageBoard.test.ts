@@ -176,7 +176,7 @@ describe('stage 2 combo neighbours and lines', () => {
     });
 
     it('builds a straight-line combo from the rows of the 10-column stage 2 board', () => {
-        const plan = planSpawn([], seq([0.1, 0.4, 0]), wide);
+        const plan = planSpawn([], seq([0.1, 0.3, 0]), wide);
         expect(plan).toEqual([
             { hole: 0, kind: 'mole' },
             { hole: 1, kind: 'mole' },

@@ -3,7 +3,7 @@ import { PARAMS } from '../params';
 import { holeCenter, startScroll } from './board';
 import { decideDemo, newDemoMove, type DemoSight } from './demoBot';
 import { LANDSCAPE, WIDE, portraitLayout, type Layout } from './layout';
-import { applyStrike, judgeStrike, popState, type Pop } from './pop';
+import { applyStrike, judgeStrike, popState, splitDuePops, type Pop } from './pop';
 import { blockedHoles, initHoles, stepHoles } from './holes';
 import { combineScrollIn } from './scroll';
 import { firstSpawnAt, rollDecoys, stepSpawn } from './spawn';
@@ -44,6 +44,8 @@ function playDemo(layout: Layout, seed: number): RunResult {
     const holeRand = seeded(seed + 1000);
     const holes = initHoles(holeRand, layout);
     let pops: Pop[] = [];
+    /** Delayed (sequence) pops: they hold their hole and slot from the spawn check, but are not visible yet. */
+    let pending: Pop[] = [];
     let nextSpawn = firstSpawnAt();
     let score = 0;
     const start = startScroll(layout);
@@ -94,9 +96,18 @@ function playDemo(layout: Layout, seed: number): RunResult {
         view = next;
         now += DT;
         pops = pops.filter((p) => popState(p, now) !== 'gone');
-        stepHoles(holes, now, pops.map((p) => p.hole), holeRand);
-        const { plan, scheduledAt } = stepSpawn(now, nextSpawn, pops.map((p) => p.hole), rand, layout, blockedHoles(holes, now));
-        for (const p of rollDecoys(plan, rand)) pops.push({ hole: p.hole, kind: p.kind, decoy: p.decoy, spawnedAt: now });
+        const due = splitDuePops(pending, now);
+        pending = due.waiting;
+        for (const p of due.due) pops.push(p);
+        const used = [...pops, ...pending].map((p) => p.hole);
+        stepHoles(holes, now, used, holeRand);
+        const { plan, scheduledAt } = stepSpawn(now, nextSpawn, used, rand, layout, blockedHoles(holes, now));
+        for (const p of rollDecoys(plan, rand)) {
+            const delay = p.delayMs ?? 0;
+            const pop = { hole: p.hole, kind: p.kind, decoy: p.decoy, spawnedAt: now + delay };
+            if (delay > 0) pending.push(pop);
+            else pops.push(pop);
+        }
         nextSpawn = scheduledAt;
         if (pops.some((p) => p.kind === 'golden' && popState(p, now) === 'up')) result.goldenSeen = true;
         if (pops.some((p) => p.kind === 'bomb' && popState(p, now) === 'up')) result.bombSeen = true;
