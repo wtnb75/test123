@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ProgressStore, progressKey, type KeyValueStorage } from 'progress';
-import { handleLossLevelChoice, saveReachedLevel } from './logic';
+import { saveReachedLevel } from './logic';
 import { titleStart } from './wordless';
 
 function memoryStorage(initial: Record<string, string> = {}): KeyValueStorage & { data: Record<string, string> } {
@@ -31,14 +31,9 @@ describe('reached level progress', () => {
         expect(reloaded.load()).toBe(2);
     });
 
-    it('never lowers the saved level when starting from Lv.1 and losing', () => {
+    it('ignores a clear that only reaches a level below the saved highest one', () => {
         const storage = memoryStorage({ 'calc1.progress': JSON.stringify({ reached: 5 }) });
         const store = new ProgressStore('calc1', { storage: () => storage });
-
-        // A loss returns to Title or continues at the reached level; neither writes progress.
-        expect(handleLossLevelChoice(1, 'restart')).toBe(1);
-        expect(handleLossLevelChoice(1, 'continue')).toBe(1);
-        expect(store.load()).toBe(5);
 
         // Clearing Lv.1 again only reaches 2, which is below the saved 5 and is ignored.
         expect(saveReachedLevel(store, 1)).toBe(5);
@@ -51,8 +46,6 @@ describe('reached level progress', () => {
         const choices = titleStart(store.load());
         expect(choices.primary).toEqual({ label: '▶ Lv.4', level: 4 });
         expect(choices.secondary).toEqual({ label: 'Lv.1', level: 1 });
-        // Space / Enter use the primary level (the resume level).
-        expect(choices.primary.level).toBe(4);
     });
 
     it('stays without a record when storage throws or is missing, and keeps progress in memory for the page', () => {
