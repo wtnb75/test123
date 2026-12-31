@@ -49,6 +49,17 @@
       "タッチ",
       "マウス",
       "キーボード"
-    ]
+    ],
+    "en": {
+      "name": "shoot1",
+      "title": "Mine \"Today I'm the one doing the planting\"",
+      "summary": "Dodge the bullet hell and drop a mine. Blow away enemies and bullets in one go. The longer you survive, the more bullets rain down, so hang in there.",
+      "tags": [
+        "Shooter",
+        "Touch",
+        "Mouse",
+        "Keyboard"
+      ]
+    }
   }
 }

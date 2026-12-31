@@ -50,6 +50,18 @@
       "タッチ",
       "マウス",
       "キーボード"
-    ]
+    ],
+    "en": {
+      "name": "WORDFALL",
+      "title": "Letter \"Catch me! I want to be a word!\"",
+      "summary": "Catch the falling letters and spell the English word on the card. Longer words score higher. Let your vocabulary explode.",
+      "tags": [
+        "Action",
+        "Learning",
+        "Touch",
+        "Mouse",
+        "Keyboard"
+      ]
+    }
   }
 }

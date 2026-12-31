@@ -10,7 +10,18 @@
       "タッチ",
       "マウス",
       "キーボード"
-    ]
+    ],
+    "en": {
+      "name": "Moleroll",
+      "title": "Mole \"Bet you can't see the back side\"",
+      "summary": "Spin the solid round and round and whack the moles on the back too! Watch out: an arrow may point at a cat. Be gentle with the cats.",
+      "tags": [
+        "Action",
+        "Touch",
+        "Mouse",
+        "Keyboard"
+      ]
+    }
   },
   "version": "0.1.0",
   "type": "module",

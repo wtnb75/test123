@@ -50,6 +50,18 @@
       "タッチ",
       "マウス",
       "キーボード"
-    ]
+    ],
+    "en": {
+      "name": "Minefield Rogue",
+      "title": "Mine \"Don't put me in this room!\"",
+      "summary": "Read the hints and walk to the goal without stepping on a mine. It's not luck, it's deduction. Step on one and you start over, so quit crying.",
+      "tags": [
+        "Puzzle",
+        "Roguelike",
+        "Touch",
+        "Mouse",
+        "Keyboard"
+      ]
+    }
   }
 }

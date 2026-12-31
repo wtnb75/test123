@@ -44,6 +44,17 @@
       "タッチ",
       "マウス",
       "キーボード"
-    ]
+    ],
+    "en": {
+      "name": "KogoDrop",
+      "title": "Classical Japanese \"Don't 'how charming' your way out of this\"",
+      "summary": "Drop falling classical words into their right meanings. Wait, what did 'ito okashi' mean again?",
+      "tags": [
+        "Learning",
+        "Touch",
+        "Mouse",
+        "Keyboard"
+      ]
+    }
   }
 }

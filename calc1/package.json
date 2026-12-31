@@ -49,6 +49,17 @@
       "数学",
       "タッチ",
       "マウス"
-    ]
+    ],
+    "en": {
+      "name": "Calc Rush",
+      "title": "Calculator \"You have 60 seconds, get ready!\"",
+      "summary": "Add? Multiply? The clock keeps ticking while you dither. Hit the target number exactly!",
+      "tags": [
+        "Puzzle",
+        "Math",
+        "Touch",
+        "Mouse"
+      ]
+    }
   }
 }

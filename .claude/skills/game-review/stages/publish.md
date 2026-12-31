@@ -8,6 +8,10 @@
   `tags`) that matches what the game is now (spec/README), with tags reused
   from the existing games where possible? On a post-publish revision, was it
   re-checked against the change (new mode / input method / pitch)?
+- Does `<game-dir>/package.json` also have `index.en` (`name` / `title` /
+  `summary` / `tags`) with the same meaning in English, `tags` in the same
+  order as `index.tags`, and the English name matching the title screen's
+  English name or subtitle when it has one (otherwise the directory name)?
 - Is the card a playful pitch (`title` as `主役「ひとこと」`, `summary` a short
   jokey line) rather than an earnest description, and does it not promise
   anything the game doesn't do? Are the tags ordered genre → `タッチ` →

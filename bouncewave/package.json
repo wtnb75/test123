@@ -52,6 +52,18 @@
       "タッチ",
       "マウス",
       "キーボード"
-    ]
+    ],
+    "en": {
+      "name": "Bouncewave",
+      "title": "Invader \"Wait, you're bouncing it back?!\"",
+      "summary": "Bounce their shots right back and turn them into your own balls. Don't think you're getting the last laugh!",
+      "tags": [
+        "Shooter",
+        "Breakout",
+        "Touch",
+        "Mouse",
+        "Keyboard"
+      ]
+    }
   }
 }

@@ -50,6 +50,17 @@
       "タッチ",
       "マウス",
       "キーボード"
-    ]
+    ],
+    "en": {
+      "name": "Moleroam",
+      "title": "Mole \"Can you whack me?\"",
+      "summary": "Search and whack! Just don't hit the cats!! Wake up the hammer inside you.",
+      "tags": [
+        "Action",
+        "Touch",
+        "Mouse",
+        "Keyboard"
+      ]
+    }
   }
 }

@@ -50,6 +50,17 @@
       "タッチ",
       "マウス",
       "キーボード"
-    ]
+    ],
+    "en": {
+      "name": "MATCH 3",
+      "title": "Gem \"Three of us together and poof, we vanish\"",
+      "summary": "Line up 3 of the same color and boom! Line up 4 and a special gem appears. When a chain finally clicks, your brain lights up.",
+      "tags": [
+        "Puzzle",
+        "Touch",
+        "Mouse",
+        "Keyboard"
+      ]
+    }
   }
 }

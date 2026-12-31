@@ -47,6 +47,17 @@
       "戦略",
       "オセロ",
       "CPU対戦"
-    ]
+    ],
+    "en": {
+      "name": "MATCHELLO",
+      "title": "Othello \"Time to shuffle the seats\"",
+      "summary": "Can't place a piece? Swap instead! Trade an adjacent black and white to turn the game around. You never know if it's only the opponent's stones that get flipped.",
+      "tags": [
+        "Board Game",
+        "Strategy",
+        "Othello",
+        "vs CPU"
+      ]
+    }
   }
 }

@@ -81,6 +81,7 @@ goto = "followups"
 [states.followups]
 prompt = """Do all of these (AGENTS.md 2.2 lists them as mandatory):
 - Edit `<game-dir>/package.json` `description` to match the game concept from `game-idea`.
+- When `<game-dir>/package.json` has (or gets) the `index` card data, write its English version `index.en` (`name` / `title` / `summary` / `tags`, tags in the same order as `index.tags`; see `game-publish`'s "Top-page card"). `game-publish` requires it before the first publish.
 - Run `pnpm install` to update the lockfile.
 - Run `task game:favicon PACKAGE=<game-dir>` to replace the template's stock `public/favicon.png` (needs network access). If it fails, tell the user and carry on: `game-publish` checks it again.
 - Leave the `GAMES` line commented out: `game-publish` moves it into `LAB_GAMES` later."""

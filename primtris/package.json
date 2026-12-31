@@ -50,6 +50,18 @@
       "タッチ",
       "マウス",
       "キーボード"
-    ]
+    ],
+    "en": {
+      "name": "Primtris",
+      "title": "Integers \"Hey, which box is for me?\"",
+      "summary": "Sort falling numbers into the right box by their prime factors. Mess up and they pile up; overflow and you're done. It's math time!",
+      "tags": [
+        "Puzzle",
+        "Math",
+        "Touch",
+        "Mouse",
+        "Keyboard"
+      ]
+    }
   }
 }
