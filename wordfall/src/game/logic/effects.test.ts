@@ -14,7 +14,7 @@ import {
     valueAt,
 } from './effects';
 import { FONT_POP } from '../params';
-import type { PickResult } from './round';
+import type { DiscardResult, PickResult } from './round';
 
 const w = (en: string) => ({ en, ja: '' });
 
@@ -158,6 +158,26 @@ describe('effectCounts: what one pick triggers', () => {
 
     it('an ignored pick (after the end) triggers nothing', () => {
         expect(effectCounts({ kind: 'ignored' })).toEqual({ flash: 0, ghosts: 0, pops: 0, multiPop: 0, fly: 0, fullHint: 0, shake: 0 });
+    });
+});
+
+describe('effectCounts: what one discard triggers (docs/spec.md "完成")', () => {
+    const discarded = (n: number): DiscardResult => ({
+        kind: 'discarded',
+        completed: Array.from({ length: n }, () => w('CAT')),
+        rows: Array.from({ length: n }, (_, i) => i),
+    });
+
+    it('a discard that completes nothing triggers no effect', () => {
+        expect(effectCounts(discarded(0))).toEqual({ flash: 0, ghosts: 0, pops: 0, multiPop: 0, fly: 0, fullHint: 0, shake: 0 });
+    });
+
+    it('one completion gives one flash, one highlight and one pop-up, without a flight', () => {
+        expect(effectCounts(discarded(1))).toEqual({ flash: 1, ghosts: 1, pops: 1, multiPop: 0, fly: 0, fullHint: 0, shake: 0 });
+    });
+
+    it('two completions give one flash, two highlights and pop-ups, and one extra multi pop-up', () => {
+        expect(effectCounts(discarded(2))).toEqual({ flash: 1, ghosts: 2, pops: 2, multiPop: 1, fly: 0, fullHint: 0, shake: 0 });
     });
 });
 
