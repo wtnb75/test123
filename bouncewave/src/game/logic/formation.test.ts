@@ -41,18 +41,18 @@ describe('rowsForWave', () => {
 });
 
 describe('fireInterval', () => {
-    it('is 1.2 s at wave 1 and 1.02 s at wave 2', () => {
-        expect(fireInterval(1)).toBeCloseTo(1.2, 10);
-        expect(fireInterval(2)).toBeCloseTo(1.02, 10);
+    it('is 1.8 s at wave 1 and 1.53 s at wave 2', () => {
+        expect(fireInterval(1)).toBeCloseTo(1.8, 10);
+        expect(fireInterval(2)).toBeCloseTo(1.53, 10);
     });
 
-    it('is about 0.4526 s at wave 7 (still above the floor)', () => {
-        expect(fireInterval(7)).toBeCloseTo(0.45259, 4); // 1.2 x 0.85^6
+    it('is about 0.9396 s at wave 5 (still above the floor)', () => {
+        expect(fireInterval(5)).toBeCloseTo(0.93961125, 8); // 1.8 x 0.85^4
     });
 
-    it('is cut to the 0.45 s floor from wave 8 (raw value about 0.3847)', () => {
-        expect(fireInterval(8)).toBe(0.45);
-        expect(fireInterval(30)).toBe(0.45);
+    it('is cut to the 0.9 s floor from wave 6 (raw value about 0.7987)', () => {
+        expect(fireInterval(6)).toBe(0.9);
+        expect(fireInterval(30)).toBe(0.9);
     });
 });
 
@@ -69,13 +69,13 @@ describe('formationSpeed', () => {
 });
 
 describe('formationDrop', () => {
-    it('spreads the way to the danger line over 25 turns (phone wave 1: 741 / 25 = 29.64)', () => {
-        expect(formationDrop(3, DANGER_PHONE)).toBeCloseTo(29.64, 10); // bottom 130 + 90 + 28 = 248
+    it('spreads the way to the danger line over 18 turns (phone wave 1: 741 / 18 = 41.1667)', () => {
+        expect(formationDrop(3, DANGER_PHONE)).toBeCloseTo(741 / 18, 10); // bottom 130 + 90 + 28 = 248
     });
 
-    it('is 14.56 on an SE portrait screen (wave 1) and 7.84 on the shortest screen with 6 rows', () => {
-        expect(formationDrop(3, DANGER_SE)).toBeCloseTo(14.56, 10);
-        expect(formationDrop(6, DANGER_MIN)).toBeCloseTo(7.84, 10); // bottom 130 + 180 + 70 = 380
+    it('is 20.2222 on an SE portrait screen (wave 1) and 10.8889 on the shortest screen with 6 rows', () => {
+        expect(formationDrop(3, DANGER_SE)).toBeCloseTo(364 / 18, 10);
+        expect(formationDrop(6, DANGER_MIN)).toBeCloseTo(196 / 18, 10); // bottom 130 + 180 + 70 = 380
     });
 });
 
@@ -103,7 +103,7 @@ describe('reachedDanger', () => {
         ['phone (1169)', DANGER_PHONE],
         ['SE (792)', DANGER_SE],
     ] as const) {
-        it(`an untouched formation reaches the line on turn 25, not before — ${name}`, () => {
+        it(`an untouched formation reaches the line on turn 18, not before — ${name}`, () => {
             const f = createFormation(1, 1, danger);
             let turns = 0;
             let lastDir = f.dir;
@@ -116,7 +116,7 @@ describe('reachedDanger', () => {
                 }
                 if (reachedDanger(f, danger)) reachedAt = turns;
             }
-            expect(reachedAt).toBe(25);
+            expect(reachedAt).toBe(18);
         });
     }
 });
@@ -254,11 +254,11 @@ describe('every shape keeps the formation rules', () => {
         ['phone (1169)', DANGER_PHONE],
         ['SE (792)', DANGER_SE],
     ] as const) {
-        it(`untouched, every shape reaches the line on turn 25 with the same timing — ${name}`, () => {
+        it(`untouched, every shape reaches the line on turn 18 with the same timing — ${name}`, () => {
             const base = measure(1, danger);
             for (const wave of [1, 2, 3, 4, 5, 6, 7, 8]) {
                 const r = measure(wave, danger);
-                expect(r.turns, `wave ${wave}`).toBe(25);
+                expect(r.turns, `wave ${wave}`).toBe(18);
                 expect(r.time, `wave ${wave}`).toBeCloseTo(base.time, 6);
             }
         });
@@ -310,7 +310,7 @@ describe('moveFormation', () => {
         expect(f.enemies.map((e) => e.rect.y)).toEqual(ys);
         moveFormation(f, 0.5); // first turn at the right wall
         expect(f.dir).toBe(-1);
-        f.enemies.forEach((e, i) => expect(e.rect.y).toBeCloseTo(ys[i] + 29.64, 10));
+        f.enemies.forEach((e, i) => expect(e.rect.y).toBeCloseTo(ys[i] + 741 / 18, 10));
     });
 
     it('does nothing with no enemies left', () => {
@@ -355,22 +355,22 @@ describe('shooters / pickShooter', () => {
 });
 
 describe('enemyShotVelocity', () => {
-    it('r = 0.5 shoots straight down at 240', () => {
+    it('r = 0.5 shoots straight down at 190', () => {
         const v = enemyShotVelocity(0.5);
         expect(v.vx).toBeCloseTo(0, 10);
-        expect(v.vy).toBeCloseTo(240, 10);
+        expect(v.vy).toBeCloseTo(190, 10);
     });
 
     it('r = 0 tilts 20 degrees to the left', () => {
         const v = enemyShotVelocity(0);
-        expect(v.vx).toBeCloseTo(-240 * Math.sin(Math.PI / 9), 6);
-        expect(v.vy).toBeCloseTo(240 * Math.cos(Math.PI / 9), 6);
+        expect(v.vx).toBeCloseTo(-190 * Math.sin(Math.PI / 9), 6);
+        expect(v.vy).toBeCloseTo(190 * Math.cos(Math.PI / 9), 6);
     });
 
     it('r near 1 tilts almost 20 degrees to the right, never past it', () => {
         const v = enemyShotVelocity(0.9999999);
         expect(v.vx).toBeGreaterThan(0);
-        expect(v.vx).toBeLessThan(240 * Math.sin(Math.PI / 9));
-        expect(v.vx).toBeCloseTo(240 * Math.sin(Math.PI / 9), 3);
+        expect(v.vx).toBeLessThan(190 * Math.sin(Math.PI / 9));
+        expect(v.vx).toBeCloseTo(190 * Math.sin(Math.PI / 9), 3);
     });
 });

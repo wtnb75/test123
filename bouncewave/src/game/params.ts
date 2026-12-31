@@ -25,9 +25,9 @@ export const PADDLE_KEY_SPEED = 720; // px/s
 export const PADDLE_MAX_ANGLE = 60; // degrees from straight up
 
 export const BALL_RADIUS = 9;
-export const ENEMY_BALL_SPEED = 240; // px/s
+export const ENEMY_BALL_SPEED = 190; // px/s
 export const ENEMY_BALL_SPREAD = 20; // degrees from straight down
-export const ENEMY_BALL_MAX = 3; // enemy balls in play at once, all waves (own balls do not count)
+export const ENEMY_BALL_MAX = 2; // enemy balls in play at once, all waves (own balls do not count)
 export const MY_BALL_SPEED = 460; // px/s
 
 export const ENEMY_COLS = 6;
@@ -44,7 +44,7 @@ export const FIELD_RIGHT = SCREEN_WIDTH - FRAME_WIDTH; // inner face of the righ
 export const FORMATION_TOP = 130;
 export const FORMATION_SPEED = 50; // px/s with every enemy alive
 export const FORMATION_SPEEDUP = 2; // up to (1 + this) x as the formation empties
-export const FORMATION_TURNS_TO_INVADE = 25; // turns until an untouched formation reaches the danger line
+export const FORMATION_TURNS_TO_INVADE = 18; // turns until an untouched formation reaches the danger line
 export const DANGER_MARGIN = 80; // danger line height above the paddle centre (px)
 
 // Obstacles (docs/spec/obstacles.md).
@@ -61,9 +61,9 @@ export const ITEM_SIZE = 24; // px, the square badge (the catch box is half of t
 export const ITEM_WIDE_DURATION = 8; // s the paddle stays wide
 export const ITEM_WIDE_EXTRA = 60; // px added to the paddle width while wide
 
-export const FIRE_INTERVAL_BASE = 1.2; // s
+export const FIRE_INTERVAL_BASE = 1.8; // s
 export const FIRE_INTERVAL_DECAY = 0.85;
-export const FIRE_INTERVAL_MIN = 0.45; // s
+export const FIRE_INTERVAL_MIN = 0.9; // s
 
 // Enemy kinds (docs/spec/enemy-kinds.md).
 /** Own-ball hits to bring a small fry down, and whether its shots aim at the paddle. */
