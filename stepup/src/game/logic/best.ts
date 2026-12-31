@@ -67,3 +67,38 @@ export function titleBestText(store: BestStore): string | null {
     const best = store.load();
     return best ? bestRowText(best.score) : null;
 }
+
+// Endless mode (docs/spec/endless.md): its own store key `stepup.best.endless`, score = reached height.
+
+/** What an endless run saves, or null below BEST_MIN_METERS (0 m): score is the height, label is `∞ <h>`. */
+export function endlessRunRecord(shownMeters: number): RunRecord | null {
+    if (!(shownMeters >= BEST_MIN_METERS)) return null;
+    return { score: shownMeters, label: `∞ ${shownMeters}` };
+}
+
+/** `BEST ∞ 137`: the endless row built from the saved score (no Japanese). */
+export function endlessBestRowText(score: number): string {
+    const height = Number.isFinite(score) ? Math.max(0, Math.trunc(score)) : 0;
+    return `BEST ∞ ${height}`;
+}
+
+/** Records an endless run once and returns the row Result shows: `NEW BEST!` or `BEST ∞ <h>`. */
+export function recordEndlessRun(store: BestStore, shownMeters: number): ResultBestRow | null {
+    const run = endlessRunRecord(shownMeters);
+    const result = run ? store.record(run.score, run.label) : null;
+    if (result?.isNew) return { text: NEW_BEST_TEXT, isNew: true };
+    const best = result?.best ?? store.load();
+    return best ? { text: endlessBestRowText(best.score), isNew: false } : null;
+}
+
+/** The endless part of Title's best row, or null when there is no endless record. Reads the store every time. */
+export function titleEndlessBestText(store: BestStore): string | null {
+    const best = store.load();
+    return best ? endlessBestRowText(best.score) : null;
+}
+
+/** Title's single best row: the normal record and the endless record (blank-separated), or null when neither exists. */
+export function titleBestLine(stageStore: BestStore, endlessStore: BestStore): string | null {
+    const parts = [titleBestText(stageStore), titleEndlessBestText(endlessStore)].filter((p): p is string => p !== null);
+    return parts.length > 0 ? parts.join('  ') : null;
+}

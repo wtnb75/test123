@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BUTTON_H, MODE_BUTTON_GAP, MODE_BUTTON_W, SCREEN_WIDTH } from '../params';
 import { HELP_LINES, HINT_LINES, hudText, resultLayout, resultTexts, titleLayout } from './layout';
 
 describe('titleLayout (centre y; H = 528 example from the spec)', () => {
@@ -16,6 +17,26 @@ describe('titleLayout (centre y; H = 528 example from the spec)', () => {
             expect(l.buttonY - 28).toBeGreaterThan(l.helpY(4) + 7);
         }
         expect(titleLayout(520).buttonY).toBe(390);
+    });
+
+    it('places the START and ∞ mode buttons side by side, centered, with a gap and inside the screen', () => {
+        const l = titleLayout(528);
+        expect([l.startX, l.endlessX]).toEqual([99, 261]);
+        expect(l.startX + MODE_BUTTON_W / 2 + MODE_BUTTON_GAP).toBe(l.endlessX - MODE_BUTTON_W / 2);
+        expect(l.startX - MODE_BUTTON_W / 2).toBe(24);
+        expect(l.endlessX + MODE_BUTTON_W / 2).toBe(SCREEN_WIDTH - 24);
+        for (const h of [520, 528, 779]) {
+            const t = titleLayout(h);
+            expect(t.startX).toBe(l.startX);
+            expect(t.endlessX).toBe(l.endlessX);
+            expect(t.startX + MODE_BUTTON_W / 2).toBeLessThan(t.endlessX - MODE_BUTTON_W / 2);
+            expect(t.startX - MODE_BUTTON_W / 2).toBeGreaterThanOrEqual(0);
+            expect(t.endlessX + MODE_BUTTON_W / 2).toBeLessThanOrEqual(SCREEN_WIDTH);
+            expect(t.buttonY - BUTTON_H / 2).toBeGreaterThan(t.bestY + 9);
+            expect(t.buttonY + BUTTON_H / 2).toBeLessThanOrEqual(h);
+            // Real tap height at 320 px width (the narrowest supported screen, scale 320 / 360).
+            expect(BUTTON_H * (320 / 360)).toBeGreaterThanOrEqual(44);
+        }
     });
 });
 

@@ -1,6 +1,6 @@
 import { BestStore } from 'best-store';
 import { Scale, type GameObjects, type Input, type Scene } from 'phaser';
-import { BUTTON_H, BUTTON_W, FONT_BUTTON, PRIMARY_BUTTON, SECONDARY_BUTTON } from '../params';
+import { BUTTON_H, BUTTON_W, ENDLESS_MODE, FONT_BUTTON, PRIMARY_BUTTON, SECONDARY_BUTTON } from '../params';
 import { ButtonPress, buttonLook } from '../logic/buttons';
 import {
     computeScreenSize,
@@ -14,6 +14,9 @@ export const UI_FONT = 'sans-serif';
 
 /** The best height record (key `stepup.best`, docs/spec.md "自己ベスト（記録）"). */
 export const bestStore = new BestStore('stepup');
+
+/** The endless mode record (key `stepup.best.endless`, docs/spec/endless.md "自己ベスト"). */
+export const endlessBestStore = new BestStore('stepup', { mode: ENDLESS_MODE });
 
 export const BG_COLOR = 0x1b2540;
 /** The same background as a CSS colour string (for `setBackgroundColor`). */
@@ -131,16 +134,17 @@ export function addButton(
     onPress: () => void,
     accepting: () => boolean = () => true,
     style: ButtonStyle = 'primary',
+    width: number = BUTTON_W,
 ): ButtonHandle {
     const colors = BUTTON_LOOK_COLOR[style];
     // The quiet button has a thinner, greyer rim.
     const box = scene.add
-        .rectangle(0, 0, BUTTON_W, BUTTON_H, colors.normal)
+        .rectangle(0, 0, width, BUTTON_H, colors.normal)
         .setStrokeStyle(style === 'primary' ? 3 : 2, style === 'primary' ? 0xffffff : 0x8899aa);
     const text = addLabel(scene, 0, 0, label, FONT_BUTTON);
     const visual = scene.add.container(x, y, [box, text]);
     // The tap area is a separate zone so scaling the look doesn't change it.
-    const zone = scene.add.zone(x, y, BUTTON_W, BUTTON_H).setInteractive({ useHandCursor: true });
+    const zone = scene.add.zone(x, y, width, BUTTON_H).setInteractive({ useHandCursor: true });
     const press = new ButtonPress();
     // Hover belongs to the mouse only: a finger's events never change it.
     let hover = false;

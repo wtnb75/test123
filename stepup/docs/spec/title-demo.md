@@ -1,16 +1,16 @@
 # Title とデモ
 
-`docs/spec.md` の拡張。`Title` の背後で、ボットが本物のステージ 1（`stepSim`）を遊ぶ `Demo` Scene を流す。見た目だけの変更で、ルール・数値・保存・自己ベスト・Title の文言と START の操作は変えない。
+`docs/spec.md` の拡張。`Title` の背後で、ボットが本物のステージ 1（`stepSim`）を遊ぶ `Demo` Scene を流す。見た目だけの変更で、ルール・数値・保存・自己ベスト・Title の文言と START の操作（ステージ 1 を始める）は変えない。∞ ボタンは [endless.md](endless.md) の拡張で、デモは ∞ に変わらない。
 
 ## 概要
 
-`Title`（ゲーム名・`STEPUP`・ステージ名・遊び方の説明 5 行・自己ベスト・START）の背景で、本物の `Game` のステージ 1 と同じ盤面・自分・足場・弾・予告・演出を、ボットの入力で動かす `Demo` Scene を流す。ボットは画面の中央〜下部にいて、ジャンプと空中の足場を使いながら弾と予告をよける（開始前に、このゲームにしかない「ジャンプと空中の足場」の動きと、よけて遊ぶゲームであることが見える）。画面の上部まで登り続けることはしない。説明 5 行はそのまま残し、背景は暗幕で少し暗くする。
+`Title`（ゲーム名・`STEPUP`・ステージ名・遊び方の説明 5 行・自己ベスト・`START`・`∞`）の背景で、本物の `Game` のステージ 1 と同じ盤面・自分・足場・弾・予告・演出を、ボットの入力で動かす `Demo` Scene を流す。ボットは画面の中央〜下部にいて、ジャンプと空中の足場を使いながら弾と予告をよける（開始前に、このゲームにしかない「ジャンプと空中の足場」の動きと、よけて遊ぶゲームであることが見える）。画面の上部まで登り続けることはしない。説明 5 行はそのまま残し、背景は暗幕で少し暗くする。
 
 ## 操作仕様
 
-- `Title` の操作は変わらない（[docs/spec.md](../spec.md) の「操作仕様」）。START ボタンのタップ / クリック（押した場所で離したとき）、`Space` / `Enter` で、最初の 1 回だけ `Game`（ステージ 1。dev では `?stage=N`）を始める。
+- `Title` の操作は変わらない（[docs/spec.md](../spec.md) の「操作仕様」）。START ボタンのタップ / クリック（押した場所で離したとき）、`Space` / `Enter` で、最初の 1 回だけ `Game`（ステージ 1。dev では `?stage=N`）を始める。`∞` ボタンは [endless.md](endless.md) のとおり（デモはそのまま続く）。
 - デモは操作を受け付けない（`Demo` は入力のリスナーを持たない。画面のほかの場所のタップ・クリック・キー入力は何も起こさない）。
-- 「画面を縦にしてください」の案内が出ている間は、`Title` の入力も START も受け付けず、**デモも進まない**（下の「回転の案内」）。
+- 「画面を縦にしてください」の案内が出ている間は、`Title` の入力もモードボタンも受け付けず、**デモも進まない**（下の「回転の案内」）。
 - 開始の要求を受け付けたら（`TitleDemoRunner.requestStart()` が `true`）、`Title` は `Demo` を止めて `Game` を始める。`Title` に何秒いても、`Game` は開始した瞬間から通常どおり進む（`Game` は `delta` で進み、`time.now` を使わない。`Title` の時計も `delta` を足して数える）。
 - `Title` の `Enter` / `Space` のキー登録・ポインタの登録は、`Title` の `shutdown` で外す（これまでどおり）。`shutdown` で `Demo` も止める。
 
@@ -20,22 +20,22 @@
 
 | Scene | キー | 役割 |
 |---|---|---|
-| `Title` | `Title` | 起動時の最初の Scene。画面の大きさを決め、暗幕・黒い幕・既存の文字と START を出し、背後で `Demo` を並行して動かす |
+| `Title` | `Title` | 起動時の最初の Scene。画面の大きさを決め、暗幕・黒い幕・既存の文字とモードボタンを出し、背後で `Demo` を並行して動かす |
 | `Demo` | `Demo` | 新設。`Game` を継承した背景用の Scene。本物のステージ 1 の盤面・自分・足場・弾・予告・演出を、ボットの入力で動かす。HUD（高さ・ライフ）・操作ヒント・入力・一時停止・回転の案内・Result への遷移は無い |
 | `Game` / `Result` | 変わらない | 変わらない |
 
 - `main.ts` の Scene の並びは `[Title, Game, Result, Demo]`（先頭の `Title` が自動で始まる）。
 - `Title` は `create` の終わりに `scene.launch('Demo')` し、`scene.bringToTop()` で自分を前面に置く。`Demo` は `Title` が決めた論理サイズ（`applyScreenSize`）で始まる。
-- START で `Title` が終わるとき（`scene.start('Game', …)`）、`Title` の `shutdown` が `Demo` を `scene.stop('Demo')` する。`Game` へ渡すのは `{ stage }`（通常は `TITLE_START_STAGE` = 1）。
+- モードボタンで `Title` が終わるとき（`scene.start('Game', …)`）、`Title` の `shutdown` が `Demo` を `scene.stop('Demo')` する。`Game` へ渡すのは `START` で `{ stage }`（通常は `TITLE_START_STAGE` = 1）、`∞` で `{ mode: 'endless' }`（[endless.md](endless.md)）。
 - `Title` の背景（カメラ）は透けるようにし、背景の色は `Demo` 側（`BG_CSS`）が塗る。`Title` は `localStorage` などを書かない（自己ベストの読み込みはこれまでどおり `bestStore.load()` だけ）。
 
 ### Title のレイアウト
 
-- `Title` の文字・START・自己ベストの位置・大きさ・文言は、[docs/spec.md](../spec.md) の「Title」から変えない（`titleLayout` のとおり）。説明 5 行も同じ 5 行のまま。
+- `Title` の文字・モードボタン（`START`・`∞`）・自己ベストの位置・大きさ・文言は、[docs/spec.md](../spec.md) の「Title」と [endless.md](endless.md) のとおり（`titleLayout`）。説明 5 行も同じ 5 行のまま。
 - 追加するのは背景用の 2 枚だけ（どちらも画面全体。`x = width / 2`、`y = height / 2`、大きさ `width × height`）:
-  - 暗幕: 黒、不透明度 `TITLE_VEIL_ALPHA`。デモの上、文字と START の下。
-  - 黒い幕（走りの作り直し）: 黒、不透明度 `1 − runner.opacity()`（`TitleDemoRunner.opacity()`。最初は 0）。暗幕の上、文字と START の下。
-- 描画順（奥から）: `Demo`（ゲームの画面）→ 暗幕 → 黒い幕 → ゲーム名・`STEPUP`・ステージ名・説明 5 行・自己ベスト・START → 「縦にしてください」の案内（深度 1000）。暗幕・黒い幕は文字より先に作る（同じ深度のまま後から作った文字が上に来る）。文字と START は走りの作り直しの間も隠さない。
+  - 暗幕: 黒、不透明度 `TITLE_VEIL_ALPHA`。デモの上、文字とモードボタンの下。
+  - 黒い幕（走りの作り直し）: 黒、不透明度 `1 − runner.opacity()`（`TitleDemoRunner.opacity()`。最初は 0）。暗幕の上、文字とモードボタンの下。
+- 描画順（奥から）: `Demo`（ゲームの画面）→ 暗幕 → 黒い幕 → ゲーム名・`STEPUP`・ステージ名・説明 5 行・自己ベスト・`START`・`∞` → 「縦にしてください」の案内（深度 1000）。暗幕・黒い幕は文字より先に作る（同じ深度のまま後から作った文字が上に来る）。文字とモードボタンは走りの作り直しの間も隠さない。
 - 手計算の例（論理の大きさは [docs/spec.md](../spec.md) の「画面の大きさ」と同じ。`Demo` は論理の画面全体に描き、暗幕と黒い幕もそれを覆う）:
 
   | 画面（幅 × 高さ） | 論理の大きさ | 縮小率 | デモの実寸 | 案内 |
@@ -46,7 +46,7 @@
   | 1280 × 720（PC） | 360 × 520 | 1.385 | 約 499 × 720（左右に黒帯） | 無し |
   | 1024 × 768（iPad 横） | 360 × 520 | 1.477 | 約 532 × 768 | 無し |
 
-  文字の大きさ・位置は [docs/spec.md](../spec.md) の「Title」の表のまま（H = 528 で名前 y = 100、説明の最初の行 y = 218、最後の行 y = 314、START の中心 y = 398。H = 520 で START の中心 y = 390）。文字は暗幕の上に出るので、デモが通っても読める（実機で確認する）。
+  文字の大きさ・位置は [docs/spec.md](../spec.md) の「Title」の表のまま（H = 528 で名前 y = 100、説明の最初の行 y = 218、最後の行 y = 314、モードボタンの中心 y = 398。H = 520 で中心 y = 390）。文字は暗幕の上に出るので、デモが通っても読める（実機で確認する）。
 
 ### Demo（背景のゲーム）
 
@@ -97,7 +97,7 @@
 
 `Sim` と走りの時計 `elapsed`（秒。走りを作り直すと 0）から、そのフレームの入力 `{ dir, actions }` を決める純粋な関数（`decideDemoInput`。`Sim` を読むだけで書き換えない。乱数を使わない。同じ状態と同じ `elapsed` なら同じ入力）。
 
-1. **ボタン（`actions`、0 か 1）**: 自分が地面（足場の上）にいれば 1（ジャンプ）。空中なら、次の 3 つがすべて成り立つとき 1（足元に足場を作る）、それ以外は 0: `vy >= 0`（上昇が終わっている）、`lock <= 0`（ジャンプ直後の `JUMP_LOCK` が明けた）、`足の y − viewTop >= 画面の高さ × DEMO_BUILD_Y_RATIO`（足が足場を作る線まで下りた）。線より上では頂点に達しても足場を作らず、落ちてくる。線まで下りる前に下の足場に乗れば、そこからまたジャンプする。足場を作ったフレームでその足場に着地し、次のフレームでまたジャンプする。ジャンプの高さは約 100 px なので、足は画面の中央付近（H = 528 で上から約 46% と 65% の間）を往復する。線は START ボタン（H = 528 で y = 370〜426）より上にあるので、足場を作る瞬間の足場と自分はボタンに隠れない（古い足場はスクロールで下がり、ボタンの裏を通る）。
+1. **ボタン（`actions`、0 か 1）**: 自分が地面（足場の上）にいれば 1（ジャンプ）。空中なら、次の 3 つがすべて成り立つとき 1（足元に足場を作る）、それ以外は 0: `vy >= 0`（上昇が終わっている）、`lock <= 0`（ジャンプ直後の `JUMP_LOCK` が明けた）、`足の y − viewTop >= 画面の高さ × DEMO_BUILD_Y_RATIO`（足が足場を作る線まで下りた）。線より上では頂点に達しても足場を作らず、落ちてくる。線まで下りる前に下の足場に乗れば、そこからまたジャンプする。足場を作ったフレームでその足場に着地し、次のフレームでまたジャンプする。ジャンプの高さは約 100 px なので、足は画面の中央付近（H = 528 で上から約 46% と 65% の間）を往復する。線はモードボタン（H = 528 で y = 370〜426）より上にあるので、足場を作る瞬間の足場と自分はボタンに隠れない（古い足場はスクロールで下がり、ボタンの裏を通る）。
 2. **向き（`dir`、−1・0・+1）**: `[0, −1, +1]` の順に候補を比べ、いちばん得点が高いものを選ぶ（同点は先のもの）。
    - 候補の位置 `candX` = `clamp(自分の x + 向き × MOVE_SPEED × DEMO_MOVE_LOOKAHEAD, PLAYER_W / 2, SCREEN_WIDTH − PLAYER_W / 2)`。
    - **危険**: 予告 1 個ごとに、弾が今の高さの自分の中央を通る x を予測する（追尾の予告は自分を狙うので自分の x）。`xPred = w.x + w.vx × max(0, (自分の足の y − PLAYER_H / 2 − (viewTop − BULLET_R)) / w.vy)`。弾 1 個ごとに、足より下（`b.y > 自分の足の y + BULLET_R`）の弾は無視し、追尾の弾は自分の x、それ以外は `xPred = b.x + b.vx × max(0, (自分の足の y − PLAYER_H / 2 − b.y) / b.vy)`。それぞれ `|xPred − candX| < DEMO_DODGE_REACH` なら、`(DEMO_DODGE_REACH − 距離) × DEMO_DODGE_WEIGHT` を引く。
@@ -148,18 +148,18 @@
   - 純粋: 同じ状態・同じ `elapsed` で 2 回呼ぶと結果が同じで、`Sim` は書き換わらない。
 - 走りの進み（`advanceDemoRun`）: `createDemoRun(779)` はステージ 1・高さ 779・`viewTop` 0・高さ 0 m・足場は `ground` と `goal` だけ・`elapsed` 0。固定のシード（mulberry32 の seed 1、H = 528、40 秒、`dt = 1/60`）と、60 シードずつ H = 528 と 779 の走りが、「品質の閾値」の条件をすべて満たす。走りの終わり（`hit` / `left-behind` / `clear` のどれでも）の次の `advanceDemoRun` は新しい `Sim`（高さ 0、`outcome` null、足場は `ground` と `goal`、自分の x = 180、`elapsed` は `dt` から）に戻り、終わった `Sim` はそのまま残す。
 - 走りの時刻列（`TitleDemoRunner`、`DEMO_RUN_GAME` / `DEMO_RUN_OPTIONS`）: `rounds` 1、`waitMs` 20000、`fadeMs` 500、`stepMs` 0。19999 ms で何も起きず、20000 で `action`（無視）、40000 で `fade-out`、40250 で不透明度 0.5、40500 で `fade-in`（不透明度 0）、40750 で 0.5、41000 で `waiting`（不透明度 1）、61000 で `action`、81000 で `fade-out`。最初は不透明度 1。
-- START の門: `requestStart()` は最初の 1 回だけ `true`、以降 `false`、`leaving` が `true` になり、そのあと `update` は `null` を返して時計が止まる（`clock` が増えない）。`Title` の START は `this.exit.to('Game', { stage: TITLE_START_STAGE })` でステージ 1 の `Game` へ進み、`Title` は `Demo` を `scene.stop('Demo')` する（ソースで確認）。
+- START の門: `requestStart()` は最初の 1 回だけ `true`、以降 `false`、`leaving` が `true` になり、そのあと `update` は `null` を返して時計が止まる（`clock` が増えない）。`Title` の START は `this.exit.to('Game', { stage: TITLE_START_STAGE })` でステージ 1 の `Game` へ進み、`Title` は `Demo` を `scene.stop('Demo')` する（ソースで確認）。`∞` は `this.exit.to('Game', { mode: 'endless' })` で、同じく `Demo` を止める（[endless.md](endless.md)）。
 - 自己ベスト・保存: デモの経路のファイル（`demoBot.ts`・`demoRun.ts`・`scenes/Demo.ts`・`scenes/Game.ts`・`scenes/Title.ts`）に `recordRun`・`.record(`・`localStorage`・`sessionStorage`・`indexedDB` が無い（ソースを読んで確認）。`Demo.ts` に `Result` へ進む `scene.start('Result'` / `exit.to(` と `bestStore` が無い。
-- 回帰: `Game`・`Result` の既存の単体テストが変更なしで通る。`Title` の文言・説明 5 行・START・自己ベストの位置と文字の大きさは変わらない（[docs/spec.md](../spec.md) の「テスト観点」のまま）。
+- 回帰: `Game`・`Result` の既存の単体テストが変更なしで通る。`Title` の文言・説明 5 行・自己ベストの位置と文字の大きさは変わらない（[docs/spec.md](../spec.md) の「テスト観点」のまま）。モードボタンの `START`・`∞` の配置は [endless.md](endless.md) のとおり。
 
 ## 完了条件
 
 - 起動すると `Title` が出て、背景でデモが動く（ボットが画面の中央〜下部でジャンプと足場づくりをしながら、弾と予告をよける。画面の上部で跳ね続けない。約 40 秒ごとに黒い幕が閉じて作り直される。スクリーンショットの連続で確認する）。
-- 375 × 550・390 × 844・1280 × 720 の実ブラウザで、デモが動き、説明 5 行・START・「← ゲーム一覧」が読め、重ならず、画面の中に収まる（`scripts/qa/title-viewports.mjs` で写真と `__qa.demoVisible` を確認し、`scripts/qa/look.mjs` で全画面を見る）。
+- 375 × 550・390 × 844・1280 × 720 の実ブラウザで、デモが動き、説明 5 行・モードボタン（`START`・`∞`）・「← ゲーム一覧」が読め、重ならず、画面の中に収まる（`scripts/qa/title-viewports.mjs` で写真と `__qa.demoVisible` を確認し、`scripts/qa/look.mjs` で全画面を見る）。
 - 667 × 310（および 844 × 390）の回転の案内中は、デモが進まない（`__qa.guard` が `true` の間に `__qaDemo.state` の `meters`・`viewTop`・`player` と `__qa.clock` が変わらないことを 2 回読んで確認する）。
 - START（ボタンのタップ / クリック、`Enter`、`Space`）で、通常の `Game`（ステージ 1）が START の瞬間から始まる（`scripts/qa/title-start.mjs` の 3 経路。`Title` に 12 秒いたあとも `Game` の `state.meters` が 0 から始まり、時間が削られない）。デモの再生中・幕の閉じ開きの間も START は働く。
 - デモは自己ベストの保存を書き換えない（`localStorage` の `stepup.best` がデモの再生で変わらない。`Result` を経由したときだけ保存される。単体テストのソース検査と QA）。
-- 変えないもの（それぞれ、既存の単体テストが書き換えなしで通ることと、ブラウザ QA で前回と同じ結果であることで確認する）: ルール・数値・難易度・ステージ・アイテム・一時停止・Game と Result の画面と操作、`Title` の文言・説明 5 行・START・自己ベストの配置と大きさ。`Title` の自己ベストの行は記録があるときだけ従来どおり出る。
+- 変えないもの（それぞれ、既存の単体テストが書き換えなしで通ることと、ブラウザ QA で前回と同じ結果であることで確認する）: ルール・数値・難易度・ステージ・アイテム・一時停止・Game と Result の画面と操作、`Title` の文言・説明 5 行・自己ベストの配置と大きさ（記録があるときだけ出る）。モードボタンは `START`・`∞` の 2 つ（[endless.md](endless.md)）。
 - `stepup/docs/spec/title-demo.md` と `README.md` に説明がある（README は Title のデモに 1 行触れる）。
 - `npm run lint`・`npm run test:coverage`（4 指標とも 90% 以上）・`npm run build` が stepup で通る。dev 専用の `__qa` / `__qaDemo` が本番の bundle に残らない（`rg -c __qa stepup/dist/assets/*.js` が何も出さない）。
 - (manual) 実機（スマホ）で、背景が文字の邪魔にならず、足場を作ってよける動きが見える（依頼者が確認する）。
@@ -169,7 +169,7 @@
 - `stepup/package.json` に `"title-demo": "workspace:*"` を宣言し、`pnpm install` でロックファイルを更新する。`shared/title-demo/README.md` の「使うゲーム」に stepup を足す。
 - ボットと走り（`logic/demoBot.ts`・`logic/demoRun.ts`）は Phaser に依存しない純粋なロジックにして単体テストする。タイトルの時計は `TitleDemoRunner`（`title-demo`）を使う。
 - `Demo` は `Game` を継承する。`Game` の `private` のうち `Demo` が使うものを `protected` にし、差し替える部分（ヒント、HUD、入力と一時停止の組、HUD の描画）を小さな hook に分ける。通常のプレイの経路・見た目は変えない。盤面と画面固定の描画（`worldView.ts`）は `Game` と `Demo` で共有する。
-- dev 専用の `window.__qa`: `Title` は `{ scene: 'Title', size, guard, demoVisible, demoPhase, demoRounds, clock, curtain }`、`Game` はこれまでどおり、`Demo` は別のグローバル `__qaDemo` に `{ scene: 'Demo', state, ... }` を出す（`Game` の `__qa` は上書きしない）。どれも `if (import.meta.env.DEV) { … }` の中に直接書き、本番の bundle に残らないことを確かめる。
+- dev 専用の `window.__qa`: `Title` は `{ scene: 'Title', size, guard, demoVisible, demoPhase, demoRounds, clock, curtain }`（`∞` ボタンの確認用に `endlessButton` を足す。[endless.md](endless.md)）、`Game` は `state.mode` を足すほかはこれまでどおり、`Result` は `mode` を足す、`Demo` は別のグローバル `__qaDemo` に `{ scene: 'Demo', state, ... }` を出す（`Game` の `__qa` は上書きしない）。どれも `if (import.meta.env.DEV) { … }` の中に直接書き、本番の bundle に残らないことを確かめる。
 
 ## 実装裁量
 

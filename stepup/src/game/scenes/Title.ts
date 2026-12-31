@@ -3,13 +3,14 @@ import { TitleDemoRunner } from 'title-demo';
 import { stageFromQuery } from 'dev-stage';
 import { onKeyDown } from 'input';
 import { SceneExit } from 'scene';
-import { FONT_HELP, FONT_SUB, FONT_TITLE, STAGES, TITLE_VEIL_ALPHA } from '../params';
-import { titleBestText } from '../logic/best';
+import { BUTTON_H, ENDLESS_MODE, FONT_HELP, FONT_SUB, FONT_TITLE, MODE_BUTTON_W, STAGES, TITLE_VEIL_ALPHA } from '../params';
+import { titleBestLine } from '../logic/best';
 import { DEMO_RUN_GAME, DEMO_RUN_OPTIONS } from '../logic/demoRun';
 import { HELP_LINES, titleLayout } from '../logic/layout';
 import { TITLE_START_STAGE } from '../logic/stages';
 import {
     bestStore,
+    endlessBestStore,
     addButton,
     addLabel,
     type ButtonHandle,
@@ -43,15 +44,21 @@ export class Title extends Scene {
         addLabel(this, cx, layout.subY, 'STEPUP', FONT_SUB, COLOR.sub);
         addLabel(this, cx, layout.stageY, 'ステージ 1', FONT_SUB, COLOR.accent);
         HELP_LINES.forEach((line, i) => addLabel(this, cx, layout.helpY(i), line, FONT_HELP, COLOR.sub));
-        const bestText = titleBestText(bestStore);
+        const bestText = titleBestLine(bestStore, endlessBestStore);
         if (bestText) addLabel(this, cx, layout.bestY, bestText, FONT_SUB);
         // The notice first: it reports to the button below when it appears or goes away.
         const buttons: ButtonHandle[] = [];
         this.guard = new RotateGuard(this, () => buttons.forEach((b) => b.reset()));
         this.exit = new SceneExit(this);
-        buttons.push(addButton(this, cx, layout.buttonY, 'START', () => this.start(), () => !this.guard.active));
+        const accepting = () => !this.guard.active;
+        buttons.push(
+            addButton(this, layout.startX, layout.buttonY, 'START', () => this.start(false), accepting, 'primary', MODE_BUTTON_W),
+        );
+        buttons.push(
+            addButton(this, layout.endlessX, layout.buttonY, '∞', () => this.start(true), accepting, 'primary', MODE_BUTTON_W),
+        );
         onKeyDown(this, (key) => {
-            if (key === ' ' || key === 'Enter') this.start();
+            if (key === ' ' || key === 'Enter') this.start(false);
         });
         // Rotating the device on Title re-decides the logical size (the Scene is rebuilt at the new size).
         this.scale.on(Scale.Events.RESIZE, this.onResize, this);
@@ -77,6 +84,10 @@ export class Title extends Scene {
                 demoRounds: { get: () => this.runner?.director.rounds, enumerable: true },
                 clock: { get: () => this.runner?.clock, enumerable: true },
                 curtain: { get: () => this.curtain.alpha, enumerable: true },
+                endlessButton: {
+                    get: () => ({ x: layout.endlessX, y: layout.buttonY, w: MODE_BUTTON_W, h: BUTTON_H }),
+                    enumerable: true,
+                },
             });
             (window as unknown as { __qa: unknown }).__qa = qa;
         }
@@ -99,9 +110,13 @@ export class Title extends Scene {
         if (screenSizeChanged(this)) this.exit.to('Title');
     }
 
-    private start() {
+    private start(endless: boolean) {
         if (this.guard.active) return;
         if (this.runner === null || !this.runner.requestStart()) return;
+        if (endless) {
+            this.exit.to('Game', { mode: ENDLESS_MODE });
+            return;
+        }
         if (import.meta.env.DEV) {
             // QA only: `?stage=3` starts that stage, clamped to the last one (stripped from the production bundle).
             const stage = stageFromQuery(window.location.search, STAGES.length);
