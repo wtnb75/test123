@@ -8,25 +8,46 @@
 //
 // Each card is made from the game's package.json: the `index` field ({ name, title, summary, tags }) when present
 // (`name` is the game's name, `title` the subtitle (character + line), `summary` the one-line description),
-// otherwise the directory name and `description`. When the browser has a saved best record for a game
-// (`<game-dir>.best`, the shared/best-store shape), the page shows its `label` (and the date it was set) on that game's card.
-// A button at the bottom of each page removes the best records of every listed game (both pages) after a confirmation.
+// otherwise the directory name and `description`. `index.en` holds the English versions of those fields (same shape;
+// `tags` is in the same order as `index.tags`); a missing field falls back to Japanese. When the browser has a saved
+// best record for a game (`<game-dir>.best`, the shared/best-store shape), the page shows its `label` (and the date it
+// was set) on that game's card. A button at the bottom of each page removes the best records of every listed game
+// (both pages) after a confirmation.
+//
+// One page serves both Japanese and English: the static HTML is Japanese (so it stays readable without JavaScript),
+// and a script swaps the text to the language saved in localStorage, or else to the browser's language (Japanese when
+// it starts with `ja`, English otherwise). A button at the top right switches the language and saves the choice.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const escapeHtml = (text) =>
     String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-/** The card data for one game directory. */
+/** The text of `en` when it is a non-empty string, otherwise `ja` (a missing translation falls back to Japanese). */
+const pickText = (en, ja) => (typeof en === 'string' && en !== '' ? en : ja);
+
+/** The card data for one game directory. `en` is the English text aligned with the Japanese fields (falling back to Japanese). */
 export const cardOf = (dir, root = '.') => {
     const pkg = JSON.parse(readFileSync(join(root, dir, 'package.json'), 'utf8'));
     const info = pkg.index ?? {};
+    const enInfo = typeof info.en === 'object' && info.en !== null ? info.en : {};
+    const name = info.name ?? dir;
+    const title = info.title ?? '';
+    const summary = info.summary ?? pkg.description ?? '';
+    const tags = Array.isArray(info.tags) ? info.tags : [];
+    const enTags = Array.isArray(enInfo.tags) ? enInfo.tags : [];
     return {
         dir,
-        name: info.name ?? dir,
-        title: info.title ?? '',
-        summary: info.summary ?? pkg.description ?? '',
-        tags: Array.isArray(info.tags) ? info.tags : [],
+        name,
+        title,
+        summary,
+        tags,
+        en: {
+            name: pickText(enInfo.name, name),
+            title: pickText(enInfo.title, title),
+            summary: pickText(enInfo.summary, summary),
+            tags: tags.map((tag, i) => pickText(enTags[i], tag)),
+        },
     };
 };
 
@@ -113,10 +134,11 @@ export const showBests = (doc, getItem, year) => {
 
 /**
  * Shows the reset button when storage can be used. A confirmed press removes the records and calls `redraw`,
- * also when some removals failed, so the badges match what is still saved.
+ * also when some removals failed, so the badges match what is still saved. `confirmText` is `{ ja, en }`; the
+ * question follows the page's current `lang` attribute (set by the language script).
  * Embedded in the page as-is (via toString); it uses `clearBests` only.
  */
-export const setupReset = (doc, getStorage, ask, dirs, redraw) => {
+export const setupReset = (doc, getStorage, ask, dirs, redraw, confirmText) => {
     let storage = null;
     try {
         storage = getStorage();
@@ -126,24 +148,70 @@ export const setupReset = (doc, getStorage, ask, dirs, redraw) => {
     const button = doc.querySelector('.reset');
     if (!storage || !button) return;
     button.addEventListener('click', () => {
-        if (!ask('すべてのゲームのベスト記録を消します。元に戻せません。よろしいですか？')) return;
+        const lang = doc.documentElement.lang === 'ja' ? 'ja' : 'en';
+        const message = confirmText[lang] ?? confirmText.ja;
+        if (!ask(message)) return;
         clearBests(storage, dirs);
         redraw();
     });
     button.hidden = false;
 };
 
-const cardHtml = (card) => `      <li data-tags="${escapeHtml(JSON.stringify(card.tags))}" data-best-key="${escapeHtml(card.dir)}.best">
+/**
+ * The fixed text of the listing pages. Each entry is `{ ja, en }`; the page shows `ja` by default and the
+ * language script swaps it for `en`. `switchLabel` is what the switch button says in each language (the
+ * language it switches to, not the current one).
+ */
+export const UI_TEXT = {
+    filterLabel: { ja: 'タグで絞り込み', en: 'Filter by tag' },
+    all: { ja: 'すべて', en: 'All' },
+    empty: { ja: '条件に合うゲームはありません。', en: 'No games match.' },
+    reset: { ja: '記録をすべて消す', en: 'Clear all records' },
+    confirm: {
+        ja: 'すべてのゲームのベスト記録を消します。元に戻せません。よろしいですか？',
+        en: "This clears every game's best record. It cannot be undone. Continue?",
+    },
+    switchLabel: { ja: 'EN', en: '日本語' },
+    switchAria: { ja: 'Switch to English', en: '日本語に切り替える' },
+};
+
+/** `data-ja` / `data-en` attributes for a `{ ja, en }` text (Japanese when `en` is missing). */
+const textAttrs = (text) =>
+    `data-ja="${escapeHtml(text.ja ?? '')}" data-en="${escapeHtml(text.en ?? text.ja ?? '')}"`;
+
+/** `data-aria-ja` / `data-aria-en` attributes for a `{ ja, en }` aria-label. */
+const ariaAttrs = (text) =>
+    `data-aria-ja="${escapeHtml(text.ja ?? '')}" data-aria-en="${escapeHtml(text.en ?? text.ja ?? '')}"`;
+
+const enOf = (card, field) => (typeof card.en?.[field] === 'string' && card.en[field] !== '' ? card.en[field] : card[field]);
+
+const cardTagEn = (card, tag, i) => (typeof card.en?.tags?.[i] === 'string' && card.en.tags[i] !== '' ? card.en.tags[i] : tag);
+
+const cardHtml = (card) => {
+    const nameEn = enOf(card, 'name');
+    const titleEn = enOf(card, 'title');
+    const summaryEn = enOf(card, 'summary');
+    const subtitle = card.title || titleEn
+        ? `\n          <span class="subtitle" ${textAttrs({ ja: card.title, en: titleEn })}>${escapeHtml(card.title)}</span>`
+        : '';
+    const tags = card.tags
+        .map((t, i) => {
+            const en = cardTagEn(card, t, i);
+            return `<span class="tag" data-tag="${escapeHtml(t)}" ${textAttrs({ ja: t, en })}>${escapeHtml(t)}</span>`;
+        })
+        .join('');
+    return `      <li data-tags="${escapeHtml(JSON.stringify(card.tags))}" data-best-key="${escapeHtml(card.dir)}.best">
         <a href="${escapeHtml(card.dir)}/">
           <span class="head">
-            <span class="name">${escapeHtml(card.name)}</span>
+            <span class="name" ${textAttrs({ ja: card.name, en: nameEn })}>${escapeHtml(card.name)}</span>
             <span class="path">/${escapeHtml(card.dir)}/</span>
-          </span>${card.title ? `\n          <span class="subtitle">${escapeHtml(card.title)}</span>` : ''}
+          </span>${subtitle}
           <span class="best" hidden></span>
-          <span class="summary">${escapeHtml(card.summary)}</span>
-          <span class="tags">${card.tags.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</span>
+          <span class="summary" ${textAttrs({ ja: card.summary, en: summaryEn })}>${escapeHtml(card.summary)}</span>
+          <span class="tags">${tags}</span>
         </a>
       </li>`;
+};
 
 const STYLE = `
     :root {
@@ -288,6 +356,18 @@ const STYLE = `
       font-size: 0.78rem;
     }
 
+    .toolbar {
+      display: flex;
+      justify-content: flex-end;
+      margin: -0.5rem 0 0.25rem;
+    }
+
+    .lang {
+      min-height: 44px;
+      min-width: 44px;
+      padding: 0.25rem 0.9rem;
+    }
+
     .filter {
       display: flex;
       flex-wrap: wrap;
@@ -384,7 +464,7 @@ const bestScript = (dirs) => `
       redraw();
       window.addEventListener('pageshow', redraw);
       window.addEventListener('storage', redraw);
-      setupReset(document, () => storage, (message) => window.confirm(message), ${JSON.stringify(dirs)}, redraw);
+      setupReset(document, () => storage, (message) => window.confirm(message), ${JSON.stringify(dirs)}, redraw, ${JSON.stringify(UI_TEXT.confirm)});
     })();
 `;
 
@@ -438,18 +518,107 @@ const SCRIPT = `
     })();
 `;
 
-const filterHtml = (tags) =>
-    tags.length === 0
-        ? ''
-        : `    <div class="filter" role="group" aria-label="タグで絞り込み" hidden>
-      <button type="button" class="chip chip-all" aria-pressed="true">すべて</button>
-${tags.map((t) => `      <button type="button" class="chip" data-tag="${escapeHtml(t)}" aria-pressed="false">${escapeHtml(t)}</button>`).join('\n')}
-    </div>
-`;
+/**
+ * The language to show first: a saved `ja` / `en` wins; otherwise Japanese when the browser's first
+ * preferred language starts with `ja`, English for anything else.
+ * Embedded in the page as-is (via toString); it uses nothing outside itself.
+ */
+export const initialLang = (saved, languages) => {
+    if (saved === 'ja' || saved === 'en') return saved;
+    const first = Array.isArray(languages) && typeof languages[0] === 'string' ? languages[0] : '';
+    return /^ja(?:-|$)/i.test(first) ? 'ja' : 'en';
+};
 
 /**
- * One listing page for `cards`.
- * `page` is { title, lead, link }; `link` ({ href, text } or null) is shown below the list.
+ * Applies `lang` to the page: sets `<html lang>`, swaps every `[data-ja]` element's text to its
+ * `data-ja` / `data-en` attribute (which reaches `<title>` too), and every `[data-aria-ja]`
+ * element's `aria-label`. `data-ja` / `data-en` hold the text shown while the page is in Japanese /
+ * English. Tag keys (`data-tag`, `#tag=`) are never touched, only the text shown.
+ * Embedded in the page as-is (via toString); it uses nothing outside itself.
+ */
+export const applyLang = (doc, lang) => {
+    doc.documentElement.lang = lang;
+    for (const el of doc.querySelectorAll('[data-ja]')) {
+        const text = el.getAttribute(lang === 'ja' ? 'data-ja' : 'data-en');
+        if (text !== null) el.textContent = text;
+    }
+    for (const el of doc.querySelectorAll('[data-aria-ja]')) {
+        const label = el.getAttribute(lang === 'ja' ? 'data-aria-ja' : 'data-aria-en');
+        if (label !== null) el.setAttribute('aria-label', label);
+    }
+};
+
+/**
+ * Shows the saved language (or the browser's), wires the switch button, and saves each choice in
+ * `localStorage` (`index.lang`). Without storage the page still switches; the choice just lasts
+ * for this page. The button stays hidden without the script (it could not switch anything).
+ * Embedded in the page as-is (via toString); it uses `initialLang` and `applyLang` only.
+ */
+export const setupLang = (doc, storage, languages) => {
+    const key = 'index.lang';
+    let saved = null;
+    try {
+        saved = storage === null ? null : storage.getItem(key);
+    } catch {
+        // Storage is blocked: start from the browser language and do not save.
+    }
+    let lang = initialLang(saved, languages);
+    const set = (next) => {
+        lang = next;
+        applyLang(doc, lang);
+    };
+    set(lang);
+    const button = doc.querySelector('.lang');
+    if (!button) return;
+    button.hidden = false;
+    button.addEventListener('click', () => {
+        set(lang === 'ja' ? 'en' : 'ja');
+        try {
+            if (storage !== null) storage.setItem(key, lang);
+        } catch {
+            // Not saved: the choice lasts for this page.
+        }
+    });
+};
+
+const langScript = `
+    const initialLang = ${initialLang.toString()};
+    const applyLang = ${applyLang.toString()};
+    const setupLang = ${setupLang.toString()};
+    (() => {
+      let storage = null;
+      try { storage = window.localStorage; } catch { /* blocked: choose from the browser language */ }
+      const languages = Array.isArray(navigator.languages) && navigator.languages.length > 0
+        ? navigator.languages
+        : [navigator.language];
+      setupLang(document, storage, languages);
+    })();
+`;
+
+const filterHtml = (cards) => {
+    const tags = tagsOf(cards);
+    if (tags.length === 0) return '';
+    const enTags = new Map();
+    for (const card of cards) {
+        card.tags.forEach((tag, i) => {
+            const en = cardTagEn(card, tag, i);
+            if (en !== tag && !enTags.has(tag)) enTags.set(tag, en);
+        });
+    }
+    const label = UI_TEXT.filterLabel;
+    const all = UI_TEXT.all;
+    return `    <div class="filter" role="group" aria-label="${escapeHtml(label.ja)}" ${ariaAttrs(label)} hidden>
+      <button type="button" class="chip chip-all" aria-pressed="true" ${textAttrs(all)}>${escapeHtml(all.ja)}</button>
+${tags.map((t) => `      <button type="button" class="chip" data-tag="${escapeHtml(t)}" ${textAttrs({ ja: t, en: enTags.get(t) ?? t })} aria-pressed="false">${escapeHtml(t)}</button>`).join('\n')}
+    </div>
+`;
+};
+
+/**
+ * One listing page for `cards`, with both Japanese and English text (Japanese by default; the
+ * language script switches it).
+ * `page` is { title, lead, link } where title and lead are `{ ja, en }` and `link` is
+ * ({ href, text: { ja, en } } or null); `link` is shown below the list.
  * `resetDirs` are the games whose records the reset button removes: the games of every page.
  */
 export const pageHtml = (cards, page, resetDirs = cards.map((card) => card.dir)) => `<!doctype html>
@@ -457,35 +626,43 @@ export const pageHtml = (cards, page, resetDirs = cards.map((card) => card.dir))
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${escapeHtml(page.title)}</title>
+  <title ${textAttrs(page.title)}>${escapeHtml(page.title.ja)}</title>
   <style>${STYLE}  </style>
 </head>
 <body>
   <main class="page">
-    <h1>${escapeHtml(page.title)}</h1>
-    <p class="lead">${escapeHtml(page.lead)}</p>
-${filterHtml(tagsOf(cards))}    <ul>
+    <div class="toolbar"><button type="button" class="chip lang" hidden ${textAttrs(UI_TEXT.switchLabel)} ${ariaAttrs(UI_TEXT.switchAria)}>${escapeHtml(UI_TEXT.switchLabel.ja)}</button></div>
+    <h1 ${textAttrs(page.title)}>${escapeHtml(page.title.ja)}</h1>
+    <p class="lead" ${textAttrs(page.lead)}>${escapeHtml(page.lead.ja)}</p>
+${filterHtml(cards)}    <ul>
 ${cards.map(cardHtml).join('\n')}
     </ul>
-    <p class="empty" hidden>条件に合うゲームはありません。</p>
-${page.link ? `    <p class="nav"><a href="${escapeHtml(page.link.href)}">${escapeHtml(page.link.text)}</a></p>\n` : ''}    <p class="danger"><button type="button" class="chip reset" hidden>記録をすべて消す</button></p>
+    <p class="empty" hidden ${textAttrs(UI_TEXT.empty)}>${escapeHtml(UI_TEXT.empty.ja)}</p>
+${page.link ? `    <p class="nav"><a href="${escapeHtml(page.link.href)}" ${textAttrs(page.link.text)}>${escapeHtml(page.link.text.ja)}</a></p>\n` : ''}    <p class="danger"><button type="button" class="chip reset" hidden ${textAttrs(UI_TEXT.reset)}>${escapeHtml(UI_TEXT.reset.ja)}</button></p>
   </main>
   <script>${bestScript(resetDirs)}  </script>
   <script>${SCRIPT}  </script>
+  <script>${langScript}  </script>
 </body>
 </html>
 `;
 
 export const TOP_PAGE = {
-    title: 'test 123',
-    lead: '公開中のゲーム一覧。カードを選ぶと、そのゲームのページを開けます。',
-    link: { href: 'labs.html', text: '試作・実験作はこちら' },
+    title: { ja: 'test 123', en: 'test 123' },
+    lead: {
+        ja: '公開中のゲーム一覧。カードを選ぶと、そのゲームのページを開けます。',
+        en: 'Published games. Pick a card to open its page.',
+    },
+    link: { href: 'labs.html', text: { ja: '試作・実験作はこちら', en: 'Work in progress and experiments' } },
 };
 
 export const LABS_PAGE = {
-    title: 'test 123 / 試作・実験作',
-    lead: 'まだ作りこみの途中のゲーム。遊べますが、挙動やバランスは変わるかもしれません。',
-    link: { href: './', text: '公開中のゲーム一覧へ戻る' },
+    title: { ja: 'test 123 / 試作・実験作', en: 'test 123 / Labs' },
+    lead: {
+        ja: 'まだ作りこみの途中のゲーム。遊べますが、挙動やバランスは変わるかもしれません。',
+        en: 'Games still in progress. You can play them, but behavior and balance may change.',
+    },
+    link: { href: './', text: { ja: '公開中のゲーム一覧へ戻る', en: 'Back to the game list' } },
 };
 
 /**

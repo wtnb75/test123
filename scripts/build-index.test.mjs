@@ -1,13 +1,21 @@
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import {
     LABS_PAGE,
     TOP_PAGE,
+    UI_TEXT,
+    applyLang,
+    cardOf,
     clearBests,
     formatBest,
+    initialLang,
     isBestKey,
     pageHtml,
     readBest,
+    setupLang,
     setupReset,
     showBests,
     splitArgs,
@@ -18,8 +26,8 @@ const card = (dir, tags, summary = '') => ({ dir, name: dir, title: '', summary,
 
 test('pageHtml shows the name as the heading and the title as the subtitle', () => {
     const html = pageHtml([{ ...card('a', []), name: 'ゲーム名', title: '歩「やあ」' }], TOP_PAGE);
-    assert.match(html, /class="name">ゲーム名</);
-    assert.match(html, /class="subtitle">歩「やあ」</);
+    assert.match(html, /class="name"[^>]*>ゲーム名</);
+    assert.match(html, /class="subtitle"[^>]*>歩「やあ」</);
 });
 
 test('pageHtml omits the subtitle when the card has no title', () => {
@@ -195,6 +203,7 @@ const fakePage = (keys = []) => {
         return { dataset: { bestKey: key }, badge, querySelector: () => badge };
     });
     const doc = {
+        documentElement: { lang: 'ja' },
         querySelector: (selector) => (selector === '.reset' ? button : null),
         querySelectorAll: (selector) => (selector === 'li[data-best-key]' ? cards : []),
     };
@@ -219,7 +228,7 @@ test('setupReset removes nothing when the confirmation is cancelled', () => {
     const storage = memoryStorage(['mazetd.best']);
     const asked = [];
     let redrawn = 0;
-    setupReset(doc, () => storage, (message) => (asked.push(message), false), DIRS, () => (redrawn += 1));
+    setupReset(doc, () => storage, (message) => (asked.push(message), false), DIRS, () => (redrawn += 1), UI_TEXT.confirm);
     assert.equal(button.hidden, false);
     click();
     assert.equal(asked.length, 1);
@@ -231,7 +240,7 @@ test('setupReset removes the records and redraws the badges once confirmed', () 
     const { doc, click } = fakePage();
     const storage = memoryStorage(['mazetd.best', 'digdle.stats']);
     let redrawn = 0;
-    setupReset(doc, () => storage, () => true, DIRS, () => (redrawn += 1));
+    setupReset(doc, () => storage, () => true, DIRS, () => (redrawn += 1), UI_TEXT.confirm);
     click();
     assert.deepEqual([...storage.map.keys()], ['digdle.stats']);
     assert.equal(redrawn, 1);
@@ -244,7 +253,7 @@ test('setupReset still redraws when some records could not be removed', () => {
         throw new Error('denied');
     };
     let redrawn = 0;
-    setupReset(doc, () => storage, () => true, DIRS, () => (redrawn += 1));
+    setupReset(doc, () => storage, () => true, DIRS, () => (redrawn += 1), UI_TEXT.confirm);
     click();
     assert.equal(redrawn, 1);
 });
@@ -252,7 +261,7 @@ test('setupReset still redraws when some records could not be removed', () => {
 test('setupReset leaves the button hidden when storage cannot be used', () => {
     for (const getStorage of [() => null, () => { throw new Error('blocked'); }]) {
         const { doc, button } = fakePage();
-        setupReset(doc, getStorage, () => true, DIRS, () => {});
+        setupReset(doc, getStorage, () => true, DIRS, () => {}, UI_TEXT.confirm);
         assert.equal(button.hidden, true);
     }
 });
@@ -260,8 +269,8 @@ test('setupReset leaves the button hidden when storage cannot be used', () => {
 test('pageHtml has a hidden reset button that covers the games of every page', () => {
     for (const page of [TOP_PAGE, LABS_PAGE]) {
         const html = pageHtml([card('a', [])], page, ['a', 'b']);
-        assert.match(html, /<button type="button" class="chip reset" hidden>記録をすべて消す<\/button>/);
-        assert.match(html, /setupReset\(document, [^\n]*\["a","b"\], redraw\)/);
+        assert.match(html, /<button type="button" class="chip reset" hidden data-ja="記録をすべて消す" data-en="Clear all records">記録をすべて消す<\/button>/);
+        assert.match(html, /setupReset\(document, [^\n]*\["a","b"\], redraw, [^\n]*\)/);
     }
 });
 
@@ -351,4 +360,298 @@ test('the filter drops the selection when the hash changes to an unreadable valu
     page.goTo('#tag=%');
     assert.deepEqual(page.shown(), [true, true]);
     assert.equal(page.allPressed(), 'true');
+});
+
+test('cardOf reads index.en and falls back to Japanese for a missing card or field', () => {
+    const root = mkdtempSync(join(tmpdir(), 'build-index-'));
+    mkdirSync(join(root, 'en-card'));
+    writeFileSync(
+        join(root, 'en-card', 'package.json'),
+        JSON.stringify({
+            description: 'desc ja',
+            index: {
+                name: '名前',
+                title: '副題',
+                summary: '説明',
+                tags: ['パズル', 'タッチ'],
+                en: { name: 'Name', title: '', summary: 'Summary', tags: ['Puzzle', ''] },
+            },
+        })
+    );
+    mkdirSync(join(root, 'ja-card'));
+    writeFileSync(
+        join(root, 'ja-card', 'package.json'),
+        JSON.stringify({ description: '日本語だけ', index: { name: '名前だけ' } })
+    );
+    const full = cardOf('en-card', root);
+    assert.deepEqual(
+        { name: full.name, title: full.title, summary: full.summary, tags: full.tags },
+        { name: '名前', title: '副題', summary: '説明', tags: ['パズル', 'タッチ'] }
+    );
+    assert.deepEqual(full.en, { name: 'Name', title: '副題', summary: 'Summary', tags: ['Puzzle', 'タッチ'] });
+    const ja = cardOf('ja-card', root);
+    assert.equal(ja.name, '名前だけ');
+    assert.equal(ja.title, '');
+    assert.equal(ja.summary, '日本語だけ');
+    assert.deepEqual(ja.en, { name: '名前だけ', title: '', summary: '日本語だけ', tags: [] });
+});
+
+test('initialLang: a saved choice wins, otherwise Japanese for a ja browser language and English for anything else', () => {
+    assert.equal(initialLang('en', ['ja-JP']), 'en');
+    assert.equal(initialLang('ja', ['en-US']), 'ja');
+    for (const saved of [null, undefined, '', 'fr', 1]) {
+        assert.equal(initialLang(saved, ['ja']), 'ja');
+        assert.equal(initialLang(saved, ['ja-JP']), 'ja');
+        assert.equal(initialLang(saved, ['JA-jp']), 'ja');
+        assert.equal(initialLang(saved, ['en-US']), 'en');
+        assert.equal(initialLang(saved, ['fr-FR']), 'en');
+        assert.equal(initialLang(saved, ['japanese']), 'en');
+        assert.equal(initialLang(saved, []), 'en');
+        assert.equal(initialLang(saved, undefined), 'en');
+        assert.equal(initialLang(saved, [null]), 'en');
+    }
+});
+
+const langEnv = () => {
+    const textEl = (ja, en) => ({
+        attrs: { 'data-ja': ja, 'data-en': en },
+        textContent: ja,
+        getAttribute(name) {
+            return this.attrs[name] ?? null;
+        },
+        setAttribute(name, value) {
+            this.attrs[name] = String(value);
+        },
+    });
+    const title = textEl('ページ ja', 'Page en');
+    const name = textEl('カード ja', 'Card en');
+    const chip = textEl('パズル', 'Puzzle');
+    chip.attrs['data-tag'] = 'パズル';
+    const ariaEl = {
+        attrs: { 'data-aria-ja': 'ラベル ja', 'data-aria-en': 'Label en' },
+        getAttribute(name) {
+            return this.attrs[name] ?? null;
+        },
+        setAttribute(name, value) {
+            this.attrs[name] = String(value);
+        },
+    };
+    const texts = [title, name, chip];
+    const arias = [ariaEl];
+    const doc = {
+        documentElement: { lang: 'ja' },
+        querySelectorAll: (sel) => (sel === '[data-ja]' ? texts : sel === '[data-aria-ja]' ? arias : []),
+    };
+    return { doc, title, name, chip, ariaEl };
+};
+
+test('applyLang swaps text, aria-label and html lang, keeping the tag key', () => {
+    const { doc, title, name, chip, ariaEl } = langEnv();
+    applyLang(doc, 'en');
+    assert.equal(doc.documentElement.lang, 'en');
+    assert.equal(title.textContent, 'Page en');
+    assert.equal(name.textContent, 'Card en');
+    assert.equal(chip.textContent, 'Puzzle');
+    assert.equal(chip.attrs['data-tag'], 'パズル');
+    assert.equal(ariaEl.attrs['aria-label'], 'Label en');
+    applyLang(doc, 'ja');
+    assert.equal(doc.documentElement.lang, 'ja');
+    assert.equal(title.textContent, 'ページ ja');
+    assert.equal(chip.textContent, 'パズル');
+    assert.equal(chip.attrs['data-tag'], 'パズル');
+    assert.equal(ariaEl.attrs['aria-label'], 'ラベル ja');
+});
+
+const langSetup = (opts = {}) => {
+    const env = langEnv();
+    const button = {
+        hidden: true,
+        listeners: [],
+        addEventListener(type, fn) {
+            if (type === 'click') this.listeners.push(fn);
+        },
+        click() {
+            this.listeners.forEach((fn) => fn());
+        },
+    };
+    env.doc.querySelector = (sel) => (sel === '.lang' ? (opts.noButton ? null : button) : null);
+    const map = new Map(Object.entries(opts.saved ?? {}));
+    const storage = {
+        map,
+        getItem: (k) => {
+            if (opts.getThrows) throw new Error('denied');
+            return map.get(k) ?? null;
+        },
+        setItem: (k, v) => {
+            if (opts.setThrows) throw new Error('denied');
+            map.set(k, v);
+        },
+    };
+    return { ...env, button, storage };
+};
+
+test('setupLang starts from the browser language and switches with the button, saving the choice', () => {
+    const env = langSetup();
+    setupLang(env.doc, env.storage, ['ja-JP']);
+    assert.equal(env.doc.documentElement.lang, 'ja');
+    assert.equal(env.button.hidden, false);
+    env.button.click();
+    assert.equal(env.doc.documentElement.lang, 'en');
+    assert.equal(env.name.textContent, 'Card en');
+    assert.equal(env.storage.map.get('index.lang'), 'en');
+    env.button.click();
+    assert.equal(env.doc.documentElement.lang, 'ja');
+    assert.equal(env.storage.map.get('index.lang'), 'ja');
+});
+
+test('setupLang uses a saved language, ignores an invalid saved value, and works when storage fails', () => {
+    const saved = langSetup({ saved: { 'index.lang': 'en' } });
+    setupLang(saved.doc, saved.storage, ['ja-JP']);
+    assert.equal(saved.doc.documentElement.lang, 'en');
+    const invalid = langSetup({ saved: { 'index.lang': 'fr' } });
+    setupLang(invalid.doc, invalid.storage, ['ja-JP']);
+    assert.equal(invalid.doc.documentElement.lang, 'ja');
+    const blocked = langSetup({ getThrows: true, setThrows: true });
+    setupLang(blocked.doc, blocked.storage, ['en-US']);
+    assert.equal(blocked.doc.documentElement.lang, 'en');
+    assert.equal(blocked.button.hidden, false);
+    blocked.button.click();
+    assert.equal(blocked.doc.documentElement.lang, 'ja');
+    const none = langSetup();
+    setupLang(none.doc, null, ['en-US']);
+    assert.equal(none.doc.documentElement.lang, 'en');
+    none.button.click();
+    assert.equal(none.doc.documentElement.lang, 'ja');
+});
+
+test('setupLang leaves the switch hidden when the button is missing', () => {
+    const env = langSetup({ noButton: true });
+    assert.doesNotThrow(() => setupLang(env.doc, env.storage, ['ja']));
+    assert.equal(env.doc.documentElement.lang, 'ja');
+});
+
+test('pageHtml has every fixed text in both languages, Japanese as the static default, and the switch above the heading', () => {
+    for (const page of [TOP_PAGE, LABS_PAGE]) {
+        const html = pageHtml([card('a', ['タグ'])], page);
+        assert.match(html, /<html lang="ja">/);
+        assert.ok(html.indexOf('class="chip lang"') < html.indexOf('<h1'));
+        assert.ok(html.includes(`class="chip lang" hidden data-ja="${UI_TEXT.switchLabel.ja}" data-en="${UI_TEXT.switchLabel.en}"`));
+        for (const text of [page.title, page.lead, page.link.text, UI_TEXT.all, UI_TEXT.empty, UI_TEXT.reset, UI_TEXT.switchLabel]) {
+            assert.ok(html.includes(`data-ja="${text.ja}"`), `${text.ja} ja`);
+            assert.ok(html.includes(`data-en="${text.en}"`), `${text.en} en`);
+        }
+        for (const text of [UI_TEXT.filterLabel, UI_TEXT.switchAria]) {
+            assert.ok(html.includes(`data-aria-ja="${text.ja}"`), `${text.ja} ja`);
+            assert.ok(html.includes(`data-aria-en="${text.en}"`), `${text.en} en`);
+        }
+        assert.ok(html.includes(`<title data-ja="${page.title.ja}" data-en="${page.title.en}">${page.title.ja}</title>`));
+        assert.ok(html.includes(`<h1 data-ja="${page.title.ja}" data-en="${page.title.en}">${page.title.ja}</h1>`));
+        assert.ok(html.includes(`data-ja="${page.lead.ja}" data-en="${page.lead.en}">${page.lead.ja}</p>`));
+        assert.ok(html.includes(`data-aria-ja="${UI_TEXT.filterLabel.ja}" data-aria-en="${UI_TEXT.filterLabel.en}"`));
+        assert.ok(html.includes(UI_TEXT.confirm.ja) && html.includes(UI_TEXT.confirm.en));
+    }
+});
+
+test('pageHtml shows English card text when present and Japanese otherwise, in the same HTML', () => {
+    const bilingual = {
+        ...card('bi', ['パズル']),
+        name: '名前',
+        title: '副題',
+        summary: '説明',
+        en: { name: 'Name', title: 'Subtitle', summary: 'Summary', tags: ['Puzzle'] },
+    };
+    const html = pageHtml([bilingual, card('ja', ['パズル'])], TOP_PAGE);
+    assert.match(html, /class="name" data-ja="名前" data-en="Name">名前</);
+    assert.match(html, /class="subtitle" data-ja="副題" data-en="Subtitle">副題</);
+    assert.match(html, /class="summary" data-ja="説明" data-en="Summary">説明</);
+    assert.match(html, /class="tag" data-tag="パズル" data-ja="パズル" data-en="Puzzle">パズル</);
+    assert.match(html, /class="chip" data-tag="パズル" data-ja="パズル" data-en="Puzzle" aria-pressed="false">パズル</);
+    assert.match(html, /class="name" data-ja="ja" data-en="ja">ja</);
+    assert.match(html, /class="tag" data-tag="パズル" data-ja="パズル" data-en="パズル">パズル</);
+});
+
+test('the tag filter key stays Japanese in both languages so a #tag= URL shows the same cards', () => {
+    const cardA = { ...card('a', ['パズル']), en: { name: 'a', title: '', summary: '', tags: ['Puzzle'] } };
+    const cardB = { ...card('b', ['タッチ']), en: { name: 'b', title: '', summary: '', tags: ['Touch'] } };
+    const html = pageHtml([cardA, cardB], TOP_PAGE);
+    assert.match(html, /data-tags="\[&quot;パズル&quot;\]"/);
+    assert.match(html, /data-tags="\[&quot;タッチ&quot;\]"/);
+    assert.match(html, /class="chip" data-tag="パズル" data-ja="パズル" data-en="Puzzle"/);
+    assert.match(html, /class="chip" data-tag="タッチ" data-ja="タッチ" data-en="Touch"/);
+    assert.ok(!html.includes('data-tag="Puzzle"'));
+});
+
+const runLangScript = (html, languages, opts = {}) => {
+    const script = html
+        .split('<script>')
+        .map((part) => part.split('</script>')[0])
+        .find((t) => t.includes('const initialLang'));
+    const env = langEnv();
+    const button = {
+        hidden: true,
+        listeners: [],
+        addEventListener(type, fn) {
+            if (type === 'click') this.listeners.push(fn);
+        },
+        click() {
+            this.listeners.forEach((fn) => fn());
+        },
+    };
+    env.doc.querySelector = (sel) => (sel === '.lang' ? button : null);
+    const map = opts.map ?? new Map();
+    const storage = {
+        map,
+        getItem: (k) => map.get(k) ?? null,
+        setItem: (k, v) => map.set(k, v),
+    };
+    const win = {};
+    if (opts.blocked) {
+        Object.defineProperty(win, 'localStorage', {
+            get() {
+                throw new Error('denied');
+            },
+        });
+    } else {
+        win.localStorage = storage;
+    }
+    new Function('document', 'window', 'navigator', script)(env.doc, win, { languages });
+    return { ...env, button, storage };
+};
+
+test('the embedded language script follows navigator.languages, switches, saves and restores the choice', () => {
+    const html = pageHtml([card('a', [])], TOP_PAGE);
+    const en = runLangScript(html, ['en-US', 'ja-JP']);
+    assert.equal(en.doc.documentElement.lang, 'en');
+    assert.equal(en.button.hidden, false);
+    assert.equal(en.title.textContent, 'Page en');
+    en.button.click();
+    assert.equal(en.doc.documentElement.lang, 'ja');
+    assert.equal(en.storage.map.get('index.lang'), 'ja');
+    assert.equal(en.title.textContent, 'ページ ja');
+
+    const again = runLangScript(html, ['ja-JP'], { map: en.storage.map });
+    assert.equal(again.doc.documentElement.lang, 'ja');
+
+    const ja = runLangScript(html, ['ja-JP']);
+    assert.equal(ja.doc.documentElement.lang, 'ja');
+    ja.button.click();
+    assert.equal(ja.doc.documentElement.lang, 'en');
+    assert.equal(ja.storage.map.get('index.lang'), 'en');
+    assert.equal(runLangScript(html, ['ja-JP'], { map: ja.storage.map }).doc.documentElement.lang, 'en');
+
+    const blocked = runLangScript(html, ['en-US'], { blocked: true });
+    assert.equal(blocked.doc.documentElement.lang, 'en');
+    blocked.button.click();
+    assert.equal(blocked.doc.documentElement.lang, 'ja');
+});
+
+test('setupReset asks in the page language at the time of the click', () => {
+    const { doc, click } = fakePage();
+    const storage = memoryStorage(['mazetd.best']);
+    const asked = [];
+    setupReset(doc, () => storage, (m) => (asked.push(m), false), DIRS, () => {}, UI_TEXT.confirm);
+    click();
+    doc.documentElement.lang = 'en';
+    click();
+    assert.deepEqual(asked, [UI_TEXT.confirm.ja, UI_TEXT.confirm.en]);
 });
