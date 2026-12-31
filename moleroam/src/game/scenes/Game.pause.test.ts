@@ -38,6 +38,7 @@ interface TestTweens {
     prevTime: number;
     pauseAll(): unknown;
     resumeAll(): unknown;
+    add(opts: unknown): unknown;
 }
 
 interface TestGame {
@@ -89,12 +90,14 @@ function setup() {
             tweens.paused = false;
             return tweens;
         },
+        add: vi.fn(),
     };
     Object.assign(game, {
         phase: 'playing',
         input: { keyboard: { resetKeys }, manager: { pointers: pointerStates } },
         cameras: { main: { shakeEffect: { reset: resetShake } } },
         tweens,
+        add: { ellipse: vi.fn(() => ({ setDepth: () => ({}) })) },
         pauseLayer: null,
         endingText: null,
         strike,
@@ -255,17 +258,16 @@ describe('Game auto-pause: effect tweens', () => {
 });
 
 describe('Game auto-pause: delayed sequence pops', () => {
-    it('does not advance the delay while paused: the game time stands still and the waiting pops stay', () => {
+    it('releases a waiting pop only when the game clock reaches its start time, standing still through a pause', () => {
         const t = setup();
-        const pending = [{ hole: 1, kind: 'mole' as const, spawnedAt: 250 }];
-        const releasePending = vi.fn();
+        const pending = [{ hole: 1, kind: 'mole' as const, spawnedAt: 100 }];
         const stubs = {
             elapsedMs: 0,
             bonusMs: 0,
             blast: null,
             pending,
+            live: [],
             scrollStep: vi.fn(),
-            releasePending,
             updatePops: vi.fn(),
             shiftHoles: vi.fn(),
             spawnStep: vi.fn(),
@@ -274,21 +276,42 @@ describe('Game auto-pause: delayed sequence pops', () => {
             updateGuide: vi.fn(),
         };
         Object.assign(t.game, stubs);
-        const view = t.game as unknown as { update(time: number, delta: number): void; elapsedMs: number; pending: unknown[] };
+        const view = t.game as unknown as {
+            update(time: number, delta: number): void;
+            elapsedMs: number;
+            pending: typeof pending;
+            live: { pop: unknown }[];
+        };
 
+        const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
         t.startPause();
-        view.update(0, FRAME_MS);
+        // While paused, wall time and the frame time advance, but the game clock and the delay stand still.
+        now.mockReturnValue(2_000_000);
+        view.update(999_999, FRAME_MS);
         expect(view.elapsedMs).toBe(0);
-        expect(view.pending).toBe(pending);
-        expect(releasePending).not.toHaveBeenCalled();
+        expect(view.pending).toEqual(pending);
+        expect(view.live).toEqual([]);
 
-        // Resumed: the next frame advances the game time and consults the waiting pops.
+        // Resumed: the next frame advances the game clock from 0, ignoring wall time and the frame's time.
         const tap = t.pointer(1, 50, 50);
         t.down(tap);
-        expect(t.resumeFrame()).toBeCloseTo(FRAME_MS, 9);
-        view.update(0, FRAME_MS);
+        view.update(999_999, FRAME_MS);
         expect(view.elapsedMs).toBeCloseTo(FRAME_MS, 9);
-        expect(releasePending).toHaveBeenCalledTimes(1);
+        expect(view.pending).toEqual(pending);
+        expect(view.live).toEqual([]);
+
+        // Five more 16 ms frames reach 96 ms: still before the start time of 100 ms.
+        for (let i = 0; i < 5; i++) view.update(999_999, FRAME_MS);
+        expect(view.elapsedMs).toBeCloseTo(6 * FRAME_MS, 9);
+        expect(view.pending).toEqual(pending);
+        expect(view.live).toEqual([]);
+
+        // The next frame passes 100 ms: only then is the pop shown, with its hole and kind intact.
+        view.update(999_999, FRAME_MS);
+        expect(view.elapsedMs).toBeCloseTo(7 * FRAME_MS, 9);
+        expect(view.pending).toEqual([]);
+        expect(view.live).toHaveLength(1);
+        expect(view.live[0].pop).toEqual(pending[0]);
     });
 });
 
