@@ -10,8 +10,10 @@ import { Round } from '../logic/round';
 import { risingEnabled } from '../logic/rising';
 import { DEV_MAX_STAGE, FIRST_STAGE } from '../logic/stage';
 import { recordRun } from '../logic/best';
+import { saveReachedStage } from '../logic/progress';
 import { BoardView, type BoardViewOptions } from './BoardView';
 import { bestStore } from './bestStore';
+import { progressStore } from './progressStore';
 import type { ResultData } from './Result';
 import { SceneInput } from './SceneInput';
 import { resolveStage } from 'dev-stage';
@@ -203,7 +205,11 @@ export class Game extends Scene {
     /** The round is over: show the result (the demo has none). */
     protected onRoundEnd(): void {
         // Both a game over and a clear record the best (docs/spec.md "best record"); the demo never does.
-        if (!this.isDemo) recordRun(bestStore, this.stage, this.round.maxHeight);
+        if (!this.isDemo) {
+            recordRun(bestStore, this.stage, this.round.maxHeight);
+            // A clear saves the next stage to resume from (docs/spec.md "reached stage progress"); a loss never writes.
+            if (this.round.status === 'cleared') saveReachedStage(progressStore, this.stage);
+        }
         const data: ResultData = {
             status: this.round.status === 'cleared' ? 'cleared' : 'lost',
             reason: this.round.loseReason,

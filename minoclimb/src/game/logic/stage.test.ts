@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     clearHeading, fitFontSize, FIRST_STAGE, GAME_OVER_HEADING, HEADING_MAX_SIZE, HEADING_MAX_WIDTH,
-    HEADING_MIN_SIZE, heightText, hudText, stageAfter, tetrisScoreText, type StageStart,
+    HEADING_MIN_SIZE, heightText, hudText, stageAfter, tetrisScoreText, titleStart, type StageStart,
 } from './stage';
 
 const JAPANESE = /[\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]/u;
@@ -36,6 +36,31 @@ describe('stageAfter (docs/spec/stages.md "stage number")', () => {
         for (const [how, expected] of path) {
             stage = stageAfter(how, stage);
             expect(stage).toBe(expected);
+        }
+    });
+});
+
+describe('titleStart (docs/spec.md "進行の保存")', () => {
+    it('keeps the single START button (stage 1) when there is no record or the saved stage is 1', () => {
+        expect(titleStart(null)).toEqual({ primary: { label: 'START', stage: 1 }, secondary: null });
+        expect(titleStart(1)).toEqual({ primary: { label: 'START', stage: 1 }, secondary: null });
+    });
+
+    it('shows the resume button and STAGE 1 when the saved stage is 2 or more', () => {
+        expect(titleStart(2)).toEqual({
+            primary: { label: '▶ STAGE 2', stage: 2 },
+            secondary: { label: 'STAGE 1', stage: 1 },
+        });
+        expect(titleStart(12)).toEqual({
+            primary: { label: '▶ STAGE 12', stage: 12 },
+            secondary: { label: 'STAGE 1', stage: 1 },
+        });
+    });
+
+    it('keeps the start labels free of Japanese', () => {
+        for (const label of [titleStart(null).primary.label, titleStart(3).primary.label, titleStart(3).secondary?.label]) {
+            expect(label).toBeDefined();
+            expect(label).not.toMatch(JAPANESE);
         }
     });
 });

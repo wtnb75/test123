@@ -668,6 +668,9 @@ importers:
       phaser:
         specifier: 'catalog:'
         version: 4.2.1
+      progress:
+        specifier: workspace:*
+        version: link:../shared/progress
       terser:
         specifier: 'catalog:'
         version: 5.51.4
