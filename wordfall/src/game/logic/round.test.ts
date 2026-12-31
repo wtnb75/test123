@@ -6,6 +6,7 @@ import { seeded, seq } from './testing';
 
 const zero = seq(0); // targets CAT, DOG, SUN; replacements are the first words not on screen
 
+const w = (en: string) => ({ en, ja: '' });
 const pickAll = (round: Round, letters: string) => [...letters].map((c) => round.pick(c));
 
 describe('Round start', () => {
@@ -82,6 +83,21 @@ describe('Round.pick', () => {
         expect(r.completedWords).toEqual(['CAT', 'CUP']);
     });
 
+    it('completes another on-screen word when a completion removes the panel that was blocking it', () => {
+        const r = new Round(zero);
+        r.targets = [w('CAT'), w('HAT'), w('DOG')];
+        r.tray = ['AT', 'HA', 'T']; // AT sits in CAT first; in HAT it blocks HA, so HAT is not complete yet
+        const res = r.pick('C');
+        expect(res.kind === 'picked' && res.completed.map((x) => x.en)).toEqual(['CAT', 'HAT']);
+        expect(res.kind === 'picked' && res.rows).toEqual([0, 1]);
+        expect(r.score).toBe(scoreFor(3) + scoreFor(3) + 100);
+        expect(r.timeLeft).toBe(60 + bonusFor(3) + bonusFor(3) + 5);
+        expect(r.completedCount).toBe(2);
+        expect(r.completedWords).toEqual(['CAT', 'HAT']);
+        expect(r.tray).toEqual([]);
+        expect(r.targets.map((t) => t.en)).toEqual(['SUN', 'CAT', 'DOG']);
+    });
+
     it('adds no multi bonus for a single completion', () => {
         const r = new Round(zero);
         pickAll(r, 'CAT');
@@ -145,23 +161,23 @@ describe('Round discards', () => {
     it('removes the tray letter at an index and the later ones move forward', () => {
         const r = new Round(zero);
         pickAll(r, 'XYZ');
-        expect(r.discardAt(1)).toBe(true);
+        expect(r.discardAt(1).kind).toBe('discarded');
         expect(r.tray).toEqual(['X', 'Z']);
     });
 
     it('discards the last picked letter with discardLast, and does nothing for an empty tray', () => {
         const r = new Round(zero);
-        expect(r.discardLast()).toBe(false);
+        expect(r.discardLast().kind).toBe('ignored');
         pickAll(r, 'XY');
-        expect(r.discardLast()).toBe(true);
+        expect(r.discardLast().kind).toBe('discarded');
         expect(r.tray).toEqual(['X']);
     });
 
     it('does nothing for an index with no letter, and costs no score or time', () => {
         const r = new Round(zero);
         r.pick('X');
-        expect(r.discardAt(1)).toBe(false);
-        expect(r.discardAt(-1)).toBe(false);
+        expect(r.discardAt(1).kind).toBe('ignored');
+        expect(r.discardAt(-1).kind).toBe('ignored');
         r.discardAt(0);
         expect(r.score).toBe(0);
         expect(r.timeLeft).toBe(60);
@@ -171,8 +187,84 @@ describe('Round discards', () => {
         const r = new Round(zero);
         r.pick('X');
         r.tick(60);
-        expect(r.discardAt(0)).toBe(false);
+        expect(r.discardAt(0).kind).toBe('ignored');
         expect(r.tray).toEqual(['X']);
+    });
+});
+
+describe('Round discards that complete words (docs/spec.md "完成", letter-panel.md "完成の判定")', () => {
+    const teaRound = (tray: string[]) => {
+        const r = new Round(zero);
+        r.targets = [w('TEA'), w('DOG'), w('SUN')];
+        r.tray = [...tray];
+        return r;
+    };
+
+    it('discarding the panel TE completes TEA and gives the same score, time, counts and records as picking', () => {
+        const picked = teaRound(['EA']);
+        picked.pick('T');
+
+        const byTap = teaRound(['TE', 'EA', 'T']);
+        const tapRes = byTap.discardAt(0);
+        expect(tapRes.kind).toBe('discarded');
+        if (tapRes.kind === 'discarded') {
+            expect(tapRes.completed.map((x) => x.en)).toEqual(['TEA']);
+            expect(tapRes.rows).toEqual([0]);
+        }
+        expect(byTap.score).toBe(picked.score);
+        expect(byTap.score).toBe(30);
+        expect(byTap.timeLeft).toBe(picked.timeLeft);
+        expect(byTap.timeLeft).toBe(63);
+        expect(byTap.completedCount).toBe(picked.completedCount);
+        expect(byTap.completedCount).toBe(1);
+        expect(byTap.completedWords).toEqual(picked.completedWords);
+        expect(byTap.completedWords).toEqual(['TEA']);
+        expect(byTap.targets.map((t) => t.en)).toEqual(picked.targets.map((t) => t.en));
+        expect(byTap.appeared.map((t) => t.en)).toEqual(picked.appeared.map((t) => t.en));
+        expect(byTap.tray).toEqual(picked.tray);
+
+        const byKey = teaRound(['EA', 'T', 'TE']);
+        const lastRes = byKey.discardLast();
+        expect(lastRes.kind).toBe('discarded');
+        if (lastRes.kind === 'discarded') {
+            expect(lastRes.completed.map((x) => x.en)).toEqual(['TEA']);
+            expect(lastRes.rows).toEqual([0]);
+        }
+        expect(byKey.score).toBe(30);
+        expect(byKey.timeLeft).toBe(63);
+        expect(byKey.completedCount).toBe(1);
+        expect(byKey.completedWords).toEqual(['TEA']);
+        expect(byKey.targets.map((t) => t.en)).toEqual(picked.targets.map((t) => t.en));
+        expect(byKey.appeared.map((t) => t.en)).toEqual(picked.appeared.map((t) => t.en));
+        expect(byKey.tray).toEqual(picked.tray);
+    });
+
+    it('gives the multi bonus and chains a newly drawn word when a discard completes several words', () => {
+        const r = new Round(zero); // targets CAT, DOG, SUN; next draws are SKY, then CAT
+        r.tray = ['AT', 'CA', 'S', 'K', 'Y', 'T']; // AT blocks CA until it is discarded
+        const res = r.discardAt(0);
+        expect(res.kind).toBe('discarded');
+        if (res.kind === 'discarded') {
+            expect(res.completed.map((x) => x.en)).toEqual(['CAT', 'SKY']);
+            expect(res.rows).toEqual([0, 0]);
+        }
+        expect(r.completedWords).toEqual(['CAT', 'SKY']);
+        expect(r.completedCount).toBe(2);
+        expect(r.score).toBe(scoreFor(3) + scoreFor(3) + 100);
+        expect(r.timeLeft).toBe(60 + bonusFor(3) + bonusFor(3) + 5);
+        expect(r.tray).toEqual(['S']); // S stays because SUN still needs it
+        expect(r.targets.map((t) => t.en)).toEqual(['CAT', 'DOG', 'SUN']);
+    });
+
+    it('discarding a single letter never completes a word and leaves score and time unchanged', () => {
+        const r = teaRound(['EA', 'N', 'X']);
+        const res = r.discardAt(1);
+        expect(res).toEqual({ kind: 'discarded', completed: [], rows: [] });
+        expect(r.tray).toEqual(['EA', 'X']);
+        expect(r.score).toBe(0);
+        expect(r.timeLeft).toBe(60);
+        expect(r.completedCount).toBe(0);
+        expect(r.completedWords).toEqual([]);
     });
 });
 
@@ -258,8 +350,15 @@ describe('simulated plays keep the rules intact (seeded)', () => {
             for (let step = 0; step < 250 && !r.isOver; step++) {
                 const roll = rng();
                 if (roll < 0.15 && r.tray.length > 0) {
-                    r.discardAt(Math.floor(rng() * r.tray.length));
+                    const res = r.discardAt(Math.floor(rng() * r.tray.length));
                     discards++;
+                    if (res.kind === 'discarded') {
+                        completions += res.completed.length;
+                        for (const c of res.completed) bonus += bonusFor(c.en.length);
+                        bonus += 5 * Math.max(0, res.completed.length - 1);
+                        multiScore += 100 * Math.max(0, res.completed.length - 1);
+                        if (res.completed.length >= 2) multiPicks++;
+                    }
                 } else {
                     const res = r.pick(pickLetter(rng, r.tray, r.targets));
                     if (res.kind === 'full') fulls++;

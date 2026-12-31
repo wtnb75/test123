@@ -226,10 +226,10 @@ describe('Round with panels', () => {
     it('discarding a panel removes the whole panel; Backspace takes the last element, panel or letter', () => {
         const r = new Round(zero);
         r.tray = T('A ER B');
-        expect(r.discardAt(1)).toBe(true);
+        expect(r.discardAt(1).kind).toBe('discarded');
         expect(r.tray).toEqual(T('A B'));
         r.tray = T('A ER');
-        expect(r.discardLast()).toBe(true);
+        expect(r.discardLast().kind).toBe('discarded');
         expect(r.tray).toEqual(['A']);
     });
 });

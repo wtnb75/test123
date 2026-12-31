@@ -54,6 +54,7 @@ import {
     popText,
     popTween,
     shouldBumpTime,
+    type EffectCounts,
 } from '../logic/effects';
 import { fallDistance, hasLanded, stepSpawn } from '../logic/falling';
 import { cueFor, modeOf, panelRatioFor, targetFaces, type Mode } from '../logic/mode';
@@ -75,7 +76,7 @@ import {
 } from '../logic/pause';
 import { columnX, fieldGeometry, panelBandW, panelX, traySlotAt, traySlotRect, type FieldGeometry } from '../logic/layout';
 import { buildResultList } from '../logic/results';
-import { Round } from '../logic/round';
+import { Round, type DiscardResult, type PickResult } from '../logic/round';
 import { scoreFor } from '../logic/scoring';
 import { letterAtPoint, lowestLetterWithChar, type FallingLetter } from '../logic/targeting';
 import { isPanel } from '../logic/tray';
@@ -95,6 +96,9 @@ import {
 } from './ui';
 
 type CueStyle = 'none' | 'near' | 'reach';
+
+/** A pick or discard that changed the tray (the results that carry completed words and rows). */
+type TrayChangeResult = Extract<PickResult | DiscardResult, { kind: 'picked' | 'discarded' }>;
 
 /** What a single letter shows for the aim cue; a panel has none. */
 interface CueParts {
@@ -358,7 +362,7 @@ export class Game extends Scene {
         if (this.guard.active || this.round.phase !== 'playing') return;
         const slot = traySlotAt(p.x, p.y, this.height);
         if (slot >= 0) {
-            if (this.round.discardAt(slot)) this.refreshAfterTrayChange();
+            this.discard(this.round.discardAt(slot));
             return;
         }
         const letter = letterAtPoint(this.letters, p.x, p.y);
@@ -370,7 +374,7 @@ export class Game extends Scene {
         if (!pauseKeyDown(this.pause, key, this.guard.active)) return;
         if (this.guard.active || this.round.phase !== 'playing') return;
         if (key === 'Backspace') {
-            if (this.round.discardLast()) this.refreshAfterTrayChange();
+            this.discard(this.round.discardLast());
             return;
         }
         if (!/^[a-zA-Z]$/.test(key)) return;
@@ -390,6 +394,19 @@ export class Game extends Scene {
         this.letters.splice(this.letters.indexOf(letter), 1);
         this.refreshAfterTrayChange();
         this.updateHud();
+        this.playCompletionEffects(result, fx);
+    }
+
+    /** Applies a discard: refreshes the view and plays the same completion effects as a pick. */
+    private discard(result: DiscardResult) {
+        if (result.kind !== 'discarded') return;
+        this.refreshAfterTrayChange();
+        this.updateHud();
+        this.playCompletionEffects(result, effectCounts(result));
+    }
+
+    /** Flash, completed-row highlights, pop-ups and the TIME pulse for the words one pick or discard completed. */
+    private playCompletionEffects(result: TrayChangeResult, fx: EffectCounts) {
         if (fx.flash > 0) this.cameras.main.flash(COMPLETE_FLASH_MS); // ignored while a flash is still playing
         for (let k = 0; k < fx.ghosts; k++) this.spawnGhost(result.rows[k], result.completed[k]);
         for (let k = 0; k < fx.pops; k++) this.spawnPop(k, popText(result.completed[k].en.length));

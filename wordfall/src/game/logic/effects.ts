@@ -22,7 +22,7 @@ import {
     WARN_SEC,
 } from '../params';
 import { traySlotRect } from './layout';
-import type { PickResult } from './round';
+import type { DiscardResult, PickResult } from './round';
 import { bonusFor, multiBonus, scoreFor } from './scoring';
 
 /** Linear value between `from` and `to` after `t` of `duration` (clamped to the ends). */
@@ -128,13 +128,20 @@ export interface EffectCounts {
     shake: number;
 }
 
-/** Which effects one pick triggers, and how many of each. */
-export function effectCounts(result: PickResult): EffectCounts {
+/** Which effects one pick or discard triggers, and how many of each. */
+export function effectCounts(result: PickResult | DiscardResult): EffectCounts {
     const none = { flash: 0, ghosts: 0, pops: 0, multiPop: 0, fly: 0, fullHint: 0, shake: 0 };
     if (result.kind === 'full') return { ...none, fullHint: 1, shake: 1 };
     if (result.kind === 'ignored') return none;
     const n = result.completed.length;
-    return { ...none, flash: n > 0 ? 1 : 0, ghosts: n, pops: n, multiPop: n >= 2 ? 1 : 0, fly: 1 };
+    return {
+        ...none,
+        flash: n > 0 ? 1 : 0,
+        ghosts: n,
+        pops: n,
+        multiPop: n >= 2 ? 1 : 0,
+        fly: result.kind === 'picked' ? 1 : 0,
+    };
 }
 
 /** The Result score shown `t` ms after Result started: counts up to `score` over COUNT_UP_MS. */
