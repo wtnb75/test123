@@ -11,39 +11,39 @@ describe('roomParams', () => {
     return [p.width, p.height, p.bombCount, p.depthTarget];
   };
 
-  it('stage 1: baseline 8x8, 9 bombs, depth 1; the deep room 9x9, 11 bombs, depth 2', () => {
+  it('stage 1: baseline 8x8, 9 bombs, depth 1; the deep room 9x9, 12 bombs (density x1.05), depth 2', () => {
     expect(pick(1, false)).toEqual([8, 8, 9, 1]);
-    expect(pick(1, true)).toEqual([9, 9, 11, 2]);
+    expect(pick(1, true)).toEqual([9, 9, 12, 2]);
   });
 
-  it('stage 3: baseline 10x10, 16 bombs (the linear term), depth 2; deep 11x11, 17 bombs, depth 3', () => {
+  it('stage 3: baseline 10x10, 16 bombs (the linear term), depth 2; deep 11x11, 18 bombs, depth 3', () => {
     expect(pick(3, false)).toEqual([10, 10, 16, 2]);
-    expect(pick(3, true)).toEqual([11, 11, 17, 3]);
+    expect(pick(3, true)).toEqual([11, 11, 18, 3]);
   });
 
-  it('stage 5: baseline 12x12, 24 bombs, depth 2; deep 13x13, 25 bombs, depth 3', () => {
+  it('stage 5: baseline 12x12, 24 bombs, depth 2; deep 13x13, 26 bombs, depth 3', () => {
     expect(pick(5, false)).toEqual([12, 12, 24, 2]);
-    expect(pick(5, true)).toEqual([13, 13, 25, 3]);
+    expect(pick(5, true)).toEqual([13, 13, 26, 3]);
   });
 
-  it('stage 10: baseline 17x17, 44 bombs, depth 4; deep 18x18, 49 bombs, depth 5', () => {
+  it('stage 10: baseline 17x17, 44 bombs, depth 4; deep 18x18, 51 bombs, depth 5', () => {
     expect(pick(10, false)).toEqual([17, 17, 44, 4]);
-    expect(pick(10, true)).toEqual([18, 18, 49, 5]);
+    expect(pick(10, true)).toEqual([18, 18, 51, 5]);
   });
 
-  it('stage 12: the depth target is already 5, so the deep room keeps 5 (size 19 -> 20)', () => {
+  it('stage 12: the depth target is already 5, so the deep room keeps 5 (size 19 -> 20, bombs 64)', () => {
     expect(pick(12, false)).toEqual([19, 19, 55, 5]);
-    expect(pick(12, true)).toEqual([20, 20, 61, 5]);
+    expect(pick(12, true)).toEqual([20, 20, 64, 5]);
   });
 
-  it('stage 20: baseline 27x27, 117 bombs, depth 5; deep 28x28, 125 bombs, depth 5', () => {
+  it('stage 20: baseline 27x27, 117 bombs, depth 5; deep 28x28, 132 bombs, depth 5', () => {
     expect(pick(20, false)).toEqual([27, 27, 117, 5]);
-    expect(pick(20, true)).toEqual([28, 28, 125, 5]);
+    expect(pick(20, true)).toEqual([28, 28, 132, 5]);
   });
 
-  it('stage 100: the size, density and bomb count are capped at stage 30 (37x37 with 233 bombs; deep 38x38 with 245 bombs)', () => {
+  it('stage 100: the size, density and bomb count are capped at stage 30 (37x37 with 233 bombs; deep 38x38 with 258 bombs)', () => {
     expect(pick(100, false)).toEqual([37, 37, 233, 5]);
-    expect(pick(100, true)).toEqual([38, 38, 245, 5]);
+    expect(pick(100, true)).toEqual([38, 38, 258, 5]);
   });
 
   it('stages 31, 50 and 100 have the same size and bomb count as stage 30 for the same kind and aspect, with the real floor number and depth target kept', () => {
@@ -98,13 +98,29 @@ describe('roomParams', () => {
     }
   });
 
-  it('the deep room is the same bomb formula on the bigger area, with the linear term and density of stage min(n, 30)', () => {
+  it('the deep room is the same bomb formula on the bigger area, with the density of stage min(n, 30) scaled by 1.05 after the cap', () => {
     for (const n of [1, 4, 9, 15, 40]) {
       const capped = Math.min(n, 30);
       const down = roomParams(n, true);
       const density = Math.min(0.18, 0.14 + 0.001 * capped);
 
-      expect(down.bombCount).toBe(Math.max(6, 4 + 4 * capped, Math.round((8 + capped) * (8 + capped) * density)));
+      expect(down.bombCount).toBe(Math.max(6, 4 + 4 * capped, Math.round((8 + capped) * (8 + capped) * density * 1.05)));
+    }
+  });
+
+  it('a deep room of every aspect has max(6, 4 + 4n, round(width * height * density * 1.05)) bombs, with the capped density scaled first', () => {
+    for (const n of [1, 3, 10, 20, 30, 40, 100]) {
+      const capped = Math.min(n, 30);
+      const density = Math.min(0.18, 0.14 + 0.001 * capped);
+      for (const aspect of ROOM_ASPECTS) {
+        const deep = roomParams(n, true, aspect);
+        const base = roomParams(n, false, aspect);
+
+        expect(deep.bombCount).toBe(
+          Math.max(6, 4 + 4 * capped, Math.round(deep.width * deep.height * density * 1.05))
+        );
+        expect(base.bombCount).toBe(Math.max(6, 4 + 4 * capped, Math.round(base.width * base.height * density)));
+      }
     }
   });
 });
