@@ -6,6 +6,12 @@ export const ROTATE_PROMPT_SCALE = 0.6;
 export const BOARD_SIZES = [4, 6, 8] as const;
 export type BoardSize = (typeof BOARD_SIZES)[number];
 export const DEFAULT_BOARD_SIZE: BoardSize = 8;
+/** The CPU strengths in the order they are shown on the Title. */
+export const CPU_LEVELS = ['weak', 'normal', 'strong'] as const;
+export type CpuLevel = (typeof CPU_LEVELS)[number];
+export const DEFAULT_CPU_LEVEL: CpuLevel = 'normal';
+/** With this chance the weak CPU picks any legal move instead of the scored one. */
+export const CPU_WEAK_RANDOM_RATE = 0.5;
 /** The 8x8 side and cell size: the board's pixel square stays 512 for every size. */
 export const BOARD_SIZE = 8;
 export const CELL_SIZE = 64;

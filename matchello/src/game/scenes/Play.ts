@@ -3,6 +3,7 @@ import { GameObjects, Input, Scene, Tweens } from 'phaser';
 import { SceneExit } from 'scene';
 import { isBoardSize, readBoardSize } from '../logic/boardSize';
 import { chooseCpuMove } from '../logic/cpu';
+import { isCpuLevel, readCpuLevel } from '../logic/cpuLevel';
 import { acceptsInput, fingerFor, fingerTiming, Guided, resolveRelease } from '../logic/interaction';
 import {
     BOARD_LEFT, BOARD_PIXELS, cellAt, cellCenter, cellScaleOf, cellSizeOf, COUNT_BUMP_SCALE, FINGER_LIFT, HINTS, HUD, PASS, PLAYERS, playLayout,
@@ -12,8 +13,8 @@ import {
     applyMove, BLACK, Board, changedCounts, Color, count, EMPTY, initialState, legalMoves, Move, Outcome, State, WHITE,
 } from '../logic/rules';
 import {
-    type BoardSize, COUNT_BUMP_MS, CPU_DELAY_MS, FINGER_MS, FINGER_REPEAT_DELAY_MS, FLIP_MS, MOVE_MS, PASS_FADE_MS, PASS_HOLD_MS, PULSE_MS,
-    RESULT_FADE_MS, RETRY_KEY_GUARD_MS, SCREEN_WIDTH, STONE_POP_MS,
+    type BoardSize, COUNT_BUMP_MS, CPU_DELAY_MS, type CpuLevel, FINGER_MS, FINGER_REPEAT_DELAY_MS, FLIP_MS, MOVE_MS, PASS_FADE_MS,
+    PASS_HOLD_MS, PULSE_MS, RESULT_FADE_MS, RETRY_KEY_GUARD_MS, SCREEN_WIDTH, STONE_POP_MS,
 } from '../params';
 import {
     ACCENT, addButton, addFinger, addLabel, addRotateOverlay, addStone, applyScreenSize, drawArrows, drawChip,
@@ -27,6 +28,7 @@ const DEPTH = { stone: 1, used: 2, hint: 3, finger: 4, pass: 5 };
 export class Play extends Scene {
     private state!: State;
     private size!: BoardSize;
+    private level!: CpuLevel;
     private cellSize = 0;
     private cellScale = 1;
     private moves: Move[] = [];
@@ -52,10 +54,11 @@ export class Play extends Scene {
         super('Play');
     }
 
-    create(data: { size?: unknown } = {}) {
+    create(data: { size?: unknown; level?: unknown } = {}) {
         const screen = applyScreenSize(this);
         this.layout = playLayout(screen.height);
         this.size = isBoardSize(data.size) ? data.size : readBoardSize();
+        this.level = isCpuLevel(data.level) ? data.level : readCpuLevel();
         this.cellSize = cellSizeOf(this.size);
         this.cellScale = cellScaleOf(this.size);
         this.state = initialState(this.size);
@@ -178,7 +181,7 @@ export class Play extends Scene {
         if (passed) this.showPass(passed);
         if (turn === WHITE) {
             this.busy = true;
-            this.time.delayedCall(CPU_DELAY_MS, () => this.play(chooseCpuMove(this.state)));
+            this.time.delayedCall(CPU_DELAY_MS, () => this.play(chooseCpuMove(this.state, Math.random, this.level)));
         } else {
             this.drawHints();
             this.showFinger();
@@ -366,7 +369,7 @@ export class Play extends Scene {
         const title = result === 'draw' ? 'DRAW' : result === BLACK ? 'YOU WIN' : 'YOU LOSE';
         const label = addLabel(this, RESULT.labelRight, y, title, RESULT.font).setOrigin(1, 0.5);
         const shownAt = this.time.now;
-        const retry = () => this.exit.to('Play', { size: this.size });
+        const retry = () => this.exit.to('Play', { size: this.size, level: this.level });
         const toTitle = () => this.exit.to('Title');
         const button = { width: RESULT.buttonWidth, height: RESULT.buttonHeight, font: RESULT.font };
         const targets = [

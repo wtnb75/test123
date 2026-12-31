@@ -2,7 +2,7 @@
 import { GameObjects, Input, Scale, Scene } from 'phaser';
 import { computeScreenSize, needsRotate, TITLE, type ScreenSize } from '../logic/layout';
 import { BLACK, Color, WHITE } from '../logic/rules';
-import type { BoardSize } from '../params';
+import { CPU_LEVELS, type BoardSize, type CpuLevel } from '../params';
 
 export const BG_COLOR = 0x1b1f2a;
 export const ACCENT = 0xffc933;
@@ -107,10 +107,35 @@ export function addButton(
     return [box, text];
 }
 
-const SIZE_LOOK = {
+const OPTION_LOOK = {
     selected: { fill: 0x413c20, border: ACCENT, borderWidth: 5, ink: '#ffffff', grid: 0xffffff },
     idle: { fill: 0x252b38, border: 0x6b7280, borderWidth: 2, ink: '#9aa3b2', grid: 0x9aa3b2 },
 } as const;
+
+/** A press that acts on release over the same zone, with the primary button only. */
+function addPressZone(
+    scene: Scene,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    onPress: () => void,
+): GameObjects.Zone {
+    const zone = scene.add.zone(x, y, width, height).setInteractive({ useHandCursor: true });
+    let downId: number | null = null;
+    zone.on('pointerdown', (p: Input.Pointer) => {
+        downId = p.button === 0 ? p.id : null;
+    });
+    zone.on('pointerup', (p: Input.Pointer) => {
+        const pressed = downId === p.id;
+        downId = null;
+        if (pressed && !p.wasCanceled) onPress();
+    });
+    zone.on('pointerout', () => {
+        downId = null;
+    });
+    return zone;
+}
 
 export interface SizeOption {
     readonly size: BoardSize;
@@ -130,23 +155,11 @@ export function addSizeOption(
 ): SizeOption {
     const { size: side, font, board } = TITLE.sizeButton;
     const g = scene.add.graphics();
-    const digit = addLabel(scene, x, y + 20, String(size), font, SIZE_LOOK.idle.ink);
-    const zone = scene.add.zone(x, y, side, side).setInteractive({ useHandCursor: true });
-    let downId: number | null = null;
-    zone.on('pointerdown', (p: Input.Pointer) => {
-        downId = p.button === 0 ? p.id : null;
-    });
-    zone.on('pointerup', (p: Input.Pointer) => {
-        const pressed = downId === p.id;
-        downId = null;
-        if (pressed && !p.wasCanceled) onPress();
-    });
-    zone.on('pointerout', () => {
-        downId = null;
-    });
+    const digit = addLabel(scene, x, y + 20, String(size), font, OPTION_LOOK.idle.ink);
+    addPressZone(scene, x, y, side, side, onPress);
 
     const draw = (selected: boolean) => {
-        const look = selected ? SIZE_LOOK.selected : SIZE_LOOK.idle;
+        const look = selected ? OPTION_LOOK.selected : OPTION_LOOK.idle;
         const half = side / 2;
         g.clear()
             .fillStyle(look.fill, 1)
@@ -169,7 +182,57 @@ export function addSizeOption(
         size,
         setSelected(selected: boolean) {
             draw(selected);
-            digit.setColor(selected ? SIZE_LOOK.selected.ink : SIZE_LOOK.idle.ink);
+            digit.setColor(selected ? OPTION_LOOK.selected.ink : OPTION_LOOK.idle.ink);
+        },
+    };
+}
+
+export interface LevelOption {
+    readonly level: CpuLevel;
+    setSelected(selected: boolean): void;
+}
+
+/**
+ * A square weak / normal / strong choice: 1, 2 or 3 rising bars.
+ * The chosen one is shown like the chosen board size, by its accent border and lit ground.
+ */
+export function addLevelOption(
+    scene: Scene,
+    x: number,
+    y: number,
+    level: CpuLevel,
+    onPress: () => void,
+): LevelOption {
+    const { size: side } = TITLE.levelButton;
+    const g = scene.add.graphics();
+    addPressZone(scene, x, y, side, side, onPress);
+    const bars = CPU_LEVELS.indexOf(level) + 1;
+    const barWidth = 9;
+    const barGap = 6;
+    const barHeights = [14, 22, 30];
+    const bottom = y + barHeights[barHeights.length - 1] / 2;
+    const totalWidth = bars * barWidth + (bars - 1) * barGap;
+
+    const draw = (selected: boolean) => {
+        const look = selected ? OPTION_LOOK.selected : OPTION_LOOK.idle;
+        const half = side / 2;
+        g.clear()
+            .fillStyle(look.fill, 1)
+            .fillRoundedRect(x - half, y - half, side, side, 12)
+            .lineStyle(look.borderWidth, look.border, 1)
+            .strokeRoundedRect(x - half, y - half, side, side, 12);
+        const left = x - totalWidth / 2;
+        g.fillStyle(look.grid, 1);
+        for (let i = 0; i < bars; i++) {
+            const height = barHeights[i];
+            g.fillRoundedRect(left + i * (barWidth + barGap), bottom - height, barWidth, height, 2);
+        }
+    };
+    draw(false);
+    return {
+        level,
+        setSelected(selected: boolean) {
+            draw(selected);
         },
     };
 }

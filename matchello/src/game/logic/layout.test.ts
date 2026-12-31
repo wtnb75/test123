@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-    BOARD_LEFT, BOARD_PIXELS, cellAt, cellCenter, cellScaleOf, cellSizeOf, computeScreenSize, COUNT_BUMP_SCALE, HINTS, PLAYERS, PULSE_SCALE,
-    sizeChoiceCenters, TURN_RING, USED_SLASH, FINGER_LIFT, HUD, needsRotate, PASS, playLayout, RESULT, TITLE, TITLE_ARROW_RADIUS, titleLayout,
-    titleNeedsRebuild, USED_MARK_INSET,
+    BOARD_LEFT, BOARD_PIXELS, cellAt, cellCenter, cellScaleOf, cellSizeOf, computeScreenSize, COUNT_BUMP_SCALE, HINTS, levelChoiceCenters,
+    PLAYERS, PULSE_SCALE, sizeChoiceCenters, TURN_RING, USED_SLASH, FINGER_LIFT, HUD, needsRotate, PASS, playLayout, RESULT, TITLE,
+    TITLE_ARROW_RADIUS, titleLayout, titleNeedsRebuild, USED_MARK_INSET,
 } from './layout';
 import { BOARD_SIZES, CELL_SIZE, DEFAULT_BOARD_SIZE, SCREEN_WIDTH } from '../params';
 
@@ -258,6 +258,35 @@ describe('Title board size choice', () => {
     it('leaves a tap target of at least 44px on a 375x550 viewport', () => {
         const scale = Math.min(375 / SCREEN_WIDTH, 550 / computeScreenSize(375, 550).height);
         expect(TITLE.sizeButton.size * scale).toBeGreaterThanOrEqual(44);
+    });
+});
+
+describe('Title CPU level choice', () => {
+    it('places the weak, normal and strong buttons around the centre', () => {
+        expect(TITLE.levelButton).toEqual({ size: 64, gap: 16 });
+        expect(levelChoiceCenters(270)).toEqual([190, 270, 350]);
+    });
+
+    it('fits the buttons on screen and apart', () => {
+        const centers = levelChoiceCenters(270);
+        const half = TITLE.levelButton.size / 2;
+        expect(centers[0] - half).toBeGreaterThan(0);
+        expect(centers[2] + half).toBeLessThan(SCREEN_WIDTH);
+        for (let i = 1; i < centers.length; i++) {
+            expect(centers[i - 1] + half).toBeLessThan(centers[i] - half);
+        }
+    });
+
+    it.each([720, 792, 1169, 1170])('fits the level row between the name and the figure at height %i', (height) => {
+        const { nameY, figureY, levelY } = titleLayout(height);
+        const half = TITLE.levelButton.size / 2;
+        expect(nameY + TITLE.nameFont / 2).toBeLessThan(levelY - half);
+        expect(levelY + half).toBeLessThan(figureY - TITLE.stoneRadius);
+    });
+
+    it('leaves a tap target of at least 44px on a 375x550 viewport', () => {
+        const scale = Math.min(375 / SCREEN_WIDTH, 550 / computeScreenSize(375, 550).height);
+        expect(TITLE.levelButton.size * scale).toBeGreaterThanOrEqual(44);
     });
 });
 
