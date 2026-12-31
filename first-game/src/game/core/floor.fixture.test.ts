@@ -20,11 +20,12 @@ import type { Position } from './types';
  * rooms A, B and C (rooms B and C now pick an aspect ratio, so an old board is only comparable when it is 1:1).
  * `floors.three-rooms.json` is the record of the three-room floors before that: room A of a floor whose room A was
  * not made again is the same room. `floors.json` was recorded again for the rectangle rooms (`rect-rooms`) and for
- * the room count by floor (`room-count`: 4, 5, 6 and 7 rooms at stages 1, 5, 10 and 20). `floors.before-room-count.json`
- * is the record of the five-room floors at stage 5 before the room count by floor: every item of those floors is the
- * same. The older records (five rooms) keep their tree and their square rooms only where the room count is the same
- * (stage 5); room A does not depend on the room count. Write `floors.json` again only for an intended change of
- * behavior (`WRITE_FIXTURE=1`, from the implementation that is to be the reference).
+ * the room count by floor (`room-count`: 4, 5, 6 and 7 rooms at stages 1, 5, 10 and 20), and again for the deep room
+ * density multiplier (`density-bump`). `floors.before-room-count.json` is the record of the five-room floors at stage 5
+ * before the room count by floor: every item of those floors but the deep rooms' boards is the same. The older records
+ * (five rooms) keep their tree and their square rooms only where the room count is the same (stage 5); room A does not
+ * depend on the room count. Write `floors.json` again only for an intended change of behavior (`WRITE_FIXTURE=1`,
+ * from the implementation that is to be the reference).
  */
 const NO_TIME_LIMIT = 10 * 60 * 1000;
 
@@ -126,17 +127,41 @@ describe('floor fixture (the rooms, corridors and loops of a seed and stage do n
     expect(mismatched.map((m) => `${m.seed}@${m.stageNo}`)).toEqual([]);
   }, 20 * 60 * 1000);
 
-  it('matches every item of the five-room floors at stage 5 before the room count by floor (they keep five rooms)', () => {
+  it('keeps the tree, room sizes and the unchanged baseline rooms of the five-room floors at stage 5 before the room count by floor (deep rooms keep their sizes; their boards may change)', () => {
     const before = beforeRoomCount as LoopFloorRecord[];
+    const mismatched: string[] = [];
 
     expect(before).toHaveLength(50);
     expect(before.every((floor) => floor.stageNo === 5 && floor.rooms.length === 5)).toBe(true);
-    const mismatched = before.filter(
-      (expected) =>
-        JSON.stringify(record(expected.seed, expected.stageNo, make(expected.stageNo, expected.seed))) !==
-        JSON.stringify(expected)
-    );
-    expect(mismatched.map((m) => `${m.seed}@${m.stageNo}`)).toEqual([]);
+    for (const expected of before) {
+      const now = record(expected.seed, expected.stageNo, make(expected.stageNo, expected.seed));
+      const levels = roomLevels(now.parent);
+      const id = `${expected.seed}@${expected.stageNo}`;
+      const shape = (floor: LoopFloorRecord) => [
+        floor.parent,
+        floor.exitHeadings,
+        floor.downRoom,
+        floor.rooms.map((room) => [room.width, room.height])
+      ];
+
+      // Room A always has the same board; a deep room's board changes with the density multiplier
+      // (docs/spec/rooms-and-floors.md "部屋の難しさ").
+      if (JSON.stringify(shape(now)) !== JSON.stringify(shape(expected))) {
+        mismatched.push(`${id} tree/size`);
+      }
+      if (JSON.stringify(now.rooms[0]) !== JSON.stringify(expected.rooms[0])) {
+        mismatched.push(`${id} roomA`);
+      }
+      // A loop door can remake a room; without a loop the baseline rooms B and C keep their boards.
+      if (now.loops.length === 0 && expected.loops.length === 0) {
+        for (const index of [1, 2]) {
+          if (levels[index] < 2 && JSON.stringify(now.rooms[index]) !== JSON.stringify(expected.rooms[index])) {
+            mismatched.push(`${id} room${index}`);
+          }
+        }
+      }
+    }
+    expect(mismatched).toEqual([]);
   }, 20 * 60 * 1000);
 
   it('covers floors with no loop, one loop and two loops, and loops of every heading kind (across and down)', () => {

@@ -59,6 +59,8 @@ export const baseDepthTarget = (stageNo: number): number => Math.min(5, Math.flo
 /** A deep room (`DEEP_ROOM_MIN_LEVEL` tree steps or more from room A) is one cell wider and taller than the baseline and aims one step deeper. */
 export const DEEP_ROOM_EXTRA_SIZE = 1;
 export const DEEP_ROOM_EXTRA_DEPTH = 1;
+/** A deep room's bomb density is this much above the baseline, applied after the density cap (docs/spec/rooms-and-floors.md "部屋の難しさ"). */
+export const DEEP_ROOM_DENSITY_SCALE = 1.05;
 
 /**
  * The aspect of room `room` of a floor drawn from `seed` at `stageNo` (docs/spec/rooms-and-floors.md "部屋の難しさ"):
@@ -84,11 +86,11 @@ export const roomParams = (stageNo: number, deep: boolean, aspect: RoomAspect = 
 
 /**
  * The parameters of a room of stage `stageNo` (docs/spec/rooms-and-floors.md "部屋の難しさ"). `deep`: a deep room
- * is `DEEP_ROOM_EXTRA_SIZE` bigger; the bomb formula is the same on the bigger area
- * (its linear term and density stay those of stage `min(stageNo, 30)`). Size, density and the linear term use
- * `min(stageNo, 30)`, so floors above 30 keep the floor 30 values. `aspect`: the room's width:height shape, taken on
- * the baseline side (a deep room's larger side) with both edges rounded to whole cells. `depthTarget` is what the
- * generation starts from.
+ * is `DEEP_ROOM_EXTRA_SIZE` bigger and its density is `DEEP_ROOM_DENSITY_SCALE` times the baseline density, applied
+ * after the density cap; the linear bomb term stays that of stage `min(stageNo, 30)`. Size, density and the linear
+ * term use `min(stageNo, 30)`, so floors above 30 keep the floor 30 values. `aspect`: the room's width:height shape,
+ * taken on the baseline side (a deep room's larger side) with both edges rounded to whole cells. `depthTarget` is
+ * what the generation starts from.
  */
 export const stageParams = (
   stageNo: number,
@@ -101,8 +103,9 @@ export const stageParams = (
   const { width, height } = aspectDimensions(side, aspect);
   const area = width * height;
   const density = Math.min(MAX_BOMB_DENSITY, BASE_BOMB_DENSITY + paramStage * DENSITY_INCREASE_PER_STAGE);
+  const roomDensity = deep ? density * DEEP_ROOM_DENSITY_SCALE : density;
   const linearBombs = 4 + paramStage * 4;
-  const densityBombs = Math.round(area * density);
+  const densityBombs = Math.round(area * roomDensity);
   const bombCount = Math.max(6, Math.max(linearBombs, densityBombs));
 
   return {
