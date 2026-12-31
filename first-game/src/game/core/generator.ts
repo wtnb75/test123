@@ -92,18 +92,19 @@ export const roomParams = (stageNo: number, deep: boolean, aspect: RoomAspect = 
  * taken on the baseline side (a deep room's larger side) with both edges rounded to whole cells. `depthTarget` is
  * what the generation starts from.
  */
-export const stageParams = (
+const stageParamsWithDensity = (
   stageNo: number,
   depthTarget: number,
-  deep = false,
-  aspect: RoomAspect = SQUARE
+  deep: boolean,
+  aspect: RoomAspect,
+  densityScale: number
 ): StageParams => {
   const paramStage = Math.min(stageNo, PARAM_STAGE_CAP);
   const side = 7 + paramStage + (deep ? DEEP_ROOM_EXTRA_SIZE : 0);
   const { width, height } = aspectDimensions(side, aspect);
   const area = width * height;
   const density = Math.min(MAX_BOMB_DENSITY, BASE_BOMB_DENSITY + paramStage * DENSITY_INCREASE_PER_STAGE);
-  const roomDensity = deep ? density * DEEP_ROOM_DENSITY_SCALE : density;
+  const roomDensity = deep ? density * densityScale : density;
   const linearBombs = 4 + paramStage * 4;
   const densityBombs = Math.round(area * roomDensity);
   const bombCount = Math.max(6, Math.max(linearBombs, densityBombs));
@@ -116,6 +117,13 @@ export const stageParams = (
     depthTarget
   };
 };
+
+export const stageParams = (
+  stageNo: number,
+  depthTarget: number,
+  deep = false,
+  aspect: RoomAspect = SQUARE
+): StageParams => stageParamsWithDensity(stageNo, depthTarget, deep, aspect, DEEP_ROOM_DENSITY_SCALE);
 
 export type GenerateOptions = {
   /** Which kind of room to make (default `A`: the up-stairs and the doors A). */
@@ -145,11 +153,35 @@ export type GenerateOptions = {
   maxGenerationMs?: number;
 };
 
-export const generateStage = (stageNo: number, options?: GenerateOptions): Stage => {
-  const startedAt = Date.now();
-  const maxRetries = options?.maxRetries ?? 1000;
-  const maxGenerationMs = options?.maxGenerationMs ?? 1500;
-  const baseSeed = options?.seed ?? Date.now();
+type StageRunConfig = {
+  /** A deep room (`DEEP_ROOM_MIN_LEVEL` tree steps or more from room A). */
+  deep: boolean;
+  /** The density multiplier applied to a deep room's bombs. */
+  densityScale: number;
+  /** The stage whose parameters the retry search uses (the structure's size after a fallback: stage `n - 1`). */
+  loopStageNo: number;
+  /** The stage whose parameters the last-resort fallback uses. */
+  fallbackStageNo: number;
+  seed: number;
+  startedAt: number;
+  maxRetries: number;
+  maxGenerationMs: number;
+};
+
+/** The anchors (start, goal and second goal/door) of a room made again with the same start, doors and down-stairs. */
+const anchorsOfStage = (stage: Stage, options: GenerateOptions | undefined): NonNullable<RoomOptions['anchors']> => {
+  const role = options?.role ?? 'A';
+  const exits = options?.exits ?? [];
+  const goal2 = role === 'C' && exits.length > 1 ? stage.doors?.[2]?.cell : undefined;
+  return {
+    start: { ...stage.start },
+    goal: { ...stage.goal },
+    ...(goal2 ? { goal2: { ...goal2 } } : {})
+  };
+};
+
+const generateStageWith = (stageNo: number, options: GenerateOptions | undefined, config: StageRunConfig): Stage => {
+  const { maxRetries, maxGenerationMs, seed: baseSeed, startedAt } = config;
   const role = options?.role ?? 'A';
   const floor = floorHeadings(baseSeed, stageNo);
   const heading = options?.heading ?? floor.headings[0];
@@ -165,7 +197,7 @@ export const generateStage = (stageNo: number, options?: GenerateOptions): Stage
   const rng = createRng(baseSeed + stageNo * STAGE_SEED_STRIDE);
 
   // A deep room (the floor's tree decides) is bigger and aims one step deeper; room A is always square.
-  const deep = role !== 'A' && (options?.deep ?? false);
+  const deep = config.deep;
   const aspect: RoomAspect = role === 'A' ? SQUARE : (options?.aspect ?? SQUARE);
   let depthTarget = roomParams(stageNo, deep, aspect).depthTarget;
   let bombPenalty = 0;
@@ -180,7 +212,8 @@ export const generateStage = (stageNo: number, options?: GenerateOptions): Stage
   while (retries < maxRetries) {
     retries += 1;
 
-    const params = stageParams(stageNo, depthTarget, deep, aspect);
+    const params = stageParamsWithDensity(config.loopStageNo, depthTarget, deep, aspect, config.densityScale);
+    params.stageNo = stageNo;
     params.bombCount = Math.max(1, params.bombCount - bombPenalty);
 
     const stage = createRandomStage(params, rng, role, heading, roomOptions);
@@ -227,20 +260,66 @@ export const generateStage = (stageNo: number, options?: GenerateOptions): Stage
     return bestStage;
   }
 
-  const fallback = createRandomStage(
-    stageParams(Math.max(1, stageNo - 1), 1, deep, aspect),
-    rng,
-    role,
-    heading,
-    roomOptions
-  );
-  fallback.stageNo = stageNo;
+  const fallbackParams = stageParamsWithDensity(config.fallbackStageNo, 1, deep, aspect, config.densityScale);
+  fallbackParams.stageNo = stageNo;
+  const fallback = createRandomStage(fallbackParams, rng, role, heading, roomOptions);
   fallback.generation.retries = retries;
   fallback.generation.depthTarget = 1;
   fallback.generation.generationMs = Date.now() - startedAt;
   fallback.generation.solverDepth = 1;
 
   return fallback;
+};
+
+export const generateStage = (stageNo: number, options?: GenerateOptions): Stage => {
+  const startedAt = Date.now();
+  const role = options?.role ?? 'A';
+  const deep = role !== 'A' && (options?.deep ?? false);
+  const maxRetries = options?.maxRetries ?? 1000;
+  const maxGenerationMs = options?.maxGenerationMs ?? 1500;
+  const seed = options?.seed ?? Date.now();
+
+  if (!deep) {
+    return generateStageWith(stageNo, options, {
+      deep: false,
+      densityScale: 1,
+      loopStageNo: stageNo,
+      fallbackStageNo: Math.max(1, stageNo - 1),
+      seed,
+      startedAt,
+      maxRetries,
+      maxGenerationMs
+    });
+  }
+
+  // A deep room's board changes with the density multiplier (docs/spec/rooms-and-floors.md "部屋の難しさ"), which
+  // also changes its doors and so the floor's placement. Its size and doors are drawn as before the multiplier
+  // (baseline density), then its bombs are placed again with the multiplier on the same anchors (the room made again
+  // with the same start, doors and down-stairs) so that the floor's layout, its rebuilds and rerolls and room A stay
+  // the same.
+  const structure = generateStageWith(stageNo, options, {
+    deep: true,
+    densityScale: 1,
+    loopStageNo: stageNo,
+    fallbackStageNo: Math.max(1, stageNo - 1),
+    seed,
+    startedAt,
+    maxRetries,
+    maxGenerationMs
+  });
+  const aspect = options?.aspect ?? SQUARE;
+  const full = roomParams(stageNo, true, aspect);
+  const loopStageNo = structure.width === full.width && structure.height === full.height ? stageNo : Math.max(1, stageNo - 1);
+  return generateStageWith(stageNo, { ...options, anchors: anchorsOfStage(structure, options) }, {
+    deep: true,
+    densityScale: DEEP_ROOM_DENSITY_SCALE,
+    loopStageNo,
+    fallbackStageNo: loopStageNo,
+    seed,
+    startedAt,
+    maxRetries,
+    maxGenerationMs
+  });
 };
 
 /** One floor: a tree of rooms (A: up-stairs and two exits; the others: an entry and 0-2 exits; one leaf holds ▼). */
