@@ -254,6 +254,44 @@ describe('Game auto-pause: effect tweens', () => {
     });
 });
 
+describe('Game auto-pause: delayed sequence pops', () => {
+    it('does not advance the delay while paused: the game time stands still and the waiting pops stay', () => {
+        const t = setup();
+        const pending = [{ hole: 1, kind: 'mole' as const, spawnedAt: 250 }];
+        const releasePending = vi.fn();
+        const stubs = {
+            elapsedMs: 0,
+            bonusMs: 0,
+            blast: null,
+            pending,
+            scrollStep: vi.fn(),
+            releasePending,
+            updatePops: vi.fn(),
+            shiftHoles: vi.fn(),
+            spawnStep: vi.fn(),
+            updateArrows: vi.fn(),
+            updateHud: vi.fn(),
+            updateGuide: vi.fn(),
+        };
+        Object.assign(t.game, stubs);
+        const view = t.game as unknown as { update(time: number, delta: number): void; elapsedMs: number; pending: unknown[] };
+
+        t.startPause();
+        view.update(0, FRAME_MS);
+        expect(view.elapsedMs).toBe(0);
+        expect(view.pending).toBe(pending);
+        expect(releasePending).not.toHaveBeenCalled();
+
+        // Resumed: the next frame advances the game time and consults the waiting pops.
+        const tap = t.pointer(1, 50, 50);
+        t.down(tap);
+        expect(t.resumeFrame()).toBeCloseTo(FRAME_MS, 9);
+        view.update(0, FRAME_MS);
+        expect(view.elapsedMs).toBeCloseTo(FRAME_MS, 9);
+        expect(releasePending).toHaveBeenCalledTimes(1);
+    });
+});
+
 describe('Game auto-pause: arrows held through it', () => {
     it('does not scroll on the auto-repeat of an arrow after the resume, and scrolls once pressed again', () => {
         const t = setup();

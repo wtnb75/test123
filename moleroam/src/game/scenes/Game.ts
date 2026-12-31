@@ -12,7 +12,16 @@ import {
     PAUSE_TITLE, PAUSE_TITLE_COLOR, PAUSE_TITLE_OFFSET_Y, PAUSE_TITLE_SIZE, bindPauseTweens, createPause,
     resumeTweens,
 } from '../logic/pause';
-import { YELLOW_ARROW_COLOR, arrowStyle, changeLabel, judgeStrike, popState, showsArrow, type Pop } from '../logic/pop';
+import {
+    YELLOW_ARROW_COLOR,
+    arrowStyle,
+    changeLabel,
+    judgeStrike,
+    popState,
+    showsArrow,
+    splitDuePops,
+    type Pop,
+} from '../logic/pop';
 import { MARK_HIT, MARK_WRONG } from '../logic/marks';
 import { createGestureGuideView, type GestureGuide, type GestureGuideView } from 'gesture-guide';
 import { GUIDE, createGuide } from '../logic/guide';
@@ -136,6 +145,8 @@ export class Game extends Scene {
      */
     private blast: { now: number; pops: Pop[] } | null = null;
     protected live: PopView[] = [];
+    /** Delayed pops (sequence combo) whose hole and slot are reserved, not shown until their start time. */
+    protected pending: Pop[] = [];
     /** Which positions have a hole (docs/spec/moving-holes.md). */
     protected holes: HoleState = { open: [], lockedUntil: new Map(), shifts: 0 };
     /** The random source of the hole shifts, apart from the one the spawns use, so the spawns never change. */
@@ -191,6 +202,7 @@ export class Game extends Scene {
         this.bonusMs = play.bonusMs;
         this.blast = null;
         this.live = [];
+        this.pending = [];
         this.arrows = [];
         this.holes = initHoles(this.holeRand, this.layout, stageBoard(play.stage).openHoleCount);
         this.pointers.clear();
@@ -364,6 +376,7 @@ export class Game extends Scene {
             return;
         }
         this.scrollStep(dt);
+        this.releasePending();
         this.updatePops();
         this.shiftHoles();
         this.spawnStep();
@@ -397,7 +410,7 @@ export class Game extends Scene {
     /** The shift is due: close and open holes, and show it as a shrink and a grow of `holeTransitionMs`. */
     private shiftHoles() {
         if (this.elapsedMs < nextShiftAt(this.holes)) return;
-        const shift = stepHoles(this.holes, this.elapsedMs, this.live.map((v) => v.pop.hole), this.holeRand);
+        const shift = stepHoles(this.holes, this.elapsedMs, this.usedHoles(), this.holeRand);
         if (shift) this.animateShift(shift);
     }
 
@@ -633,15 +646,32 @@ export class Game extends Scene {
         }
     }
 
+    /** Holes in use: shown pops and delayed (sequence) pops that have reserved their hole and slot. */
+    private usedHoles(): number[] {
+        return [...this.live.map((v) => v.pop.hole), ...this.pending.map((p) => p.hole)];
+    }
+
+    /** Shows the delayed pops whose start time has come; game time (and so the delay) stands still while paused. */
+    private releasePending() {
+        if (this.pending.length === 0) return; // nothing waiting: no allocation per frame
+        const { due, waiting } = splitDuePops(this.pending, this.elapsedMs);
+        this.pending = waiting;
+        for (const pop of due) this.live.push(new PopView(this, pop, this.layout));
+    }
+
     /** At most one spawn check per update, however large the frame step. */
     private spawnStep() {
-        const used = this.live.map((v) => v.pop.hole);
+        const used = this.usedHoles();
         // Closed and still-opening holes take no pop; they are only worked out when a check is due
         const blocked = isSpawnDue(this.elapsedMs, this.nextSpawn) ? blockedHoles(this.holes, this.elapsedMs) : NO_HOLES;
         const rates = stageRules(this.stage);
         const { plan, scheduledAt } = stepSpawn(this.elapsedMs, this.nextSpawn, used, Math.random, this.layout, blocked, rates);
         for (const p of rollDecoys(plan, Math.random)) {
-            this.live.push(new PopView(this, { ...p, spawnedAt: this.elapsedMs }, this.layout));
+            // A sequence pop starts later (`delayMs`): its hole and slot stay reserved in `pending` until then.
+            const delayMs = p.delayMs ?? 0;
+            const pop: Pop = { hole: p.hole, kind: p.kind, spawnedAt: this.elapsedMs + delayMs, decoy: p.decoy };
+            if (delayMs > 0) this.pending.push(pop);
+            else this.live.push(new PopView(this, pop, this.layout));
         }
         this.nextSpawn = scheduledAt;
     }
@@ -702,6 +732,7 @@ export class Game extends Scene {
         this.phase = 'ending';
         this.live.forEach((v) => v.destroy());
         this.live = [];
+        this.pending = [];
         this.arrows.forEach((a) => a.setVisible(false));
         this.pointers.clear();
         this.guideView?.clear();

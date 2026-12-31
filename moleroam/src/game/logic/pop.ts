@@ -12,6 +12,23 @@ export interface Pop {
     decoy?: boolean;
 }
 
+/**
+ * Split pops at game time `now` into those whose start time has come (`spawnedAt <= now`) and those still
+ * waiting for a delayed spawn (docs/spec/combo-patterns.md sequence). Order is kept in both lists.
+ */
+export const splitDuePops = <T extends { spawnedAt: number }>(
+    pops: readonly T[],
+    now: number,
+): { due: T[]; waiting: T[] } => {
+    const due: T[] = [];
+    const waiting: T[] = [];
+    for (const pop of pops) {
+        if (pop.spawnedAt <= now) due.push(pop);
+        else waiting.push(pop);
+    }
+    return { due, waiting };
+};
+
 export type PopState = 'telegraph' | 'up' | 'gone';
 
 /** How long a pop stays up (hittable): a golden mole's is short (docs/spec/golden-mole.md), everyone else's is `popLifetimeMs`. */

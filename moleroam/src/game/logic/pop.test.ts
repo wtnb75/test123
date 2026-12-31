@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyStrike, changeLabel, judgeStrike, popState, type Pop } from './pop';
+import { applyStrike, changeLabel, judgeStrike, popState, splitDuePops, type Pop } from './pop';
 
 const pop = (hole: number, spawnedAt = 0, kind: Pop['kind'] = 'mole'): Pop => ({ hole, kind, spawnedAt });
 
@@ -19,6 +19,29 @@ describe('popState', () => {
         expect(popState(p, 4799.999)).toBe('up');
         expect(popState(p, 4800)).toBe('gone');
         expect(popState(p, 99999)).toBe('gone');
+    });
+});
+
+describe('splitDuePops for delayed (sequence) pops', () => {
+    // a sequence spawned at game time 1000: the three pops start 250 ms apart
+    const first = pop(0, 1000);
+    const second = pop(1, 1250);
+    const third = pop(2, 1500);
+
+    it('releases each pop only once its start time has come, at the exact millisecond and not before', () => {
+        expect(splitDuePops([first, second, third], 999.999)).toEqual({ due: [], waiting: [first, second, third] });
+        expect(splitDuePops([first, second, third], 1000)).toEqual({ due: [first], waiting: [second, third] });
+        expect(splitDuePops([first, second, third], 1249.999)).toEqual({ due: [first], waiting: [second, third] });
+        expect(splitDuePops([first, second, third], 1250)).toEqual({ due: [first, second], waiting: [third] });
+        expect(splitDuePops([first, second, third], 1500)).toEqual({ due: [first, second, third], waiting: [] });
+    });
+
+    it('keeps the waiting pops in order and returns no due pop while the game time stands still', () => {
+        const waiting = splitDuePops([second, third], 1249.999);
+        expect(waiting.due).toEqual([]);
+        expect(waiting.waiting).toEqual([second, third]);
+        // the same clock value again (a paused frame) still releases nothing
+        expect(splitDuePops(waiting.waiting, 1249.999).due).toEqual([]);
     });
 });
 

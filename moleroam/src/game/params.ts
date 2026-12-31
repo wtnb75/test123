@@ -63,13 +63,16 @@ export const PARAMS = {
     // stage boards (docs/spec/stages.md): each stage's grid size (landscape / portrait) and open hole count
     stageBoards: STAGE_BOARDS,
     comboSize: 3,
-    // combo patterns (docs/spec/combo-patterns.md): relative weights of cluster / line / surround / distant, and
-    // the smallest distance (grid cells, Euclidean) between the two holes of the distant pattern
+    // combo patterns (docs/spec/combo-patterns.md): relative weights of cluster / line / surround / distant /
+    // sequence, the smallest distance (grid cells, Euclidean) between the two holes of the distant pattern, and
+    // the gap between the three holes of the sequence pattern (ms)
     comboWeightCluster: 1,
     comboWeightLine: 1,
     comboWeightSurround: 1,
     comboWeightDistant: 1,
+    comboWeightSequence: 1,
     comboDistantMinCells: 4,
+    comboSequenceDelayMs: 250,
     // moving holes (docs/spec/moving-holes.md): holes open at any time, and every `holeShiftIntervalMs` some close
     // (never one with a pop) and as many other positions open; a changing hole takes `holeTransitionMs` to change
     openHoleCount: STAGE_BOARDS[0].openHoleCount,
