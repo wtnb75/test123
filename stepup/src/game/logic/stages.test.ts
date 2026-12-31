@@ -143,16 +143,25 @@ describe('resultPlan', () => {
     });
 });
 
-describe('the record is stage 1 only', () => {
-    it.each([2, 3])('stage %i writes nothing and shows no row, with or without a record', (stage) => {
+describe('the record covers every stage', () => {
+    it.each([2, 3])('stage %i records its own results and beats every record of a lower stage', (stage) => {
         const { data, store } = memoryStore();
-        expect(recordRun(store, 'clear', 220, stage)).toBeNull();
-        expect(recordRun(store, 'hit', 137, stage)).toBeNull();
-        expect(data.size).toBe(0);
         recordRun(store, 'clear', 200, 1);
-        const saved = data.get('stepup.best');
-        expect(recordRun(store, 'hit', 215, stage)).toBeNull();
-        expect(recordRun(store, 'clear', 240, stage)).toBeNull();
-        expect(data.get('stepup.best')).toBe(saved);
+        expect(JSON.parse(data.get('stepup.best')!).score).toBe(201);
+        expect(recordRun(store, 'hit', 137, stage)).toEqual({ text: 'NEW BEST!', isNew: true });
+        expect(JSON.parse(data.get('stepup.best')!)).toMatchObject({
+            score: (stage - 1) * 1000 + 137,
+            label: `STAGE ${stage} ↑137`,
+        });
+        const goal = stage === 2 ? 220 : 240;
+        expect(recordRun(store, 'clear', goal, stage)).toEqual({ text: 'NEW BEST!', isNew: true });
+        expect(JSON.parse(data.get('stepup.best')!)).toMatchObject({
+            score: (stage - 1) * 1000 + goal + 1,
+            label: stage === 2 ? 'STAGE 2 CLEAR' : 'ALL CLEAR',
+        });
+        expect(recordRun(store, 'clear', 200, 1)).toEqual({
+            text: stage === 2 ? 'BEST STAGE 2 CLEAR' : 'BEST ALL CLEAR',
+            isNew: false,
+        });
     });
 });
