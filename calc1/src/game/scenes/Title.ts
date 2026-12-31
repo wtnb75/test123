@@ -14,8 +14,8 @@ import {
 } from '../titleDemo';
 import { showGameListLink } from 'game-list-link';
 import { stageFromQuery } from 'dev-stage';
-import { DEV_MAX_LEVEL } from '../logic';
-import { MARKER_COLORS, titleTagline } from '../wordless';
+import { DEV_MAX_LEVEL, progressStore } from '../logic';
+import { MARKER_COLORS, titleStart, titleTagline, type TitleStart } from '../wordless';
 import { createChip, layoutChipRow, type Chip } from './icons';
 
 const CENTER_X = 240;
@@ -44,8 +44,9 @@ export class Title extends Scene {
     private headerTopY = 0;
     private statusText!: GameObjects.Text;
     private rows: DemoRow[] = [];
+    private primaryStartLevel = 1;
     private readonly onStartKey = (): void => {
-        this.startGame();
+        this.startGame(this.primaryStartLevel);
     };
 
     constructor() {
@@ -61,7 +62,7 @@ export class Title extends Scene {
             fontFamily: FONT, fontSize: '48px', fontStyle: 'bold', color: C.TEXT
         }).setOrigin(0.5);
         this.buildTagline();
-        this.buildStartButton();
+        this.buildStartButtons(titleStart(progressStore.load()));
         this.buildDemo();
 
         const keyboard = this.input.keyboard;
@@ -119,14 +120,23 @@ export class Title extends Scene {
         layoutChipRow(chips, CENTER_X, TITLE_LAYOUT.taglineY - 12, 20, { iconSize: 26, iconGap: 8, chipGap: 24 });
     }
 
-    private buildStartButton(): void {
-        const { startY, startWidth, startHeight } = TITLE_LAYOUT;
-        this.add.rectangle(CENTER_X, startY, startWidth, startHeight, C.BTN)
-            .setInteractive({ useHandCursor: true })
-            .on('pointerdown', () => this.startGame());
-        this.add.text(CENTER_X, startY, 'START', {
-            fontFamily: FONT, fontSize: '28px', color: '#f8fafc'
-        }).setOrigin(0.5);
+    private buildStartButtons(start: TitleStart): void {
+        this.primaryStartLevel = start.primary.level;
+        const button = (x: number, y: number, width: number, height: number, label: string, level: number, fill: number): void => {
+            this.add.rectangle(x, y, width, height, fill)
+                .setInteractive({ useHandCursor: true })
+                .on('pointerdown', () => this.startGame(level));
+            this.add.text(x, y, label, {
+                fontFamily: FONT, fontSize: '28px', color: '#f8fafc'
+            }).setOrigin(0.5);
+        };
+        const { startY, startWidth, startHeight, resumeY, resumeWidth, resumeHeight, resumePrimaryX, resumeSecondaryX } = TITLE_LAYOUT;
+        if (start.secondary === null) {
+            button(CENTER_X, startY, startWidth, startHeight, start.primary.label, start.primary.level, C.BTN);
+            return;
+        }
+        button(resumePrimaryX, resumeY, resumeWidth, resumeHeight, start.primary.label, start.primary.level, C.BTN);
+        button(resumeSecondaryX, resumeY, resumeWidth, resumeHeight, start.secondary.label, start.secondary.level, C.UNSELECTED);
     }
 
     /** The demo board is built once (a Container, so one alpha fades it) and redrawn on each event. */
@@ -197,14 +207,14 @@ export class Title extends Scene {
         });
     }
 
-    private startGame(): void {
+    private startGame(level: number): void {
         if (this.runner === null || !this.runner.requestStart()) {
             return;
         }
 
         // Dev only: `?stage=N` picks the first level (shared/dev-stage). Data is always passed, because
         // Phaser keeps a Scene's previous start data when given none.
-        const level = import.meta.env.DEV ? stageFromQuery(window.location.search, DEV_MAX_LEVEL) : null;
-        this.scene.start('Game', level === null ? {} : { level });
+        const devLevel = import.meta.env.DEV ? stageFromQuery(window.location.search, DEV_MAX_LEVEL) : null;
+        this.scene.start('Game', { level: devLevel ?? level });
     }
 }

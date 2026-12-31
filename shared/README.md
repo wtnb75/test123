@@ -31,6 +31,7 @@
 | [`game-list-link`](game-list-link/README.md) | Title の「← ゲーム一覧」のリンク |
 | [`dev-stage`](dev-stage/README.md) | 開発ビルドの段階選択 |
 | [`gesture-guide`](gesture-guide/README.md) | 操作の案内（手の絵、タップと左右ドラッグの誘導） |
+| [`progress`](progress/README.md) | 到達した最高のレベル・ステージの番号 |
 
 ## 既存の例外
 

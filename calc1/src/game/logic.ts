@@ -1,4 +1,5 @@
 import { bestKey, parseBest, type Best, type KeyValueStorage } from 'best-store';
+import { ProgressStore } from 'progress';
 
 export type Operation = {
     label: string;
@@ -186,6 +187,14 @@ export function nextReachedLevel(reached: number, clearedTo: number): number {
 /** Level after a clear: the next one. */
 export function levelAfterClear(level: number): number {
     return level + 1;
+}
+
+/** The page's progress store: one instance so the in-memory fallback lives as long as the page. */
+export const progressStore = new ProgressStore('calc1');
+
+/** Records the next level after a clear (the highest reached only goes up). */
+export function saveReachedLevel(store: Pick<ProgressStore, 'reach'>, clearedLevel: number): number | null {
+    return store.reach(levelAfterClear(clearedLevel));
 }
 
 /** A round still takes input while its clock has not passed the deadline (the deadline itself is still open). */

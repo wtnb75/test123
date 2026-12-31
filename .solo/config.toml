@@ -185,6 +185,11 @@ path = "shared/gesture-guide"
 test = "pnpm install --frozen-lockfile && pnpm run test:coverage"
 lint = "pnpm install --frozen-lockfile && pnpm run lint"
 
+[modules.progress]
+path = "shared/progress"
+test = "pnpm install --frozen-lockfile && pnpm run test:coverage"
+lint = "pnpm install --frozen-lockfile && pnpm run lint"
+
 [modules.repo]
 path = "."
 test = "pnpm install --frozen-lockfile && pnpm -r run test:coverage"

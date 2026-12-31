@@ -1,7 +1,7 @@
 // Pure, Phaser-free definitions of the wordless screen (AGENTS.md 4.7): the markers that replace the Japanese
 // labels, the numbers / symbols / common English words on screen, and the layout of the marker chips.
 import type { Best } from 'best-store';
-import type { HistoryEntry, Operation, TurnSlot } from './logic';
+import { START_LEVEL, type HistoryEntry, type Operation, type TurnSlot } from './logic';
 
 /** The pictograms the screens use instead of words. */
 export type Marker = 'target' | 'start' | 'current' | 'time' | 'hint';
@@ -142,6 +142,32 @@ export function layoutRightChip(
     const gap = iconGap * scale;
     const textX = rightX - textWidth * scale;
     return { iconCenterX: textX - gap - size / 2, textX, scale };
+}
+
+/** The Title start button: the label and the level it starts from. */
+export interface TitleStartButton {
+    label: string;
+    level: number;
+}
+
+export interface TitleStart {
+    primary: TitleStartButton;
+    /** The `Lv.1` button, shown only when there is a saved level to resume from. */
+    secondary: TitleStartButton | null;
+}
+
+/** The Title start choices: `▶ Lv.n` + `Lv.1` when the saved reached level is 2 or more; otherwise START (Lv.1). */
+export function titleStart(savedLevel: number | null): TitleStart {
+    if (savedLevel !== null && savedLevel >= 2) {
+        return {
+            primary: { label: `▶ Lv.${savedLevel}`, level: savedLevel },
+            secondary: { label: `Lv.${START_LEVEL}`, level: START_LEVEL },
+        };
+    }
+    return {
+        primary: { label: 'START', level: START_LEVEL },
+        secondary: null,
+    };
 }
 
 export const RESULT_CLEAR = 'CLEAR';
