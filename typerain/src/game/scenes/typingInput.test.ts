@@ -86,6 +86,25 @@ describe('TypingInput trace', () => {
         ]);
     });
 
+    it('records the clear even when no letters were counted (value past 24 with only filtered characters)', () => {
+        const { doc, input, fire } = fakeDom();
+        const trace = createTrace('?trace=1', () => 5);
+        const typing = new TypingInput(doc as unknown as Document, trace);
+        const typed: string[] = [];
+        typing.setHandler((ch) => typed.push(ch));
+
+        const longDigits = '1'.repeat(25);
+        input.value = longDigits;
+        fire('input', { inputType: 'insertText', data: '1', isComposing: false });
+
+        expect(typed).toEqual([]);
+        expect(input.value).toBe('');
+        expect(trace.entries).toEqual([
+            { t: 5, kind: 'input', inputType: 'insertText', data: '1', isComposing: false, value: longDigits },
+            { t: 5, kind: 'chars', chars: [], clear: true },
+        ]);
+    });
+
     it('records empty/neutral values when an event leaves the newer fields undefined', () => {
         const { doc, input, fire } = fakeDom();
         const trace = createTrace('?trace=1', () => 0);

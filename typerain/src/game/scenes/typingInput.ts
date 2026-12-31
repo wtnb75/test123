@@ -83,7 +83,7 @@ export class TypingInput {
         const e = event as EventLike;
         this.trace.input(e.inputType ?? '', e.data ?? null, !!e.isComposing, this.el.value);
         const delta = readInputDelta(this.seen, this.el.value);
-        if (delta.chars.length > 0) this.trace.chars(delta.chars, delta.clear);
+        if (delta.chars.length > 0 || delta.clear) this.trace.chars(delta.chars, delta.clear);
         this.seen = delta.seen;
         if (delta.clear) this.el.value = '';
         if (this.handler) delta.chars.forEach((c) => this.handler?.(c));
