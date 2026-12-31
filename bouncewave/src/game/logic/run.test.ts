@@ -35,7 +35,7 @@ const lastEnemyAboutToFall = (run: Run) => {
 describe('createRun', () => {
     it('starts wave 1 with 3 lives, score 0, 18 enemies and the wave-1 fire timer', () => {
         const run = createRun(H, never);
-        expect(run).toMatchObject({ phase: 'playing', wave: 1, score: 0, lives: 3, fireTimer: 1.2, paddleY: 700 });
+        expect(run).toMatchObject({ phase: 'playing', wave: 1, score: 0, lives: 3, fireTimer: 1.8, paddleY: 700 });
         expect(run.dangerY).toBe(620); // paddle 700 - 80
         expect(run.formation.enemies).toHaveLength(18);
         expect(run.balls).toEqual([]);
@@ -453,7 +453,7 @@ describe('stepRun: killing enemies and wave flow', () => {
         expect(run.removedBallIds).toContain(enemyBall.id);
         expect(run.balls).toContain(mine);
         expect(run.balls.some((b) => b.owner === 'enemy')).toBe(false);
-        expect(run.fireTimer).toBeCloseTo(1.02, 10);
+        expect(run.fireTimer).toBeCloseTo(1.53, 10);
         expect(run.formation.enemies).toHaveLength(12); // wave 2 is the V shape (6 + 4 + 2)
         expect(run.formation.offsetX).toBe(0);
         expect(run.formation.dir).toBe(1);
@@ -508,15 +508,15 @@ describe('stepRun: firing', () => {
         };
         stepRun(run, 0.02, AWAY, rng);
         expect(calls).toBe(2); // shooter and direction are independent draws
-        expect(run.fireTimer).toBeCloseTo(1.2, 10);
+        expect(run.fireTimer).toBeCloseTo(1.8, 10);
         const shots = run.balls.filter((b) => b.owner === 'enemy');
         expect(shots).toHaveLength(1);
         // Leftmost bottom enemy: center x 95 moved 1 px (50 px/s x 0.02 s); bottom 233 + 15, ball 9 below,
-        // then the shot itself moves 240 x 0.02 = 4.8 px down in the same frame.
+        // then the shot itself moves 190 x 0.02 = 3.8 px down in the same frame.
         expect(shots[0].x).toBeCloseTo(96, 10);
-        expect(shots[0].y).toBeCloseTo(233 + 15 + 9 + 4.8, 10);
+        expect(shots[0].y).toBeCloseTo(233 + 15 + 9 + 3.8, 10);
         expect(shots[0].vx).toBeCloseTo(0, 10);
-        expect(shots[0].vy).toBeCloseTo(240, 10);
+        expect(shots[0].vy).toBeCloseTo(190, 10);
     });
 
     it('does not fire before the timer runs out', () => {
@@ -527,8 +527,8 @@ describe('stepRun: firing', () => {
         expect(run.fireTimer).toBeCloseTo(0.03, 10);
     });
 
-    it('caps enemy balls at 3 in every wave', () => {
-        expect(ENEMY_BALL_MAX).toBe(3);
+    it('caps enemy balls at 2 in every wave', () => {
+        expect(ENEMY_BALL_MAX).toBe(2);
         for (const wave of [1, 2, 3, 5, 7, 8, 10, 20]) {
             const run = createRun(H, never);
             while (run.wave < wave) startWave(run, never);
@@ -561,7 +561,6 @@ describe('stepRun: firing', () => {
         addBall(run, { x: 100, y: 400, vy: -100, owner: 'mine' });
         addBall(run, { x: 200, y: 400, vy: -100, owner: 'mine' });
         addBall(run, { x: 300, y: 400 });
-        addBall(run, { x: 400, y: 400 });
         stepRun(run, 0.02, AWAY, never);
         expect(run.balls.filter((b) => b.owner === 'enemy')).toHaveLength(ENEMY_BALL_MAX);
         expect(run.balls.filter((b) => b.owner === 'mine')).toHaveLength(2);
@@ -697,7 +696,7 @@ const mulberry32 = (seed: number) => () => {
 };
 
 describe('stepRun: a whole run left alone', () => {
-    it('ends by invasion after about 58 s at 60 fps, with all lives lost at once', () => {
+    it('ends by invasion after about 41 s at 60 fps, with all lives lost at once', () => {
         const run = quietRun(); // no shots, nobody touches anything
         let frames = 0;
         let livesBefore = run.lives;
@@ -711,16 +710,16 @@ describe('stepRun: a whole run left alone', () => {
         expect(reachedDanger(run.formation, run.dangerY)).toBe(true);
         expect(livesBefore).toBe(3);
         expect(run.livesLost).toBe(3);
-        // 59 / 50 + 24 x 118 / 50 = 57.82 s of travel. Each of the first 24 turns can waste up to one 1/60 s
-        // frame (the overshoot is taken back), and the 25th turn ends in a frame that may be partly unused:
-        // at most 57.82 + 25 / 60 = 58.24 s.
-        expect(frames / 60).toBeGreaterThan(57.5);
-        expect(frames / 60).toBeLessThan(58.3);
+        // 59 / 50 + 17 x 118 / 50 = 41.3 s of travel. Each of the first 17 turns can waste up to one 1/60 s
+        // frame (the overshoot is taken back), and the 18th turn ends in a frame that may be partly unused:
+        // at most 41.3 + 18 / 60 = 41.6 s.
+        expect(frames / 60).toBeGreaterThan(41.0);
+        expect(frames / 60).toBeLessThan(41.7);
     });
 });
 
 describe('stepRun: enemy ball cap on the tallest screen (wave 7, fixed seed)', () => {
-    it('never has more than 3 enemy balls in play and fires fewer shots than the uncapped schedule', () => {
+    it('never has more than 2 enemy balls in play and fires fewer shots than the uncapped schedule', () => {
         const rng = mulberry32(7);
         const run = createRun(SCREEN_HEIGHT_MAX, rng);
         while (run.wave < 7) startWave(run, rng);
@@ -745,7 +744,7 @@ describe('stepRun: enemy ball cap on the tallest screen (wave 7, fixed seed)', (
             maxEnemy = Math.max(maxEnemy, run.balls.filter((b) => b.owner === 'enemy').length);
         }
         expect(run.phase).toBe('ending'); // three enemy balls escaped and took every life
-        expect(maxEnemy).toBe(3);
+        expect(maxEnemy).toBe(2);
         expect(shots).toBeGreaterThan(0);
         expect(shots).toBeLessThan(attempts);
     });
