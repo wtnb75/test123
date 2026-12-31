@@ -52,6 +52,7 @@ import {
     tapSlideStone,
     touchOutside,
 } from '../logic/input';
+import { createDailyRound, dailyDateKey, modeOf, pageDailyBest, type Mode } from '../logic/daily';
 import { boardRect, cellCenter, hudLayout, type HudLayout, type Rect } from '../logic/layout';
 import { Round, type NextState, type Step } from '../logic/round';
 import { STAGES } from '../logic/stages';
@@ -81,6 +82,9 @@ let qaForceShuffle = import.meta.env.DEV && new URLSearchParams(window.location.
 
 export class Game extends Scene {
     private round!: Round;
+    /** The mode of this play (docs/spec/daily-board.md); `daily` keeps its round date. */
+    private mode: Mode = 'stage';
+    private dailyDate: string | null = null;
     private phase: Phase = 'idle';
     private rect!: Rect;
     private hud!: HudLayout;
@@ -114,18 +118,24 @@ export class Game extends Scene {
         makeGemTextures(this);
     }
 
-    create(data: { stage?: number } = {}) {
+    create(data: { stage?: number; mode?: unknown } = {}) {
         const { width, height } = applyScreenSize(this);
         this.rect = boardRect(height);
         this.hud = hudLayout(height);
         this.cameras.main.setBackgroundColor(BG_COLOR);
 
-        let index = 0;
-        if (import.meta.env.DEV && data.stage !== undefined) {
-            const stage = resolveStage(data.stage, STAGES.length);
-            if (stage !== null) index = stage - 1;
+        this.mode = modeOf(data);
+        this.dailyDate = this.mode === 'daily' ? dailyDateKey(new Date()) : null;
+        if (this.mode === 'daily') {
+            this.round = createDailyRound(this.dailyDate as string);
+        } else {
+            let index = 0;
+            if (import.meta.env.DEV && data.stage !== undefined) {
+                const stage = resolveStage(data.stage, STAGES.length);
+                if (stage !== null) index = stage - 1;
+            }
+            this.round = new Round(Math.random, { index });
         }
-        this.round = new Round(Math.random, { index });
         if (import.meta.env.DEV) {
             // Dev-only QA aid: `?qamoves=<n>` starts with n moves so the ending can be reached quickly.
             const n = Number(new URLSearchParams(window.location.search).get('qamoves'));
@@ -136,7 +146,7 @@ export class Game extends Scene {
         this.down = null;
         this.hintTimer = null;
         this.hintGems = [];
-        this.savedBest = bestStore.load();
+        this.savedBest = this.dailyDate !== null ? pageDailyBest(this.dailyDate).load() : bestStore.load();
         this.shownScore = 0;
         this.shownMoves = this.round.moves;
 
@@ -198,6 +208,7 @@ export class Game extends Scene {
             const qa = {};
             Object.defineProperties(qa, {
                 scene: { get: () => 'Game' },
+                mode: { get: () => this.mode },
                 phase: { get: () => this.phase },
                 moves: { get: () => this.shownMoves },
                 stage: { get: () => this.round.stageNumber },
@@ -305,14 +316,21 @@ export class Game extends Scene {
     }
 
     private refreshHud() {
-        // The stage line also says when the move rule is diagonal, knight or slide, for the whole stage.
-        const slide = this.round.isSlide;
-        const diagonal = !slide && isDiagonalRule(this.round.partners);
-        const knight = !slide && isKnightRule(this.round.partners);
-        const tag = slide ? ' スライド' : diagonal ? ' ナナメ' : knight ? ' 桂馬' : '';
-        this.stageText.setText(`STAGE ${this.round.stageNumber} / ${STAGES.length}${tag}`);
-        this.stageText.setColor(slide || diagonal || knight ? COLOR.accent : COLOR.muted);
-        this.goalText.setText(`GOAL ${this.round.goal}`);
+        if (this.mode === 'daily') {
+            // The daily board has no goal: the centre shows the mode and the round's date instead.
+            this.stageText.setText('DAILY');
+            this.stageText.setColor(COLOR.accent);
+            this.goalText.setText(this.dailyDate ?? '');
+        } else {
+            // The stage line also says when the move rule is diagonal, knight or slide, for the whole stage.
+            const slide = this.round.isSlide;
+            const diagonal = !slide && isDiagonalRule(this.round.partners);
+            const knight = !slide && isKnightRule(this.round.partners);
+            const tag = slide ? ' スライド' : diagonal ? ' ナナメ' : knight ? ' 桂馬' : '';
+            this.stageText.setText(`STAGE ${this.round.stageNumber} / ${STAGES.length}${tag}`);
+            this.stageText.setColor(slide || diagonal || knight ? COLOR.accent : COLOR.muted);
+            this.goalText.setText(`GOAL ${this.round.goal}`);
+        }
         this.scoreText.setText(String(this.shownScore));
         this.movesText.setText(String(this.shownMoves));
         this.movesText.setColor(movesWarning(this.shownMoves) ? COLOR.warn : COLOR.text);
@@ -703,6 +721,12 @@ export class Game extends Scene {
         }
         if (next === 'ending' || next === 'allClear') {
             this.phase = 'ending';
+            if (this.mode === 'daily') {
+                this.showNotice('FINISH');
+                await this.wait(RESULT_DELAY_MS);
+                this.exit.to('Result', { score: this.round.score, mode: 'daily', date: this.dailyDate ?? undefined });
+                return;
+            }
             this.showNotice(next === 'allClear' ? 'ALL CLEAR!' : 'FINISH');
             await this.wait(RESULT_DELAY_MS);
             this.exit.to('Result', { score: this.round.score, stage: this.round.stageNumber, cleared: next === 'allClear' });

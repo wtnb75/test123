@@ -23,6 +23,9 @@ import {
     TITLE_BEST_FROM_BOTTOM,
     TITLE_BUTTON_FROM_BOTTOM,
     TITLE_HELP_FROM_BOTTOM,
+    TITLE_MODE_FROM_BOTTOM,
+    TITLE_MODE_GAP,
+    TITLE_MODE_W,
     TITLE_NAME_Y,
     TITLE_SUB_Y,
 } from '../params';
@@ -103,10 +106,15 @@ export interface TitleLayout {
     bestY: number;
     buttonY: number;
     demo: DemoWindow | null;
+    /** The STAGE / DAILY mode row between the demo window and the help lines (docs/spec/daily-board.md). */
+    modeY: number;
+    modeLeftX: number;
+    modeRightX: number;
 }
 
-/** Name, subtitle, demo window, help lines, best and START from the top down (docs/spec/title-demo.md). */
+/** Name, subtitle, demo window, mode row, help lines, best and START from the top down (docs/spec/title-demo.md). */
 export function titleLayout(height: number): TitleLayout {
+    const modeSpan = TITLE_MODE_W + TITLE_MODE_GAP;
     return {
         nameY: TITLE_NAME_Y,
         subY: TITLE_SUB_Y,
@@ -114,6 +122,9 @@ export function titleLayout(height: number): TitleLayout {
         bestY: height - TITLE_BEST_FROM_BOTTOM,
         buttonY: height - TITLE_BUTTON_FROM_BOTTOM,
         demo: demoWindow(height),
+        modeY: height - TITLE_MODE_FROM_BOTTOM,
+        modeLeftX: SCREEN_WIDTH / 2 - modeSpan / 2,
+        modeRightX: SCREEN_WIDTH / 2 + modeSpan / 2,
     };
 }
 

@@ -1,9 +1,10 @@
-import { Scale, Scene } from 'phaser';
+import { Scale, Scene, type GameObjects } from 'phaser';
 import { stageFromQuery } from 'dev-stage';
 import { TitleDemoRunner } from 'title-demo';
 import { onKeyDown } from 'input';
 import { SceneExit } from 'scene';
-import { FONT_HELP, FONT_RESULT, FONT_TITLE, FONT_TITLE_SUB, MOVES } from '../params';
+import { FONT_HELP, FONT_RESULT, FONT_TITLE, FONT_TITLE_SUB, MOVES, TITLE_MODE_H, TITLE_MODE_W } from '../params';
+import { dailyDateKey, formatDailyBest, modeOf, pageDailyBest, type Mode } from '../logic/daily';
 import { createDemoGame, DEMO_OPTIONS, type DemoDetail, type DemoState, type Move } from '../logic/demo';
 import { titleLayout } from '../logic/layout';
 import { STAGES } from '../logic/stages';
@@ -11,6 +12,7 @@ import { formatBest } from '../logic/score';
 import {
     addButton,
     addLabel,
+    addModeButton,
     type ButtonHandle,
     applyScreenSize,
     bestStore,
@@ -35,6 +37,10 @@ export class Title extends Scene {
     /** The demo (docs/spec/title-demo.md); null when the window does not fit. */
     private view: DemoView | null = null;
     private runner: TitleDemoRunner<DemoState, Move, DemoDetail> | null = null;
+    /** The selected mode (docs/spec/daily-board.md); kept when Title is rebuilt for a resize. */
+    private mode: Mode = 'stage';
+    private modeButtons: ButtonHandle[] = [];
+    private bestText!: GameObjects.Text;
 
     constructor() {
         super('Title');
@@ -45,26 +51,41 @@ export class Title extends Scene {
         makeGemTextures(this);
     }
 
-    create() {
+    create(data: { mode?: unknown } = {}) {
         showGameListLink(this);
+        this.mode = modeOf(data);
         const { width, height } = applyScreenSize(this);
         const layout = titleLayout(height);
         const cx = width / 2;
         addLabel(this, cx, layout.nameY, '3マッチパズル', FONT_TITLE).setDepth(TITLE_TEXT_DEPTH);
         addLabel(this, cx, layout.subY, 'MATCH 3', FONT_TITLE_SUB, COLOR.sub).setDepth(TITLE_TEXT_DEPTH);
         HELP_LINES.forEach((line, i) => addLabel(this, cx, layout.helpY[i], line, FONT_HELP, COLOR.sub));
-        addLabel(this, cx, layout.bestY, formatBest(bestStore.load()), FONT_RESULT, COLOR.accent);
+        this.bestText = addLabel(this, cx, layout.bestY, '', FONT_RESULT, COLOR.accent);
+        this.refreshBest();
         this.buildDemo(layout.demo);
-        // The notice first: it reports to the button below when it appears or goes away.
+        // The notice first: it reports to the buttons below when it appears or goes away.
         const buttons: ButtonHandle[] = [];
         this.guard = new RotateGuard(this, (active) => {
             buttons.forEach((b) => b.reset());
             setClockPaused(this, active); // the demo's replay waits behind the notice
         });
         this.exit = new SceneExit(this);
-        buttons.push(
-            addButton(this, cx, layout.buttonY, 'START', () => this.start(), undefined, () => !this.guard.active),
-        );
+        const accepting = () => !this.guard.active;
+        const modeButton = (x: number, label: string, mode: Mode) =>
+            addModeButton(
+                this,
+                x,
+                layout.modeY,
+                label,
+                () => this.mode === mode,
+                () => this.setMode(mode),
+                TITLE_MODE_W,
+                TITLE_MODE_H,
+                accepting,
+            );
+        buttons.push(modeButton(layout.modeLeftX, 'STAGE', 'stage'), modeButton(layout.modeRightX, 'DAILY', 'daily'));
+        this.modeButtons = buttons.slice();
+        buttons.push(addButton(this, cx, layout.buttonY, 'START', () => this.start(), undefined, accepting));
         onKeyDown(this, (key) => {
             if (key === ' ' || key === 'Enter') this.start();
         });
@@ -78,6 +99,7 @@ export class Title extends Scene {
                 scene: { get: () => 'Title', enumerable: true },
                 size: { get: () => ({ w: this.scale.gameSize.width, h: this.scale.gameSize.height }), enumerable: true },
                 guard: { get: () => this.guard.active, enumerable: true },
+                mode: { get: () => this.mode, enumerable: true },
                 demoVisible: { get: () => this.view !== null, enumerable: true },
                 demoPhase: { get: () => this.runner?.director.phase ?? null, enumerable: true },
                 demoRounds: { get: () => this.runner?.director.rounds ?? 0, enumerable: true },
@@ -107,7 +129,24 @@ export class Title extends Scene {
     }
 
     private onResize() {
-        if (screenSizeChanged(this)) this.exit.to('Title');
+        if (screenSizeChanged(this)) this.exit.to('Title', { mode: this.mode });
+    }
+
+    /** Switches the mode row and the best line without starting a play. */
+    private setMode(mode: Mode) {
+        if (this.mode === mode) return;
+        this.mode = mode;
+        this.modeButtons.forEach((b) => b.refresh());
+        this.refreshBest();
+    }
+
+    /** The best line shows the selected mode's best: the all-time best, or today's daily best. */
+    private refreshBest() {
+        const text =
+            this.mode === 'daily'
+                ? formatDailyBest(pageDailyBest(dailyDateKey(new Date())).load())
+                : formatBest(bestStore.load());
+        this.bestText.setText(text);
     }
 
     private start() {
@@ -115,6 +154,10 @@ export class Title extends Scene {
         // The first start request wins; from then on the demo's clock and its replay stop.
         if (this.runner && !this.runner.requestStart()) return;
         this.view?.cancel();
+        if (this.mode === 'daily') {
+            this.exit.to('Game', { mode: 'daily' });
+            return;
+        }
         if (import.meta.env.DEV) {
             // QA only: `?stage=3` starts that stage, clamped to the last one (stripped from the production bundle).
             const stage = stageFromQuery(window.location.search, STAGES.length);
