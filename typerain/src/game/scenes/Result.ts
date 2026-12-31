@@ -7,8 +7,10 @@ import {
     FONT_RESULT_TITLE,
     RESULT_BUTTON_W,
     SCREEN_WIDTH,
+    TRACE_BUTTON_W,
 } from '../params';
 import { formatBest, recordBest } from '../logic/best';
+import { copyText } from '../logic/clipboard';
 import { resultLayout } from '../logic/layout';
 import { formatAccuracy, formatMaxCombo } from '../logic/result';
 import {
@@ -20,7 +22,7 @@ import {
     onEnter,
     RotateGuard,
 } from './ui';
-import { typingInput } from './typingInput';
+import { inputTrace, typingInput } from './typingInput';
 import { logicalSize, RenderScaleSync } from './render';
 
 export interface ResultData {
@@ -36,6 +38,8 @@ export class Result extends Scene {
     private exit!: SceneExit;
     private retry: ButtonHandle | null = null;
     private toTitle: ButtonHandle | null = null;
+    /** Only with ?trace=1 (docs/spec.md "操作仕様"): copies the input trace log as JSON. */
+    private copyLog: ButtonHandle | null = null;
     private labels: {
         title: GameObjects.Text;
         score: GameObjects.Text;
@@ -72,6 +76,7 @@ export class Result extends Scene {
         this.wasOver = false;
         this.retry = null;
         this.toTitle = null;
+        this.copyLog = null;
         this.labels = null;
         new RenderScaleSync(this);
         // The best is judged and saved once, as the Result starts.
@@ -91,10 +96,17 @@ export class Result extends Scene {
         this.guard = new RotateGuard(this, () => {
             this.retry?.reset();
             this.toTitle?.reset();
+            this.copyLog?.reset();
         });
         this.exit = new SceneExit(this);
-        this.retry = addButton(this, 0, 0, 'RETRY', () => this.again(), RESULT_BUTTON_W, accepting);
-        this.toTitle = addButton(this, 0, 0, 'TITLE', () => this.exit.to('Title'), RESULT_BUTTON_W, accepting);
+        // With trace on, the buttons share the narrower width so COPY LOG fits between them.
+        const tracing = inputTrace().enabled;
+        const buttonW = tracing ? TRACE_BUTTON_W : RESULT_BUTTON_W;
+        this.retry = addButton(this, 0, 0, 'RETRY', () => this.again(), buttonW, accepting);
+        this.copyLog = tracing
+            ? addButton(this, 0, 0, 'COPY LOG', () => this.copyLogToClipboard(), TRACE_BUTTON_W, accepting)
+            : null;
+        this.toTitle = addButton(this, 0, 0, 'TITLE', () => this.exit.to('Title'), buttonW, accepting);
         onEnter(this, () => {
             if (accepting()) this.again();
         });
@@ -123,6 +135,7 @@ export class Result extends Scene {
         if (this.guardJustOver()) {
             this.retry?.refresh();
             this.toTitle?.refresh();
+            this.copyLog?.refresh();
         }
     }
 
@@ -135,7 +148,7 @@ export class Result extends Scene {
 
     private layout() {
         if (!this.labels) return;
-        const l = resultLayout(logicalSize(this).height);
+        const l = resultLayout(logicalSize(this).height, inputTrace().enabled);
         const cx = SCREEN_WIDTH / 2;
         this.labels.title.setPosition(cx, l.titleY);
         this.labels.score.setPosition(cx, l.scoreY);
@@ -145,7 +158,13 @@ export class Result extends Scene {
         this.labels.accuracy.setPosition(l.statRightX, l.accuracyY);
         this.labels.newBest?.setPosition(cx, l.newBestY);
         this.retry?.moveTo(l.retryX, l.buttonY);
+        if (this.copyLog && l.copyLogX !== null) this.copyLog.moveTo(l.copyLogX, l.buttonY);
         this.toTitle?.moveTo(l.titleButtonX, l.buttonY);
+    }
+
+    /** Copies the recorded trace as JSON; a failed copy is ignored, so the game keeps running. */
+    private copyLogToClipboard() {
+        void copyText(inputTrace().toJson());
     }
 
     private again() {

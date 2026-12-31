@@ -53,6 +53,18 @@ TYPE RAIN（`typerain`）。Title には `TYPE RAIN` と出す。
 - Result を始めてから `RESULT_INPUT_MS` の間は、ボタンと Enter を受け付けない（最後まで打っていたタップや文字が、そのまま RETRY を押さないため）
 - ボタンの押し方: ボタンの上でポインタを押し、同じボタンの上で離したときだけ働く（押したまま外に出して離す・別のボタンで離す・押していないポインタの離しは何も起きない）。押している間（押した位置のボタンの上にある間）は色を `COLOR.buttonPressed` にする。ポインタがボタンの上にあるだけ（マウスのホバー）のときは `COLOR.buttonHover`。ガードの間・案内の間は通常の色のまま
 
+#### 入力の記録（`?trace=1`、調査用）
+
+入力の不具合（B-283）を実機で調べるため、URL のクエリに `trace=1` があるときだけ、隠し入力欄で起きたことを記録する。無いときの挙動と画面は変わらない。文字の数え方（`readInputDelta`）は `?trace=1` でも変えない。`?trace=1` は公開版でも有効（URL に付けたときだけ記録する）。
+
+- 記録する内容（`src/game/logic/trace.ts`。順番と時刻 `t` = ページ開始からのミリ秒が分かる形）:
+  - 隠し入力欄の `keydown`: `key`・`code`・`isComposing`
+  - 隠し入力欄の `input`: `inputType`・`data`・`isComposing`・入力欄の値（`value`）
+  - 数えた文字: `readInputDelta` が返した文字の列と、入力欄を空にしたか（`clear`）。文字の列が空でも `clear` のときは記録する（削除などで文字が無く `clear` でもないときは記録しない）
+- 直近 `TRACE_MAX`（200）件をページのメモリに持つ。200 件を超えたら古いものから消す。送信はしない
+- Result に `COPY LOG` ボタンを出す（`?trace=1` のときだけ。無いときは出さない）。押すと記録を JSON（`{"entries":[...]}`）にしてクリップボード（`navigator.clipboard.writeText`）にコピーする。コピーに失敗しても（クリップボードが無い・書き込みが失敗した・例外）、ゲームは止まらない（何も起きない）
+- `?trace=1` のときの Result のボタンは `RETRY`・`COPY LOG`・`TITLE` の 3 つを横に並べる（幅 `TRACE_BUTTON_W` 104、すき間 `TRACE_BUTTON_GAP` 8、中心 x = 68・180・292。3 × 104 + 2 × 8 = 328 ≤ 360）。`?trace=1` でないときの 2 つのボタンと配置は変えない
+
 ## 画面・Scene構成
 
 | Scene | 役割 |
@@ -171,6 +183,7 @@ TYPE RAIN（`typerain`）。Title には `TYPE RAIN` と出す。
 - 手計算（H = 240 の最小の例）: 統計の 2 行目の下端は 136（中心 128 + 8）、「NEW BEST!」の下端は 160、ボタンの上端は 240 − 44 − 26 = 170。重ならない。左右の列は、左列（中心 90 から左右に約 55）と右列（中心 270 から左右に約 78）のあいだが約 47 空いて重ならず、左端 35・右端 348 で幅 360 に収まる
 - 手計算（正確さの例）: 打った文字 3・一致 2 → `ACCURACY 66%`（66.66… を切り捨て）、打った文字 100・一致 29 → `ACCURACY 29%`（整数で計算する: 29 × 100 ÷ 100）、打った文字 0 → `ACCURACY --`、打った文字 0 でない全部一致 → `ACCURACY 100%`
 - 手計算（最高コンボの例）: `cat` → `dog` の順に打ち切ってコンボ 2、そのあとミスで 0 に戻り `sun` を打ち切ってコンボは 1 → `MAX COMBO 2`
+- `?trace=1` のときは、ボタンに `COPY LOG` を足す（[操作仕様](#操作仕様)の「入力の記録」）。`RETRY`・`COPY LOG`・`TITLE` の 3 つを `TRACE_BUTTON_W` × `BUTTON_H` で並べ、中心 y は `H − BUTTON_FROM_BOTTOM`（下 1/3 に入る。`NEW BEST!` の下端 160 とは H = 240 でも重ならない）
 - `RETRY` は、スコア 0・ライフ `LIVES`・経過時間 0・単語を全部消した状態で Game を最初から始める。`TITLE` は Title へ
 - Game から Result に入ったとき、入力欄のフォーカスは外れている（`ending` で外す）。`RETRY` で、同じ処理の中でフォーカスし直す
 - 自己ベストの判定と保存は、Result を始めるときに 1 回行う
@@ -275,6 +288,8 @@ TYPE RAIN（`typerain`）。Title には `TYPE RAIN` と出す。
 | `BUTTON_W` / `BUTTON_H` | 180 / 52 | Title の START の大きさ（Result のボタンも高さはこれ。実寸 44 以上） |
 | `BUTTON_FROM_BOTTOM` | 44 | Title の START・Result のボタンの中心 y = H − この値 |
 | `RESULT_BUTTON_W` / `RESULT_BUTTON_GAP` | 156 / 16 | Result の 2 つのボタン（2 × 156 + 16 = 328 ≤ 360） |
+| `TRACE_MAX` | 200 | `?trace=1` の入力の記録をページのメモリに持つ件数。超えたら古いものから消す |
+| `TRACE_BUTTON_W` / `TRACE_BUTTON_GAP` | 104 / 8 | `?trace=1` のときの Result の 3 つのボタンの幅 / すき間（3 × 104 + 2 × 8 = 328 ≤ 360） |
 | `COLOR.word` / `COLOR.locked` / `COLOR.typed` | `#9fb4ff` / `#ffffff` / `#ffd84d` | 通常の単語 / ロックオン中の単語 / 打ち終えた部分 |
 | `COLOR.buttonPressed` / `COLOR.buttonHover` | `#2557ab` / `#4a86e8` | 押している間 / ホバーのボタン（通常は `#2f6fd6`）。近い色にしてよい |
 
@@ -327,6 +342,7 @@ TYPE RAIN（`typerain`）。Title には `TYPE RAIN` と出す。
   - 盤面の一掃（`Round` の中。ライフが残る床着で全単語を消し、一掃のあとの残り時間〔`WIPE_PAUSE_SEC` から `dt` を引いていく別のカウントダウン。「床に着く」の「一掃のあとの出現」〕を持つ）。`step` の結果（`StepResult`）に、一掃で消した単語の一覧（`wiped`。一掃が無ければ空）を載せ、Scene が演出を出せるようにする
   - 自己ベストの保存・読み出し（`shared/best-store` の `BestStore('typerain')` を使う。本番は既定の保存先（`localStorage`）を使い、テストでは第 2 引数に `() => KeyValueStorage | null` の関数を渡す〔`() => fakeStorage`〕。typerain 側で作るのは、下限 `minScore: 1` の指定と `BEST` の文字の組み立て、`label` の組み立て（`SCORE <score>`）だけで、メモリ退避・形の検査は `BestStore` のものをそのまま使う）。`package.json` に `"best-store": "workspace:*"` を宣言し、自前の保存クラスと `params.ts` の `BEST_KEY`（`typerain:best`）は削除する
   - 入力欄の値の増分から打った文字の列を取り出す処理
+  - 入力の記録（`src/game/logic/trace.ts`）: `?trace=1` の判定、`keydown`・`input`・数えた文字の記録（時刻つき、直近 200 件で古いものから消す）と JSON、記録しないときの何もしない記録先。クリップボードへの書き込み（`src/game/logic/clipboard.ts`。失敗しても投げない）
   - 演出の値（Scene の外の純関数）: 得点のポップアップの文字（`+30`）と、その x を画面内に収める計算、ロックオンの帯の左端と幅、1 回のライフ減で失った ♥ の数（前後のライフの差）、Title の名前・デモ・BEST・START の配置（`titleLayout`）。動きそのもの（拡大・上昇・薄れ・点滅）は tween が行い、Scene で確かめる
   - Title のデモ（`src/game/logic/titleDemo.ts`、`spec/title-demo.md`）: 台本の手順、`DemoDirector` に渡すゲーム、デモの領域の計算と単語の位置・進み
   - 最初の 1 手の誘導（`src/game/logic/startGuide.ts`）: 出す条件（未入力・`playing`・6 秒・単語あり）、一番下の単語と最初の文字、枠とキーキャップの位置、脈動
@@ -346,6 +362,7 @@ TYPE RAIN（`typerain`）。Title には `TYPE RAIN` と出す。
 - 画面の大きさ: 表の 7 つの表示（390 × 844 → 779・1.083、375 × 550 → 528、375 × 334 → 321、1280 × 720 → 240・3.0・案内なし、667 × 310 → 240・案内なし、667 × 150 → 240・0.625・案内あり、315 × 210 → 縮小率 0.875 ちょうどで案内なし）。縦長の表示（幅 ≤ 高さ）には案内が出ない。表示の幅が 0 のときも壊れない（H は下限）。案内は絵なので文字の大きさの計算は使わない（`createRotatePrompt` には 1 / 1 を渡す。`rotatePromptScale` の境界の値は上のとおり）。`dt` は `DT_MAX_SEC`（0.1）で丸める（0.5 秒のフレームで 0.1 秒だけ進む）
 - H の変化と y の置き直し: p（進み）を保つ。例: `FALL_DISTANCE` が 200 → 100 に変わるとき、`FIELD_TOP` + 100 に居た単語（p = 0.5）は `FIELD_TOP` + 50 になる
 - 入力の読み方: 値が "ab" → "abc" で 'c' だけを新しく打った文字として返し、"abc" → "ab" では何も返さず長さを合わせ、その次に "abx" で 'x' を返す。大文字は小文字にし、a〜z 以外は捨てる。24 文字の値に 1 文字足した（25 文字目）ときは、その 1 文字も返してから、値を空にして長さを 0 に合わせる
+- 入力の記録（`?trace=1`）: `traceEnabled` はクエリに `trace=1` があるときだけ true（無し・`?trace=0`・`?trace=true`・空・`?trace=11`・別の値の中の `trace=1` では false）。`createTrace` は `trace=1` のときだけ `keydown`（`key`・`code`・`isComposing`）・`input`（`inputType`・`data`・`isComposing`・入力欄の値）・数えた文字（`chars`・`clear`。文字が空でも `clear` のときは記録し、削除など `clear` でないときは文字があるときだけ記録する）を順に時刻つきで記録し、200 件を超えると古いものから消えて最新 200 件になる。JSON は `{"entries":[...]}` で記録と同じ並び。`trace=1` でないときは何も記録せず JSON は空文字。数えた文字の列は呼び出し元が後で変えても記録は変わらない。`copyText` は `navigator.clipboard.writeText` に文字を渡して成功で true、クリップボードが無い・`writeText` が無い・拒否される・同期に例外を投げるときは false を返し、例外を投げない。Result のボタン配置: `?trace=1` でないときは RETRY・TITLE の 2 つ（中心 94・266、幅 156、すき間 16）、`?trace=1` のときは RETRY・COPY LOG・TITLE の 3 つ（中心 68・180・292、幅 104、すき間 8）で、どちらも幅 360 に収まり重ならない。`?trace=1` は文字の数え方（`readInputDelta`）を変えない（既存のテストが変更なしで通る）
 - 自己ベスト: 更新の条件（超えたとき・同点・スコア 0・記録なしで 1 以上。各ケースで `isNew`〔NEW BEST! の有無〕も確かめる）、保存先（`() => KeyValueStorage`）が例外を投げるとき・壊れた値のとき（"abc"、`{"score":"1"}`、`label` の無い値）にメモリで動く。保存の形: 1230 を記録すると `typerain.best` に `{"score":1230,"label":"SCORE 1230"}` が書かれる。旧キー `typerain:best` に値があっても読まず「記録なし」（`BEST ---`）。スコア 0 では `typerain.best` が書かれない。`BEST` の文字は score から `BEST 1230` / 記録なしで `BEST ---`。`typerain.best` に以前の版が保存した日本語の `label` がある記録でも、`loadBest` は score を返し、画面の文字（`formatBest` の結果）は `BEST <score>` だけで日本語が無い（新しく更新したときは英語の `SCORE <score>` を書く。旧キーに日本語の記録があっても同じ）
 - Result の最高コンボと正確さ: 開始時は `maxCombo`・`hits`・`keystrokes` がすべて 0 で、正確さは `ACCURACY --`。打鍵の列（`cat` → `dog` → ミス `x` → `sun`）で `keystrokes` 10・`hits` 9・`maxCombo` 2（ミスでコンボは 0 に戻っても最大値は残る）、得点・`WORDS`・コンボは変わらない。ロックオン中の違う文字は打った文字に数えて一致に数えない（`cup` に `c` `x` `u` → 打った 3・一致 2）。どの単語の先頭でもない文字も打った文字に数える（空の盤面で `a` → 打った 1・一致 0）。`ending` のあとの文字は数えない。正確さの値: 0 打鍵は `ACCURACY --`、全部一致は `ACCURACY 100%`、切り捨て（2/3 → `ACCURACY 66%`、1/3 → `ACCURACY 33%`、29/100 → `ACCURACY 29%`、0/5 → `ACCURACY 0%`）。最高コンボの文字は `MAX COMBO 0` / `MAX COMBO 5`。どちらも ASCII だけの文字列
 - Result の配置（正確さと最高コンボの追加後）: 行の中心 y は 34 / 72 / 104 / 104 / 128 / 128 / 152（GAME OVER・SCORE・WORDS と MAX COMBO・BEST と ACCURACY・NEW BEST!）、統計の左列 x = 90・右列 x = 270。H = 240 で統計の 2 行目の下端（128 + 8 = 136）は「NEW BEST!」の上端（152 − 8 = 144）より上、NEW BEST! の下端 160 はボタンの上端 170 より上、ボタンの中心 196 は下 1/3（160 以上）に入る。左右の列は重ならず、幅 360 に収まる（左列の最長で 90 ± 55、右列の最長 `ACCURACY 100%` で 270 ± 78 の目安で、あいだに約 47 空く）
@@ -397,6 +414,8 @@ TYPE RAIN（`typerain`）。Title には `TYPE RAIN` と出す。
 - 語彙の拡張で、遊びの難しさが変わっていないこと（bot で確かめる。固定の dt・seed 付きの乱数で `Round` を動かし、一番下の単語から打つ単純な bot、50 seed、上限 600 秒、高さ 528、ミス率 2% と 8%、2.5・4.5・6 打鍵/秒）: 旧リストを seed 組 A・B（各 50 個）で、新リストを組 A で測り、6 条件（ミス率 2 水準 × 打鍵速度 3 水準）ごとに、旧(A)・旧(B)・新(A) の中央値を並べる。「新(A) と 旧(A) の差」が「旧(A) と 旧(B) の差（seed によるばらつき）」より明らかに大きい条件があれば、数値は変えずに止めて報告する（判断はユーザー）。表は `game-test` が測って PR の説明に載せる（しきい値は、測るまで決めない）
 - README に、ゲームの目的・ルール・操作方法が書かれている（床に着くとライフが減り、画面の他の単語が消えることを含む）
 - 画面の日本語をなくす（wordless）: `typerain/src`（テストを除く）の文字列リテラルに、ゲーム名以外の日本語が無い（単体テスト）。以前の版が保存した日本語の記録がある状態でも、画面に出す文字列に日本語が無い（単体テスト）。単語を打って消す・床でライフが減る様子・金の単語でライフが戻る様子が Title のデモに現れる（単体テスト、QA）。遊び始めに最初の 1 手の誘導（単語の周りの脈動する枠と最初の文字のキーキャップ）が出る（単体テスト、QA）。375 × 550・667 × 310・390 × 844・1280 × 720 で文字と絵が切れず重ならず、タップの的が 44 px 以上（QA のスクリーンショット）。`typerain` の spec が画面に合わせて直され、`npm run lint`・`npm run test:coverage`（90% 以上）・`npm run build` が通る
+- 入力の記録（`?trace=1`）: `?trace=1` があるときだけ `keydown`・`input`・数えた文字が記録され（単体テスト）、200 件を超えると古いものから消え（単体テスト）、Result に `COPY LOG` が出て押すと記録の JSON がクリップボードにコピーされ（単体テスト）、コピーに失敗してもゲームは止まらない（単体テスト）。`?trace=1` が無いときはボタンも記録も無く、文字の数え方と既存の挙動は変わらない（既存のテストが通る）。typerain の lint・test・coverage・build が通る
+- (manual) Mac の Safari で `?trace=1` を付けて遊び、`COPY LOG` の内容を貼り付けられる
 
 ## 実装裁量
 

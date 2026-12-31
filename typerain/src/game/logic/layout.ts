@@ -6,6 +6,8 @@ import {
     RESULT_BUTTON_W,
     SCREEN_WIDTH,
     TITLE_NAME_MIN_Y,
+    TRACE_BUTTON_GAP,
+    TRACE_BUTTON_W,
 } from '../params';
 
 /** Half the glyph height of the 36 px name. */
@@ -46,6 +48,31 @@ export function titleLayout(height: number): TitleLayout {
     };
 }
 
+export interface ResultButton {
+    label: 'RETRY' | 'COPY LOG' | 'TITLE';
+    x: number;
+}
+
+/**
+ * The Result buttons, left to right. With trace on (docs/spec.md "操作仕様"), a narrower COPY LOG takes the
+ * middle so the three buttons (3 x 104 + 2 x 8 = 328) still fit the 360 width; without it the two stay as they were.
+ */
+export function resultButtons(trace: boolean): ResultButton[] {
+    if (!trace) {
+        const half = (RESULT_BUTTON_W + RESULT_BUTTON_GAP) / 2;
+        return [
+            { label: 'RETRY', x: SCREEN_WIDTH / 2 - half },
+            { label: 'TITLE', x: SCREEN_WIDTH / 2 + half },
+        ];
+    }
+    const step = TRACE_BUTTON_W + TRACE_BUTTON_GAP;
+    return [
+        { label: 'RETRY', x: SCREEN_WIDTH / 2 - step },
+        { label: 'COPY LOG', x: SCREEN_WIDTH / 2 },
+        { label: 'TITLE', x: SCREEN_WIDTH / 2 + step },
+    ];
+}
+
 export interface ResultLayout {
     titleY: number;
     scoreY: number;
@@ -58,13 +85,17 @@ export interface ResultLayout {
     /** Centres of the two stat columns: WORDS / BEST on the left, max combo / accuracy on the right. */
     statLeftX: number;
     statRightX: number;
-    /** Centres of the two buttons: retry (left), back to title (right). */
+    /** Centre of the RETRY button (left) and of TITLE (right); COPY LOG sits between them when trace is on. */
     retryX: number;
     titleButtonX: number;
+    /** Centre of the COPY LOG button, or null when the trace is off (no button then). */
+    copyLogX: number | null;
+    /** Every button in left-to-right order, as placed for this height. */
+    buttons: ResultButton[];
 }
 
-export function resultLayout(height: number): ResultLayout {
-    const half = (RESULT_BUTTON_W + RESULT_BUTTON_GAP) / 2;
+export function resultLayout(height: number, trace = false): ResultLayout {
+    const buttons = resultButtons(trace);
     return {
         titleY: 34,
         scoreY: 72,
@@ -76,7 +107,9 @@ export function resultLayout(height: number): ResultLayout {
         buttonY: height - BUTTON_FROM_BOTTOM,
         statLeftX: SCREEN_WIDTH / 4,
         statRightX: (SCREEN_WIDTH * 3) / 4,
-        retryX: SCREEN_WIDTH / 2 - half,
-        titleButtonX: SCREEN_WIDTH / 2 + half,
+        retryX: buttons[0].x,
+        titleButtonX: buttons[buttons.length - 1].x,
+        copyLogX: trace ? buttons[1].x : null,
+        buttons,
     };
 }

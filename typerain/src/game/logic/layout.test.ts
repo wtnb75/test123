@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resultLayout, titleLayout } from './layout';
+import { resultButtons, resultLayout, titleLayout } from './layout';
 
 describe('titleLayout', () => {
     it('lays out the smallest height (240) as worked by hand in the spec', () => {
@@ -69,5 +69,32 @@ describe('resultLayout', () => {
         expect(l.titleButtonX - l.retryX - 156).toBe(16);
         expect(l.retryX - 78).toBeGreaterThanOrEqual(0);
         expect(l.titleButtonX + 78).toBeLessThanOrEqual(360);
+    });
+
+    it('has only RETRY and TITLE without trace, with no COPY LOG button', () => {
+        expect(resultButtons(false).map((b) => b.label)).toEqual(['RETRY', 'TITLE']);
+        expect(resultLayout(240).buttons).toEqual(resultButtons(false));
+        expect(resultLayout(240, false).copyLogX).toBeNull();
+    });
+
+    it('adds COPY LOG between RETRY and TITLE when trace is on', () => {
+        expect(resultButtons(true).map((b) => b.label)).toEqual(['RETRY', 'COPY LOG', 'TITLE']);
+        const l = resultLayout(240, true);
+        expect(l.buttons).toEqual(resultButtons(true));
+        expect(l.retryX).toBe(68);
+        expect(l.copyLogX).toBe(180);
+        expect(l.titleButtonX).toBe(292);
+    });
+
+    it('fits the three 104-wide trace buttons inside the 360 width with 8 gaps and no overlap', () => {
+        const l = resultLayout(528, true);
+        const [retry, copyLog, title] = l.buttons.map((b) => b.x);
+        expect(title - copyLog).toBe(112);
+        expect(copyLog - retry).toBe(112);
+        expect(retry - 52).toBeGreaterThanOrEqual(0);
+        expect(title + 52).toBeLessThanOrEqual(360);
+        // Same vertical anchor as the two-button layout: in the lower third, below NEW BEST.
+        expect(l.buttonY).toBe(528 - 44);
+        expect(l.newBestY + 8).toBeLessThan(l.buttonY - 26);
     });
 });

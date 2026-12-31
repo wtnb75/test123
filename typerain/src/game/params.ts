@@ -80,6 +80,13 @@ export const GOLD_FRAME_ALPHA = 0.18;
 /** Typed characters are read from the hidden input's value; past this length it is emptied. */
 export const INPUT_MAX_LENGTH = 24;
 
+// Input trace (docs/spec.md "操作仕様"): recorded only with ?trace=1.
+/** Newest entries kept in page memory; older ones go first. */
+export const TRACE_MAX = 200;
+/** Width of the three Result buttons when COPY LOG is shown (3 x 104 + 2 x 8 = 328 <= 360). */
+export const TRACE_BUTTON_W = 104;
+export const TRACE_BUTTON_GAP = 8;
+
 // Words
 export const MARGIN = 8;
 export const CHAR_W = 13;
