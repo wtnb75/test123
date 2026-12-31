@@ -2,6 +2,7 @@ import { onKeyDown, resultInputReady } from 'input';
 import { Core, GameObjects, Input, Scene, Tweens } from 'phaser';
 import { SceneExit } from 'scene';
 import { chooseCpuMove } from '../logic/cpu';
+import { type CpuLevel, DEFAULT_CPU_LEVEL } from '../logic/cpuLevel';
 import { isPrimaryButton, pressAction, releaseWasMissed, fingerFor, HintMemory, isFirstPlayerTurn, newHintMemory, bannedPair, Pair, resolveRelease, selectionWhileDragging } from '../logic/interaction';
 import { PIP_X, PlayLayout, playLayout, popAnchor, resultLayout, turnBarWidth } from '../logic/layout';
 import { applyMove, CPU, isSwappable, Move, newState, other, Outcome, Owner, PLAYER, State } from '../logic/rules';
@@ -40,6 +41,7 @@ const hudOf = (state: State): Hud => ({
 
 export class Play extends Scene {
     private first: Owner = PLAYER;
+    private cpuLevel: CpuLevel = DEFAULT_CPU_LEVEL;
     private state!: State;
     private layout!: PlayLayout;
     private height = 0;
@@ -65,8 +67,9 @@ export class Play extends Scene {
         super('Play');
     }
 
-    init(data: { first?: Owner }) {
+    init(data: { first?: Owner; cpuLevel?: CpuLevel }) {
         this.first = data.first ?? PLAYER;
+        this.cpuLevel = data.cpuLevel ?? DEFAULT_CPU_LEVEL;
     }
 
     create() {
@@ -145,7 +148,7 @@ export class Play extends Scene {
             this.drawBoard();
         });
         if (cpuFirstMoveMs !== null) {
-            this.time.delayedCall(cpuFirstMoveMs, () => this.play(chooseCpuMove(this.state)));
+            this.time.delayedCall(cpuFirstMoveMs, () => this.play(chooseCpuMove(this.state, Math.random, this.cpuLevel)));
         }
     }
 
@@ -247,7 +250,7 @@ export class Play extends Scene {
             this.time.delayedCall(RESULT_DELAY_MS, () => this.showResult());
         } else if (this.state.turn === CPU) {
             this.busy = true;
-            this.time.delayedCall(CPU_DELAY_MS, () => this.play(chooseCpuMove(this.state)));
+            this.time.delayedCall(CPU_DELAY_MS, () => this.play(chooseCpuMove(this.state, Math.random, this.cpuLevel)));
         }
     }
 
@@ -505,7 +508,7 @@ export class Play extends Scene {
         // The other side moves first in the next game.
         const ready = () => resultInputReady(this.time.now - shownAt);
         const retry = () => {
-            if (ready()) this.exit.to('Play', { first: other(this.first) });
+            if (ready()) this.exit.to('Play', { first: other(this.first), cpuLevel: this.cpuLevel });
         };
         const toTitle = () => {
             if (ready()) this.exit.to('Title');

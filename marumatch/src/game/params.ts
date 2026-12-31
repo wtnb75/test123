@@ -8,7 +8,10 @@ export const FORBID_SWAP_BACK = true;
 export const TURN_LIMIT = 40;
 
 export const CPU_DELAY_MS = 600;
-export const CPU_MISS_RATE = 0.2;
+/** Chance to pick a random legal move instead of rating, per CPU strength. */
+export const CPU_MISS_RATE_WEAK = 0.5;
+export const CPU_MISS_RATE_NORMAL = 0.2;
+export const CPU_MISS_RATE_STRONG = 0;
 export const CPU_GAIN_WEIGHT = 10;
 export const CPU_THREAT_WEIGHT = 8;
 export const CPU_WIN_THREAT = 100;
@@ -52,14 +55,22 @@ export const MARK_PULSE_SCALE = 1.2;
 /** A mark is drawn with a line this wide, relative to its radius. */
 export const MARK_LINE_RATIO = 0.32;
 
-/** Title: heights of the name, the figure and the button, relative to the screen height. */
-export const TITLE_NAME_Y = 0.25;
-export const TITLE_FIGURE_Y = 0.47;
+/** Title: heights of the name, the figure, the strength choice and the button, relative to the screen height. */
+export const TITLE_NAME_Y = 0.21;
+export const TITLE_FIGURE_Y = 0.41;
+export const TITLE_LEVEL_Y = 0.56;
 export const TITLE_START_Y = 0.75;
 export const TITLE_FONT = 72;
 /** Radius and spacing of the circles in the figure that shows the goal. */
 export const FIGURE_RADIUS = 38;
 export const FIGURE_GAP = 110;
+/** Title: the three CPU strength options, side by side (each a tap target of at least 44px at the smallest view). */
+export const CPU_OPTION_WIDTH = 140;
+export const CPU_OPTION_HEIGHT = 120;
+export const CPU_OPTION_GAP = 20;
+export const CPU_OPTION_MARK_RADIUS = 26;
+export const CPU_OPTION_PIP_SIZE = 16;
+export const CPU_OPTION_PIP_GAP = 22;
 export const RESULT_MARK_RADIUS = 70;
 /** Distance between the two marks of a draw. */
 export const RESULT_MARK_GAP = 180;

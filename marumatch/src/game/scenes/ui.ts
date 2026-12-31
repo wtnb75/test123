@@ -1,8 +1,12 @@
 import { type GameObjects, type Input, type Scene } from 'phaser';
 import { computeScreenSize, type ScreenSize } from '../logic/layout';
+import { CPU_LEVELS, type CpuLevel } from '../logic/cpuLevel';
 import { CPU, type Owner, PLAYER } from '../logic/rules';
 import { isPrimaryButton } from '../logic/interaction';
-import { BAN_RADIUS, FINGER_SIZE, BUTTON_HEIGHT, BUTTON_WIDTH, MARK_LINE_RATIO } from '../params';
+import {
+    BAN_RADIUS, CPU_OPTION_HEIGHT, CPU_OPTION_MARK_RADIUS, CPU_OPTION_PIP_GAP, CPU_OPTION_PIP_SIZE, CPU_OPTION_WIDTH,
+    FINGER_SIZE, BUTTON_HEIGHT, BUTTON_WIDTH, MARK_LINE_RATIO,
+} from '../params';
 
 export const BG_COLOR = 0x0f172a;
 export const UI_FONT = 'sans-serif';
@@ -79,6 +83,71 @@ export function addButton(
         downId = null;
     });
     return [box, text];
+}
+
+const LEVEL_LOOK = {
+    selected: { fill: 0x413c20, border: ACCENT, borderWidth: 5, ink: 0xf8fafc },
+    idle: { fill: 0x252b38, border: 0x6b7280, borderWidth: 2, ink: 0x9aa3b2 },
+} as const;
+
+/** Height of the cross above the option's center and of the pips below it. */
+const LEVEL_MARK_DY = -18;
+const LEVEL_PIP_DY = 34;
+
+export interface CpuLevelOption {
+    readonly level: CpuLevel;
+    setSelected(selected: boolean): void;
+}
+
+/**
+ * One CPU strength choice: a cross with as many pips as the strength (1 weak, 2 normal, 3 strong).
+ * The chosen one is shown by its thick accent border and lit ground.
+ */
+export function addCpuLevelOption(
+    scene: Scene,
+    x: number,
+    y: number,
+    level: CpuLevel,
+    onPress: () => void,
+): CpuLevelOption {
+    const g = scene.add.graphics();
+    const zone = scene.add.zone(x, y, CPU_OPTION_WIDTH, CPU_OPTION_HEIGHT).setInteractive({ useHandCursor: true });
+    let downId: number | null = null;
+    zone.on('pointerdown', (p: Input.Pointer) => {
+        if (isPrimaryButton(p)) downId = p.id;
+    });
+    zone.on('pointerup', (p: Input.Pointer) => {
+        if (!isPrimaryButton(p)) return;
+        const pressed = downId === p.id;
+        downId = null;
+        if (pressed && !p.wasCanceled) onPress();
+    });
+    zone.on('pointerout', () => {
+        downId = null;
+    });
+
+    const pips = CPU_LEVELS.indexOf(level) + 1;
+    const draw = (selected: boolean) => {
+        const look = selected ? LEVEL_LOOK.selected : LEVEL_LOOK.idle;
+        const halfWidth = CPU_OPTION_WIDTH / 2;
+        const halfHeight = CPU_OPTION_HEIGHT / 2;
+        g.clear()
+            .fillStyle(look.fill, 1)
+            .fillRoundedRect(x - halfWidth, y - halfHeight, CPU_OPTION_WIDTH, CPU_OPTION_HEIGHT, 14)
+            .lineStyle(look.borderWidth, look.border, 1)
+            .strokeRoundedRect(x - halfWidth, y - halfHeight, CPU_OPTION_WIDTH, CPU_OPTION_HEIGHT, 14);
+        const markY = y + LEVEL_MARK_DY;
+        const d = CPU_OPTION_MARK_RADIUS * 0.85;
+        g.lineStyle(CPU_OPTION_MARK_RADIUS * MARK_LINE_RATIO, look.ink, 1)
+            .lineBetween(x - d, markY - d, x + d, markY + d)
+            .lineBetween(x - d, markY + d, x + d, markY - d);
+        const pipY = y + LEVEL_PIP_DY;
+        const firstX = x - ((pips - 1) * CPU_OPTION_PIP_GAP) / 2;
+        g.fillStyle(look.ink, 1);
+        for (let i = 0; i < pips; i++) g.fillCircle(firstX + i * CPU_OPTION_PIP_GAP, pipY, CPU_OPTION_PIP_SIZE / 2);
+    };
+    draw(false);
+    return { level, setSelected: draw };
 }
 
 /** A pointing hand with the fingertip at (0, 0), hanging down to the lower right. */
