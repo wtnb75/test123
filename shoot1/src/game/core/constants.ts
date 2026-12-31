@@ -21,6 +21,9 @@ export const MINE_EXPLODE_RADIUS = 120;
 export const MINE_TIMEOUT_SEC = 10;
 export const MINE_BLINK_SEC = 3;
 export const MINE_PLACE_GRACE_SEC = 0.5;
+// A thrown mine lands this far above the player (after MINE_THROW_SEC in the air) and becomes a mine there
+export const MINE_THROW_DISTANCE = 140;
+export const MINE_THROW_SEC = 0.3;
 export const MINE_INITIAL_COUNT = 3;
 export const MINE_CHAIN_RADIUS_MULTIPLIER = 1.5;
 export const SCORE_MULTIPLIER = 10;
@@ -38,6 +41,9 @@ export const SPIRAL_SHOT_INTERVAL_SEC = 0.12;
 export const SPIRAL_ANGLE_STEP = Math.PI / 10;
 
 // Presentation only (no effect on hit tests)
+// A thrown mine bows sideways (toward the middle of the screen) by this share of its throw distance, up to the cap
+export const MINE_THROW_ARC_RATIO = 0.2;
+export const MINE_THROW_ARC_MAX = 30;
 export const MINE_RIPPLE_START_RADIUS = 12;
 export const MINE_RIPPLE_END_RADIUS = 30;
 export const MINE_RIPPLE_SEC = 0.3;

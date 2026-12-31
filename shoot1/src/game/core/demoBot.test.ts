@@ -3,7 +3,7 @@ import {
     BULLET_RADIUS, GAME_HEIGHT, GAME_WIDTH, MINE_INITIAL_COUNT, PLAYER_RADIUS, PLAYER_SPEED
 } from './constants';
 import { createFieldState, stepField } from './field';
-import { addMineAt, createMinefield, stepMinefield, type Explosion } from './minefield';
+import { addMineAt, createMinefield, stepMinefield, throwMineAt, type Explosion } from './minefield';
 import { canPlaceMine, createMineState, placeMine, replenishMine, type MineState } from './mine';
 import {
     addMine, advanceBarrier, advanceBlastBoost, advanceItemY, blastRadiusMultiplier, createBarrierState,
@@ -12,7 +12,7 @@ import {
 } from './powerup';
 import { circlesOverlap, clampPosition } from './physics';
 import { rushTouchesPlayer } from './soloEnemy';
-import { decideDemoInput } from './demoBot';
+import { decideDemoInput, demoMineHazards } from './demoBot';
 
 const STEP = 1 / 60;
 
@@ -137,11 +137,14 @@ describe('decideDemoInput', () => {
             expect(input({ ...base, enemies: [enemy(269, 350)] }).placeMine).toBe(true);
         });
 
-        it('does not place a mine within 194 px of an existing mine', () => {
-            expect(input({ ...base, enemies: [enemy(220, 350)], mines: [{ x: 200, y: 450 }] }).placeMine)
+        it('does not place a mine whose landing point (py - 140) is within 194 px of an existing mine (194 exactly is allowed)', () => {
+            // landmark: the mine lands at (200, 600 - 140 = 460)
+            expect(input({ ...base, enemies: [enemy(220, 350)], mines: [{ x: 200, y: 267 }] }).placeMine)
                 .toBe(false);
-            expect(input({ ...base, enemies: [enemy(220, 350)], mines: [{ x: 200, y: 406 }] }).placeMine)
+            expect(input({ ...base, enemies: [enemy(220, 350)], mines: [{ x: 200, y: 266 }] }).placeMine)
                 .toBe(true);
+            expect(input({ ...base, enemies: [enemy(220, 350)], mines: [{ x: 200, y: 300 }] }).placeMine)
+                .toBe(false);
         });
 
         it('does not place a mine with a bullet within 70 px (70 exactly is allowed)', () => {
@@ -155,6 +158,19 @@ describe('decideDemoInput', () => {
             expect(input({ ...base, enemies: [enemy(220, 350)], mineState: mineState(0) }).placeMine)
                 .toBe(false);
         });
+    });
+});
+
+describe('demoMineHazards', () => {
+    it('gives a landed mine its own place and a mine in the air its landing point', () => {
+        const m = createMinefield();
+        const flying = throwMineAt(m, 200, 600)!;
+        addMineAt(m, 400, 300);
+        expect(demoMineHazards(m.mines)).toEqual([
+            { x: 200, y: 600 - 140 },
+            { x: 400, y: 300 }
+        ]);
+        expect(flying.flight?.toX).toBe(200);
     });
 });
 
@@ -210,7 +226,7 @@ function simulateDemo(seed: number, seconds: number): RunResult {
     for (let f = 0; f < Math.round(seconds * 60) && !gameOver; f += 1) {
         const decision = decideDemoInput({
             px, py, elapsedSec, enemies: field.enemies, bullets: field.bullets,
-            mines: minefield.mines, mineState: mines
+            mines: demoMineHazards(minefield.mines), mineState: mines
         });
         elapsedSec += STEP;
         barrier = advanceBarrier(barrier, STEP);
@@ -222,7 +238,7 @@ function simulateDemo(seed: number, seconds: number): RunResult {
         py = clamped.y;
         minX = Math.min(minX, px);
         maxX = Math.max(maxX, px);
-        if (decision.placeMine && canPlaceMine(mines, gameOver) && addMineAt(minefield, px, py)) {
+        if (decision.placeMine && canPlaceMine(mines, gameOver) && throwMineAt(minefield, px, py)) {
             mines = placeMine(mines);
             placed += 1;
         }
@@ -272,9 +288,9 @@ describe('demo bot qualities over 40 seeded 30-second runs', () => {
         const withPlacement = runs.filter((r) => r.placed > 0).length;
         const wide = runs.filter((r) => r.xspan >= GAME_WIDTH * 0.4).length;
 
-        // The spec's bars with the measured values in parentheses (title-demo.md テスト観点).
-        expect(survived).toBeGreaterThanOrEqual(30); // measured 32
-        expect(withExplosion).toBeGreaterThanOrEqual(36); // measured 38
+        // The spec's bars with the measured values in parentheses (title-demo.md テスト観点, thrown mines).
+        expect(survived).toBeGreaterThanOrEqual(30); // measured 33
+        expect(withExplosion).toBeGreaterThanOrEqual(36); // measured 39
         expect(withPlacement).toBeGreaterThanOrEqual(36); // measured 40
         expect(wide).toBeGreaterThanOrEqual(36); // measured 40
         // Empty runs would make the counts above meaningless: check the non-trivial counts too.

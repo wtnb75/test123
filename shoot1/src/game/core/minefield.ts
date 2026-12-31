@@ -1,20 +1,36 @@
 import {
-    ENEMY_RADIUS, MINE_CHAIN_RADIUS_MULTIPLIER, MINE_EXPLODE_RADIUS, MINE_PLACE_GRACE_SEC,
-    MINE_RADIUS, MINE_TIMEOUT_SEC, PLAYER_RADIUS
+    ENEMY_RADIUS, GAME_HEIGHT, GAME_WIDTH, MINE_CHAIN_RADIUS_MULTIPLIER, MINE_EXPLODE_RADIUS,
+    MINE_PLACE_GRACE_SEC, MINE_RADIUS, MINE_THROW_ARC_MAX, MINE_THROW_ARC_RATIO, MINE_THROW_DISTANCE,
+    MINE_THROW_SEC, MINE_TIMEOUT_SEC, PLAYER_RADIUS
 } from './constants';
 import { removeBulletsAt, removeEnemiesAt, type EnemyKind, type FieldState } from './field';
-import { calcChainExplosionRadius, circlesOverlap, getTargetsInExplosion } from './physics';
+import { calcChainExplosionRadius, circlesOverlap, clampPosition, getTargetsInExplosion } from './physics';
 
 // The mines on the field and how their explosions are resolved, without any drawing: the Scene keeps the
 // game objects by mine id and draws what a step reports. The order of the steps is the one the Scene used
 // before this moved here (docs/spec.md, 技術要件「地雷の core」). Nothing here is random.
 
+/** A mine in the air: where it was thrown from, where it lands, and the arc in between (docs/spec.md 地雷). */
+export type MineFlight = {
+    fromX: number;
+    fromY: number;
+    /** The landing point, where the mine becomes a mine. */
+    toX: number;
+    toY: number;
+    /** Sideways bulge of the arc at its middle (signed px, presentation only). */
+    arcOffset: number;
+    /** Seconds in the air so far. */
+    elapsed: number;
+};
+
 export type MineBody = {
     id: number;
     x: number;
     y: number;
-    /** Seconds since it was placed. */
+    /** Seconds since it landed (0 while it is still in the air). */
     age: number;
+    /** Present while the mine is flying to its landing point; gone once it has landed. */
+    flight?: MineFlight;
 };
 
 export type Minefield = {
@@ -68,15 +84,79 @@ export function createMinefield(): Minefield {
     return { mines: [], nextId: 1 };
 }
 
-/** Places a mine at the position unless it would overlap one already there. Returns the new mine, or null. */
-export function addMineAt(field: Minefield, x: number, y: number): MineBody | null {
+/** Where a mine has landed (or will land, while still in the air). */
+function landingOf(mine: MineBody): { x: number; y: number } {
+    return mine.flight ? { x: mine.flight.toX, y: mine.flight.toY } : { x: mine.x, y: mine.y };
+}
+
+/** Whether a landing at (x, y) would overlap a mine already there or still in the air. */
+function overlapsOnLanding(field: Minefield, x: number, y: number): boolean {
     for (const m of field.mines) {
-        if (circlesOverlap(x, y, MINE_RADIUS, m.x, m.y, MINE_RADIUS)) return null;
+        const p = landingOf(m);
+        if (circlesOverlap(x, y, MINE_RADIUS, p.x, p.y, MINE_RADIUS)) return true;
     }
-    const mine: MineBody = { id: field.nextId, x, y, age: 0 };
+    return false;
+}
+
+function pushMine(field: Minefield, mine: Omit<MineBody, 'id'>): MineBody {
+    const added: MineBody = { id: field.nextId, ...mine };
     field.nextId += 1;
-    field.mines.push(mine);
-    return mine;
+    field.mines.push(added);
+    return added;
+}
+
+/** Places a landed mine at the position unless its landing point would overlap one already there (or in the air). */
+export function addMineAt(field: Minefield, x: number, y: number): MineBody | null {
+    if (overlapsOnLanding(field, x, y)) return null;
+    return pushMine(field, { x, y, age: 0 });
+}
+
+/** Where a mine thrown from (fromX, fromY) lands: MINE_THROW_DISTANCE above, kept inside the screen. */
+export function mineLandingPoint(fromX: number, fromY: number): { x: number; y: number } {
+    return clampPosition(fromX, fromY - MINE_THROW_DISTANCE, MINE_RADIUS, GAME_WIDTH, GAME_HEIGHT);
+}
+
+/**
+ * Throws a mine from (fromX, fromY): it flies in an arc for MINE_THROW_SEC to its landing point and becomes a
+ * mine there. Returns the new flying mine, or null when its landing point would overlap another mine's landing
+ * point (a mine still in the air counts).
+ */
+export function throwMineAt(field: Minefield, fromX: number, fromY: number): MineBody | null {
+    const to = mineLandingPoint(fromX, fromY);
+    if (overlapsOnLanding(field, to.x, to.y)) return null;
+    // the arc bows toward the middle of the screen so it stays visible at the side edges
+    const side = fromX <= GAME_WIDTH / 2 ? 1 : -1;
+    const distance = Math.hypot(to.x - fromX, to.y - fromY);
+    const flight: MineFlight = {
+        fromX, fromY, toX: to.x, toY: to.y,
+        arcOffset: side * Math.min(MINE_THROW_ARC_MAX, distance * MINE_THROW_ARC_RATIO),
+        elapsed: 0
+    };
+    return pushMine(field, { x: fromX, y: fromY, age: 0, flight });
+}
+
+/** Where a flying mine is when `t` (0 to 1) of its flight time has passed. */
+export function mineFlightPosition(flight: MineFlight, t: number): { x: number; y: number } {
+    const k = Math.max(0, Math.min(1, t));
+    return {
+        x: flight.fromX + (flight.toX - flight.fromX) * k + flight.arcOffset * 4 * k * (1 - k),
+        y: flight.fromY + (flight.toY - flight.fromY) * k
+    };
+}
+
+/** Advances a flying mine by dt; once MINE_THROW_SEC is reached it lands (age 0) and is a mine from then on. */
+function advanceFlight(mine: MineBody, flight: MineFlight, dt: number): void {
+    flight.elapsed = Math.min(MINE_THROW_SEC, flight.elapsed + dt);
+    if (flight.elapsed >= MINE_THROW_SEC) {
+        mine.x = flight.toX;
+        mine.y = flight.toY;
+        mine.age = 0;
+        delete mine.flight;
+        return;
+    }
+    const p = mineFlightPosition(flight, flight.elapsed / MINE_THROW_SEC);
+    mine.x = p.x;
+    mine.y = p.y;
 }
 
 /**
@@ -99,9 +179,10 @@ function explode(
     if (index !== -1) mines.mines.splice(index, 1);
 
     // the mines this blast reaches are collected before anything is swept, from those still on the field
+    // (a mine still in the air is not a mine yet and is never set off by a blast)
     const chained: MineBody[] = [];
     for (const other of mines.mines) {
-        if (visited.has(other.id)) continue;
+        if (visited.has(other.id) || other.flight) continue;
         const dx = mine.x - other.x;
         const dy = mine.y - other.y;
         if (dx * dx + dy * dy <= radius * radius) chained.push(other);
@@ -148,6 +229,11 @@ export function stepMinefield(
     // a copy: a touched mine explodes inside the loop (and chains), and the player may survive it behind a barrier
     for (const mine of [...mines.mines]) {
         if (!mines.mines.includes(mine)) continue;
+        if (mine.flight) {
+            // in the air: only the flight advances; it reacts to nothing until it lands
+            advanceFlight(mine, mine.flight, input.dt);
+            continue;
+        }
         mine.age += input.dt;
 
         if (mine.age >= MINE_TIMEOUT_SEC) {
