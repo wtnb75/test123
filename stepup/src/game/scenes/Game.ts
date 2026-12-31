@@ -3,11 +3,13 @@ import { resolveStage } from 'dev-stage';
 import { onKeyDown } from 'input';
 import { SceneExit } from 'scene';
 import {
+    ENDLESS_MODE,
     FONT_HINT,
     FONT_HUD,
     FONT_LIVES,
     FONT_PAUSE_HINT,
     FONT_PAUSE_TITLE,
+    type GameMode,
     GOAL_VIEW_MARGIN,
     HINT_OFFSET_1,
     HINT_OFFSET_2,
@@ -35,7 +37,7 @@ import { HINT_LINES, hudText, livesDisplay } from '../logic/layout';
 import { bindPauseTriggers, createPauseOverlay } from 'pause';
 import { createPause, pauseKeyDown, acceptPointerDown } from '../logic/pause';
 import { createSim, simMeters, stepSim, type Sim } from '../logic/sim';
-import { stageDef } from '../logic/stages';
+import { stageForMode } from '../logic/stages';
 import { combineDir, TouchTracker } from '../logic/touch';
 import {
     addLabel,
@@ -79,10 +81,11 @@ export class Game extends Scene {
         super(key);
     }
 
-    create(data: { stage?: number } = {}) {
+    create(data: { stage?: number; mode?: GameMode } = {}) {
         // The logical size is decided here and stays for Game and Result.
         const { height } = applyScreenSize(this);
-        this.sim = createSim(height, stageDef(data.stage));
+        const mode: GameMode = data.mode === ENDLESS_MODE ? ENDLESS_MODE : 'stage';
+        this.sim = createSim(height, stageForMode(mode, data.stage), mode);
         this.touch = new TouchTracker();
         this.pause = createPause();
         this.pending = 0;
@@ -116,6 +119,7 @@ export class Game extends Scene {
                     enumerable: true,
                     get: () => ({
                         outcome: this.sim.outcome,
+                        mode: this.sim.mode,
                         stage: this.sim.stage.number,
                         meters: simMeters(this.sim),
                         viewTop: this.sim.viewTop,
@@ -211,7 +215,7 @@ export class Game extends Scene {
     /** The HUD texts (height, hearts); the demo draws none of them. */
     protected createHud(): void {
         this.hud = this.add
-            .text(HUD_X, HUD_Y, hudText(0, this.sim.stage), { fontFamily: UI_FONT, fontSize: `${FONT_HUD}px`, color: COLOR.text })
+            .text(HUD_X, HUD_Y, hudText(0, this.sim.stage, this.sim.mode), { fontFamily: UI_FONT, fontSize: `${FONT_HUD}px`, color: COLOR.text })
             .setScrollFactor(0)
             .setDepth(DEPTH.hud);
         const heartStyle = { fontFamily: UI_FONT, fontSize: `${FONT_LIVES}px` };
@@ -264,7 +268,7 @@ export class Game extends Scene {
     /** The HUD values of the frame; the demo draws none of them. */
     protected drawHud(): void {
         const s = this.sim;
-        this.hud.setText(hudText(displayMeters(simMeters(s), s.stage), s.stage));
+        this.hud.setText(hudText(displayMeters(simMeters(s), s.stage, s.mode), s.stage, s.mode));
         this.renderLives();
     }
 
@@ -349,8 +353,9 @@ export class Game extends Scene {
             if (this.endingFor >= RESULT_DELAY) {
                 this.exit.to('Result', {
                     outcome: this.sim.outcome,
-                    meters: displayMeters(simMeters(this.sim), this.sim.stage),
+                    meters: displayMeters(simMeters(this.sim), this.sim.stage, this.sim.mode),
                     stage: this.sim.stage.number,
+                    mode: this.sim.mode,
                     cause: this.sim.hitCause ?? 'bullet',
                 });
             }

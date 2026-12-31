@@ -5,6 +5,7 @@ import {
     BULLET_VX,
     DIAGONAL_CHANCE_PER_METER,
     DIAGONAL_START_METERS,
+    type GameMode,
     HOMING_CHANCE,
     HOMING_START_METERS,
     PX_PER_METER,
@@ -21,9 +22,10 @@ export function meters(startY: number, highestFeetY: number): number {
     return Math.max(0, (startY - highestFeetY) / PX_PER_METER);
 }
 
-/** The height shown in the HUD and on Result: truncated, capped at the goal height. */
-export function displayMeters(m: number, stage: StageDef = FIRST_STAGE): number {
-    return Math.min(stage.goalMeters, Math.floor(m));
+/** The height shown in the HUD and on Result: truncated, capped at the goal height (uncapped in endless). */
+export function displayMeters(m: number, stage: StageDef = FIRST_STAGE, mode: GameMode = 'stage'): number {
+    const shown = Math.floor(m);
+    return mode === 'endless' ? shown : Math.min(stage.goalMeters, shown);
 }
 
 export function scrollSpeed(m: number): number {

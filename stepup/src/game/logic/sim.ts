@@ -1,4 +1,5 @@
 import {
+    type GameMode,
     GOAL_H,
     GOAL_VIEW_MARGIN,
     INVULN_SEC,
@@ -23,7 +24,7 @@ import {
     stepPlayer,
     tickTimers,
 } from './physics';
-import { FIRST_STAGE } from './stages';
+import { FIRST_STAGE, stageForMode } from './stages';
 import { type Wall, wallsFor } from './walls';
 
 export type Outcome = 'clear' | 'hit' | 'left-behind';
@@ -32,10 +33,13 @@ export type Outcome = 'clear' | 'hit' | 'left-behind';
 export type HitCause = 'bullet' | 'enemy' | 'spike';
 
 export interface Sim {
+    /** Normal stages or the goal-less endless mode (docs/spec/endless.md). */
+    mode: GameMode;
     stage: StageDef;
     /** Logical height of the screen. */
     height: number;
     startY: number;
+    /** Unreachable (-Infinity) in endless: no clear, and the scroll never stops. */
     goalY: number;
     /** World y of the top edge of the view; it decreases as the screen scrolls up. */
     viewTop: number;
@@ -68,21 +72,27 @@ export interface Sim {
 /** World y of the start ground's top surface for a screen height. */
 export const startYFor = (height: number): number => Math.round(height * START_Y_RATIO);
 
-export function createSim(height: number, stage: StageDef = FIRST_STAGE): Sim {
+export function createSim(height: number, stage: StageDef = FIRST_STAGE, mode: GameMode = 'stage'): Sim {
+    const endless = mode === 'endless';
+    const effective = endless ? stageForMode(mode, stage.number) : stage;
     const startY = startYFor(height);
-    const goalY = startY - stage.goalMeters * PX_PER_METER;
+    // Endless has no goal: an unreachable goalY keeps the clear check false and lets the scroll keep going.
+    const goalY = endless ? Number.NEGATIVE_INFINITY : startY - effective.goalMeters * PX_PER_METER;
+    const platforms = [createWidePlatform('ground', startY, PLATFORM_H)];
+    if (!endless) platforms.push(createWidePlatform('goal', goalY, GOAL_H));
     return {
-        stage,
+        mode,
+        stage: effective,
         height,
         startY,
         goalY,
         viewTop: 0,
         highestFeetY: startY,
         player: createPlayer(startY),
-        platforms: [createWidePlatform('ground', startY, PLATFORM_H), createWidePlatform('goal', goalY, GOAL_H)],
-        walls: wallsFor(stage, startY),
-        spikes: spikesFor(stage, startY),
-        enemies: enemiesFor(stage, startY),
+        platforms,
+        walls: wallsFor(effective, startY),
+        spikes: spikesFor(effective, startY),
+        enemies: enemiesFor(effective, startY),
         field: createBulletField(),
         items: [],
         nextItem: 0,

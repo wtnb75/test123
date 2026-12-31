@@ -75,6 +75,10 @@ export const STOP_SPEED_MULT = 1.5;
 export const WARN_WOBBLE_R = 9;
 export const WARN_STOP_R = 9;
 
+// Modes (docs/spec/endless.md): normal stages, or the goal-less endless mode that reuses stage 3.
+export type GameMode = 'stage' | 'endless';
+export const ENDLESS_MODE: GameMode = 'endless';
+
 // Stages (docs/spec/stages.md): only what differs between them; everything else is shared.
 export interface StageDef {
     number: number;
@@ -240,6 +244,9 @@ export const SWIPE_RADIUS = 28;
 export const RESULT_DELAY = 0.8;
 export const BUTTON_W = 200;
 export const BUTTON_H = 56;
+/** Title mode buttons (START and ∞): width and gap between them (docs/spec/endless.md). */
+export const MODE_BUTTON_W = 150;
+export const MODE_BUTTON_GAP = 12;
 export const TITLE_BUTTON_FROM_BOTTOM = 130;
 export const RESULT_BUTTON1_FROM_BOTTOM = 140;
 export const RESULT_BUTTON2_FROM_BOTTOM = 70;

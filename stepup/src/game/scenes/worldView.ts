@@ -212,19 +212,21 @@ export class WorldView {
             o.fillStyle(COLOR.bullet, bandAlpha);
             o.fillRect(0, height - DANGER_H, SCREEN_WIDTH, DANGER_H);
         }
-        const barX = SCREEN_WIDTH - BAR_RIGHT - BAR_W;
-        const centreX = barX + BAR_W / 2;
-        o.fillStyle(COLOR.barTrack, 0.25);
-        o.fillRect(barX, BAR_TOP, BAR_W, height - BAR_BOTTOM_MARGIN - BAR_TOP);
-        o.fillStyle(COLOR.goal, 1);
-        o.fillRect(centreX - BAR_MARKER_W / 2, BAR_TOP - BAR_MARKER_H / 2, BAR_MARKER_W, BAR_MARKER_H);
-        o.fillStyle(COLOR.barMarker, 1);
-        o.fillRect(
-            centreX - BAR_MARKER_W / 2,
-            barMarkerY(simMeters(s), height, s.stage.goalMeters) - BAR_MARKER_H / 2,
-            BAR_MARKER_W,
-            BAR_MARKER_H,
-        );
+        if (s.mode !== 'endless') {
+            const barX = SCREEN_WIDTH - BAR_RIGHT - BAR_W;
+            const centreX = barX + BAR_W / 2;
+            o.fillStyle(COLOR.barTrack, 0.25);
+            o.fillRect(barX, BAR_TOP, BAR_W, height - BAR_BOTTOM_MARGIN - BAR_TOP);
+            o.fillStyle(COLOR.goal, 1);
+            o.fillRect(centreX - BAR_MARKER_W / 2, BAR_TOP - BAR_MARKER_H / 2, BAR_MARKER_W, BAR_MARKER_H);
+            o.fillStyle(COLOR.barMarker, 1);
+            o.fillRect(
+                centreX - BAR_MARKER_W / 2,
+                barMarkerY(simMeters(s), height, s.stage.goalMeters) - BAR_MARKER_H / 2,
+                BAR_MARKER_W,
+                BAR_MARKER_H,
+            );
+        }
 
         const w = this.warnLayer;
         w.clear();
