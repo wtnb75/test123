@@ -17,6 +17,7 @@ import {
     resultStatus,
     scoreLine,
     timeMarkerColor,
+    titleStart,
     titleTagline,
 } from './game/wordless';
 import { BEST_STORAGE_KEY, OPERATION_POOL, loadBest, type HistoryEntry, type Operation, type TurnSlot } from './game/logic';
@@ -162,6 +163,31 @@ describe('titleTagline', () => {
         expect(chips.map((chip) => chip.marker)).toEqual(['target', 'time']);
         expect(chips[1].text).toBe('60');
         for (const chip of chips) expect(japanese.test(chip.text)).toBe(false);
+    });
+});
+
+describe('titleStart', () => {
+    it('keeps the single START button when there is no record or the saved level is 1', () => {
+        expect(titleStart(null)).toEqual({ primary: { label: 'START', level: 1 }, secondary: null });
+        expect(titleStart(1)).toEqual({ primary: { label: 'START', level: 1 }, secondary: null });
+    });
+
+    it('shows the resume button and Lv.1 when the saved level is 2 or more', () => {
+        expect(titleStart(2)).toEqual({
+            primary: { label: '▶ Lv.2', level: 2 },
+            secondary: { label: 'Lv.1', level: 1 },
+        });
+        expect(titleStart(12)).toEqual({
+            primary: { label: '▶ Lv.12', level: 12 },
+            secondary: { label: 'Lv.1', level: 1 },
+        });
+    });
+
+    it('keeps the labels free of Japanese', () => {
+        for (const label of [titleStart(null).primary.label, titleStart(3).primary.label, titleStart(3).secondary?.label]) {
+            expect(label).toBeDefined();
+            expect(japanese.test(label ?? '')).toBe(false);
+        }
     });
 });
 

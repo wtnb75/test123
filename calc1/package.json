@@ -35,6 +35,7 @@
     "best-store": "workspace:*",
     "game-list-link": "workspace:*",
     "pause": "workspace:*",
+    "progress": "workspace:*",
     "phaser": "catalog:",
     "terser": "catalog:",
     "title-demo": "workspace:*"

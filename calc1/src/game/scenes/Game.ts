@@ -17,6 +17,8 @@ import {
     countUsedMoves,
     loadBest,
     saveBest,
+    saveReachedLevel,
+    progressStore,
     clearResult,
     type HintMove,
     canUseHint,
@@ -164,7 +166,7 @@ export class Game extends Scene {
 
         this.createPauseLayer();
         this.setupInputHandlers();
-        this.startRound(true);
+        this.startRound(this.level === START_LEVEL);
         this.events.on(Scenes.Events.PRE_UPDATE, this.onPreUpdate);
     }
 
@@ -445,6 +447,7 @@ export class Game extends Scene {
         if (this.roundWon) {
             this.level = levelAfterClear(this.level);
             this.reachedLevel = nextReachedLevel(this.reachedLevel, this.level);
+            saveReachedLevel(progressStore, this.roundLevel);
             this.statusText.setText(resultStatus(true)).setColor(C.WIN);
             this.scoreText.setText(this.clearScoreLine());
             this.statusPlay.container
