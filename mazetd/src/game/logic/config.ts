@@ -8,6 +8,8 @@ export const HUD_H = 88;
 // Centers (y) and font sizes of the HUD rows: status, failure cue (coin icon / empty), next-wave preview.
 export const HUD_STATUS_Y = 22;
 export const HUD_CUE_Y = 52;
+/** Radius of the coin-shortage cue icon in row 2 (fits between rows 1 and 3). */
+export const HUD_CUE_RADIUS = 10;
 export const HUD_PREVIEW_Y = 74;
 export const HUD_STATUS_FONT = 24;
 export const HUD_PREVIEW_FONT = 20;
@@ -150,7 +152,7 @@ export const SPLASH_DAMAGE_BY_LEVEL: readonly number[] = [SPLASH_DAMAGE, 2, 3];
 // Tool bar: five tools in one row, then the Start button.
 export const TOOL_W = 104;
 export const TOOL_GAP = 4;
-export const TOOL_H = 72;
+export const TOOL_H = 78;
 export const START_H = 80;
 export const START_W = 336;
 /** Width of the speed button next to Start (336 + 8 + 160 = the board's 504). */

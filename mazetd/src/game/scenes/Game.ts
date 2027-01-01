@@ -11,6 +11,7 @@ import {
     CELL,
     ENEMY_RADIUS,
     FADE_TIME,
+    HUD_CUE_RADIUS,
     HUD_CUE_Y,
     HUD_PREVIEW_FONT,
     HUD_PREVIEW_Y,
@@ -547,6 +548,7 @@ export class Game extends Scene {
         const coinAlert = cue?.target === 'coins';
         if (coinAlert !== this.hudCoinsAlert) this.hudCoins.setColor(coinAlert ? LIFE_ALERT_COLOR : LIFE_COLOR);
         this.hudCoinsAlert = coinAlert;
+        this.hudCoins.setAlpha(coinAlert ? blinkAlpha(this.failureFlash.progress) : 1);
         this.drawFailureHud(cue);
 
         this.updateBanner();
@@ -559,7 +561,7 @@ export class Game extends Scene {
         g.clear();
         if (!cue || cue.target !== 'coins') return;
         const alpha = blinkAlpha(this.failureFlash.progress);
-        drawCoin(g, CANVAS_W / 2, HUD_CUE_Y, 15, COLOR.leak, COLOR.leak, alpha);
+        drawCoin(g, CANVAS_W / 2, HUD_CUE_Y, HUD_CUE_RADIUS, COLOR.leak, COLOR.leak, alpha);
     }
 
     private onPointerDown(pointer: Input.Pointer) {

@@ -10,7 +10,7 @@ import {
     pointToCell,
     type Rect
 } from './layout';
-import { HUD_CUE_Y, HUD_H, HUD_PREVIEW_FONT, HUD_PREVIEW_Y, HUD_STATUS_FONT, HUD_STATUS_Y } from './config';
+import { HUD_CUE_RADIUS, HUD_CUE_Y, HUD_H, HUD_PREVIEW_FONT, HUD_PREVIEW_Y, HUD_STATUS_FONT, HUD_STATUS_Y } from './config';
 
 describe('HUD rows', () => {
     it('puts the status, failure cue and preview rows at y = 22, 52 and 74 with fonts 24 and 20', () => {
@@ -18,11 +18,13 @@ describe('HUD rows', () => {
         expect([HUD_STATUS_FONT, HUD_PREVIEW_FONT]).toEqual([24, 20]);
     });
 
-    it('keeps the rows apart (10-34, 40-64, 64-84) inside HUD_H = 88, above the board', () => {
+    it('keeps the rows apart (10-34, 42-62, 64-84) inside HUD_H = 88, above the board', () => {
         expect([HUD_STATUS_Y - HUD_STATUS_FONT / 2, HUD_STATUS_Y + HUD_STATUS_FONT / 2]).toEqual([10, 34]);
         expect([HUD_PREVIEW_Y - HUD_PREVIEW_FONT / 2, HUD_PREVIEW_Y + HUD_PREVIEW_FONT / 2]).toEqual([64, 84]);
-        expect(HUD_CUE_Y - 12).toBeGreaterThan(34);
-        expect(HUD_CUE_Y + 12).toBeLessThanOrEqual(64);
+        // The cue coin is drawn with a radius plus a 2 px outline (1 px outside the radius on each side).
+        expect([HUD_CUE_Y - HUD_CUE_RADIUS, HUD_CUE_Y + HUD_CUE_RADIUS]).toEqual([42, 62]);
+        expect(HUD_CUE_Y - HUD_CUE_RADIUS - 1).toBeGreaterThan(34);
+        expect(HUD_CUE_Y + HUD_CUE_RADIUS + 1).toBeLessThan(64);
         expect(HUD_PREVIEW_Y + HUD_PREVIEW_FONT / 2).toBeLessThanOrEqual(HUD_H);
         expect(HUD_H).toBe(88);
         expect(BOARD_RECT.y).toBe(96);
@@ -68,20 +70,28 @@ describe('board geometry', () => {
 });
 
 describe('tool bar: five tools in one row, then Start (spec: 操作パネル)', () => {
-    it('puts the five tools 104 × 72 px, 4 px apart, with 2 px margins: wall, turret, slow, splash, sell', () => {
-        expect(BUTTONS.wall).toEqual({ x: 2, y: 784, w: 104, h: 72 });
-        expect(BUTTONS.turret).toEqual({ x: 110, y: 784, w: 104, h: 72 });
-        expect(BUTTONS.slow).toEqual({ x: 218, y: 784, w: 104, h: 72 });
-        expect(BUTTONS.splash).toEqual({ x: 326, y: 784, w: 104, h: 72 });
-        expect(BUTTONS.sell).toEqual({ x: 434, y: 784, w: 104, h: 72 });
+    it('puts the five tools 104 × 78 px, 4 px apart, with 2 px margins: wall, turret, slow, splash, sell', () => {
+        expect(BUTTONS.wall).toEqual({ x: 2, y: 784, w: 104, h: 78 });
+        expect(BUTTONS.turret).toEqual({ x: 110, y: 784, w: 104, h: 78 });
+        expect(BUTTONS.slow).toEqual({ x: 218, y: 784, w: 104, h: 78 });
+        expect(BUTTONS.splash).toEqual({ x: 326, y: 784, w: 104, h: 78 });
+        expect(BUTTONS.sell).toEqual({ x: 434, y: 784, w: 104, h: 78 });
+    });
+
+    it('keeps every tool at least 44 px tall and wide at the 375 x 550 scale (0.573)', () => {
+        const scale = Math.min(375 / 540, 550 / 960);
+        for (const id of ['wall', 'turret', 'slow', 'splash', 'sell'] as const) {
+            expect(BUTTONS[id].h * scale).toBeGreaterThanOrEqual(44);
+            expect(BUTTONS[id].w * scale).toBeGreaterThanOrEqual(44);
+        }
     });
 
     it('puts Start 8 px below the tools, 336 px wide and 80 px tall, at the left edge of the board', () => {
-        expect(BUTTONS.start).toEqual({ x: 18, y: 864, w: 336, h: 80 });
+        expect(BUTTONS.start).toEqual({ x: 18, y: 870, w: 336, h: 80 });
     });
 
     it('puts Speed right of Start with an 8 px gap, 160 px wide, ending at the right edge of the board', () => {
-        expect(BUTTONS.speed).toEqual({ x: 362, y: 864, w: 160, h: 80 });
+        expect(BUTTONS.speed).toEqual({ x: 362, y: 870, w: 160, h: 80 });
         expect(BUTTONS.speed.x + BUTTONS.speed.w).toBe(BOARD_RECT.x + BOARD_RECT.w);
     });
 
@@ -141,8 +151,8 @@ describe('tower upgrade panel (spec: 操作パネル, 砲台のアップグレ�
     it('puts the upgrade and close buttons where Start and Speed are, keeping the same sizes', () => {
         expect(TOWER_BUTTONS.upgrade).toEqual(BUTTONS.start);
         expect(TOWER_BUTTONS.close).toEqual(BUTTONS.speed);
-        expect(TOWER_BUTTONS.upgrade).toEqual({ x: 18, y: 864, w: 336, h: 80 });
-        expect(TOWER_BUTTONS.close).toEqual({ x: 362, y: 864, w: 160, h: 80 });
+        expect(TOWER_BUTTONS.upgrade).toEqual({ x: 18, y: 870, w: 336, h: 80 });
+        expect(TOWER_BUTTONS.close).toEqual({ x: 362, y: 870, w: 160, h: 80 });
     });
 
     it('keeps both tower buttons at least 44 px in both directions at the 375 x 550 scale (0.573)', () => {
@@ -154,16 +164,16 @@ describe('tower upgrade panel (spec: 操作パネル, 砲台のアップグレ�
     });
 
     it('hits upgrade and close when the tower panel is showing, while the tools still respond', () => {
-        expect(buttonAt(18 + 168, 864 + 40, true)).toBe('upgrade');
-        expect(buttonAt(362 + 80, 864 + 40, true)).toBe('close');
-        expect(buttonAt(2 + 52, 784 + 36, true)).toBe('wall');
-        expect(buttonAt(434 + 52, 784 + 36, true)).toBe('sell');
+        expect(buttonAt(18 + 168, 870 + 40, true)).toBe('upgrade');
+        expect(buttonAt(362 + 80, 870 + 40, true)).toBe('close');
+        expect(buttonAt(2 + 52, 784 + 39, true)).toBe('wall');
+        expect(buttonAt(434 + 52, 784 + 39, true)).toBe('sell');
         expect(buttonAt(270, 40, true)).toBeNull();
     });
 
     it('keeps Start and Speed on the normal panel and not upgrade or close there', () => {
-        expect(buttonAt(18 + 168, 864 + 40)).toBe('start');
-        expect(buttonAt(362 + 80, 864 + 40)).toBe('speed');
-        expect(buttonAt(18 + 168, 864 + 40, false)).toBe('start');
+        expect(buttonAt(18 + 168, 870 + 40)).toBe('start');
+        expect(buttonAt(362 + 80, 870 + 40)).toBe('speed');
+        expect(buttonAt(18 + 168, 870 + 40, false)).toBe('start');
     });
 });

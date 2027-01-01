@@ -16,11 +16,11 @@ const POINTS = {
     card1: [98, 470],
     card2: [270, 470],
     start: [270, 748],
-    startButton: [186, 904],
-    speedButton: [442, 904],
-    wallButton: [54, 820],
-    turretButton: [162, 820],
-    sellButton: [486, 820]
+    startButton: [186, 910],
+    speedButton: [442, 910],
+    wallButton: [54, 823],
+    turretButton: [162, 823],
+    sellButton: [486, 823]
 };
 
 const SIZES = [
@@ -86,10 +86,30 @@ try {
         await sleep(450);
         await page.evaluate(() => window.__qa.setup(1, 10, 60));
 
-        // Select turret: the icon is highlighted; select the tower panel buttons later.
+        // Select turret: the icon is highlighted.
         await tap(page, GAME, POINTS.turretButton[0], POINTS.turretButton[1]);
         await sleep(100);
         await shot(page, `${name}-08-tool-turret`);
+
+        // Place a turret and select it: the upgrade (▲ cost, Lv.n→n+1 / Lv.3 MAX) and close (×) panel.
+        await tap(page, GAME, ...cell(0, 1));
+        await waitForQa(page, () => window.__qa?.coins === 35, undefined, 3000);
+        await tap(page, GAME, ...cell(0, 1));
+        await sleep(100);
+        await shot(page, `${name}-08b-tower-panel`);
+        await tap(page, GAME, POINTS.startButton[0], POINTS.startButton[1]);
+        await waitForQa(page, () => window.__qa?.coins === 15, undefined, 3000);
+        await sleep(100);
+        await shot(page, `${name}-08c-tower-lv2`);
+        await page.evaluate(() => window.__qa.setup(1, 10, 100));
+        await tap(page, GAME, POINTS.startButton[0], POINTS.startButton[1]);
+        await waitForQa(page, () => window.__qa?.coins === 65, undefined, 3000);
+        await sleep(100);
+        await shot(page, `${name}-08d-tower-lv3-max`);
+        await tap(page, GAME, POINTS.speedButton[0], POINTS.speedButton[1]);
+        await sleep(100);
+        await shot(page, `${name}-08e-tower-closed`);
+        await page.evaluate(() => window.__qa.setup(1, 10, 60));
 
         // Start the wave, pause it with the play icon, then let the single life go to reach Result.
         await tap(page, GAME, POINTS.startButton[0], POINTS.startButton[1]);
@@ -122,17 +142,80 @@ try {
         await page.context().close();
     }
 
-    // SE landscape: the rotate notice icon covers Title and ignores taps.
+    // SE landscape (667 x 310): the rotate notice icon covers Title, Game and Result, ignores taps,
+    // holds the wave and timers, and letting the viewport return to portrait resumes play.
     const rotate = await newPage(browser, 'se-landscape', { viewport: { width: 667, height: 310 }, hasTouch: true });
     await rotate.goto(BASE);
     await rotate.waitForSelector('canvas', { timeout: 15000 });
     await waitForQa(rotate, () => window.__qa?.scene === 'Title', undefined, 15000);
     await sleep(200);
     await shot(rotate, 'se-landscape-01-rotate-title');
-    console.log(`se-landscape guard ${await rotate.evaluate(() => window.__qa?.guard)}`);
+    const titleGuard = await rotate.evaluate(() => window.__qa?.guard);
+    await tap(rotate, GAME, POINTS.start[0], POINTS.start[1]);
+    await sleep(150);
+    const titleAfterTap = await rotate.evaluate(() => window.__qa?.scene);
+    console.log(`se-landscape title guard ${titleGuard}, scene after tap ${titleAfterTap}`);
+
+    // Back to portrait: the notice clears and Title START opens Game.
     await rotate.setViewportSize({ width: 375, height: 550 });
-    await sleep(300);
-    await shot(rotate, 'se-landscape-02-portrait-again');
+    await waitForQa(rotate, () => window.__qa?.guard === false, undefined, 3000);
+    await sleep(150);
+    await shot(rotate, 'se-landscape-02-title-portrait-again');
+    await tap(rotate, GAME, POINTS.start[0], POINTS.start[1]);
+    await waitForQa(rotate, () => window.__qa?.scene === 'Game', undefined, 5000);
+    await sleep(500);
+    await tap(rotate, GAME, POINTS.startButton[0], POINTS.startButton[1]);
+    await waitForQa(rotate, () => window.__qa?.phase === 'wave', undefined, 3000);
+    await rotate.evaluate(() => window.__qa.setup(1, 1, 60));
+    await sleep(150);
+
+    // Landscape again: the notice covers Game, taps are ignored (the speed button would toggle to ×2)
+    // and the wave's positions do not advance.
+    await rotate.setViewportSize({ width: 667, height: 310 });
+    await waitForQa(rotate, () => window.__qa?.guard === true, undefined, 3000);
+    await sleep(150);
+    await shot(rotate, 'se-landscape-03-rotate-game');
+    const before = await rotate.evaluate(() => ({
+        phase: window.__qa?.phase,
+        speed: window.__qa?.speed,
+        enemies: JSON.stringify(window.__qa?.enemyPositions)
+    }));
+    await tap(rotate, GAME, POINTS.speedButton[0], POINTS.speedButton[1]);
+    await sleep(500);
+    const after = await rotate.evaluate(() => ({
+        phase: window.__qa?.phase,
+        speed: window.__qa?.speed,
+        enemies: JSON.stringify(window.__qa?.enemyPositions)
+    }));
+    console.log(`se-landscape game guard true, before ${JSON.stringify(before)}, after ${JSON.stringify(after)}`);
+
+    // Portrait again: the wave resumes, then its single life runs out to Result.
+    await rotate.setViewportSize({ width: 375, height: 550 });
+    await waitForQa(rotate, () => window.__qa?.guard === false, undefined, 3000);
+    await sleep(400);
+    await shot(rotate, 'se-landscape-04-game-portrait-again');
+    await waitForQa(rotate, () => window.__qa?.scene === 'Result', undefined, 25000);
+    await sleep(200);
+
+    // Landscape again: the notice covers Result and RETRY is ignored.
+    await rotate.setViewportSize({ width: 667, height: 310 });
+    await waitForQa(rotate, () => window.__qa?.guard === true, undefined, 3000);
+    await sleep(150);
+    await shot(rotate, 'se-landscape-05-rotate-result');
+    const retryIgnored = await rotate.evaluate(() => window.__qa?.guard === true);
+    await tap(rotate, GAME, 270, 708); // RETRY
+    await sleep(150);
+    const resultAfterTap = await rotate.evaluate(() => window.__qa?.scene);
+    console.log(`se-landscape result guard ${retryIgnored}, scene after RETRY tap ${resultAfterTap}`);
+
+    // Portrait again: RETRY works and opens Game.
+    await rotate.setViewportSize({ width: 375, height: 550 });
+    await waitForQa(rotate, () => window.__qa?.guard === false, undefined, 3000);
+    await sleep(200);
+    await shot(rotate, 'se-landscape-06-result-portrait-again');
+    await tap(rotate, GAME, 270, 708); // RETRY
+    await waitForQa(rotate, () => window.__qa?.scene === 'Game', undefined, 5000);
+    console.log('se-landscape portrait again: game resumed from Result');
     await rotate.context().close();
 } finally {
     await browser.close();
