@@ -32,7 +32,8 @@ import {
     kindSpeedRate,
     waveSpawnTotal
 } from './wave';
-import { createGame, type Enemy, type GameState, messageText, phaseText, selectTool, startWave, tapCell, update } from './world';
+import { wavePreview } from './preview';
+import { createGame, type Enemy, FAILURE_NO_COINS, type GameState, selectTool, startWave, tapCell, update } from './world';
 
 /** The kind of every enemy of the wave, regular ones and the boss, by spawn index. */
 const kindsOfWave = (wave: number): EnemyKind[] =>
@@ -134,39 +135,26 @@ describe('score with the boss', () => {
     });
 });
 
-describe('the build message in boss waves', () => {
-    const withWall = (wave: number): GameState => {
-        const s = createGame();
-        s.wave = wave;
-        s.board.cells[indexOf(s.board, 0, 5)] = 'wall';
-        return s;
-    };
-
-    it.each([5, 10])('says the boss is coming in wave %i when the board has a building', (wave) => {
-        expect(phaseText(withWall(wave))).toBe(`ウェーブ ${wave} の準備（ボスが来る・開始を押す）`);
+describe('the boss mark in the wave preview', () => {
+    it.each([5, 10])('marks the preview of wave %i with the boss', (wave) => {
+        expect(wavePreview(wave).boss).toBe(true);
     });
 
-    it.each([1, 4, 6, 9])('keeps the plain message in wave %i', (wave) => {
-        expect(phaseText(withWall(wave))).toBe(`ウェーブ ${wave} の準備（開始を押す）`);
+    it.each([1, 4, 6, 9])('does not mark wave %i', (wave) => {
+        expect(wavePreview(wave).boss).toBe(false);
     });
 
-    it('keeps the empty-board hint in a boss wave and puts a failure message before the boss text', () => {
+    it('keeps the boss mark regardless of buildings and shows a failure cue as usual', () => {
         const empty = createGame();
-        empty.wave = 5;
-        expect(phaseText(empty)).toBe('マスをタップして建物を置こう（置いたら開始）');
-        const s = withWall(5);
+        expect(wavePreview(empty.wave).boss).toBe(false);
+        const s = createGame();
+        s.wave = 5;
+        expect(wavePreview(s.wave).boss).toBe(true);
         s.coins = 0;
         selectTool(s, 'turret');
         expect(tapCell(s, 1, 5)).toBe('failed');
-        expect(messageText(s)).toBe('コインが足りません');
-        selectTool(s, 'wall');
-        expect(messageText(s)).toBe('ウェーブ 5 の準備（ボスが来る・開始を押す）');
-    });
-
-    it('shows the wave number only while the wave runs, as before', () => {
-        const s = withWall(5);
-        startWave(s);
-        expect(phaseText(s)).toBe('ウェーブ 5');
+        expect(s.failure).toBe(FAILURE_NO_COINS);
+        expect(wavePreview(s.wave).boss).toBe(true);
     });
 });
 

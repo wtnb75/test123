@@ -7,62 +7,29 @@ import {
     cellCenterX,
     cellCenterY,
     contains,
-    fittedFontSize,
     pointToCell,
     type Rect
 } from './layout';
-import {
-    HUD_H,
-    HUD_MESSAGE_FONT,
-    HUD_MESSAGE_Y,
-    HUD_PREVIEW_FONT,
-    HUD_PREVIEW_FONT_MIN,
-    HUD_PREVIEW_Y,
-    HUD_STATUS_FONT,
-    HUD_STATUS_Y
-} from './config';
+import { HUD_CUE_Y, HUD_H, HUD_PREVIEW_FONT, HUD_PREVIEW_Y, HUD_STATUS_FONT, HUD_STATUS_Y } from './config';
 
 describe('HUD rows', () => {
-    it('puts the status, message and preview rows at y = 22, 52 and 74 with fonts 24, 20 and 20', () => {
-        expect([HUD_STATUS_Y, HUD_MESSAGE_Y, HUD_PREVIEW_Y]).toEqual([22, 52, 74]);
-        expect([HUD_STATUS_FONT, HUD_MESSAGE_FONT, HUD_PREVIEW_FONT]).toEqual([24, 20, 20]);
+    it('puts the status, failure cue and preview rows at y = 22, 52 and 74 with fonts 24 and 20', () => {
+        expect([HUD_STATUS_Y, HUD_CUE_Y, HUD_PREVIEW_Y]).toEqual([22, 52, 74]);
+        expect([HUD_STATUS_FONT, HUD_PREVIEW_FONT]).toEqual([24, 20]);
     });
 
-    it('keeps the three rows apart (10-34, 42-62, 64-84) inside HUD_H = 88, above the board', () => {
-        const rows = [
-            [HUD_STATUS_Y, HUD_STATUS_FONT],
-            [HUD_MESSAGE_Y, HUD_MESSAGE_FONT],
-            [HUD_PREVIEW_Y, HUD_PREVIEW_FONT]
-        ].map(([y, font]) => [y - font / 2, y + font / 2]);
-        expect(rows).toEqual([[10, 34], [42, 62], [64, 84]]);
-        expect(rows[0][1]).toBeLessThan(rows[1][0]);
-        expect(rows[1][1]).toBeLessThan(rows[2][0]);
-        expect(rows[2][1]).toBeLessThanOrEqual(HUD_H);
+    it('keeps the rows apart (10-34, 40-64, 64-84) inside HUD_H = 88, above the board', () => {
+        expect([HUD_STATUS_Y - HUD_STATUS_FONT / 2, HUD_STATUS_Y + HUD_STATUS_FONT / 2]).toEqual([10, 34]);
+        expect([HUD_PREVIEW_Y - HUD_PREVIEW_FONT / 2, HUD_PREVIEW_Y + HUD_PREVIEW_FONT / 2]).toEqual([64, 84]);
+        expect(HUD_CUE_Y - 12).toBeGreaterThan(34);
+        expect(HUD_CUE_Y + 12).toBeLessThanOrEqual(64);
+        expect(HUD_PREVIEW_Y + HUD_PREVIEW_FONT / 2).toBeLessThanOrEqual(HUD_H);
         expect(HUD_H).toBe(88);
         expect(BOARD_RECT.y).toBe(96);
     });
 
-    it('keeps the smallest preview font at 14 px or more on a 390-wide screen (scale 0.72)', () => {
-        expect(HUD_PREVIEW_FONT_MIN * 0.72).toBeGreaterThanOrEqual(14);
-        expect(HUD_PREVIEW_FONT_MIN).toBeLessThanOrEqual(HUD_PREVIEW_FONT);
-    });
-});
-
-describe('fittedFontSize', () => {
-    it('keeps the full size when the text fits exactly (boundary)', () => {
-        expect(fittedFontSize(540, 20, 19.5, 540)).toBe(20);
-    });
-
-    it('keeps the full size when the text is narrower than the limit', () => {
-        expect(fittedFontSize(400, 20, 19.5, 540)).toBe(20);
-    });
-
-    it('scales the size down in proportion when the text overflows slightly', () => {
-        expect(fittedFontSize(544, 20, 19.5, 540)).toBeCloseTo((20 * 540) / 544, 10);
-    });
-
-    it('never goes below the minimum, even when the text is far too wide', () => {
-        expect(fittedFontSize(700, 20, 19.5, 540)).toBe(19.5);
+    it('keeps the preview font at 14 px or more on a 390-wide screen (scale 0.72)', () => {
+        expect(HUD_PREVIEW_FONT * 0.72).toBeGreaterThanOrEqual(14);
     });
 });
 

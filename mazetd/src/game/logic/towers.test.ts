@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type CellKind, getCell, setCell, type Terrain } from './board';
-import { createGame, type GameState, isSlowed, MSG_BLOCKED, MSG_NO_COINS, selectTool, startWave, tapCell, update } from './world';
+import { createGame, FAILURE_BLOCKED, FAILURE_NO_COINS, type GameState, isSlowed, selectTool, startWave, tapCell, update } from './world';
 
 // Hand-derived geometry (spec: 盤面, 砲台, 減速塔, 範囲砲). The board starts at x 18 and y 96 with 56 px cells, so
 // the centre of cell (col, row) is (46 + 56 col, 124 + 56 row). Without terrain the shortest path is the straight
@@ -58,7 +58,7 @@ describe('slow tower placement and sale (減速塔: 費用 20、売却 10)', () 
         s.coins = 19;
         selectTool(s, 'slow');
         expect(tapCell(s, 0, 0)).toBe('failed');
-        expect(s.message).toBe(MSG_NO_COINS);
+        expect(s.failure).toBe(FAILURE_NO_COINS);
         expect(getCell(s.board, 0, 0)).toBe('empty');
         expect(s.coins).toBe(19);
     });
@@ -69,7 +69,7 @@ describe('slow tower placement and sale (減速塔: 費用 20、売却 10)', () 
         const s = createGame(rocks);
         selectTool(s, 'slow');
         expect(tapCell(s, 8, 5)).toBe('failed');
-        expect(s.message).toBe(MSG_BLOCKED);
+        expect(s.failure).toBe(FAILURE_BLOCKED);
         expect(getCell(s.board, 8, 5)).toBe('empty');
         expect(s.coins).toBe(60);
     });
@@ -150,7 +150,7 @@ describe('splash tower placement and sale (範囲砲: 費用 40、売却 20)', (
         s.coins = 39;
         selectTool(s, 'splash');
         expect(tapCell(s, 0, 0)).toBe('failed');
-        expect(s.message).toBe(MSG_NO_COINS);
+        expect(s.failure).toBe(FAILURE_NO_COINS);
         expect(getCell(s.board, 0, 0)).toBe('empty');
     });
 
@@ -343,7 +343,7 @@ describe('splash tower placement: the route check (範囲砲: 道をふさぐ設
         const s = createGame(rocks);
         selectTool(s, 'splash');
         expect(tapCell(s, 8, 5)).toBe('failed');
-        expect(s.message).toBe(MSG_BLOCKED);
+        expect(s.failure).toBe(FAILURE_BLOCKED);
         expect(getCell(s.board, 8, 5)).toBe('empty');
         expect(s.coins).toBe(60);
     });

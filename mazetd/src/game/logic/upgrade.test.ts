@@ -15,8 +15,8 @@ import {
 import {
     closeTowerPanel,
     createGame,
+    FAILURE_NO_COINS,
     type GameState,
-    MSG_NO_COINS,
     selectTool,
     startWave,
     tapCell,
@@ -100,20 +100,20 @@ describe('selecting a tower (砲台を選ぶ)', () => {
     it('clears a failure message when a tower is selected', () => {
         const s = createGame();
         setCell(s.board, 0, 0, 'turret');
-        s.message = MSG_NO_COINS;
+        s.failure = FAILURE_NO_COINS;
         expect(tapCell(s, 0, 0)).toBe('selected');
-        expect(s.message).toBeNull();
+        expect(s.failure).toBeNull();
     });
 
     it('does not select walls or slow towers and leaves their tap ignored', () => {
         const s = createGame();
         setCell(s.board, 0, 0, 'wall');
         setCell(s.board, 1, 0, 'slow');
-        s.message = MSG_NO_COINS;
+        s.failure = FAILURE_NO_COINS;
         expect(tapCell(s, 0, 0)).toBe('ignored');
         expect(tapCell(s, 1, 0)).toBe('ignored');
         expect(s.selected).toBeNull();
-        expect(s.message).toBe(MSG_NO_COINS);
+        expect(s.failure).toBe(FAILURE_NO_COINS);
     });
 
     it('clears the selection when a tool is chosen, the panel is closed, the wave starts, or another cell is placed on', () => {
@@ -207,7 +207,7 @@ describe('upgrading (強化)', () => {
         tapCell(s, 0, 0);
         s.coins = 19;
         expect(upgradeSelected(s)).toBe('failed');
-        expect(s.message).toBe(MSG_NO_COINS);
+        expect(s.failure).toBe(FAILURE_NO_COINS);
         expect(s.coins).toBe(19);
         expect(getTowerLevel(s.board, 0, 0)).toBe(1);
     });
@@ -222,7 +222,7 @@ describe('upgrading (強化)', () => {
         expect(upgradeSelected(s)).toBe('failed');
         s.coins = 20;
         expect(upgradeSelected(s)).toBe('upgraded');
-        expect(s.message).toBeNull();
+        expect(s.failure).toBeNull();
         expect(s.coins).toBe(0);
     });
 

@@ -34,12 +34,16 @@ describe('keys, labels and text', () => {
         expect(mapBestKey('marsh')).toBe('mazetd.best.marsh');
     });
 
-    it('labels a record with the map name and the score', () => {
-        expect(bestLabel('meadow', 1230)).toBe('草原 1230');
-        expect(bestLabel('marsh', 0)).toBe('湿地 0');
+    it('labels a record with the map number and the score (ASCII)', () => {
+        expect(bestLabel('meadow', 1230)).toBe('MAP 1 1230');
+        expect(bestLabel('crag', 80)).toBe('MAP 2 80');
+        expect(bestLabel('marsh', 0)).toBe('MAP 3 0');
+        expect(/[\u3000-\u30ff\u4e00-\u9fff]/u.test(bestLabel('marsh', 0))).toBe(false);
     });
 
     it('formats the Result line as BEST n and BEST --- without a record', () => {
+        expect(formatBest({ score: 1230, label: 'MAP 1 1230', date: DAY })).toBe('BEST 1230');
+        // A legacy Japanese label must never reach the screen: formatBest uses the score only.
         expect(formatBest({ score: 1230, label: '草原 1230', date: DAY })).toBe('BEST 1230');
         expect(formatBest(null)).toBe('BEST ---');
         expect(NEW_BEST_LABEL).toBe('NEW BEST!');
@@ -52,15 +56,15 @@ describe('map records', () => {
         const board = newBoard(s);
 
         expect(board.record('meadow', 100)).toEqual({
-            best: { score: 100, label: '草原 100', date: DAY },
+            best: { score: 100, label: 'MAP 1 100', date: DAY },
             isNew: true
         });
         expect(board.record('crag', 80)).toEqual({
-            best: { score: 80, label: '岩場 80', date: DAY },
+            best: { score: 80, label: 'MAP 2 80', date: DAY },
             isNew: true
         });
-        expect(readJson(s, 'mazetd.best.meadow')).toEqual({ score: 100, label: '草原 100', date: DAY });
-        expect(readJson(s, 'mazetd.best.crag')).toEqual({ score: 80, label: '岩場 80', date: DAY });
+        expect(readJson(s, 'mazetd.best.meadow')).toEqual({ score: 100, label: 'MAP 1 100', date: DAY });
+        expect(readJson(s, 'mazetd.best.crag')).toEqual({ score: 80, label: 'MAP 2 80', date: DAY });
         expect(s.map.has('mazetd.best.marsh')).toBe(false);
         expect(board.load('meadow')?.score).toBe(100);
         expect(board.load('crag')?.score).toBe(80);
@@ -71,10 +75,10 @@ describe('map records', () => {
         const s = new MapStorage();
         const board = newBoard(s);
         expect(board.record('marsh', 0)).toEqual({
-            best: { score: 0, label: '湿地 0', date: DAY },
+            best: { score: 0, label: 'MAP 3 0', date: DAY },
             isNew: true
         });
-        expect(readJson(s, 'mazetd.best.marsh')).toEqual({ score: 0, label: '湿地 0', date: DAY });
+        expect(readJson(s, 'mazetd.best.marsh')).toEqual({ score: 0, label: 'MAP 3 0', date: DAY });
     });
 
     it('updates only when the score is strictly higher than the saved one', () => {
@@ -83,20 +87,20 @@ describe('map records', () => {
         board.record('meadow', 500);
 
         expect(board.record('meadow', 500)).toEqual({
-            best: { score: 500, label: '草原 500', date: DAY },
+            best: { score: 500, label: 'MAP 1 500', date: DAY },
             isNew: false
         });
         expect(board.record('meadow', 499)).toEqual({
-            best: { score: 500, label: '草原 500', date: DAY },
+            best: { score: 500, label: 'MAP 1 500', date: DAY },
             isNew: false
         });
-        expect(readJson(s, 'mazetd.best.meadow')).toEqual({ score: 500, label: '草原 500', date: DAY });
+        expect(readJson(s, 'mazetd.best.meadow')).toEqual({ score: 500, label: 'MAP 1 500', date: DAY });
 
         expect(board.record('meadow', 501)).toEqual({
-            best: { score: 501, label: '草原 501', date: DAY },
+            best: { score: 501, label: 'MAP 1 501', date: DAY },
             isNew: true
         });
-        expect(readJson(s, 'mazetd.best.meadow')).toEqual({ score: 501, label: '草原 501', date: DAY });
+        expect(readJson(s, 'mazetd.best.meadow')).toEqual({ score: 501, label: 'MAP 1 501', date: DAY });
     });
 
     it('does not write a non-finite score and keeps the saved record', () => {
@@ -107,7 +111,7 @@ describe('map records', () => {
 
         board.record('meadow', 100);
         expect(board.record('meadow', Number.POSITIVE_INFINITY)).toEqual({
-            best: { score: 100, label: '草原 100', date: DAY },
+            best: { score: 100, label: 'MAP 1 100', date: DAY },
             isNew: false
         });
         expect(readJson(s, 'mazetd.best.meadow').score).toBe(100);
@@ -121,10 +125,10 @@ describe('map records', () => {
         expect(board.load('meadow')).toBeNull();
         expect(board.load('crag')).toBeNull();
         expect(board.record('meadow', 10)).toEqual({
-            best: { score: 10, label: '草原 10', date: DAY },
+            best: { score: 10, label: 'MAP 1 10', date: DAY },
             isNew: true
         });
-        expect(readJson(s, 'mazetd.best.meadow')).toEqual({ score: 10, label: '草原 10', date: DAY });
+        expect(readJson(s, 'mazetd.best.meadow')).toEqual({ score: 10, label: 'MAP 1 10', date: DAY });
     });
 });
 
@@ -133,37 +137,37 @@ describe('overall mazetd.best', () => {
         const s = new MapStorage();
         const board = newBoard(s);
         board.record('meadow', 100);
-        expect(readJson(s, 'mazetd.best')).toEqual({ score: 100, label: '草原 100', date: DAY });
+        expect(readJson(s, 'mazetd.best')).toEqual({ score: 100, label: 'MAP 1 100', date: DAY });
 
         board.record('crag', 150);
-        expect(readJson(s, 'mazetd.best')).toEqual({ score: 150, label: '岩場 150', date: DAY });
+        expect(readJson(s, 'mazetd.best')).toEqual({ score: 150, label: 'MAP 2 150', date: DAY });
 
         board.record('meadow', 120);
-        expect(readJson(s, 'mazetd.best')).toEqual({ score: 150, label: '岩場 150', date: DAY });
+        expect(readJson(s, 'mazetd.best')).toEqual({ score: 150, label: 'MAP 2 150', date: DAY });
 
         board.record('marsh', 200);
-        expect(readJson(s, 'mazetd.best')).toEqual({ score: 200, label: '湿地 200', date: DAY });
+        expect(readJson(s, 'mazetd.best')).toEqual({ score: 200, label: 'MAP 3 200', date: DAY });
 
         board.record('meadow', 200);
-        expect(readJson(s, 'mazetd.best')).toEqual({ score: 200, label: '湿地 200', date: DAY });
+        expect(readJson(s, 'mazetd.best')).toEqual({ score: 200, label: 'MAP 3 200', date: DAY });
     });
 
     it('rewrites a broken or missing overall record to the highest map record', () => {
         const s = new MapStorage();
         s.map.set('mazetd.best', 'broken');
-        s.map.set('mazetd.best.crag', JSON.stringify({ score: 90, label: '岩場 90' }));
+        s.map.set('mazetd.best.crag', JSON.stringify({ score: 90, label: 'MAP 2 90' }));
         const board = newBoard(s);
         board.record('meadow', 40);
-        expect(readJson(s, 'mazetd.best')).toEqual({ score: 90, label: '岩場 90' });
+        expect(readJson(s, 'mazetd.best')).toEqual({ score: 90, label: 'MAP 2 90' });
     });
 
     it('keeps a date-less record as it is when it becomes the overall record', () => {
         const s = new MapStorage();
-        s.map.set('mazetd.best.crag', JSON.stringify({ score: 90, label: '岩場 90' }));
-        s.map.set('mazetd.best', JSON.stringify({ score: 10, label: '草原 10', date: '2025-05-05' }));
+        s.map.set('mazetd.best.crag', JSON.stringify({ score: 90, label: 'MAP 2 90' }));
+        s.map.set('mazetd.best', JSON.stringify({ score: 10, label: 'MAP 1 10', date: '2025-05-05' }));
         const board = newBoard(s);
         board.record('meadow', 20);
-        expect(readJson(s, 'mazetd.best')).toEqual({ score: 90, label: '岩場 90' });
+        expect(readJson(s, 'mazetd.best')).toEqual({ score: 90, label: 'MAP 2 90' });
     });
 });
 
@@ -175,12 +179,12 @@ describe('when storage cannot be read or written', () => {
     it('still records and keeps the best in memory when getItem and setItem throw', () => {
         const board = createBestBoard(() => ({ getItem: throws, setItem: throws }), TODAY);
         expect(board.record('meadow', 777)).toEqual({
-            best: { score: 777, label: '草原 777', date: DAY },
+            best: { score: 777, label: 'MAP 1 777', date: DAY },
             isNew: true
         });
         expect(board.load('meadow')?.score).toBe(777);
         expect(board.record('meadow', 500)).toEqual({
-            best: { score: 777, label: '草原 777', date: DAY },
+            best: { score: 777, label: 'MAP 1 777', date: DAY },
             isNew: false
         });
         expect(board.record('meadow', 800).isNew).toBe(true);
@@ -194,11 +198,11 @@ describe('when storage cannot be read or written', () => {
             TODAY
         );
         expect(board.record('crag', 420)).toEqual({
-            best: { score: 420, label: '岩場 420', date: DAY },
+            best: { score: 420, label: 'MAP 2 420', date: DAY },
             isNew: true
         });
         expect(board.record('crag', 420)).toEqual({
-            best: { score: 420, label: '岩場 420', date: DAY },
+            best: { score: 420, label: 'MAP 2 420', date: DAY },
             isNew: false
         });
     });
@@ -220,14 +224,14 @@ describe('when storage cannot be read or written', () => {
                 else throws();
             }
         });
-        s.map.set('mazetd.best.meadow', JSON.stringify({ score: 10, label: '草原 10' }));
+        s.map.set('mazetd.best.meadow', JSON.stringify({ score: 10, label: 'MAP 1 10' }));
         const board = createBestBoard(storage, TODAY);
         board.record('meadow', 50);
         expect(board.load('meadow')?.score).toBe(50);
 
         // A higher value appears in storage from elsewhere: the stored one wins.
         writable = true;
-        s.map.set('mazetd.best.meadow', JSON.stringify({ score: 300, label: '草原 300' }));
+        s.map.set('mazetd.best.meadow', JSON.stringify({ score: 300, label: 'MAP 1 300' }));
         expect(board.load('meadow')?.score).toBe(300);
     });
 });

@@ -10,7 +10,7 @@ import {
     type Best,
     type KeyValueStorage
 } from 'best-store';
-import { MAPS, type MapId, mapById } from './maps';
+import { MAPS, type MapId } from './maps';
 
 /** The game directory name: the overall record the index page shows is `mazetd.best`. */
 export const GAME_ID = 'mazetd';
@@ -21,8 +21,11 @@ export const OVERALL_KEY = bestKey(GAME_ID);
 /** A map's key, `<game-dir>.best.<map id>` (e.g. `mazetd.best.meadow`). */
 export const mapBestKey = (mapId: MapId): string => bestKey(GAME_ID, mapId);
 
-/** The label saved with a record: the map name and the score, shown as-is on the index page. */
-export const bestLabel = (mapId: MapId, score: number): string => `${mapById(mapId).name} ${score}`;
+/** The label saved with a record: the map number and the score, shown as-is on the index page. No Japanese. */
+export const bestLabel = (mapId: MapId, score: number): string => {
+    const index = MAPS.findIndex((map) => map.id === mapId);
+    return `MAP ${index + 1} ${score}`;
+};
 
 export const NEW_BEST_LABEL = 'NEW BEST!';
 

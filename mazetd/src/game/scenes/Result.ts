@@ -9,7 +9,7 @@ import { BOARD_COLOR, UI_COLOR } from './palette';
 import { RotateGuard } from './rotateGuard';
 
 const FONT = 'sans-serif';
-const BUTTON_LABELS: Readonly<Record<ResultAction, string>> = { retry: 'もう一度', title: 'タイトルへ' };
+const BUTTON_LABELS: Readonly<Record<ResultAction, string>> = { retry: 'RETRY', title: 'TITLE' };
 /** Centres (y) of the Result texts; they stay clear of the buttons (y 660 and 800) at 375 x 550. */
 const TITLE_Y = 290;
 const ROW_Y = 386;
@@ -35,14 +35,14 @@ export class Result extends Scene {
         this.cameras.main.setBackgroundColor(BG_COLOR);
         this.cameras.main.fadeIn(FADE_TIME * 1000, 0, 0, 0);
         this.add
-            .text(cx, TITLE_Y, data.cleared ? 'クリア！' : 'ゲームオーバー', {
+            .text(cx, TITLE_Y, data.cleared ? 'CLEAR!' : 'GAME OVER', {
                 fontFamily: FONT,
                 fontSize: 64,
                 color: data.cleared ? '#ffe082' : '#ff5252',
                 fontStyle: 'bold'
             })
             .setOrigin(0.5);
-        const lines = [`スコア ${score}`, `撃破数 ${data.kills}`, `到達ウェーブ ${data.wave}/${WAVE_MAX}`, formatBest(best.best)];
+        const lines = [`SCORE ${score}`, `KILLS ${data.kills}`, `WAVE ${data.wave}/${WAVE_MAX}`, formatBest(best.best)];
         lines.forEach((line, i) => {
             this.add.text(cx, ROW_Y + i * ROW_STEP, line, { fontFamily: FONT, fontSize: i === 0 ? 40 : 30, color: '#ffffff' }).setOrigin(0.5);
         });

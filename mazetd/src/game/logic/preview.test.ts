@@ -1,21 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { WAVE_MAX } from './config';
-import { previewForPhase, previewText, wavePreview } from './preview';
+import { previewForPhase, wavePreview } from './preview';
 import { createGame, startWave, update, type Enemy } from './world';
-import { enemyCount, enemyHp, enemyKind } from './wave';
+import { enemyCount, enemyHp, enemyKind, type EnemyKind } from './wave';
 
-// The ten texts written in spec/wave-preview.md (hand-copied from the spec table).
-const SPEC_TEXTS: ReadonlyArray<readonly [number, string]> = [
-    [1, '次: 通常 8（HP 24）'],
-    [2, '次: 通常 10（HP 50）'],
-    [3, '次: 通常 9・高速 3（HP 75）'],
-    [4, '次: 通常 9・高速 3・飛行 2（HP 114）'],
-    [5, '次: 通常 6・高速 4・高耐久 4・飛行 2（HP 200）＋ボス'],
-    [6, '次: 通常 8・高速 4・高耐久 4・飛行 2（HP 262）'],
-    [7, '次: 通常 8・高速 5・高耐久 5・飛行 2（HP 340）'],
-    [8, '次: 通常 9・高速 5・高耐久 5・飛行 3（HP 419）'],
-    [9, '次: 通常 9・高速 6・高耐久 6・飛行 3（HP 516）'],
-    [10, '次: 通常 11・高速 6・高耐久 6・飛行 3（HP 612）＋ボス']
+// The ten previews written in spec/wave-preview.md (hand-copied from the spec table).
+const SPEC_PREVIEWS: ReadonlyArray<readonly [number, ReadonlyArray<readonly [EnemyKind, number]>, number, boolean]> = [
+    [1, [['normal', 8]], 24, false],
+    [2, [['normal', 10]], 50, false],
+    [3, [['normal', 9], ['fast', 3]], 75, false],
+    [4, [['normal', 9], ['fast', 3], ['flyer', 2]], 114, false],
+    [5, [['normal', 6], ['fast', 4], ['tank', 4], ['flyer', 2]], 200, true],
+    [6, [['normal', 8], ['fast', 4], ['tank', 4], ['flyer', 2]], 262, false],
+    [7, [['normal', 8], ['fast', 5], ['tank', 5], ['flyer', 2]], 340, false],
+    [8, [['normal', 9], ['fast', 5], ['tank', 5], ['flyer', 3]], 419, false],
+    [9, [['normal', 9], ['fast', 6], ['tank', 6], ['flyer', 3]], 516, false],
+    [10, [['normal', 11], ['fast', 6], ['tank', 6], ['flyer', 3]], 612, true]
 ];
 
 /** Plays a whole wave with unlimited lives and no towers, and sums the max HP of every regular enemy that ever spawned. */
@@ -42,49 +42,37 @@ function spawnedRegularHp(wave: number): { hp: number; count: number; boss: numb
     return { hp, count, boss };
 }
 
-describe('previewText', () => {
-    it.each(SPEC_TEXTS)('wave %i shows the text from the spec table', (wave, text) => {
-        expect(previewText(wave)).toBe(text);
+describe('wavePreview', () => {
+    it.each(SPEC_PREVIEWS)('wave %i shows the preview from the spec table', (wave, expected, hp, boss) => {
+        expect(wavePreview(wave)).toEqual({
+            counts: expected.map(([kind, count]) => ({ kind, count })),
+            totalHp: hp,
+            boss
+        });
     });
 
     it('lists only kinds that appear (no tank or flyer in waves 1 and 2, no tank in wave 4)', () => {
-        for (const wave of [1, 2]) expect(previewText(wave)).not.toMatch(/高速|高耐久|飛行/);
-        expect(previewText(3)).not.toMatch(/高耐久|飛行/);
-        expect(previewText(4)).not.toContain('高耐久');
+        const kinds = (wave: number) => wavePreview(wave).counts.map((c) => c.kind);
+        for (const wave of [1, 2]) expect(kinds(wave)).toEqual(['normal']);
+        expect(kinds(3)).toEqual(['normal', 'fast']);
+        expect(kinds(4)).not.toContain('tank');
     });
 
     it('orders the kinds normal, fast, tank, flyer', () => {
-        const text = previewText(10);
-        const order = ['通常', '高速', '高耐久', '飛行'].map((k) => text.indexOf(k));
-        expect(order).toEqual([...order].sort((a, b) => a - b));
-        expect(order.every((i) => i >= 0)).toBe(true);
+        expect(wavePreview(10).counts.map((c) => c.kind)).toEqual(['normal', 'fast', 'tank', 'flyer']);
     });
 
-    it('adds the boss mark only in the boss waves 5 and 10', () => {
+    it('flags the boss only in the boss waves 5 and 10', () => {
         for (let wave = 1; wave <= WAVE_MAX; wave++) {
-            expect(previewText(wave).endsWith('＋ボス')).toBe(wave === 5 || wave === 10);
+            expect(wavePreview(wave).boss).toBe(wave === 5 || wave === 10);
         }
     });
 
-    it('never shows the boss HP or count (the total stays the regular enemies only)', () => {
-        expect(previewText(5)).toContain('HP 200）');
-        expect(previewText(5)).not.toContain('66');
-        expect(previewText(10)).toContain('HP 612）');
-    });
-});
-
-describe('previewForPhase', () => {
-    it('shows the next wave text while building', () => {
-        expect(previewForPhase('build', 1)).toBe('次: 通常 8（HP 24）');
-        expect(previewForPhase('build', 2)).toBe('次: 通常 10（HP 50）');
+    it('never includes the boss HP in the total', () => {
+        expect(wavePreview(5).totalHp).toBe(200);
+        expect(wavePreview(10).totalHp).toBe(612);
     });
 
-    it.each(['wave', 'gameover', 'cleared'])('is empty in the %s phase', (phase) => {
-        expect(previewForPhase(phase, 5)).toBe('');
-    });
-});
-
-describe('wavePreview', () => {
     it('counts sum to the wave size without the boss', () => {
         for (let wave = 1; wave <= WAVE_MAX; wave++) {
             const total = wavePreview(wave).counts.reduce((sum, c) => sum + c.count, 0);
@@ -107,5 +95,16 @@ describe('wavePreview', () => {
         let expected = 0;
         for (let i = 0; i < enemyCount(5); i++) expected += enemyHp(5, enemyKind(5, i));
         expect(wavePreview(5).totalHp).toBe(expected);
+    });
+});
+
+describe('previewForPhase', () => {
+    it('shows the next wave preview while building', () => {
+        expect(previewForPhase('build', 1)).toEqual(wavePreview(1));
+        expect(previewForPhase('build', 2)).toEqual(wavePreview(2));
+    });
+
+    it.each(['wave', 'gameover', 'cleared'])('is empty in the %s phase', (phase) => {
+        expect(previewForPhase(phase, 5)).toBeNull();
     });
 });

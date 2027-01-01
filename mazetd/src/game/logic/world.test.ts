@@ -2,12 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { getCell, hasPath, setCell } from './board';
 import {
     createGame,
+    FAILURE_BLOCKED,
+    FAILURE_ENDS,
+    FAILURE_NO_COINS,
+    failureCue,
     type GameState,
-    messageText,
-    MSG_BLOCKED,
-    MSG_NO_COINS,
-    MSG_START_GOAL,
-    phaseText,
     selectTool,
     startWave,
     tapCell,
@@ -70,9 +69,11 @@ describe('initial state', () => {
         expect(s.path).toHaveLength(12);
     });
 
-    it('shows the placement hint while the board is empty', () => {
+    it('starts with no failure cue', () => {
         const s = createGame();
-        expect(messageText(s)).toBe('マスをタップして建物を置こう（置いたら開始）');
+        expect(s.failure).toBeNull();
+        expect(s.failureCell).toBeNull();
+        expect(failureCue(s)).toBeNull();
     });
 });
 
@@ -98,21 +99,22 @@ describe('placing', () => {
     it.each([
         ['S', 4, 0],
         ['G', 4, 11]
-    ])('refuses to build on %s with the S/G message', (_label, col, row) => {
+    ])('refuses to build on %s with the S/G cue', (_label, col, row) => {
         const s = createGame();
         expect(tapCell(s, col, row)).toBe('failed');
-        expect(s.message).toBe(MSG_START_GOAL);
+        expect(s.failure).toBe(FAILURE_ENDS);
+        expect(s.failureCell).toEqual({ col, row });
         expect(s.coins).toBe(60);
         expect(getCell(s.board, col, row)).toBe('empty');
     });
 
-    it('does nothing and keeps the current message when tapping an occupied cell', () => {
+    it('does nothing and keeps the current failure when tapping an occupied cell', () => {
         const s = createGame();
         tapCell(s, 0, 0);
-        s.message = MSG_NO_COINS;
+        s.failure = FAILURE_NO_COINS;
         expect(tapCell(s, 0, 0)).toBe('ignored');
         expect(s.coins).toBe(55);
-        expect(s.message).toBe(MSG_NO_COINS);
+        expect(s.failure).toBe(FAILURE_NO_COINS);
     });
 
     it('succeeds when coins exactly equal the cost', () => {
@@ -122,11 +124,12 @@ describe('placing', () => {
         expect(s.coins).toBe(0);
     });
 
-    it('fails with the no-coins message when one coin short', () => {
+    it('fails with the no-coins cue when one coin short', () => {
         const s = createGame();
         s.coins = 4;
         expect(tapCell(s, 0, 0)).toBe('failed');
-        expect(s.message).toBe(MSG_NO_COINS);
+        expect(s.failure).toBe(FAILURE_NO_COINS);
+        expect(s.failureCell).toBeNull();
         expect(s.coins).toBe(4);
         expect(getCell(s.board, 0, 0)).toBe('empty');
     });
@@ -138,7 +141,7 @@ describe('placing', () => {
         expect(s.coins).toBe(60);
         const before = [...s.board.cells];
         expect(tapCell(s, 8, 5)).toBe('failed');
-        expect(s.message).toBe(MSG_BLOCKED);
+        expect(s.failure).toBe(FAILURE_BLOCKED);
         expect(s.coins).toBe(60);
         expect(s.board.cells).toEqual(before);
         expect(hasPath(s.board)).toBe(true);
@@ -150,16 +153,17 @@ describe('placing', () => {
         for (let col = 0; col < 8; col++) tapCell(s, col, 5);
         expect(s.coins).toBe(0);
         expect(tapCell(s, 8, 5)).toBe('failed');
-        expect(s.message).toBe(MSG_NO_COINS);
+        expect(s.failure).toBe(FAILURE_NO_COINS);
     });
 
-    it('clears a failure message on a successful placement', () => {
+    it('clears a failure on a successful placement', () => {
         const s = createGame();
         tapCell(s, 4, 0);
-        expect(messageText(s)).toBe(MSG_START_GOAL);
+        expect(s.failure).toBe(FAILURE_ENDS);
         tapCell(s, 0, 0);
-        expect(s.message).toBeNull();
-        expect(messageText(s)).toBe(phaseText(s));
+        expect(s.failure).toBeNull();
+        expect(s.failureCell).toBeNull();
+        expect(failureCue(s)).toBeNull();
     });
 });
 
@@ -191,32 +195,32 @@ describe('selling', () => {
         ['an empty cell', 0, 0],
         ['S', 4, 0],
         ['G', 4, 11]
-    ])('does nothing and keeps the message when selling %s', (_label, col, row) => {
+    ])('does nothing and keeps the failure when selling %s', (_label, col, row) => {
         const s = createGame();
         selectTool(s, 'sell');
-        s.message = MSG_BLOCKED;
+        s.failure = FAILURE_BLOCKED;
         expect(tapCell(s, col, row)).toBe('ignored');
         expect(s.coins).toBe(60);
-        expect(s.message).toBe(MSG_BLOCKED);
+        expect(s.failure).toBe(FAILURE_BLOCKED);
     });
 
-    it('clears a failure message on a successful sale', () => {
+    it('clears a failure on a successful sale', () => {
         const s = createGame();
         tapCell(s, 0, 0);
         selectTool(s, 'sell');
-        s.message = MSG_BLOCKED;
+        s.failure = FAILURE_BLOCKED;
         tapCell(s, 0, 0);
-        expect(s.message).toBeNull();
+        expect(s.failure).toBeNull();
     });
 });
 
 describe('tool selection', () => {
-    it('switches the tool and clears a failure message', () => {
+    it('switches the tool and clears a failure', () => {
         const s = createGame();
-        s.message = MSG_NO_COINS;
+        s.failure = FAILURE_NO_COINS;
         selectTool(s, 'turret');
         expect(s.tool).toBe('turret');
-        expect(s.message).toBeNull();
+        expect(s.failure).toBeNull();
     });
 
     it('is allowed during a wave', () => {
@@ -256,8 +260,8 @@ describe('random build sessions (reachable states only)', () => {
                     const refund = beforeKind === 'wall' ? 2 : 12;
                     if (s.coins !== beforeCoins + refund) expect.fail(`wrong refund in game ${game}`);
                 } else {
-                    if (result === 'failed' && s.message === MSG_BLOCKED) blocked++;
-                    if (result === 'failed' && s.message === MSG_NO_COINS) broke++;
+                    if (result === 'failed' && s.failure === FAILURE_BLOCKED) blocked++;
+                    if (result === 'failed' && s.failure === FAILURE_NO_COINS) broke++;
                     if (s.coins !== beforeCoins) expect.fail(`coins changed on ${result}`);
                     if (s.board.cells.some((c, i) => c !== beforeCells[i])) expect.fail(`board changed on ${result}`);
                 }
@@ -273,13 +277,13 @@ describe('random build sessions (reachable states only)', () => {
 });
 
 describe('starting a wave', () => {
-    it('switches to wave, clears the message and spawns nothing until the next update', () => {
+    it('switches to wave, clears the failure and spawns nothing until the next update', () => {
         const s = createGame();
-        s.message = MSG_NO_COINS;
+        s.failure = FAILURE_NO_COINS;
         expect(startWave(s)).toBe(true);
         expect(s.phase).toBe('wave');
-        expect(s.message).toBeNull();
-        expect(messageText(s)).toBe('ウェーブ 1');
+        expect(s.failure).toBeNull();
+        expect(failureCue(s)).toBeNull();
         expect(s.enemies).toHaveLength(0);
     });
 
@@ -326,7 +330,7 @@ describe('starting a wave', () => {
         expect(tapCell(s, 0, 0)).toBe('ignored');
         expect(getCell(s.board, 0, 0)).toBe('empty');
         expect(s.coins).toBe(60);
-        expect(s.message).toBeNull();
+        expect(s.failure).toBeNull();
         expect(startWave(s)).toBe(false);
     });
 
@@ -653,7 +657,7 @@ describe('wave end and results', () => {
         expect(s.wave).toBe(2);
         expect(s.coins).toBe(60 + 2 + 10);
         expect(s.turrets).toHaveLength(0);
-        expect(messageText(s)).toBe('ウェーブ 2 の準備（開始を押す）');
+        expect(s.failure).toBeNull();
     });
 
     it('draws no shot lines from a turret sold after the wave (turret list cleared at wave end)', () => {
@@ -744,48 +748,45 @@ describe('wave end and results', () => {
     });
 });
 
-describe('build hint', () => {
-    const HINT = 'マスをタップして建物を置こう（置いたら開始）';
+describe('failure cues', () => {
+    it('gives each of the three placement reasons a different target and kind', () => {
+        const endsState = createGame();
+        expect(tapCell(endsState, 4, 0)).toBe('failed');
+        const ends = failureCue(endsState)!;
+        expect(ends).toEqual({ kind: 'ends', target: 'cell', cell: { col: 4, row: 0 }, path: [] });
 
-    it('switches to the wave prompt after one placement and back to the hint when everything is sold', () => {
-        const s = createGame();
-        tapCell(s, 0, 0);
-        expect(messageText(s)).toBe('ウェーブ 1 の準備（開始を押す）');
-        selectTool(s, 'sell');
-        tapCell(s, 0, 0);
-        expect(messageText(s)).toBe(HINT);
+        const coinsState = createGame();
+        coinsState.coins = 4;
+        expect(tapCell(coinsState, 0, 0)).toBe('failed');
+        const coins = failureCue(coinsState)!;
+        expect(coins).toEqual({ kind: 'coins', target: 'coins', cell: null, path: [] });
+
+        const blockedState = createGame();
+        blockedState.coins = 100;
+        for (let col = 0; col < 8; col++) tapCell(blockedState, col, 5);
+        expect(tapCell(blockedState, 8, 5)).toBe('failed');
+        const blocked = failureCue(blockedState)!;
+        expect(blocked.kind).toBe('blocked');
+        expect(blocked.target).toBe('path');
+        expect(blocked.cell).toBeNull();
+        expect(blocked.path.length).toBeGreaterThan(0);
+        expect(blocked.path.every((p) => p.col !== endsState.board.start.col || p.row !== endsState.board.start.row)).toBe(true);
+
+        const kinds = new Set([ends.kind, coins.kind, blocked.kind]);
+        const targets = new Set([ends.target, coins.target, blocked.target]);
+        expect(kinds.size).toBe(3);
+        expect(targets.size).toBe(3);
+        expect(ends.cell).not.toBeNull();
+        expect(coins.path).toEqual([]);
+        expect(blocked.path).not.toEqual([]);
     });
 
-    it('applies the same rule in later waves', () => {
-        const s = createGame();
-        s.wave = 2;
-        expect(messageText(s)).toBe(HINT);
-        setCell(s.board, 0, 0, 'turret');
-        expect(messageText(s)).toBe('ウェーブ 2 の準備（開始を押す）');
-    });
-
-    it('counts a slow tower and a splash tower as buildings too, and goes back to the hint when they are sold', () => {
-        for (const tool of ['slow', 'splash'] as const) {
-            const s = createGame();
-            selectTool(s, tool);
-            tapCell(s, 0, 0);
-            expect(messageText(s)).toBe('ウェーブ 1 の準備（開始を押す）');
-            selectTool(s, 'sell');
-            tapCell(s, 0, 0);
-            expect(messageText(s)).toBe(HINT);
-        }
-    });
-
-    it('lets a failure message take priority over the hint', () => {
+    it('reports no cue after the failure is cleared', () => {
         const s = createGame();
         tapCell(s, 4, 0);
-        expect(messageText(s)).toBe(MSG_START_GOAL);
-    });
-
-    it('shows the plain wave label during a wave even on an empty board', () => {
-        const s = createGame();
-        startWave(s);
-        expect(messageText(s)).toBe('ウェーブ 1');
+        expect(failureCue(s)).not.toBeNull();
+        tapCell(s, 0, 0);
+        expect(failureCue(s)).toBeNull();
     });
 });
 

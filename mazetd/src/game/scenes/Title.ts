@@ -9,8 +9,6 @@ import { stageFromQuery } from 'dev-stage';
 
 const FONT = 'sans-serif';
 const NAME_Y = 150;
-const SUB_Y = 225;
-const HEADING_Y = 310;
 // Map thumbnail inside a card: one board cell is THUMB_CELL px.
 const THUMB_CELL = 14;
 const THUMB_TOP = 14;
@@ -37,8 +35,6 @@ export class Title extends Scene {
 
         const cx = CANVAS_W / 2;
         this.addLabel(cx, NAME_Y, 'Maze TD', 72, '#ffffff');
-        this.addLabel(cx, SUB_Y, '迷路を作って守るタワーディフェンス', 26, '#b0bec5');
-        this.addLabel(cx, HEADING_Y, 'マップを選ぶ', 28, '#ffe082');
 
         this.cardGfx = this.add.graphics();
         this.cardLabels = MAP_CARDS.map((card) => this.addLabel(card.x + card.w / 2, card.y + LABEL_OFFSET, '', 28, '#ffffff'));
@@ -105,7 +101,7 @@ export class Title extends Scene {
                 g.lineStyle(SELECTED_BORDER, SELECTED_COLOR).strokeRoundedRect(card.x, card.y, card.w, card.h, 10);
             }
             this.drawThumbnail(g, map, card.x + (card.w - GRID_COLS * THUMB_CELL) / 2, card.y + THUMB_TOP);
-            this.cardLabels[i].setText(selected ? `✓ ${map.name}` : map.name);
+            this.cardLabels[i].setText(selected ? '✓' : '');
         });
     }
 

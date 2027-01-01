@@ -90,5 +90,8 @@ export const UI_COLOR = {
     buttonFlashBorder: 0x9ff7ff,
     buttonSelectedBorder: 0x6ff6ff,
     selected: 0xffe066,
-    levelPip: 0xfff176
+    levelPip: 0xfff176,
+    heart: 0xff7592,
+    coin: 0xffe066,
+    coinEdge: 0xb8860b
 } as const;
