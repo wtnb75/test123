@@ -1,3 +1,4 @@
+import { onKeyDown } from 'input';
 import { Input, Scenes, Scene, type GameObjects } from 'phaser';
 import { bindPauseTriggers, createPauseOverlay } from 'pause';
 
@@ -509,13 +510,13 @@ export class Game extends Scene
             this.confirmDrop();
         });
 
-        this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
+        onKeyDown(this, (_key, event) => {
             const action = keyAction(this.pause, event.keyCode, event.repeat);
 
             if (action) {
                 this.handleKeyAction(action);
             }
-        });
+        }, { allowRepeat: true });
     }
 
     /** Runs a key's game action; the pause has already had first pick (docs/spec/pause.md). */

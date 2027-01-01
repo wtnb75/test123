@@ -1,3 +1,4 @@
+import { onKeyDown } from 'input';
 import { Scene, type GameObjects } from 'phaser';
 import { DemoDirector } from 'title-demo';
 import {
@@ -56,18 +57,6 @@ export class Title extends Scene {
     private candidateBox: GameObjects.Rectangle | null = null;
     private digitTexts = new Map<DigitOption, GameObjects.Text>();
     private starting = false;
-    private readonly onKeyDown = (event: KeyboardEvent): void => {
-        // A key held down from the previous screen (e.g. dismissing a daily result) must not start a game here.
-        if (event.repeat) {
-            return;
-        }
-
-        const digit = digitFromKey(event.key);
-
-        if (digit !== null) {
-            this.startGame(digit);
-        }
-    };
     private readonly onResize = (): void => {
         this.build();
     };
@@ -90,11 +79,17 @@ export class Title extends Scene {
         this.cameras.main.setBackgroundColor(BACKGROUND_COLOR);
         this.locale = detectLocale();
 
-        this.input.keyboard?.on('keydown', this.onKeyDown);
+        // Auto-repeat is dropped here, so a key held down from the previous screen does not start a game.
+        onKeyDown(this, (_key, event) => {
+            const digit = digitFromKey(event.key);
+
+            if (digit !== null) {
+                this.startGame(digit);
+            }
+        });
         this.scale.on('resize', this.onResize);
 
         this.events.once('shutdown', () => {
-            this.input.keyboard?.off('keydown', this.onKeyDown);
             this.scale.off('resize', this.onResize);
         });
 

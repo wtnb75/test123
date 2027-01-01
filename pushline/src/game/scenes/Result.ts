@@ -1,4 +1,4 @@
-import { resultInputReady } from 'input';
+import { onKeyDown, resultInputReady } from 'input';
 import { Scene, type GameObjects } from 'phaser';
 import { PARAMS } from '../params';
 import { bestLabel, type BestRow } from '../logic/best';
@@ -55,8 +55,8 @@ export class Result extends Scene {
         this.retry.box.setInteractive({ useHandCursor: true }).on('pointerup', () => this.go('Game'));
         this.toTitle.box.setInteractive({ useHandCursor: true }).on('pointerup', () => this.go('Title'));
 
-        this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
-            if (!e.repeat && (e.code === 'Space' || e.code === 'Enter')) this.go('Game');
+        onKeyDown(this, (_key, e) => {
+            if (e.code === 'Space' || e.code === 'Enter') this.go('Game');
         });
         this.input.keyboard?.addCapture('SPACE');
         this.events.once('shutdown', () => this.input.keyboard?.removeCapture('SPACE'));

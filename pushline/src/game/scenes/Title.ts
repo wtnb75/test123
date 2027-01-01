@@ -1,3 +1,4 @@
+import { onKeyDown } from 'input';
 import { Scene, type GameObjects } from 'phaser';
 import { PARAMS } from '../params';
 import { Demo } from '../logic/demo';
@@ -43,7 +44,7 @@ export class Title extends Scene {
             duration: PARAMS.startPulseMs / 2, yoyo: true, repeat: -1, ease: 'Sine.easeInOut',
         });
 
-        this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
+        onKeyDown(this, (_key, e) => {
             if (isStartKey(e.code, e.repeat)) this.begin();
         });
         this.input.keyboard?.addCapture('SPACE');

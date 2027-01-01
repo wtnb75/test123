@@ -1,3 +1,4 @@
+import { onKeyDown } from 'input';
 import { Scene, type GameObjects, type Time, type Tweens } from 'phaser';
 import {
     CELL_FILL, CELL_FONT_FAMILY, CELL_LABEL_COLOR, CELL_STROKE, CELL_STROKE_WIDTH, cellLabelSize, COLORS
@@ -132,11 +133,10 @@ export class Game extends Scene {
         this.locale = detectLocale();
         this.startedAt = typeof performance !== 'undefined' ? performance.now() : 0;
 
-        this.input.keyboard?.on('keydown', this.onKeyDown);
+        this.registerKeyboard();
         this.scale.on('resize', this.onResize);
 
         this.events.once('shutdown', () => {
-            this.input.keyboard?.off('keydown', this.onKeyDown);
             this.scale.off('resize', this.onResize);
         });
 
@@ -147,8 +147,13 @@ export class Game extends Scene {
         }
     }
 
+    /** Auto-repeat stays normal input during play; the daily result drops it itself (docs/spec.md "操作仕様"). */
+    private registerKeyboard(): void {
+        onKeyDown(this, (_key, event) => this.handleKeyDown(event), { allowRepeat: true });
+    }
+
     /** Ignores the key press that started this Scene, so it is not typed into the board. */
-    private readonly onKeyDown = (event: KeyboardEvent): void => {
+    private readonly handleKeyDown = (event: KeyboardEvent): void => {
         if (event.timeStamp < this.startedAt) {
             return;
         }
