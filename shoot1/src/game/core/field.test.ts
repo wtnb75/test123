@@ -299,7 +299,7 @@ describe('stepField: firing', () => {
         stepField(fast, input({ dt: 0, elapsedSec: 100, rand: scripted(0, 0.999) }));
         expect(fast.bullets).toHaveLength(1);
         expect(fast.bullets[0].type).toBe('fast');
-        expect(fast.bullets[0].vy).toBeCloseTo(180 * 1.6 * 2, 9);
+        expect(fast.bullets[0].vy).toBeCloseTo(180 * 1.3 * 2, 9);
 
         const nway = quietState();
         nway.enemies.push(enemy({ fireTimer: 0, vy: 0 }));
@@ -341,7 +341,7 @@ describe('stepField: stopper', () => {
         expect(s.enemies[0].y).toBe(180);
         expect(s.enemies[0].phase).toBe('hold');
         expect(s.enemies[0].holdLeft).toBe(3);
-        expect(s.enemies[0].fireTimer).toBeCloseTo(1.4 + 0.15, 9);
+        expect(s.enemies[0].fireTimer).toBeCloseTo(1.6 + 0.15, 9);
         expect(s.bullets).toHaveLength(1);
     });
 
@@ -603,8 +603,8 @@ describe('removeEnemiesAt / removeBulletsAt', () => {
 });
 
 describe('stepField: spiral bullets', () => {
-    // elapsed 100: speed 288, 7 types [straight, aimed, nway3, nway5, spread8, spiral, fast]; r = 0.8 -> index 5 (spiral)
-    const SPEED = 180 * 1.6;
+    // elapsed 100: speed 234 (180 * 1.3), 7 types [straight, aimed, nway3, nway5, spread8, spiral, fast]; r = 0.8 -> index 5 (spiral)
+    const SPEED = 180 * 1.3;
     const STEP = Math.PI / 10;
 
     function spiralStarter(): FieldState {
