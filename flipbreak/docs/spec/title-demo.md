@@ -8,7 +8,7 @@
 
 ## 操作仕様
 
-- START（ボタンのタップ・クリック）、`Enter`、`Space`: `Game` を始める（従来どおり。最初の 1 回だけ有効）。デモの再生中・幕の閉じ開きの間も働く。`Title` の回転の案内（端末を回す絵）が出ている間は受け付けない（従来どおり）。
+- 開始（主ボタンのタップ・クリック。記録がない・保存が 1 のときは `START`、保存が 2 以上なら `▶ STAGE n`）、`Enter`、`Space`: `Game` を始める（最初の 1 回だけ有効）。続きのときは保存した面から、それ以外は面 1 から（`docs/spec.md`「進行の保存」）。保存が 2 以上のときの副ボタン `STAGE 1` のタップ・クリックは面 1 から始める。デモの再生中・幕の閉じ開きの間も働く。`Title` の回転の案内（端末を回す絵）が出ている間は受け付けない（従来どおり）。
 - デモは操作を受け付けない（`Demo` はキー・ポインタ・一時停止のきっかけのリスナーを持たない。画面のほかの場所のタップ・クリック・キー入力は何も起こさない）。
 - `Game`・`Result` の操作は変わらない。
 
@@ -18,14 +18,14 @@
 
 | Scene | キー | 役割 |
 |---|---|---|
-| `Title` | `Title` | 変更あり。`Demo` を背後で起動し、前に暗幕・黒い幕・名前・自己ベスト・START を出す |
+| `Title` | `Title` | 変更あり。`Demo` を背後で起動し、前に暗幕・黒い幕・名前・自己ベスト・開始ボタン（`START`、または `▶ STAGE n` と `STAGE 1`）を出す |
 | `Demo` | `Demo` | 新設。`Game` を継承した背景用の Scene。本物の `Game` と同じ台・玉・ブロック・演出を、ボットの入力で動かす。操作を伝える指の絵を出す。HUD・最初の操作の誘導・入力・一時停止・回転の案内・フェードイン・`Result` への遷移は無い |
 | `Game` / `Result` | 変わらない | 変わらない（Result のボタンの文字だけ RETRY / TITLE） |
 
 - 起動順: `Title`（最初の Scene）→ START で `Game` → `Result` → RETRY で `Game`、TITLE で `Title`（従来どおり）。`Title` に戻ったときも、`Demo` は新しく始まる。
 - `Title` は `create` で `Demo` を `scene.launch('Demo', { run })` し、自分を前面に出す（`scene.bringToTop`）。`Demo` には周の番号 `run`（0, 1, 2, …。最初の走りは 0、作り直すたびに 1 増える）を渡す。`Demo` はその番号でボットの溜めの量と打つ高さを決める（下の「ボット」）。
-- START: `Demo` を停止し（`scene.stop('Demo')`）、`Title` を終えて `Game` を始める（`scene.start('Game')`）。`Game` は従来どおり面 1・スコア 0・残機 `LIVES` から始まり、`Title` に何秒いても変わらない。`Title` の `shutdown` でも `Demo` を止める。
-- `Title` は `localStorage` を読むだけ（自己ベストの表示。`bestStore.load()`）。書かない。
+- 開始: `Demo` を停止し（`scene.stop('Demo')`）、`Title` を終えて `Game` を始める（`scene.start('Game', { stage })`）。`Game` は選んだ面（`START` / `STAGE 1` は面 1、`▶ STAGE n` は保存した面 n）・スコア 0・残機 `LIVES` から始まり、`Title` に何秒いても変わらない。`Title` の `shutdown` でも `Demo` を止める。
+- `Title` は保存を読むだけ（自己ベストの表示は `bestStore.load()`、進行は `progressStore.load()`）。書かない。
 
 ### Title のレイアウト
 
@@ -38,23 +38,24 @@
 | 黒い幕（走りの作り直し） | 画面全体（`W` × `H`） | 黒、不透明度 `1 − runner.opacity()` | 1 |
 | ゲーム名「フリップブレイク」 | 中心 y = 140 | `TITLE_FONT_SIZE` px、白、黒の縁取り | 2 |
 | 自己ベスト（`BEST 1200 STAGE 3` / `BEST ---`） | 中心 y = 210 | `BEST_FONT_SIZE` px、`#ffe680`、黒の縁取り | 2 |
-| START ボタン | 中心 y = 470、`BUTTON_W` × `BUTTON_H` | 従来どおり（塗り `#2f6fd6`・白の枠・ラベル `RESULT_FONT_SIZE`）。脈打ちも従来どおり | 2 |
+| 開始ボタン 1 つ（記録がない・保存が 1 のとき）: `START` | 中心 y = 470、`BUTTON_W` × `BUTTON_H` | 従来どおり（塗り `0x2f6fd6`・白の枠・ラベル `RESULT_FONT_SIZE`）。脈打ちも従来どおり | 2 |
+| 開始ボタン 2 つ（保存が 2 以上のとき）: `▶ STAGE n`（主）と `STAGE 1`（副） | 中心 y = 470、各 `RESUME_BUTTON_W` × `RESUME_BUTTON_H`（164 × 96）、中心 x = 92 と 268（間隔 `RESUME_BUTTON_GAP` 12） | 主は `START` と同じ塗り `0x2f6fd6`・白の枠・脈打ちあり。副は塗り `SECONDARY_BUTTON_COLOR`（`0x4a5368`）・白の枠・脈打ちなし。ラベルはどちらも `RESULT_FONT_SIZE` | 2 |
 | デモの指（左右のフリッパー、発射。下の「デモの指」） | `Demo` の中（`DEMO_FINGER_LEFT` / `DEMO_FINGER_RIGHT` / レーンの玉の中心） | 白い指の絵（`DEMO_FINGER_R`）。発射を離したときは玉の位置に白い輪 | `Demo` の中（`DEPTH.pop`） |
 
-- 描画順（奥から）: `Demo`（台・玉・演出・デモの指）→ 暗幕 → 黒い幕 → 名前・自己ベスト・START →（回転の案内）。START と文字は走りの作り直しの間も隠さない。
+- 描画順（奥から）: `Demo`（台・玉・演出・デモの指）→ 暗幕 → 黒い幕 → 名前・自己ベスト・開始ボタン →（回転の案内）。開始ボタンと文字は走りの作り直しの間も隠さない。
 - 縁取りは黒・太さ 4 px（実装裁量。暗幕越しの台の上でも読めるようにするため）。文字・START は従来の位置のまま。操作の説明の文は置かない（デモの指と、ゲーム中の誘導で伝える）。
 - フェードイン: `Title` の開始時の黒からのフェードイン（`SCENE_FADE_DURATION`）は従来どおり。`Title` のカメラで掛かるので、背後の `Demo` も同じく黒から現れる。フェード中も入力を受け付ける。
 - 置けない画面は無い（どの画面でも同じ論理座標で描き、`Scale.FIT` で縮小する）。`Demo` は常に描く（`__qa.demoVisible` は常に `true`）。`667 × 310` のような横長で小さい画面では回転の案内（端末を回す絵）が全面に載るが、その下で `Demo` は流れている。
 - 手計算の例（論理座標はどの画面でも同じ。実寸 = 論理 × 縮小率）:
 
-  | 画面（幅 × 高さ） | 縮小率（`min(幅 / W, 高さ / H)`） | 黒帯（合計） | 名前 | ベスト | START | 案内 |
+  | 画面（幅 × 高さ） | 縮小率（`min(幅 / W, 高さ / H)`） | 黒帯（合計） | 名前 | ベスト | 開始ボタン（1 つ / 2 つの高さ） | 案内 |
   |---|---|---|---|---|---|---|
-  | 375 × 550（iPhone SE の Safari 縦） | 0.859 | 左右 18% | 120 | 180 | 404 | なし |
-  | 667 × 310（同 横） | 0.484 | 左右 74% | 68 | 102 | 228 | 回転の案内（端末を回す絵） |
-  | 390 × 844 | 1.083 | 上下 18% | 152 | 228 | 509 | なし |
-  | 1280 × 720 | 1.125 | 左右 68% | 158 | 236 | 529 | なし |
+  | 375 × 550（iPhone SE の Safari 縦） | 0.859 | 左右 18% | 120 | 180 | 404（48 px）/ 404（82 px） | なし |
+  | 667 × 310（同 横） | 0.484 | 左右 74% | 68 | 102 | 228（27 px）/ 228（46.5 px） | 回転の案内（端末を回す絵） |
+  | 390 × 844 | 1.083 | 上下 18% | 152 | 228 | 509（61 px）/ 509（104 px） | なし |
+  | 1280 × 720 | 1.125 | 左右 68% | 158 | 236 | 529（63 px）/ 529（108 px） | なし |
 
-  どの大きさでも、全ての要素が画面の中に収まり、重ならない。縮小率が 0.7 以上の画面では、主な文字・START の高さは AGENTS.md 4.6 の実寸（主 14 px・タップ 44 px）を満たす（SE の縦: 名前 34 px・ベスト 19 px・START の文字 21 px・START の高さ 48 px）。SE の横など縮小率 0.7 未満の画面では回転の案内が出る（`docs/spec.md`「画面の大きさ」）。
+  どの大きさでも、全ての要素が画面の中に収まり、重ならない。2 つの開始ボタンは、中心 x = 92 と 268（幅 164、間隔 12）で左右に並び、名前（y = 140）・ベスト（y = 210）・デモの指（y ≥ 588）と重ならない。縮小率が 0.7 以上の画面では、主な文字・開始ボタンの高さは AGENTS.md 4.6 の実寸（主 14 px・タップ 44 px）を満たす（SE の縦: 名前 34 px・ベスト 19 px・ボタンの文字 21 px・2 ボタンの高さ 82 px）。SE の横（0.484）では回転の案内が出るが、2 ボタンは論理 164 × 96 で実寸 79.4 × 46.5 px なので 44 px 以上は満たす（`docs/spec.md`「画面の大きさ」）。
 
 ### デモの指
 
@@ -117,7 +118,7 @@
 
 ## ルール
 
-デモは `Game` のルール・得点・数値・保存に影響しない（`Demo` は `Game` の別のインスタンスで、状態を共有しない）。デモは `Result` へ進まないので、自己ベストを保存しない（`Result` の `init` が保存の唯一の場所）。`Demo` のコード（`DemoGame.ts`・`Game.ts`・`Title.ts`・`demoBot.ts`・`demoRun.ts`）に、自己ベストの記録やブラウザの保存の呼び出しは無い。
+デモは `Game` のルール・得点・数値・保存に影響しない（`Demo` は `Game` の別のインスタンスで、状態を共有しない）。デモは `Result` へ進まず、面クリアでも進行を保存しない（`Game` の面クリアの保存の hook を `Demo` は何もしないものに上書きする）。`Title` は保存を読むだけで書かない。`Demo` のコード（`DemoGame.ts`・`Game.ts`・`Title.ts`・`demoBot.ts`・`demoRun.ts`）に、自己ベストの記録やブラウザの保存の直接の呼び出し（`localStorage` など）は無く、`Demo` は `Result` を始めないので自己ベストも進行も書き換えない。
 
 ## パラメータ表
 
@@ -152,8 +153,8 @@
 - `DEMO_STRIKES`: 5 通り。`delay` は 0 以上 0.1 以下、`hold` は 0.3 以上 0.5 以下で、押すタイミング（`dy` と `delay`）が隣り合う打ち方で同じでない。
 - 走りの性質（40 秒・60 fps・`run` = 0〜3 の 4 通り）: 発射 ≥ 1、左右のフリッパーを両方操作、面 1 のブロックが減って 0 になる、玉を落とさない（残機 3）。空振りの検査として、入力を足し合わせた回数が 0 でないことも見る。
 - 走りの時刻列（`TitleDemoRunner`、`rounds` 1、`waitMs` 20000、`fadeMs` 500）: 19999 まで動かない、20000 で `action`、40000 で `fade-out`（40250 で不透明度 0.5）、40500 で `fade-in`（不透明度 0）、40750 で 0.5、41000 で `waiting`（不透明度 1）、61000 で `action`、81000 で `fade-out`。`requestStart` は最初の 1 回だけ `true`、その後は時計が止まり `update` は `null`。
-- デモは自己ベストを保存しない: デモのファイル（`DemoGame.ts`・`Game.ts`・`Title.ts`・`demoBot.ts`・`demoRun.ts`）のソースに `recordPlay`・`.record(`・`localStorage`・`sessionStorage`・`indexedDB` が無い。`DemoGame` は `Result` を始めない（`onResult` で何もしない）。
-- 回帰: 既存のテスト（物理・入力・状態遷移・自己ベスト・連鎖・マルチボール・一時停止）は書き換えずに通る（自己ベストの表示形式と、案内のアイコンに関するテストは新しい画面に合わせて書き直す）。`Game` → `Result` → `Game` / `Title` の流れ、操作、ルール・数値は変わらない。`Title` に何秒いても、`Game` は面 1・スコア 0・残機 `LIVES` から始まる。
+- デモは自己ベスト・進行を保存しない: デモのファイル（`DemoGame.ts`・`Game.ts`・`Title.ts`・`demoBot.ts`・`demoRun.ts`）のソースに `recordPlay`・`.record(`・`localStorage`・`sessionStorage`・`indexedDB` が無い。`DemoGame` は `Result` を始めない（`onResult` で何もしない）。`DemoGame` は面クリアの保存の hook を何もしないものに上書きし、`Demo` で面をクリアしても `flipbreak.progress` に書かない。`Title` は `flipbreak.progress` を読むだけで書かない。
+- 回帰: 既存のテスト（物理・入力・状態遷移・自己ベスト・連鎖・マルチボール・一時停止）は書き換えずに通る（自己ベストの表示形式と、案内のアイコンに関するテストは新しい画面に合わせて書き直す）。`Game` → `Result` → `Game` / `Title` の流れ、操作、ルール・数値は変わらない。`START` から始めると、`Title` に何秒いても面 1・スコア 0・残機 `LIVES` から始まる。
 - デモの指（`demoGuide`。上の「デモの指」）: `stepDemoGuide` / `demoGuideFrame` の状態遷移（`hold` → `release` → `none`、`DEMO_RELEASE_PULSE` での終わり、溜めていなかったときは `release` を出さない、`playing`・`ready`・`charge` の条件、2 回目の発射でまた輪が出る）、左右の指の反映、指の位置が画面の中に収まること、40 秒の走りで左右の指・`hold`・`release` がすべて現れること
 - 単体テストの対象外: 描画・暗幕・縁取り・幕の見た目、`Demo` の HUD を描かないこととデモの指の絵の見た目（QA のスクリーンショットと連写で確かめる）。
 
@@ -161,15 +162,15 @@
 
 - `Title` の背後でデモが流れ、ボットが発射・フリッパー操作をして面 1 のブロックが減る（スクリーンショット・`__qaDemo` で確認）。デモの左右のフリッパーの指、発射の指（留めている間）と離したときの輪が見える（連写で確認）。
 - 約 40 秒ごとに黒い幕で作り直され、作り直しのたびに `__qa.demoRun` が 1 増え、ボットの狙い（溜めの量・打つ高さ）が変わる（`scripts/qa/title-start.mjs` の `cycle` と単体テスト）。
-- 375 × 550 / 667 × 310 / 390 × 844 / 1280 × 720 で、`Title` の全ての要素（名前・自己ベスト・START）が画面の中に収まり、暗幕越しの台と重なっても読め、デモと指が見える（`scripts/qa/title-viewports.mjs` と `scripts/qa/title-start.mjs`、`scripts/qa/flipbreak-wordless.mjs`）。操作の説明の文は出ない。
-- START（ボタン・`Enter`・`Space`）ですぐ `Game` が始まり、`Title` に 12 秒いても面 1・スコア 0・残機 `LIVES` から始まる（`scripts/qa/title-start.mjs`）。
-- デモは自己ベストを保存しない（単体テストのソース検査と、デモを見たあとも `BEST` が変わらないこと）。
+- 375 × 550 / 667 × 310 / 390 × 844 / 1280 × 720 で、`Title` の全ての要素（名前・自己ベスト・開始ボタン 1 つまたは 2 つ）が画面の中に収まり、暗幕越しの台と重なっても読め、デモと指が見える（`scripts/qa/title-viewports.mjs` と `scripts/qa/title-start.mjs`、`scripts/qa/flipbreak-wordless.mjs`）。操作の説明の文は出ない。
+- 開始（`START` はボタン・`Enter`・`Space`、`▶ STAGE n` はボタン・`Enter`・`Space`、`STAGE 1` はボタン）ですぐ `Game` が始まり、`Title` に 12 秒いても選んだ面（`START` は面 1）・スコア 0・残機 `LIVES` から始まる（`scripts/qa/title-start.mjs` と単体テスト）。保存が 2 以上のときは `▶ STAGE n` と `STAGE 1` の 2 ボタンが実寸 44 px 以上で重ならない（単体テストとスクリーンショット）。
+- デモは自己ベスト・進行を保存しない（単体テストのソース検査と、デモを見たあとも `BEST`・`flipbreak.progress` が変わらないこと）。
 - `pnpm --filter flipbreak run lint`・`test:coverage`（90% 以上）・`build` が通る。単体ビルド・共有ビルドの両方で起動する。dev 専用の `window.__qa` / `__qaDemo` が本番の bundle に残らない。
 
 ## 技術要件
 
 - `flipbreak/package.json` に `"title-demo": "workspace:*"` を宣言する（`TitleDemoRunner` を使う）。`shared/title-demo/README.md` の「使うゲーム」に flipbreak を足す。`pnpm install` でロックファイルを更新する。
-- `Demo` は `Game` を継承し、通常の経路（`Game` → `Result`）の挙動・見た目は変えない。`Game` の `private` のうち `Demo` が使うものを `protected` にし、差し替える部分（フェードイン、入力の登録、一時停止、案内、HUD、フレームの入力、`Result` への遷移）は小さな hook に分ける（`shared/title-demo/README.md` の「本物のゲームを背景で動かす型」）。
+- `Demo` は `Game` を継承し、通常の経路（`Game` → `Result`）の挙動・見た目は変えない。`Game` の `private` のうち `Demo` が使うものを `protected` にし、差し替える部分（フェードイン、入力の登録、一時停止、案内、HUD、フレームの入力、面クリアの保存、`Result` への遷移）は小さな hook に分ける（`shared/title-demo/README.md` の「本物のゲームを背景で動かす型」）。
 - ボットと走りの設定は Phaser に依存しない純粋なロジックにして単体テストする。
 - `Game` の dev 専用の `__qa` は従来の形（`dropBall` などの操作を含む）のまま。`Demo` は別の名前 `__qaDemo`（読み取り専用）にする（`if (import.meta.env.DEV)` の中に直接書き、Scene のキーで名前を決める。本番の bundle に残さない）。
 

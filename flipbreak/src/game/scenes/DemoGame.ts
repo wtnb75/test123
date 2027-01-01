@@ -128,4 +128,8 @@ export class DemoGame extends Game {
     protected override onResult(): void {
         // The demo keeps its last picture until the Title rebuilds it, so it never opens Result or records a best.
     }
+
+    protected override onStageCleared(): void {
+        // The demo never writes reached-stage progress either (docs/spec/title-demo.md).
+    }
 }

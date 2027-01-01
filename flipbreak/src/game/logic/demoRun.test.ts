@@ -86,4 +86,11 @@ describe('the demo files never write the best or browser storage', () => {
         expect(demo).not.toMatch(/scene\.start\(\s*'Result'/);
         expect(demo).not.toMatch(/exit\.to\(/);
     });
+
+    it('the demo scene overrides the stage-clear hook, so progress is never saved', () => {
+        const demo = SOURCES['../scenes/DemoGame.ts'];
+        expect(demo).toMatch(/override onStageCleared/);
+        expect(demo).not.toMatch(/saveReachedStage|progressStore|\.reach\(/);
+        expect(SOURCES['../scenes/Game.ts']).toMatch(/saveReachedStage\(progressStore/);
+    });
 });

@@ -38,6 +38,7 @@
     "screen": "workspace:*",
     "input": "workspace:*",
     "pause": "workspace:*",
+    "progress": "workspace:*",
     "title-demo": "workspace:*",
     "gesture-guide": "workspace:*",
     "phaser": "catalog:",

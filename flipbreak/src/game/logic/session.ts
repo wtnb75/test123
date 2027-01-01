@@ -67,6 +67,8 @@ export interface FrameEvents {
     hitSlings: number[];
     /** Balls lost this frame (0 or 1). */
     ballsLost: number;
+    /** A stage's blocks were all broken this frame (the scene saves progress on it). */
+    stageCleared: boolean;
 }
 
 export class GameSession {
@@ -98,6 +100,7 @@ export class GameSession {
         hitBumpers: [],
         hitSlings: [],
         ballsLost: 0,
+        stageCleared: false,
     };
     private readonly sink: StepSink = {
         block: (i, points, multiplier) => {
@@ -145,6 +148,7 @@ export class GameSession {
         ev.hitBumpers.length = 0;
         ev.hitSlings.length = 0;
         ev.ballsLost = 0;
+        ev.stageCleared = false;
         const dt = Math.min(deltaMs / 1000, FRAME_DT_MAX);
         if (this.phase !== 'playing') {
             this.waitPhase(dt, ev);
@@ -203,6 +207,7 @@ export class GameSession {
             }
             if (stageCleared(this.world.blocks)) {
                 this.pendingStopper = false;
+                this.events.stageCleared = true;
                 this.enterPhase('stageClear', CLEAR_PAUSE);
                 return;
             }

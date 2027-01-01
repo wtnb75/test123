@@ -48,6 +48,7 @@ import { ballText, chargeColor, scoreText, stageText } from '../logic/hud';
 import { ballAt, ballCount, blockRect, flipperTip, WALLS } from '../logic/physics';
 import { READY_BALL_X, READY_BALL_Y, readyGuide } from '../logic/guide';
 import { GameSession, type FrameInput, type ResultData } from '../logic/session';
+import { progressStore, saveReachedStage } from '../logic/progress';
 import { GameEffects } from './effects';
 import { addHand } from 'gesture-guide';
 import { addLabel, BG_COLOR, DEPTH, drawPlayIcon, fadeInScene, RotateGuard, UI_FONT } from './ui';
@@ -260,11 +261,17 @@ export class Game extends Scene {
         this.exit.to('Result', result);
     }
 
+    /** A stage was cleared: save the next stage (the demo overrides this to save nothing). */
+    protected onStageCleared(stage: number): void {
+        saveReachedStage(progressStore, stage);
+    }
+
     update(_time: number, deltaMs: number) {
         const frame = this.frameInput(deltaMs);
         if (frame === null) return;
         this.guideMs += frame.dt;
         const ev = this.session.frame(frame.input, frame.dt * 1000);
+        if (ev.stageCleared) this.onStageCleared(this.session.stage);
         this.playEffects(ev, frame.dt);
         this.render();
         if (ev.result) this.onResult(ev.result);

@@ -6,6 +6,7 @@ import { rotatePromptScale } from '../logic/screen';
 
 export const UI_FONT = 'sans-serif';
 export const BG_COLOR = 0x10162b;
+const BUTTON_FILL = 0x2f6fd6;
 
 /** Draw order, back to front (docs/spec.md "Game"). */
 export const DEPTH = {
@@ -91,9 +92,11 @@ export function addButton(
     width = BUTTON_W,
     depth = 0,
     accepting: () => boolean = () => true,
+    height = BUTTON_H,
+    fill = BUTTON_FILL,
 ): GameObjects.Rectangle {
     const box = scene.add
-        .rectangle(x, y, width, BUTTON_H, 0x2f6fd6)
+        .rectangle(x, y, width, height, fill)
         .setStrokeStyle(3, 0xffffff)
         .setDepth(depth)
         .setInteractive({ useHandCursor: true });

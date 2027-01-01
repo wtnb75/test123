@@ -92,7 +92,9 @@ describe('flipbreak screens are wordless', () => {
 
     it('keeps the game name on the Title and the common English words on the screens', () => {
         expect(sources['./scenes/Title.ts']).toContain(GAME_NAME);
-        expect(sources['./scenes/Title.ts']).toContain('START');
+        expect(sources['./logic/progress.ts']).toContain('START');
+        expect(sources['./logic/progress.ts']).toContain('STAGE 1');
+        expect(sources['./logic/progress.ts']).toContain('▶ STAGE');
         expect(sources['./scenes/Result.ts']).toContain('RETRY');
         expect(sources['./scenes/Result.ts']).toContain('TITLE');
         expect(sources['./scenes/Game.ts']).toContain('PAUSED');
