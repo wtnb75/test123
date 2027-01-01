@@ -1,24 +1,31 @@
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
 import { DemoDirector, StartGate } from 'title-demo';
-import type { DemoAction } from '../core/demoBot';
+import { GLYPH_OUTLINE_COLOR, scaledDimension, scaledFont } from '../core/cellAppearance';
+import { CORRIDOR_GLYPH } from '../core/corridor';
 import { browserStore } from '../core/highScore';
 import { padToggleVisual } from '../core/padToggle';
 import { readPadHidden, writePadHidden } from '../core/padSetting';
 import {
     REFERENCE_CELL,
+    demoBoardFit,
+    demoCorridorFrame,
     demoLayout,
     isStartKey,
     padToggleIconLayout,
     titleLayout,
-    titleSettingsLayout
+    titleSettingsLayout,
+    type DemoLayout
 } from '../core/title';
 import {
     TITLE_DEMO_OPTIONS,
     createTitleDemoGame,
+    type DemoWalk,
+    type TitleDemoAction,
     type TitleDemoDetail,
     type TitleDemoState
 } from '../core/titleDemo';
+import type { Stage } from '../core/types';
 import { BoardView } from './boardView';
 import { showGameListLink } from 'game-list-link';
 import { stageFromQuery } from 'dev-stage';
@@ -30,7 +37,7 @@ const BUTTON_FILL = 0x1e3a5f;
 const BUTTON_STROKE = 0x60a5fa;
 const BUTTON_LABEL_SIZE = 24;
 
-type Demo = DemoDirector<TitleDemoState, DemoAction, TitleDemoDetail>;
+type Demo = DemoDirector<TitleDemoState, TitleDemoAction, TitleDemoDetail>;
 
 /**
  * The title screen (docs/spec/title.md, docs/spec/title-demo.md): the game name, a demo of a bot playing the
@@ -54,8 +61,12 @@ export class Title extends Scene
     private demo?: Demo;
     /** Elapsed time of this Scene (ms), counted from `update`'s delta. */
     private clock = 0;
-    /** What is drawn now (stage, origin, cell): a resize that changes none of it keeps the drawing. */
+    /** What is drawn now (room or corridor, its place and cell): a resize that changes none of it keeps the drawing. */
     private drawnKey = '';
+    /** The "#" marks of the corridor shown now (none while a room is shown). */
+    private corridorMarks: Phaser.GameObjects.Text[] = [];
+    /** Opacity last applied to the corridor marks (the demo's fade). */
+    private corridorAlpha = 1;
 
     constructor ()
     {
@@ -70,6 +81,8 @@ export class Title extends Scene
         this.demo = undefined;
         this.drawnKey = '';
         this.clock = 0;
+        this.corridorMarks = [];
+        this.corridorAlpha = 1;
         this.cameras.main.setBackgroundColor(BACKGROUND_COLOR);
         this.view = new BoardView(this, { originX: 0, originY: 0, cell: REFERENCE_CELL });
 
@@ -111,6 +124,7 @@ export class Title extends Scene
             this.input.keyboard?.off('keydown', this.onKeyDown, this);
             this.input.keyboard?.removeCapture('SPACE');
             this.scale.off('resize', this.place, this);
+            this.clearCorridorMarks();
             this.view.destroy();
             this.demo = undefined;
         });
@@ -125,7 +139,10 @@ export class Title extends Scene
             // QA only: a read-only view of the scene (never part of the production bundle).
             (window as unknown as { __qa?: unknown }).__qa = {
                 scene: 'Title',
-                demoStage: demo?.state.stage.stageNo ?? null,
+                demoVisible: demo !== undefined,
+                demoStage: demo?.state.floor.stageNo ?? null,
+                demoRoom: demo?.state.floorState.roomIndex ?? null,
+                demoMode: demo?.state.mode ?? null,
                 demoPhase: demo?.phase ?? null,
                 demoRounds: demo?.rounds ?? null,
                 padHidden: this.padHidden,
@@ -139,16 +156,39 @@ export class Title extends Scene
         this.clock += delta;
         const event = demo.tick(this.clock);
         if (event) {
-            const stage = demo.state.stage;
             if (event.kind === 'action') {
-                this.view.renderChanged(stage, event.detail.changed);
-                this.view.updatePlayer(stage);
+                this.playDetail(event.detail, demo);
             } else if (event.kind === 'advance' || event.kind === 'fade-in') {
-                // A different stage (maybe another size) is in place: lay it out and draw it again.
+                // A new floor (or a rebuilt run) is in place: lay it out and draw it again.
                 this.drawDemo();
             }
         }
-        this.view.setAlpha(demo.opacity(this.clock));
+        this.applyDemoAlpha(demo);
+    }
+
+    private applyDemoAlpha (demo: Demo): void
+    {
+        const alpha = demo.opacity(this.clock);
+        this.view.setAlpha(alpha);
+        if (alpha === this.corridorAlpha) {
+            return;
+        }
+        this.corridorAlpha = alpha;
+        for (const mark of this.corridorMarks) {
+            mark.setAlpha(alpha);
+        }
+    }
+
+    /** Draws what one action changed: the room's cells, or the switch to the corridor / next room. */
+    private playDetail (detail: TitleDemoDetail, demo: Demo): void
+    {
+        if (detail.kind === 'room') {
+            const stage = demo.state.floorState.current;
+            this.view.renderChanged(stage, detail.changed);
+            this.view.updatePlayer(stage);
+            return;
+        }
+        this.drawDemo();
     }
 
     private place (): void
@@ -166,6 +206,7 @@ export class Title extends Scene
             // Too small to read: the demo stops and is dropped; a new run starts when it fits again.
             this.demo = undefined;
             this.drawnKey = '';
+            this.clearCorridorMarks();
             this.view.destroy();
             return;
         }
@@ -173,10 +214,22 @@ export class Title extends Scene
             this.demo = new DemoDirector(createTitleDemoGame(), TITLE_DEMO_OPTIONS, this.clock);
         }
         this.drawDemo(false);
-        this.view.setAlpha(this.demo.opacity(this.clock));
+        this.applyDemoAlpha(this.demo);
     }
 
-    /** Draws the demo's current stage, centred in the area between the name and the button. */
+    /** The key of the piece on screen (room or corridor, where and how big): unchanged means nothing to redraw. */
+    private displayKey (d: DemoLayout, state: TitleDemoState): string
+    {
+        if (state.mode === 'corridor' && state.walk) {
+            const frame = demoCorridorFrame(d, state.walk.cells, state.walk.index);
+            return `c:${state.floor.stageNo}:${state.walk.corridor}:${state.walk.index}:${frame.cell}:${frame.originX}:${frame.originY}:${frame.left}:${frame.top}`;
+        }
+        const stage = state.floorState.current;
+        const fit = demoBoardFit(d, stage.width, stage.height);
+        return `r:${state.floor.stageNo}:${state.floorState.roomIndex}:${stage.width}:${stage.height}:${fit.cell}:${fit.originX}:${fit.originY}`;
+    }
+
+    /** Draws the demo's current piece (a room or the corridor walk), centred in the area between the name and the button. */
     private drawDemo (force = true): void
     {
         const demo = this.demo;
@@ -185,20 +238,53 @@ export class Title extends Scene
         }
         const { width, height } = this.scale.gameSize;
         const d = demoLayout(width, height);
-        const stage = demo.state.stage;
-        const layout = {
-            originX: Math.round(d.centerX - (stage.width * d.cell) / 2),
-            originY: Math.round(d.centerY - (stage.height * d.cell) / 2),
-            cell: d.cell
-        };
-        // The same stage at the same place and size is already on screen (a resize that moved nothing): keep it.
-        const key = `${stage.stageNo}:${stage.width}:${layout.originX}:${layout.originY}:${layout.cell}`;
+        const state = demo.state;
+        // The same piece at the same place and size is already on screen (a resize that moved nothing): keep it.
+        const key = this.displayKey(d, state);
         if (force === false && key === this.drawnKey) {
             return;
         }
         this.drawnKey = key;
-        this.view.setLayout(layout);
-        this.view.render(stage);
+        this.clearCorridorMarks();
+        if (state.mode === 'corridor' && state.walk) {
+            this.drawCorridor(d, state.walk);
+        } else {
+            const stage = state.floorState.current;
+            const fit = demoBoardFit(d, stage.width, stage.height);
+            this.view.setLayout({ originX: fit.originX, originY: fit.originY, cell: fit.cell });
+            this.view.render(stage);
+        }
+    }
+
+    /** Draws the corridor walk: the "#" of the visible cells and the player's highlight and mark on the walk cell. */
+    private drawCorridor (d: DemoLayout, walk: DemoWalk): void
+    {
+        const frame = demoCorridorFrame(d, walk.cells, walk.index);
+        const style: Phaser.Types.GameObjects.Text.TextStyle = {
+            fontFamily: 'monospace',
+            fontSize: scaledFont(CORRIDOR_GLYPH.size, frame.cell),
+            fontStyle: 'bold',
+            color: CORRIDOR_GLYPH.color,
+            stroke: GLYPH_OUTLINE_COLOR,
+            strokeThickness: scaledDimension(CORRIDOR_GLYPH.stroke, frame.cell)
+        };
+        for (const cell of frame.cells) {
+            const x = frame.originX + (cell.x - frame.left) * frame.cell + frame.cell / 2;
+            const y = frame.originY + (cell.y - frame.top) * frame.cell + frame.cell / 2;
+            this.corridorMarks.push(this.add.text(x, y, '#', style).setOrigin(0.5).setAlpha(this.corridorAlpha));
+        }
+        this.view.setLayout({ originX: frame.originX, originY: frame.originY, cell: frame.cell });
+        this.view.updatePlayer({
+            player: { x: frame.player.x - frame.left, y: frame.player.y - frame.top }
+        } as Stage);
+    }
+
+    private clearCorridorMarks (): void
+    {
+        for (const mark of this.corridorMarks) {
+            mark.destroy();
+        }
+        this.corridorMarks = [];
     }
 
     private onButtonUp (pointer: Phaser.Input.Pointer): void

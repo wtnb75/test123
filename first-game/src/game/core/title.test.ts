@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { StartGate } from 'title-demo';
-import { demoLayout, isStartKey, padToggleIconLayout, titleLayout, titleSettingsLayout } from './title';
+import { demoBoardFit, demoCorridorFrame, demoLayout, isStartKey, padToggleIconLayout, titleLayout, titleSettingsLayout } from './title';
 
 // Expected values are worked by hand from docs/spec/title.md ("パラメータ表" and "テスト観点").
 
@@ -199,6 +199,146 @@ describe('demoLayout', () => {
   });
 });
 
+// Hand-worked from docs/spec/title-demo.md ("レイアウト" and "テスト観点"): a room fitted into the demo region.
+describe('demoBoardFit', () => {
+  it('keeps the demo cell for a room of at most 10 cells and centres it (390x844, 8x8)', () => {
+    expect(demoBoardFit(demoLayout(390, 844), 8, 8)).toEqual({ cell: 30, originX: 75, originY: 318 });
+    expect(demoBoardFit(demoLayout(390, 844), 10, 10)).toEqual({ cell: 30, originX: 45, originY: 288 });
+  });
+
+  it('shrinks a room wider than the region by width (390x844, 13x9 -> cell 27)', () => {
+    expect(demoBoardFit(demoLayout(390, 844), 13, 9)).toEqual({ cell: 27, originX: 20, originY: 317 });
+  });
+
+  it('240x400: 12x8 -> cell 17, origin (18, 140)', () => {
+    expect(demoBoardFit(demoLayout(240, 400), 12, 8)).toEqual({ cell: 17, originX: 18, originY: 140 });
+  });
+
+  it('240x400: 13x13 -> cell 15 (height limits it), origin (23, 111)', () => {
+    expect(demoBoardFit(demoLayout(240, 400), 13, 13)).toEqual({ cell: 15, originX: 23, originY: 111 });
+  });
+
+  it('200x400: 13x13 -> cell 12, origin (22, 130)', () => {
+    expect(demoBoardFit(demoLayout(200, 400), 13, 13)).toEqual({ cell: 12, originX: 22, originY: 130 });
+  });
+
+  it('375x550: 12x8 -> cell 28, origin (20, 178)', () => {
+    expect(demoBoardFit(demoLayout(375, 550), 12, 8)).toEqual({ cell: 28, originX: 20, originY: 178 });
+  });
+});
+
+const straight = (length: number): { x: number; y: number }[] =>
+  Array.from({ length }, (_, i) => ({ x: i, y: 0 }));
+
+// Hand-worked from docs/spec/title-demo.md ("レイアウト" and "テスト観点"): the corridor window.
+describe('demoCorridorFrame', () => {
+  it('390x844: a 6-cell straight corridor fits and is centred (cell 30, origin (105, 423))', () => {
+    const frame = demoCorridorFrame(demoLayout(390, 844), straight(6), 0);
+    expect(frame.cell).toBe(30);
+    expect(frame.left).toBe(0);
+    expect(frame.top).toBe(0);
+    expect(frame.originX).toBe(105);
+    expect(frame.originY).toBe(423);
+    expect(frame.cells).toEqual(straight(6));
+    expect(frame.player).toEqual({ x: 0, y: 0 });
+  });
+
+  it('390x844: a 26-cell straight corridor scrolls a window of 11 columns around the player', () => {
+    const d = demoLayout(390, 844);
+    const middle = demoCorridorFrame(d, straight(26), 10);
+    expect(middle).toMatchObject({ cell: 30, left: 5, top: 0, originX: 30, originY: 423, player: { x: 10, y: 0 } });
+    expect(middle.cells).toEqual(straight(26).slice(5, 16));
+
+    const start = demoCorridorFrame(d, straight(26), 0);
+    expect(start).toMatchObject({ left: 0, originX: 30 });
+    expect(start.cells).toEqual(straight(26).slice(0, 11));
+
+    const end = demoCorridorFrame(d, straight(26), 25);
+    expect(end).toMatchObject({ left: 15, originX: 30 });
+    expect(end.cells).toEqual(straight(26).slice(15, 26));
+  });
+
+  it('390x844: a 26x23 bent corridor uses the window (11 x 20) in both axes and drops the cells outside it', () => {
+    const d = demoLayout(390, 844);
+    const bent = [{ x: 0, y: 0 }, { x: 25, y: 22 }];
+    const first = demoCorridorFrame(d, bent, 0);
+    expect(first).toMatchObject({ cell: 30, left: 0, top: 0, originX: 30, originY: 138, player: { x: 0, y: 0 } });
+    expect(first.cells).toEqual([{ x: 0, y: 0 }]);
+
+    const last = demoCorridorFrame(d, bent, 1);
+    expect(last).toMatchObject({ left: 15, top: 3, originX: 30, originY: 138, player: { x: 25, y: 22 } });
+    expect(last.cells).toEqual([{ x: 25, y: 22 }]);
+  });
+
+  it('240x400: a 6-cell straight corridor is centred (cell 20, origin (60, 198))', () => {
+    const frame = demoCorridorFrame(demoLayout(240, 400), straight(6), 0);
+    expect(frame).toMatchObject({ cell: 20, left: 0, top: 0, originX: 60, originY: 198 });
+    expect(frame.cells).toEqual(straight(6));
+  });
+
+  it('240x400: a 12-cell straight corridor scrolls a window of 10 columns (player at 6 -> left 1)', () => {
+    const frame = demoCorridorFrame(demoLayout(240, 400), straight(12), 6);
+    expect(frame).toMatchObject({ cell: 20, left: 1, top: 0, originX: 20, originY: 198, player: { x: 6, y: 0 } });
+    expect(frame.cells).toEqual(straight(12).slice(1, 11));
+  });
+
+  it('moves the bounding box to (0, 0): a corridor far from the origin draws the same', () => {
+    const shifted = straight(6).map((cell) => ({ x: cell.x + 30, y: cell.y + 40 }));
+    expect(demoCorridorFrame(demoLayout(390, 844), shifted, 0)).toEqual(demoCorridorFrame(demoLayout(390, 844), straight(6), 0));
+  });
+});
+
+describe('the demo pieces stay inside the demo region on the checked screens', () => {
+  const screens: [number, number][] = [[240, 400], [240, 320], [320, 480], [375, 550], [390, 844], [667, 310], [1280, 720]];
+
+  it('a room of up to 13 x 13 cells stays inside the region (and clear of the name and Start)', () => {
+    for (const [width, height] of screens) {
+      const d = demoLayout(width, height);
+      if (!d.visible) {
+        continue;
+      }
+      const t = titleLayout(width, height);
+      expect(d.regionTop).toBeGreaterThanOrEqual(t.nameY + t.fontSize / 2);
+      expect(d.regionBottom).toBeLessThanOrEqual(t.buttonY - t.buttonHeight / 2);
+      for (const [cols, rows] of [[8, 8], [10, 10], [13, 9], [9, 13], [13, 13], [12, 8]]) {
+        const fit = demoBoardFit(d, cols, rows);
+        const left = fit.originX;
+        const right = fit.originX + cols * fit.cell;
+        const top = fit.originY;
+        const bottom = fit.originY + rows * fit.cell;
+        expect(fit.cell).toBeGreaterThanOrEqual(Math.min(d.cell, 1));
+        expect(left).toBeGreaterThanOrEqual(d.centerX - d.regionWidth / 2 - 0.5);
+        expect(right).toBeLessThanOrEqual(d.centerX + d.regionWidth / 2 + 0.5);
+        expect(top).toBeGreaterThanOrEqual(d.regionTop - 0.5);
+        expect(bottom).toBeLessThanOrEqual(d.regionBottom + 0.5);
+      }
+    }
+  });
+
+  it('a corridor window stays inside the region for any length (6..26) and any player cell', () => {
+    for (const [width, height] of screens) {
+      const d = demoLayout(width, height);
+      if (!d.visible) {
+        continue;
+      }
+      for (const length of [6, 13, 26]) {
+        for (const playerIndex of [0, Math.floor(length / 2), length - 1]) {
+          const frame = demoCorridorFrame(d, straight(length), playerIndex);
+          expect(frame.cells.some((c) => c.x === frame.player.x && c.y === frame.player.y)).toBe(true);
+          for (const c of frame.cells) {
+            const left = frame.originX + (c.x - frame.left) * frame.cell;
+            const top = frame.originY + (c.y - frame.top) * frame.cell;
+            expect(left).toBeGreaterThanOrEqual(d.centerX - d.regionWidth / 2 - 0.5);
+            expect(left + frame.cell).toBeLessThanOrEqual(d.centerX + d.regionWidth / 2 + 0.5);
+            expect(top).toBeGreaterThanOrEqual(d.regionTop - 0.5);
+            expect(top + frame.cell).toBeLessThanOrEqual(d.regionBottom + 0.5);
+          }
+        }
+      }
+    }
+  });
+});
+
 describe('the start gate the Title uses', () => {
   it('lets only the first of two start requests in one frame through', () => {
     const gate = new StartGate();
@@ -226,11 +366,16 @@ describe('Title regression (docs/spec/title.md, title-demo.md: no storage, demo 
     expect(offenders).toEqual([]);
   });
 
-  it('generates stages only in the demo adapter (never the start stage)', () => {
+  it('generates stages and floors only in the demo adapter (never the start stage)', () => {
     const offenders = Object.entries(sources)
-      .filter(([, text]) => /generateStage/.test(text))
+      .filter(([, text]) => /generateStage|generateFloor/.test(text))
       .map(([file]) => file);
     expect(offenders).toEqual(['./titleDemo.ts']);
+  });
+
+  it('draws the demo from the floor generator only for floors 1..demoStages (no ?stage= or ?aspect= in the demo)', () => {
+    const demo = sources['./titleDemo.ts'];
+    expect(demo).not.toMatch(/aspect|stageFromQuery|search/);
   });
 
   it('never reads a saved start stage, and reads the query only for the dev stage selection', () => {

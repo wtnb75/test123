@@ -85,16 +85,22 @@ const firstStepTo = (stage: Stage, reach: Reach, target: number): Position | nul
   return { x: idx % stage.width, y: Math.floor(idx / stage.width) };
 };
 
+const samePos = (a: Position, b: Position): boolean => a.x === b.x && a.y === b.y;
+
 /**
- * The actions that take the player to the goal using only what is certain: flag certain bombs next to the
- * player, step on cells that are open or certainly safe. `null` when that cannot be done. The given stage is
- * not changed.
+ * The actions that take the player to `target` using only what is certain: flag certain bombs next to the
+ * player, step on cells that are open or certainly safe. `null` when that cannot be done (the player already
+ * stands on `target`, `target` is outside the board, or nothing certain leads there). The given stage is not
+ * changed.
  */
-export const planDemo = (stage: Stage): DemoAction[] | null => {
+export const planTo = (stage: Stage, targetPos: Position): DemoAction[] | null => {
+  if (!inBounds(stage, targetPos) || samePos(stage.player, targetPos)) {
+    return null;
+  }
   let sim = cloneStage(stage);
   const actions: DemoAction[] = [];
   const limit = 4 * sim.width * sim.height;
-  const goalIdx = indexOf(sim, sim.goal);
+  const targetIdx = indexOf(sim, targetPos);
 
   while (actions.length <= limit) {
     const analysis = analyzeCurrentState(sim);
@@ -119,7 +125,7 @@ export const planDemo = (stage: Stage): DemoAction[] | null => {
       return cell.revealed ? !cell.hasBomb : analysis.knownSafe.has(idx);
     });
 
-    let target: number | null = reach.dist.has(goalIdx) ? goalIdx : null;
+    let target: number | null = reach.dist.has(targetIdx) ? targetIdx : null;
     if (target === null) {
       let bestDist = Infinity;
       for (const [idx, dist] of reach.dist) {
@@ -148,10 +154,17 @@ export const planDemo = (stage: Stage): DemoAction[] | null => {
       return null;
     }
     sim = out.stage;
-    if (out.status === 'goal') {
+    if (samePos(sim.player, targetPos)) {
       return actions.length <= limit ? actions : null;
     }
   }
 
   return null;
 };
+
+/**
+ * The actions that take the player to the goal using only what is certain: flag certain bombs next to the
+ * player, step on cells that are open or certainly safe. `null` when that cannot be done. The given stage is
+ * not changed.
+ */
+export const planDemo = (stage: Stage): DemoAction[] | null => planTo(stage, stage.goal);
