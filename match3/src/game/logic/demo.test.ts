@@ -12,12 +12,13 @@ import {
     MOVES,
     ROWS,
 } from '../params';
-import { normalKinds } from './board';
+import { diagonalPartners, knightPartners, normalKinds, swapPartners } from './board';
 import {
     candidateMoves,
     chooseMove,
     createDemoGame,
     DEMO_OPTIONS,
+    demoPartners,
     pickDecoys,
     rankMoves,
     thinkTimeline,
@@ -51,6 +52,101 @@ describe('candidateMoves (the search order)', () => {
             if (a.r === b.r) expect(a.c + 1).toBe(b.c);
             else expect(a.r + 1).toBe(b.r);
         }
+    });
+
+    it('lists the 98 diagonal pairs of a diagonal day, down-right before down-left', () => {
+        const moves = candidateMoves(diagonalPartners);
+        expect(moves).toHaveLength(98);
+        expect(moves.slice(0, 3)).toEqual([
+            [pos(0, 0), pos(1, 1)],
+            [pos(0, 1), pos(1, 2)],
+            [pos(0, 1), pos(1, 0)],
+        ]);
+        for (const [a, b] of moves) {
+            expect(Math.abs(a.r - b.r)).toBe(1);
+            expect(Math.abs(a.c - b.c)).toBe(1);
+        }
+    });
+
+    it('lists the 168 knight pairs of a knight day, in the rule order', () => {
+        const moves = candidateMoves(knightPartners);
+        expect(moves).toHaveLength(168);
+        expect(moves.slice(0, 4)).toEqual([
+            [pos(0, 0), pos(2, 1)],
+            [pos(0, 0), pos(1, 2)],
+            [pos(0, 1), pos(2, 2)],
+            [pos(0, 1), pos(2, 0)],
+        ]);
+        for (const [a, b] of moves) {
+            expect(Math.abs(a.r - b.r) * Math.abs(a.c - b.c)).toBe(2);
+        }
+    });
+});
+
+describe('the bot on a diagonal or knight day (docs/spec/daily-board.md)', () => {
+    /** Row 0 is 7, gap, 7 and the third 7 sits diagonally below the gap (1, 2): only a diagonal swap clears. */
+    const diagonalBoard = () => stamp(uniqueBoard(ROWS, COLS), 7, [[0, 0], [0, 2], [1, 2]]);
+    /** Column 0 is 7, 7, gap and the third 7 sits a knight's move away (0, 1): only a knight swap clears. */
+    const knightBoard = () => stamp(uniqueBoard(ROWS, COLS), 7, [[0, 0], [1, 0], [0, 1]]);
+
+    it('picks the diagonal swap that makes the row and none under the basic rule', () => {
+        const board = diagonalBoard();
+        expect(chooseMove(board, kinds(), null)).toBeNull();
+        expect(chooseMove(board, kinds(), null, knightPartners)).toBeNull();
+        expect(chooseMove(board, kinds(), null, diagonalPartners)).toEqual([pos(0, 1), pos(1, 2)]);
+    });
+
+    it('picks the knight swap that makes the column and none under the basic rule', () => {
+        const board = knightBoard();
+        expect(chooseMove(board, kinds(), null)).toBeNull();
+        expect(chooseMove(board, kinds(), null, diagonalPartners)).toBeNull();
+        expect(chooseMove(board, kinds(), null, knightPartners)).toEqual([pos(0, 1), pos(2, 0)]);
+    });
+
+    it('ranks and chooses only moves of the rule it is given', () => {
+        const board = diagonalBoard();
+        expect(rankMoves(board, kinds(), null)).toEqual([]);
+        expect(rankMoves(board, kinds(), null, diagonalPartners)).toEqual([[pos(0, 1), pos(1, 2)]]);
+        expect(rankMoves(board, kinds(), null, knightPartners)).toEqual([]);
+    });
+
+    it('runs the demo round with the given rule: plan and play use that rule', () => {
+        for (const [partners, shape] of [
+            [diagonalPartners, (a: { r: number; c: number }, b: { r: number; c: number }) => Math.abs(a.r - b.r) === 1 && Math.abs(a.c - b.c) === 1],
+            [knightPartners, (a: { r: number; c: number }, b: { r: number; c: number }) => Math.abs(a.r - b.r) * Math.abs(a.c - b.c) === 2],
+        ] as const) {
+            const game = createDemoGame(seeded(1), () => false, partners);
+            const state = game.start();
+            expect(state.round.partners).toBe(partners);
+            const plan = game.plan(state) as Move[];
+            expect(plan).toHaveLength(1);
+            const [[a, b]] = plan;
+            expect(shape(a, b)).toBe(true);
+            const result = game.play(state, plan[0]);
+            expect(result.moved).toBe(true);
+            expect(result.detail.steps.length).toBeGreaterThan(0);
+            expect(result.detail.decoys.every((d) => !(d.r === a.r && d.c === a.c))).toBe(true);
+        }
+    });
+});
+
+describe('demoPartners (the Title demo rule for the selected mode)', () => {
+    const DIAGONAL_DAY = '2027-01-06';
+    const KNIGHT_DAY = '2027-01-07';
+
+    it('uses the day rule for DAILY and the basic rule for STAGE', () => {
+        expect(demoPartners('daily', '2026-12-31')).toBe(swapPartners);
+        expect(demoPartners('daily', DIAGONAL_DAY)).toBe(diagonalPartners);
+        expect(demoPartners('daily', KNIGHT_DAY)).toBe(knightPartners);
+        expect(demoPartners('stage', DIAGONAL_DAY)).toBe(swapPartners);
+        expect(demoPartners('stage', KNIGHT_DAY)).toBe(swapPartners);
+    });
+
+    it('builds the demo game of the selected mode with that rule', () => {
+        const daily = createDemoGame(seeded(1), () => false, demoPartners('daily', DIAGONAL_DAY));
+        expect(daily.start().round.partners).toBe(diagonalPartners);
+        const stage = createDemoGame(seeded(1), () => false, demoPartners('stage', DIAGONAL_DAY));
+        expect(stage.start().round.partners).toBe(swapPartners);
     });
 });
 
