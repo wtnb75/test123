@@ -368,6 +368,7 @@ export class Game extends Scene {
         this.pauseLayer.setVisible(this.pause.isPaused);
         if (!this.pause.pausedThisFrame) return;
         this.pending = 0;
+        this.sim.pendingActions = 0; // presses waiting for a fixed step are dropped too
         this.touch.clear();
         this.cameras.main.resetFX();
     }

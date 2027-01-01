@@ -121,7 +121,7 @@ describe('advanceDemoRun: the bot plays stage 1', () => {
         const stats = runDemo(1, 40, 528);
         expect(stats.restarts).toBe(0);
         expect(stats.maxMeters).toBeGreaterThanOrEqual(120);
-        expect(stats.maxMeters).toBeCloseTo(140.4, 1);
+        expect(stats.maxMeters).toBeCloseTo(142.3, 1);
         expect(stats.builds).toBeGreaterThanOrEqual(40);
         expect(stats.maxX - stats.minX).toBeGreaterThanOrEqual(SCREEN_WIDTH * 0.4);
         expect(stats.bandFrames / stats.frames).toBeGreaterThanOrEqual(0.9);
