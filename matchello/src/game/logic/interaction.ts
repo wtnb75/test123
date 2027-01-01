@@ -1,12 +1,16 @@
 // What a press and release on the board means, and what the guiding finger shows.
-import { BLACK, Move, State } from './rules';
+import { Color, Move, State, WHITE } from './rules';
 
-/** Board input counts only on the player's (black) turn, with nothing playing or covering it. */
+/** The CPU plays White in a CPU game and neither side when two people share the device. */
+export const cpuToMove = (turn: Color, twoPlayers: boolean): boolean => !twoPlayers && turn === WHITE;
+
+/** Board input counts on the human's turn, with nothing playing or covering it. */
 export const acceptsInput = (
     state: Pick<State, 'turn' | 'result'>,
     busy: boolean,
     covered: boolean,
-): boolean => !busy && !covered && !state.result && state.turn === BLACK;
+    twoPlayers = false,
+): boolean => !busy && !covered && !state.result && !cpuToMove(state.turn, twoPlayers);
 
 export interface Release {
     selected: number | null;

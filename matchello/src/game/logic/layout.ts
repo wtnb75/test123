@@ -1,7 +1,7 @@
 // Screen size and coordinates, in logical pixels.
 import { createRotatePrompt, portraitSize, type ScreenSize } from 'screen';
 import {
-    BOARD_OFFSET, BOARD_SIZE, BOARD_SIZES, CELL_SIZE, CPU_LEVELS, DEFAULT_BOARD_SIZE, ROTATE_PROMPT_SCALE,
+    BOARD_OFFSET, BOARD_SIZE, BOARD_SIZES, CELL_SIZE, DEFAULT_BOARD_SIZE, OPPONENT_CHOICES, ROTATE_PROMPT_SCALE,
     SCREEN_HEIGHT_MAX, SCREEN_HEIGHT_MIN, SCREEN_WIDTH, type BoardSize,
 } from '../params';
 
@@ -44,7 +44,10 @@ export const PULSE_SCALE = 1.25;
 /** How much a count grows when it has just changed. */
 export const COUNT_BUMP_SCALE = 1.3;
 export const PASS = { iconX: -110, textX: 30, iconRadius: 24, font: 64, panelWidth: 320, panelHeight: 110 };
-export const RESULT = { labelRight: 222, font: 32, titleX: 304, retryX: 456, buttonWidth: 140, buttonHeight: 66 };
+export const RESULT = {
+    labelRight: 222, font: 32, titleX: 304, retryX: 456, buttonWidth: 140, buttonHeight: 66,
+    stoneX: 192, stoneRadius: 30,
+};
 
 export const TITLE = {
     nameFont: 64,
@@ -56,7 +59,7 @@ export const TITLE = {
     startFont: 40,
     /** The 4 / 6 / 8 choice: a square button with a small board picture and the digit. */
     sizeButton: { size: 72, gap: 24, font: 24, board: 32 },
-    /** The weak / normal / strong choice: a square button with 1, 2 or 3 bars. */
+    /** The opponent choice: weak / normal / strong bars and two people in square buttons. */
     levelButton: { size: 64, gap: 16 },
 };
 
@@ -99,9 +102,9 @@ const rowCenters = (centerX: number, count: number, size: number, gap: number): 
 export const sizeChoiceCenters = (centerX: number): number[] =>
     rowCenters(centerX, BOARD_SIZES.length, TITLE.sizeButton.size, TITLE.sizeButton.gap);
 
-/** Centres of the weak / normal / strong buttons, in the order of `CPU_LEVELS`. */
-export const levelChoiceCenters = (centerX: number): number[] =>
-    rowCenters(centerX, CPU_LEVELS.length, TITLE.levelButton.size, TITLE.levelButton.gap);
+/** Centres of the opponent buttons, in the order of `OPPONENT_CHOICES`. */
+export const opponentChoiceCenters = (centerX: number): number[] =>
+    rowCenters(centerX, OPPONENT_CHOICES.length, TITLE.levelButton.size, TITLE.levelButton.gap);
 
 export interface PlayLayout {
     boardTop: number;
