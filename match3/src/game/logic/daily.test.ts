@@ -147,12 +147,12 @@ describe('createDailyRound', () => {
 
 describe("the day's swap rule (docs/spec/daily-board.md)", () => {
     it('starts on a date not yet delivered when the change ships, with the three rules in order', () => {
-        expect(DAILY_RULE_FROM_DATE).toBe('2027-01-05');
+        expect(DAILY_RULE_FROM_DATE).toBe('2027-02-01');
         expect(DAILY_RULES).toEqual(['basic', 'diagonal', 'knight']);
     });
 
     it('keeps every date before the start date on the basic rule', () => {
-        for (const date of ['2026-12-31', '2027-01-01', '2027-01-04', addDays(DAILY_RULE_FROM_DATE, -1)]) {
+        for (const date of ['2026-12-31', '2027-01-01', '2027-01-31', addDays(DAILY_RULE_FROM_DATE, -1)]) {
             expect(dailyRule(date)).toBe('basic');
             expect(dailyPartners(date)).toBe(swapPartners);
         }
@@ -184,7 +184,7 @@ describe("the day's swap rule (docs/spec/daily-board.md)", () => {
             '33533122',
             '53224153',
         ]);
-        const before = '2027-01-04';
+        const before = '2027-01-31';
         const old = new Round(dailyRng(before), { stages: [DAILY_STAGE], index: 0 });
         expect(createDailyRound(before).board).toEqual(old.board);
         expect(createDailyRound(before).partners).toBe(swapPartners);

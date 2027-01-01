@@ -79,7 +79,7 @@
 2. `diagonal`: ナナメの 4 マス（右下・左下・左上・右上。`diagonalPartners`。[ステージ](stages.md) の 4〜6 面と同じ）。
 3. `knight`: 桂馬の位置の最大 8 マス（下 2・右 1、下 2・左 1、下 1・右 2、下 1・左 2、上 1・右 2、上 1・左 2、上 2・右 1、上 2・左 1。`knightPartners`。[ステージ](stages.md) の 7〜9 面と同じ）。
 
-- `dateKey` が `DAILY_RULE_FROM_DATE`（`2027-01-05`）より前の日付は、すべて `basic`。初期盤面も今までと同じ（日付が同じなら、これまでどおりの盤面・補充になる）。
+- `dateKey` が `DAILY_RULE_FROM_DATE`（`2027-02-01`）より前の日付は、すべて `basic`。初期盤面も今までと同じ（日付が同じなら、これまでどおりの盤面・補充になる）。
 - `DAILY_RULE_FROM_DATE` 以降の日付は、開始日からの日数（`dateKey` を UTC の日番号にして引いた差）を 3 で割った余りで、`DAILY_RULES` の順に割り当てる（開始日が `basic`、翌日が `diagonal`、翌々日が `knight`、その翌日は `basic` …）。3 つのルールはどれも同じ割合で出る（例: 開始日から 90 日で 30 日ずつ）。
 - 開始日は、この変更の PR がマージされる時点でまだ配信されていない日付にする。マージがその日以降になるなら、開始日を後ろへ直す。
 
@@ -120,7 +120,7 @@
 | `DAILY_STAGE` | `{ goal: Infinity, moves: MOVES }` | 日替わりの 1 プレイの面データの基本（目標なし・30 手。交換のルールは `dailyStage(dateKey)` が足す） |
 | `DAILY_SEED_PREFIX` | `match3-daily:` | シード文字列の接頭辞 |
 | `DAILY_RULES` | `['basic', 'diagonal', 'knight']` | 日付に割り当てる交換ルールの順 |
-| `DAILY_RULE_FROM_DATE` | `2027-01-05` | 交換ルールが日付で変わり始める日（`YYYY-MM-DD`。この日より前は基本ルールのまま） |
+| `DAILY_RULE_FROM_DATE` | `2027-02-01` | 交換ルールが日付で変わり始める日（`YYYY-MM-DD`。この日より前は基本ルールのまま） |
 | `TITLE_MODE_FROM_BOTTOM` | 204 | Title のモード行の中心 y = H − この値 |
 | `TITLE_MODE_W` / `TITLE_MODE_H` / `TITLE_MODE_GAP` | 108 / 44 / 12 | モードボタンの幅・高さ（タップの的）・間 |
 | 保存キー | `match3.best.daily` | その日のベストの保存キー |
@@ -145,8 +145,8 @@
 - 種と乱数: `fnv1a32('match3-daily:2026-12-31')` = 2948218206、`dailySeed('2027-01-01')` = 1891076570、mulberry32 の最初の 3 値が手計算の表と一致する。同じ日付は同じ列、別の日付は別の列。
 - 同じ日付: 初期盤面（盤面と石の種類）が一致する。同じ手順（同じ交換を 6 回）で、各手の結果（`steps`）・盤面・スコアが一致する。盤面は 8 × 8・6 色・そろい無し・手あり。ナナメの日・桂馬の日も同じ（交換ルール・初期盤面・同じ手順の補充が一致する）。
 - 日付が違うと初期盤面が違う。開始日から 3 日で 3 つの交換ルールとそれぞれの盤面になる。
-- 日付と交換ルール: `DAILY_RULES` が `['basic', 'diagonal', 'knight']`、`DAILY_RULE_FROM_DATE` が `2027-01-05`。開始日より前の日付（`2026-12-31`・`2027-01-01`・`2027-01-04`）はすべて `basic` で、`dailyPartners` が `swapPartners`。開始日は `basic`、翌日は `diagonal`、翌々日は `knight`、その翌日は `basic`。開始日から 90 日で 3 つがそれぞれ 30 日。`dailyPartners` はルールどおりに `swapPartners` / `diagonalPartners` / `knightPartners` を返す。
-- 開始日より前の日付の盤面は今までと同じ（`2026-12-31` の盤面が固定した期待値と一致し、`2027-01-04` の盤面が `new Round(dailyRng(date), { stages: [DAILY_STAGE], index: 0 })` の盤面と一致する）。`dailyStage(date)` は `DAILY_STAGE` と同じ `goal`（無限大）・`moves`（30）で、`swapPartners` がその日のルール、`slide` は無い。
+- 日付と交換ルール: `DAILY_RULES` が `['basic', 'diagonal', 'knight']`、`DAILY_RULE_FROM_DATE` が `2027-02-01`。開始日より前の日付（`2026-12-31`・`2027-01-01`・`2027-01-31`）はすべて `basic` で、`dailyPartners` が `swapPartners`。開始日は `basic`、翌日は `diagonal`、翌々日は `knight`、その翌日は `basic`。開始日から 90 日で 3 つがそれぞれ 30 日。`dailyPartners` はルールどおりに `swapPartners` / `diagonalPartners` / `knightPartners` を返す。
+- 開始日より前の日付の盤面は今までと同じ（`2026-12-31` の盤面が固定した期待値と一致し、`2027-01-31` の盤面が `new Round(dailyRng(date), { stages: [DAILY_STAGE], index: 0 })` の盤面と一致する）。`dailyStage(date)` は `DAILY_STAGE` と同じ `goal`（無限大）・`moves`（30）で、`swapPartners` がその日のルール、`slide` は無い。
 - ナナメの日: `createDailyRound` の `partners` が `diagonalPartners`（`isDiagonalRule` で true）、`hasMove` がそのルールで真、`findHint` の 2 マスがナナメの隣（`|dr| = |dc| = 1`）、その手を `swap` が受け付け、上下左右の隣の交換は受け付けない。
 - 桂馬の日: `partners` が `knightPartners`（`isKnightRule` で true）、`findHint` の 2 マスが桂馬の位置（`|dr| × |dc| = 2`）、その手を `swap` が受け付け、上下左右の隣の交換は受け付けない。
 - 基本ルール: 手数 `MOVES`（30）・スコア 0・面 1・スライドでない。手数を 1 にした Round で成立する交換をすると `next` が `ending`（`stageClear` / `allClear` にならない）。`afterTurn([DAILY_STAGE], 0, 10 億, 5)` は `continue`、手数 0 で `fail`。

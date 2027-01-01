@@ -22,7 +22,7 @@ export type DailyRule = 'basic' | 'diagonal' | 'knight';
 /** The three rules in the order the days take them from `DAILY_RULE_FROM_DATE` on. */
 export const DAILY_RULES: readonly DailyRule[] = ['basic', 'diagonal', 'knight'];
 /** Dates before this one (`YYYY-MM-DD`) keep the basic rule and the board they had (a day not yet delivered). */
-export const DAILY_RULE_FROM_DATE = '2027-01-05';
+export const DAILY_RULE_FROM_DATE = '2027-02-01';
 
 const DAY_MS = 86400000;
 const RULE_PARTNERS: Record<DailyRule, Partners> = {

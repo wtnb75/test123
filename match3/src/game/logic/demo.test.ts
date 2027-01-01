@@ -131,8 +131,8 @@ describe('the bot on a diagonal or knight day (docs/spec/daily-board.md)', () =>
 });
 
 describe('demoPartners (the Title demo rule for the selected mode)', () => {
-    const DIAGONAL_DAY = '2027-01-06';
-    const KNIGHT_DAY = '2027-01-07';
+    const DIAGONAL_DAY = '2027-02-02';
+    const KNIGHT_DAY = '2027-02-03';
 
     it('uses the day rule for DAILY and the basic rule for STAGE', () => {
         expect(demoPartners('daily', '2026-12-31')).toBe(swapPartners);
