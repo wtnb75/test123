@@ -27,4 +27,8 @@ describe('opening', () => {
     it('makes the CPU wait for the reveal and CPU_DELAY_MS before moving when the CPU is first', () => {
         expect(opening(CPU).cpuFirstMoveMs).toBe(START_REVEAL_MS + CPU_DELAY_MS);
     });
+
+    it.each(SIDES)('lets the first side %i act right after the reveal in two-player mode', (first) => {
+        expect(opening(first, true)).toEqual({ revealEndMs: START_REVEAL_MS, cpuFirstMoveMs: null });
+    });
 });

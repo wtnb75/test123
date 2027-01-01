@@ -3,7 +3,8 @@ import { Core, GameObjects, Input, Scene, Tweens } from 'phaser';
 import { SceneExit } from 'scene';
 import { chooseCpuMove } from '../logic/cpu';
 import { type CpuLevel, DEFAULT_CPU_LEVEL } from '../logic/cpuLevel';
-import { isPrimaryButton, pressAction, releaseWasMissed, fingerFor, HintMemory, isFirstPlayerTurn, newHintMemory, bannedPair, Pair, resolveRelease, selectionWhileDragging } from '../logic/interaction';
+import { isPrimaryButton, pressAction, releaseWasMissed, fingerFor, HintMemory, isFirstTurn, newHintMemory, bannedPair, Pair, resolveRelease, selectionWhileDragging } from '../logic/interaction';
+import { cpuMoves, isHumanTurn, resultLabel } from '../logic/twoPlayer';
 import { PIP_X, PlayLayout, playLayout, popAnchor, resultLayout, turnBarWidth } from '../logic/layout';
 import { applyMove, CPU, isSwappable, Move, newState, other, Outcome, Owner, PLAYER, State } from '../logic/rules';
 import { clearFrame, clearTimeline } from '../logic/timeline';
@@ -42,6 +43,7 @@ const hudOf = (state: State): Hud => ({
 export class Play extends Scene {
     private first: Owner = PLAYER;
     private cpuLevel: CpuLevel = DEFAULT_CPU_LEVEL;
+    private twoPlayer = false;
     private state!: State;
     private layout!: PlayLayout;
     private height = 0;
@@ -67,9 +69,10 @@ export class Play extends Scene {
         super('Play');
     }
 
-    init(data: { first?: Owner; cpuLevel?: CpuLevel }) {
+    init(data: { first?: Owner; cpuLevel?: CpuLevel; twoPlayer?: boolean }) {
         this.first = data.first ?? PLAYER;
         this.cpuLevel = data.cpuLevel ?? DEFAULT_CPU_LEVEL;
+        this.twoPlayer = data.twoPlayer ?? false;
     }
 
     create() {
@@ -124,7 +127,7 @@ export class Play extends Scene {
     }
 
     private canAct() {
-        return !this.busy && !this.state.result && this.state.turn === PLAYER;
+        return !this.busy && isHumanTurn(this.state, this.twoPlayer);
     }
 
     /** Shows who moves first before the board appears; no input and no CPU move until it ends. */
@@ -140,7 +143,7 @@ export class Play extends Scene {
             yoyo: true,
             repeat: -1,
         });
-        const { revealEndMs, cpuFirstMoveMs } = opening(this.first);
+        const { revealEndMs, cpuFirstMoveMs } = opening(this.first, this.twoPlayer);
         this.time.delayedCall(revealEndMs, () => {
             this.clear(this.revealLayer);
             // The CPU's first move is already scheduled: keep the board closed while it waits.
@@ -248,7 +251,7 @@ export class Play extends Scene {
         if (this.state.result) {
             this.busy = true;
             this.time.delayedCall(RESULT_DELAY_MS, () => this.showResult());
-        } else if (this.state.turn === CPU) {
+        } else if (cpuMoves(this.state, this.twoPlayer)) {
             this.busy = true;
             this.time.delayedCall(CPU_DELAY_MS, () => this.play(chooseCpuMove(this.state, Math.random, this.cpuLevel)));
         }
@@ -372,7 +375,7 @@ export class Play extends Scene {
     }
 
     private drawBoard() {
-        const yourTurn = this.state.turn === PLAYER && !this.state.result;
+        const yourTurn = isHumanTurn(this.state, this.twoPlayer);
         this.clear(this.tiles);
         this.clear(this.stoneLayer);
         this.clear(this.hints);
@@ -381,8 +384,8 @@ export class Play extends Scene {
             const { x, y } = this.layout.cell(i);
             const tile = this.add.rectangle(x, y, CELL_SIZE - TILE_MARGIN * 2, CELL_SIZE - TILE_MARGIN * 2, TILE_COLOR);
             this.tiles.add(tile);
-            // The player's first move: pulse the empty cells.
-            if (yourTurn && !owner && isFirstPlayerTurn(this.state)) {
+            // Each side's first move: pulse the empty cells.
+            if (yourTurn && !owner && isFirstTurn(this.state, this.twoPlayer)) {
                 this.tweens.add({ targets: tile, alpha: 0.4, duration: 600, yoyo: true, repeat: -1 });
             }
         });
@@ -460,7 +463,7 @@ export class Play extends Scene {
     }
 
     private drawFinger() {
-        const hint = fingerFor(this.state, this.selected, this.memory);
+        const hint = fingerFor(this.state, this.selected, this.memory, this.twoPlayer);
         if (!hint) return;
         const from = this.layout.cell(hint.kind === 'tap' ? hint.at : hint.from);
         const finger = addFinger(this, from.x, from.y);
@@ -495,20 +498,21 @@ export class Play extends Scene {
 
     private showResult() {
         const { result } = this.state;
+        if (!result) return;
         const layout = resultLayout(this.height);
         const cx = SCREEN_WIDTH / 2;
         this.add.rectangle(cx, this.height / 2, SCREEN_WIDTH, this.height, 0x020617, 0.8);
-        const winners: Owner[] = result === 'draw' ? [PLAYER, CPU] : [result as Owner];
+        const winners: Owner[] = result === 'draw' ? [PLAYER, CPU] : [result];
         winners.forEach((owner, i) => {
             addMark(this, cx + (i - (winners.length - 1) / 2) * RESULT_MARK_GAP, layout.marksY, owner, RESULT_MARK_RADIUS);
         });
-        addLabel(this, cx, layout.labelY, result === 'draw' ? 'DRAW' : result === PLAYER ? 'WIN' : 'LOSE', RESULT_LABEL_FONT);
+        addLabel(this, cx, layout.labelY, resultLabel(result, this.twoPlayer), RESULT_LABEL_FONT);
 
         const shownAt = this.time.now;
         // The other side moves first in the next game.
         const ready = () => resultInputReady(this.time.now - shownAt);
         const retry = () => {
-            if (ready()) this.exit.to('Play', { first: other(this.first), cpuLevel: this.cpuLevel });
+            if (ready()) this.exit.to('Play', { first: other(this.first), cpuLevel: this.cpuLevel, twoPlayer: this.twoPlayer });
         };
         const toTitle = () => {
             if (ready()) this.exit.to('Title');

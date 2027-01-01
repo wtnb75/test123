@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { PIP_POP_SCALE, CPU_OPTION_GAP, CPU_OPTION_HEIGHT, CPU_OPTION_WIDTH, CPU_ROW_Y, TURN_BAND_HEIGHT, TURN_BAR_HEIGHT, TURN_BAR_WIDTH, LAST_FRAME_WIDTH, TILE_MARGIN,
+import { PIP_POP_SCALE, TITLE_OPTION_GAP, TITLE_OPTION_HEIGHT, TITLE_OPTION_WIDTH, CPU_ROW_Y, TURN_BAND_HEIGHT, TURN_BAR_HEIGHT, TURN_BAR_WIDTH, LAST_FRAME_WIDTH, TILE_MARGIN,
     ACTIVE_MARK_RADIUS, BUTTON_HEIGHT, BUTTON_WIDTH, FIGURE_RADIUS, LAST_FONT, LAST_PULSE_SCALE, LAST_X, PIP_SIZE, PIP_STROKE, RESULT_MARK_GAP, SCREEN_WIDTH, TURN_COUNT_FONT, MARK_LINE_RATIO, MARK_PULSE_SCALE, RESULT_LABEL_FONT,
     RESULT_MARK_RADIUS, RESULT_NEXT_MARK_RADIUS, START_REVEAL_PULSE_SCALE, START_REVEAL_RADIUS, TITLE_FONT,
 } from '../params';
-import { cpuOptionCenters, popAnchor, turnBarWidth, computeScreenSize, PIP_X, playLayout, resultLayout, titleLayout } from './layout';
+import { popAnchor, titleOptionCenters, turnBarWidth, computeScreenSize, PIP_X, playLayout, resultLayout, titleLayout } from './layout';
 import { CPU, PLAYER } from './rules';
+import { TITLE_CHOICES } from './titleChoice';
 
 /** How far a mark of this radius reaches from its center, half its line included. */
 const reach = (radius: number) => radius * (1 + MARK_LINE_RATIO / 2);
@@ -90,7 +91,7 @@ describe('title and result layouts', () => {
         expectStacked([
             [title.nameY, textHalf(TITLE_FONT)],
             [title.figureY, reach(FIGURE_RADIUS)],
-            [title.levelY, CPU_OPTION_HEIGHT / 2],
+            [title.levelY, TITLE_OPTION_HEIGHT / 2],
             [title.startY, BUTTON_HEIGHT / 2],
         ], height);
         const result = resultLayout(height);
@@ -149,23 +150,33 @@ describe('next first preview and start reveal', () => {
     });
 });
 
-describe('title CPU strength choice', () => {
-    it('lays the three options in a row inside the screen with a gap between them', () => {
-        const centers = cpuOptionCenters();
-        expect(centers).toHaveLength(3);
-        expect(centers[0] - CPU_OPTION_WIDTH / 2).toBeGreaterThanOrEqual(0);
-        expect(centers[2] + CPU_OPTION_WIDTH / 2).toBeLessThanOrEqual(SCREEN_WIDTH);
+describe('title choice options', () => {
+    it('lays one option per choice (weak, normal, strong, two players) in a row inside the screen', () => {
+        const centers = titleOptionCenters();
+        expect(TITLE_CHOICES).toHaveLength(4);
+        expect(centers).toHaveLength(TITLE_CHOICES.length);
+        expect(centers[0] - TITLE_OPTION_WIDTH / 2).toBeGreaterThanOrEqual(0);
+        expect(centers[centers.length - 1] + TITLE_OPTION_WIDTH / 2).toBeLessThanOrEqual(SCREEN_WIDTH);
         for (let i = 1; i < centers.length; i++) {
-            expect(centers[i] - centers[i - 1] - CPU_OPTION_WIDTH).toBe(CPU_OPTION_GAP);
+            expect(centers[i] - centers[i - 1] - TITLE_OPTION_WIDTH).toBe(TITLE_OPTION_GAP);
         }
+        // The whole row is centered.
+        expect((centers[0] - TITLE_OPTION_WIDTH / 2 + centers[centers.length - 1] + TITLE_OPTION_WIDTH / 2) / 2)
+            .toBeCloseTo(SCREEN_WIDTH / 2);
     });
 
-    it('gives each option a tap target of at least 44px on the smallest screens', () => {
+    it('keeps the four options within the screen without overlap at the 4.6 screen sizes', () => {
+        const centers = titleOptionCenters();
         for (const [viewWidth, viewHeight] of [[375, 550], [667, 310], [390, 844], [1280, 720]]) {
             const size = computeScreenSize(viewWidth, viewHeight);
             const scale = Math.min(viewWidth / size.width, viewHeight / size.height);
-            expect(CPU_OPTION_WIDTH * scale).toBeGreaterThanOrEqual(44);
-            expect(CPU_OPTION_HEIGHT * scale).toBeGreaterThanOrEqual(44);
+            expect(centers[0] - TITLE_OPTION_WIDTH / 2).toBeGreaterThanOrEqual(0);
+            expect(centers[centers.length - 1] + TITLE_OPTION_WIDTH / 2).toBeLessThanOrEqual(size.width);
+            for (let i = 1; i < centers.length; i++) {
+                expect(centers[i] - centers[i - 1] - TITLE_OPTION_WIDTH).toBeGreaterThanOrEqual(0);
+            }
+            expect(TITLE_OPTION_WIDTH * scale).toBeGreaterThanOrEqual(44);
+            expect(TITLE_OPTION_HEIGHT * scale).toBeGreaterThanOrEqual(44);
         }
     });
 });

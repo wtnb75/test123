@@ -3,8 +3,9 @@ import { computeScreenSize, type ScreenSize } from '../logic/layout';
 import { CPU_LEVELS, type CpuLevel } from '../logic/cpuLevel';
 import { CPU, type Owner, PLAYER } from '../logic/rules';
 import { isPrimaryButton } from '../logic/interaction';
+import { TWO_PLAYER, type TitleChoice } from '../logic/titleChoice';
 import {
-    BAN_RADIUS, CPU_OPTION_HEIGHT, CPU_OPTION_MARK_RADIUS, CPU_OPTION_PIP_GAP, CPU_OPTION_PIP_SIZE, CPU_OPTION_WIDTH,
+    BAN_RADIUS, TITLE_OPTION_HEIGHT, TITLE_OPTION_MARK_RADIUS, TITLE_OPTION_PIP_GAP, TITLE_OPTION_PIP_SIZE, TITLE_OPTION_WIDTH,
     FINGER_SIZE, BUTTON_HEIGHT, BUTTON_WIDTH, MARK_LINE_RATIO,
 } from '../params';
 
@@ -93,25 +94,56 @@ const LEVEL_LOOK = {
 /** Height of the cross above the option's center and of the pips below it. */
 const LEVEL_MARK_DY = -18;
 const LEVEL_PIP_DY = 34;
+/** The two people of the two-player choice: two heads over two bodies, side by side. */
+const PERSON_GAP = 14;
+const PERSON_HEAD_DY = -20;
+const PERSON_HEAD_RADIUS = 11;
+const PERSON_BODY_TOP_DY = -6;
+const PERSON_BODY_WIDTH = 32;
+const PERSON_BODY_HEIGHT = 34;
 
-export interface CpuLevelOption {
-    readonly level: CpuLevel;
+export interface TitleOption {
+    readonly choice: TitleChoice;
     setSelected(selected: boolean): void;
 }
 
+/** The cross and as many pips as the strength (1 weak, 2 normal, 3 strong). */
+const drawStrength = (g: GameObjects.Graphics, x: number, y: number, level: CpuLevel, ink: number) => {
+    const markY = y + LEVEL_MARK_DY;
+    const d = TITLE_OPTION_MARK_RADIUS * 0.85;
+    g.lineStyle(TITLE_OPTION_MARK_RADIUS * MARK_LINE_RATIO, ink, 1)
+        .lineBetween(x - d, markY - d, x + d, markY + d)
+        .lineBetween(x - d, markY + d, x + d, markY - d);
+    const pips = CPU_LEVELS.indexOf(level) + 1;
+    const pipY = y + LEVEL_PIP_DY;
+    const firstX = x - ((pips - 1) * TITLE_OPTION_PIP_GAP) / 2;
+    g.fillStyle(ink, 1);
+    for (let i = 0; i < pips; i++) g.fillCircle(firstX + i * TITLE_OPTION_PIP_GAP, pipY, TITLE_OPTION_PIP_SIZE / 2);
+};
+
+/** Two people, the picture of the two-player choice. */
+const drawTwoPeople = (g: GameObjects.Graphics, x: number, y: number, ink: number) => {
+    g.fillStyle(ink, 1);
+    for (const dx of [-PERSON_GAP, PERSON_GAP]) {
+        g.fillCircle(x + dx, y + PERSON_HEAD_DY, PERSON_HEAD_RADIUS);
+        g.fillRoundedRect(x + dx - PERSON_BODY_WIDTH / 2, y + PERSON_BODY_TOP_DY, PERSON_BODY_WIDTH, PERSON_BODY_HEIGHT,
+            PERSON_BODY_WIDTH / 2);
+    }
+};
+
 /**
- * One CPU strength choice: a cross with as many pips as the strength (1 weak, 2 normal, 3 strong).
+ * One Title choice: a CPU strength (cross and pips) or the two-player mode (two people).
  * The chosen one is shown by its thick accent border and lit ground.
  */
-export function addCpuLevelOption(
+export function addTitleOption(
     scene: Scene,
     x: number,
     y: number,
-    level: CpuLevel,
+    choice: TitleChoice,
     onPress: () => void,
-): CpuLevelOption {
+): TitleOption {
     const g = scene.add.graphics();
-    const zone = scene.add.zone(x, y, CPU_OPTION_WIDTH, CPU_OPTION_HEIGHT).setInteractive({ useHandCursor: true });
+    const zone = scene.add.zone(x, y, TITLE_OPTION_WIDTH, TITLE_OPTION_HEIGHT).setInteractive({ useHandCursor: true });
     let downId: number | null = null;
     zone.on('pointerdown', (p: Input.Pointer) => {
         if (isPrimaryButton(p)) downId = p.id;
@@ -126,28 +158,20 @@ export function addCpuLevelOption(
         downId = null;
     });
 
-    const pips = CPU_LEVELS.indexOf(level) + 1;
     const draw = (selected: boolean) => {
         const look = selected ? LEVEL_LOOK.selected : LEVEL_LOOK.idle;
-        const halfWidth = CPU_OPTION_WIDTH / 2;
-        const halfHeight = CPU_OPTION_HEIGHT / 2;
+        const halfWidth = TITLE_OPTION_WIDTH / 2;
+        const halfHeight = TITLE_OPTION_HEIGHT / 2;
         g.clear()
             .fillStyle(look.fill, 1)
-            .fillRoundedRect(x - halfWidth, y - halfHeight, CPU_OPTION_WIDTH, CPU_OPTION_HEIGHT, 14)
+            .fillRoundedRect(x - halfWidth, y - halfHeight, TITLE_OPTION_WIDTH, TITLE_OPTION_HEIGHT, 14)
             .lineStyle(look.borderWidth, look.border, 1)
-            .strokeRoundedRect(x - halfWidth, y - halfHeight, CPU_OPTION_WIDTH, CPU_OPTION_HEIGHT, 14);
-        const markY = y + LEVEL_MARK_DY;
-        const d = CPU_OPTION_MARK_RADIUS * 0.85;
-        g.lineStyle(CPU_OPTION_MARK_RADIUS * MARK_LINE_RATIO, look.ink, 1)
-            .lineBetween(x - d, markY - d, x + d, markY + d)
-            .lineBetween(x - d, markY + d, x + d, markY - d);
-        const pipY = y + LEVEL_PIP_DY;
-        const firstX = x - ((pips - 1) * CPU_OPTION_PIP_GAP) / 2;
-        g.fillStyle(look.ink, 1);
-        for (let i = 0; i < pips; i++) g.fillCircle(firstX + i * CPU_OPTION_PIP_GAP, pipY, CPU_OPTION_PIP_SIZE / 2);
+            .strokeRoundedRect(x - halfWidth, y - halfHeight, TITLE_OPTION_WIDTH, TITLE_OPTION_HEIGHT, 14);
+        if (choice === TWO_PLAYER) drawTwoPeople(g, x, y, look.ink);
+        else drawStrength(g, x, y, choice, look.ink);
     };
     draw(false);
-    return { level, setSelected: draw };
+    return { choice, setSelected: draw };
 }
 
 /** A pointing hand with the fingertip at (0, 0), hanging down to the lower right. */

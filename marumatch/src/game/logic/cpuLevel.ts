@@ -20,7 +20,8 @@ export const isCpuLevel = (value: unknown): value is CpuLevel =>
 export const parseCpuLevel = (raw: string | null): CpuLevel =>
     CPU_LEVELS.find((level) => level === raw) ?? DEFAULT_CPU_LEVEL;
 
-const resolveStorage = (storage: StorageLike | null | undefined): StorageLike | null =>
+/** The storage to use: the one passed in, or the browser's local storage by default. */
+export const resolveStorage = (storage: StorageLike | null | undefined): StorageLike | null =>
     storage === undefined ? (globalThis.localStorage ?? null) : storage;
 
 export const readCpuLevel = (storage?: StorageLike | null): CpuLevel => {

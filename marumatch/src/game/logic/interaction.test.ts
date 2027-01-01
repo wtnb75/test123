@@ -2,7 +2,7 @@ import { TURN_LIMIT } from '../params';
 import { describe, expect, it } from 'vitest';
 import { points, stateOf } from './fixtures';
 import { bannedPair, isPrimaryButton, pressAction, releaseWasMissed,
-    fingerFor, hintSwap, isFirstPlayerTurn, newHintMemory, placeHintCell, resolveRelease, selectionWhileDragging,
+    fingerFor, hintSwap, isFirstPlayerTurn, isFirstTurn, newHintMemory, placeHintCell, resolveRelease, selectionWhileDragging,
     type HintMemory,
 } from './interaction';
 import { applyMove, legalMoves, isSwappable, PLAYER, CPU, newState, type State } from './rules';
@@ -47,6 +47,14 @@ describe('hints', () => {
         expect(isFirstPlayerTurn(newState())).toBe(true);
         expect(isFirstPlayerTurn({ ...newState(CPU), turns: 1 })).toBe(true);
         expect(isFirstPlayerTurn({ ...newState(), turns: 2 })).toBe(false);
+    });
+
+    it('counts the first turn of both sides in two-player mode', () => {
+        expect(isFirstTurn(newState(), true)).toBe(true);
+        expect(isFirstTurn({ ...newState(), turns: 1, turn: CPU }, true)).toBe(true);
+        expect(isFirstTurn({ ...newState(), turns: 2 }, true)).toBe(false);
+        expect(isFirstTurn(newState())).toBe(true);
+        expect(isFirstTurn({ ...newState(), turns: 1 }, false)).toBe(false);
     });
 
     it('skips a swap that completes a CPU line', () => {
@@ -100,6 +108,24 @@ describe('hints', () => {
 
     it('shows the tap finger on the first player turn', () => {
         expect(fingerFor(newState(), null, newHintMemory())).toEqual({ kind: 'tap', at: 4 });
+    });
+
+    describe('in two-player mode', () => {
+        it('shows the tap finger on each side first turn, at the center or the first free cell', () => {
+            expect(fingerFor(newState(), null, newHintMemory(), true)).toEqual({ kind: 'tap', at: 4 });
+            const crossFirst = stateOf('... .o. ...', { turns: 1, turn: CPU });
+            expect(fingerFor(crossFirst, null, newHintMemory(), true)).toEqual({ kind: 'tap', at: 0 });
+        });
+
+        it('shows no drag finger once both sides have moved, even when a swap is possible', () => {
+            expect(fingerFor(later, null, newHintMemory(), true)).toBeNull();
+            expect(fingerFor({ ...later, turn: CPU }, null, { hasSwapped: false, swapHintTurn: null }, true)).toBeNull();
+        });
+
+        it('shows no finger while a stone is selected or after the game', () => {
+            expect(fingerFor(newState(), 0, newHintMemory(), true)).toBeNull();
+            expect(fingerFor({ ...newState(), result: CPU }, null, newHintMemory(), true)).toBeNull();
+        });
     });
 
     const later = stateOf('ox. ... ...', { turns: 2 });
