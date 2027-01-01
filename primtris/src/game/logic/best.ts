@@ -31,7 +31,7 @@ export const createBestBoard = (storage: () => KeyValueStorage | null = browserS
     const perDigit = new Map<number, BestStore>();
 
     const storeFor = (digitCount: number): BestStore => {
-        const store = perDigit.get(digitCount) ?? new BestStore(`${GAME_ID}.${digitCount}`, { storage });
+        const store = perDigit.get(digitCount) ?? new BestStore(GAME_ID, { mode: String(digitCount), storage });
         perDigit.set(digitCount, store);
         return store;
     };
