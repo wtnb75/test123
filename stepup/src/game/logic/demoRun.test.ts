@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TitleDemoRunner } from 'title-demo';
-import { DEMO_FADE_SECONDS, DEMO_RUN_SECONDS, SCREEN_WIDTH } from '../params';
+import { DEMO_BUILD_Y_RATIO, DEMO_FADE_SECONDS, DEMO_RUN_SECONDS, FIXED_DT, SCREEN_WIDTH } from '../params';
 import { advanceDemoRun, createDemoRun, DEMO_RUN_GAME, DEMO_RUN_OPTIONS, type DemoRun } from './demoRun';
 import { simMeters } from './sim';
 
@@ -125,6 +125,21 @@ describe('advanceDemoRun: the bot plays stage 1', () => {
         expect(stats.builds).toBeGreaterThanOrEqual(40);
         expect(stats.maxX - stats.minX).toBeGreaterThanOrEqual(SCREEN_WIDTH * 0.4);
         expect(stats.bandFrames / stats.frames).toBeGreaterThanOrEqual(0.9);
+    });
+
+    it('presses once per fixed step on frames shorter than FIXED_DT (one platform, not duplicates)', () => {
+        let run = createDemoRun(528);
+        // In the air, past the jump lock and on the build line: the bot's condition for a platform holds.
+        run.sim.player.onGround = false;
+        run.sim.player.vy = 0;
+        run.sim.player.lock = 0;
+        run.sim.player.y = run.sim.viewTop + 528 * DEMO_BUILD_Y_RATIO;
+        const rng = seeded(1);
+        const half = FIXED_DT / 2;
+        run = advanceDemoRun(run, half, rng);
+        expect(run.sim.stepAcc).toBeGreaterThan(0); // no step this frame; the condition still holds
+        run = advanceDemoRun(run, half, rng);
+        expect(run.sim.platforms.filter((p) => p.kind === 'built')).toHaveLength(1);
     });
 
     it('quality: 40 s runs mostly survive, stay low on the screen, and keep building and moving', () => {

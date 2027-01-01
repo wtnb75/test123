@@ -2,7 +2,7 @@
 import type { DemoGame, DemoOptions } from 'title-demo';
 import { DEMO_FADE_SECONDS, DEMO_RUN_SECONDS } from '../params';
 import { decideDemoInput } from './demoBot';
-import { createSim, type Sim, stepSim } from './sim';
+import { createSim, type Sim, stepSim, willRunStep } from './sim';
 import { FIRST_STAGE } from './stages';
 
 // The runner's one "round" is a no-op that ends at the half-way point; a wait of the same length follows, so
@@ -35,13 +35,16 @@ export function createDemoRun(height: number): DemoRun {
 
 /**
  * One frame of the demo. A run that ended (hit, left behind or cleared) starts over from the beginning on the
- * next frame; otherwise the bot plays this frame and the sim steps by `dt` with `rng` for the bullets.
+ * next frame; otherwise the bot plays this frame and the sim steps by `dt` with `rng` for the bullets. The
+ * bot decides from the sim's current state, so its press is fed only on a frame that runs a fixed step; on a
+ * frame with no step (shorter than FIXED_DT) it would otherwise pile up and apply the same press repeatedly.
  */
 export function advanceDemoRun(run: DemoRun, dt: number, rng: () => number): DemoRun {
     let next = run;
     if (next.sim.outcome !== null) next = createDemoRun(next.sim.height);
     next.elapsed += dt;
     const input = decideDemoInput(next.sim, next.elapsed);
-    stepSim(next.sim, input.dir, input.actions, dt, rng);
+    const actions = willRunStep(next.sim, dt) ? input.actions : 0;
+    stepSim(next.sim, input.dir, actions, dt, rng);
     return next;
 }

@@ -1,4 +1,5 @@
 import {
+    DT_MAX,
     FIXED_DT,
     type GameMode,
     GOAL_H,
@@ -203,6 +204,26 @@ function stepOnce(s: Sim, dir: number, actions: number, rng: () => number): void
     s.outcome = judge(s, resolveHits(s));
 }
 
+/** Most fixed steps one frame runs (`dt` is cut to DT_MAX by the caller). */
+const MAX_STEPS_PER_FRAME = Math.round(DT_MAX / FIXED_DT);
+
+/**
+ * Fixed steps `stepAcc` seconds of accumulated time run for a frame of `dt`. The tiny epsilon keeps frame
+ * times that are exact multiples of FIXED_DT (1/60, 0.1 s, ...) from losing a step to the rounding of the
+ * carried remainder. For a frame `dt` cut to DT_MAX (the spec's precondition), the cap keeps the bound of
+ * `floor(DT_MAX / FIXED_DT)` steps per frame even when the carried remainder sits at the edge of that
+ * tolerance; a larger `dt` (only passed directly by tests) still advances in full.
+ */
+const stepCount = (stepAcc: number, dt: number): number => {
+    const steps = Math.floor(stepAcc / FIXED_DT + 1e-9);
+    return dt <= DT_MAX ? Math.min(steps, MAX_STEPS_PER_FRAME) : steps;
+};
+
+/** Whether a frame with `dt` runs at least one fixed step from the carried remainder (does not advance `s`). */
+export function willRunStep(s: Sim, dt: number): boolean {
+    return stepCount(s.stepAcc + Math.max(dt, 0), dt) > 0;
+}
+
 /**
  * One frame of play, advanced in fixed FIXED_DT (1/120 s) steps (docs/spec.md "Game の 1 フレームの進め方").
  * `dir` is the move direction (-1..1), `actions` the button presses since the last frame. `dt` (already cut
@@ -214,9 +235,7 @@ export function stepSim(s: Sim, dir: number, actions: number, dt: number, rng: (
     if (s.outcome) return;
     s.pendingActions += actions;
     s.stepAcc += Math.max(dt, 0);
-    // The tiny epsilon keeps frame times that are exact multiples of FIXED_DT (1/60, 0.1 s, ...) from
-    // losing a step to the rounding of the carried remainder.
-    const steps = Math.floor(s.stepAcc / FIXED_DT + 1e-9);
+    const steps = stepCount(s.stepAcc, dt);
     if (steps <= 0) return;
     s.stepAcc = Math.max(0, s.stepAcc - steps * FIXED_DT);
     for (let i = 0; i < steps && !s.outcome; i++) {

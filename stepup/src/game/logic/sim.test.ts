@@ -297,6 +297,16 @@ describe('stepSim: fixed steps', () => {
         expect(once.player).toMatchObject({ y: 200, vy: 0, onGround: true });
     });
 
+    it('keeps the 4-step limit for a DT_MAX frame when the carried remainder is at the edge of the tolerance', () => {
+        const s = noBullets(createSim(528));
+        // A frame time that leaves a remainder just under FIXED_DT (within the 1e-9 epsilon), then DT_MAX.
+        const edge = FIXED_DT * (1 - 1e-9) - 2 * Number.EPSILON * FIXED_DT;
+        stepSim(s, 0, 0, edge, idle);
+        expect(s.stepAcc).toBe(edge); // no step yet: the remainder carries over
+        stepSim(s, 0, 0, DT_MAX, idle);
+        expect(s.viewTop).toBeCloseTo(-32 / 30, 10); // 4 steps, not 5
+    });
+
     it('advances at most DT_MAX for a long frame cut to DT_MAX, and keeps no leftover', () => {
         const pause = createPause(); // the game's frame clock: it cuts a long frame to DT_MAX
         const s = noBullets(createSim(528));
