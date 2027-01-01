@@ -189,3 +189,8 @@ export const BUTTON_H = 56;
 // The spec's "例: 各 160": each Result button, side by side with a gap.
 export const RESULT_BUTTON_W = 160;
 export const RESULT_BUTTON_GAP = 16;
+// The Title's two resume buttons (docs/spec.md "Title"): shown when the saved reached stage is 2 or more.
+export const RESUME_BUTTON_W = 164;
+export const RESUME_BUTTON_H = 96; // at 667 x 310 (scale 0.484) 46.5 CSS px: 44 px or more
+export const RESUME_BUTTON_GAP = 12;
+export const SECONDARY_BUTTON_COLOR = 0x4a5368;

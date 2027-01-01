@@ -380,6 +380,9 @@ importers:
       phaser:
         specifier: 'catalog:'
         version: 4.2.1
+      progress:
+        specifier: workspace:*
+        version: link:../shared/progress
       scene:
         specifier: workspace:*
         version: link:../shared/scene

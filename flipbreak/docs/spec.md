@@ -43,7 +43,10 @@ status_publish: done
 | 左フリッパー | 画面の左半分を押している間（玉が `isReady` でない間） | ← または Z を押している間 |
 | 右フリッパー | 画面の右半分を押している間（玉が `isReady` でない間） | → または `/` を押している間 |
 | 玉の発射 | 玉がレーンにある間、画面のどこかを押し続けて溜め、離して発射 | ↓ または Space を押し続けて溜め、離して発射 |
-| START（Title）/ RETRY（Result） | ボタンをタップ | Enter または Space |
+| START（Title。記録がない・保存が 1 のとき） | ボタンをタップ | Enter または Space |
+| 続き `▶ STAGE n`（Title。保存が 2 以上のとき） | ボタンをタップ | Enter または Space |
+| `STAGE 1`（Title。保存が 2 以上のとき） | ボタンをタップ | —（ボタンのタップのみ） |
+| RETRY（Result） | ボタンをタップ | Enter または Space |
 | TITLE（Result） | ボタンをタップ | Esc |
 
 - フリッパーは押している間だけ上がり、離すと下がる（回転の速さは `FLIPPER_SPEED`）。
@@ -62,14 +65,14 @@ status_publish: done
 
 | Scene | 役割 |
 |---|---|
-| Title | ゲーム名・自己ベスト・START ボタンを出す。背後で `Demo` を流す（[Title とデモ](spec/title-demo.md)） |
+| Title | ゲーム名・自己ベスト・開始ボタン（記録がない・保存が 1 のときは `START`、保存が 2 以上なら `▶ STAGE n` と `STAGE 1`）を出す。背後で `Demo` を流す（[Title とデモ](spec/title-demo.md)） |
 | Demo | `Title` の背後で、ボットの操作で本物のゲームを流す Scene（`Game` を継承。HUD・入力・一時停止・`Result` への遷移は無い。ボットのフリッパー操作と発射は指の絵で見せる。[Title とデモ](spec/title-demo.md)） |
 | Game | プレイ。台（壁・弾き・ブロック・バンパー・フリッパー・レーン）・玉・HUD・最初の操作の誘導 |
 | Result | ゲームオーバー（または全面クリア）の結果。スコア・到達面・自己ベスト・ボタン 2 つ（RETRY / TITLE） |
 
 - 画面の日本語の文は無くす（AGENTS.md 4.7）。残すのは数字・記号・共通の英単語（START / RETRY / TITLE / SCORE / BALL / STAGE / BEST / NEW BEST! / PAUSED / CLEAR / GAME OVER）と、ゲーム名「フリップブレイク」と「← ゲーム一覧」だけ。操作とルールは、Title のデモの指、遊び始めの誘導、形と色（アイコン）で伝える。
 
-流れ: Title →（START）→ Game →（ゲームオーバー、または最後の面のクリア）→ Result →（RETRY）→ Game /（TITLE）→ Title。
+流れ: Title →（`START` / `▶ STAGE n` / `STAGE 1`）→ Game →（ゲームオーバー、または最後の面のクリア）→ Result →（RETRY）→ Game /（TITLE）→ Title。
 
 ### 画面の大きさ（論理サイズ）
 
@@ -96,9 +99,10 @@ status_publish: done
 
 ### Title
 
-- 上から順に: ゲーム名「フリップブレイク」（`TITLE_FONT_SIZE`）、自己ベスト（`BEST 1200 STAGE 3`。記録が無ければ `BEST ---`。`BEST_FONT_SIZE`）、START ボタン（`BUTTON_W` × `BUTTON_H`、文字は `RESULT_FONT_SIZE`、画面の下 1/3 に置く）。どれも画面の幅の中に収まり、重ならない。操作の説明の文は置かない。
-- 背景では、本物のゲームをボットが操作するデモ（`Demo`）を流す（[Title とデモ](spec/title-demo.md)）。デモの上に暗幕を重ね、文字と START はその手前に置く（文字には黒の縁取り）。デモの中では、ボットのフリッパー操作と、溜めて離す発射を、指の絵（と離したときの広がる輪）で見せる（[Title とデモ](spec/title-demo.md)「デモの指」）。位置・大きさは [Title とデモ](spec/title-demo.md) の「Title のレイアウト」。
-- START（ボタンのタップ、Enter、Space）で Game を始める。START ボタンの脈打ちと Scene のフェードは「演出・UI（Title・すべての Scene）」。
+- 上から順に: ゲーム名「フリップブレイク」（`TITLE_FONT_SIZE`）、自己ベスト（`BEST 1200 STAGE 3`。記録が無ければ `BEST ---`。`BEST_FONT_SIZE`）、開始ボタン（画面の下 1/3 の中心 y = 470 に置く）。どれも画面の幅の中に収まり、重ならない。操作の説明の文は置かない。
+- 開始ボタンは、保存した到達の面（下の「進行の保存」）が 2 以上のときは `▶ STAGE n`（保存した面 n から続ける。主ボタン）と `STAGE 1`（面 1 から始める。副ボタン）の 2 つを左右に並べる。各 `RESUME_BUTTON_W` × `RESUME_BUTTON_H`（164 × 96）、間隔 `RESUME_BUTTON_GAP`（12）、中心 x = `W` / 2 − (`RESUME_BUTTON_W` + `RESUME_BUTTON_GAP`) / 2 = 92 と `W` / 2 + (`RESUME_BUTTON_W` + `RESUME_BUTTON_GAP`) / 2 = 268。文字は `RESULT_FONT_SIZE`。主ボタンは `START` と同じ塗り（`0x2f6fd6`）で脈打ち、副ボタンは `SECONDARY_BUTTON_COLOR`（`0x4a5368`）で脈打たない。枠はどちらも白。記録がない・保存が 1 のときは、今までどおり `START` の 1 ボタン（`BUTTON_W` × `BUTTON_H`、中心 x = `W` / 2、文字は `RESULT_FONT_SIZE`）。保存が 2 以上のときの n は 1〜`STAGE_COUNT` に収める（保存の値が 10 を超えていても 10 として扱う）。
+- 背景では、本物のゲームをボットが操作するデモ（`Demo`）を流す（[Title とデモ](spec/title-demo.md)）。デモの上に暗幕を重ね、文字と開始ボタンはその手前に置く（文字には黒の縁取り）。デモの中では、ボットのフリッパー操作と、溜めて離す発射を、指の絵（と離したときの広がる輪）で見せる（[Title とデモ](spec/title-demo.md)「デモの指」）。位置・大きさは [Title とデモ](spec/title-demo.md) の「Title のレイアウト」。
+- 開始ボタンのタップ（`START` は面 1、`▶ STAGE n` は面 n、`STAGE 1` は面 1）で、その面から Game を始める。`Enter`・`Space` は主ボタン（記録がない・1 なら `START`（面 1）、2 以上なら `▶ STAGE n`（続きの面））と同じ。dev の `?stage=` があるときは選んだ面より優先する（`?stage=` 自体は保存しない）。START ボタン（2 ボタンのときは主ボタン）の脈打ちと Scene のフェードは「演出・UI（Title・すべての Scene）」。Title は `flipbreak.progress` を読むだけで、書かない。
 
 ### Game
 
@@ -114,7 +118,7 @@ status_publish: done
 | `ending` | ゲームの動き（玉・フリッパー・溜め・タイマー）をすべて止める。入力を受け付けない。中央の文字は出さない。演出は「演出・UI（Game）」のとおり再生を続ける | `RESULT_DELAY` 秒たった → Result へ |
 
 - 玉を落としたとき（残機が 1 以上残る）: 残機を 1 減らし、玉をレーンの置き位置（x = `LANE_BALL_X`、y = `LANE_FLOOR_Y` − `BALL_R`、速さ 0）に置き直し、溜めを 0 に戻す。フリッパーは今の角度のまま。時間の待ちは無い（すぐ次の発射ができる）。
-- 面の始まり（ゲームの開始と、次の面）: 面のブロック・バンパー・弾きを置き、玉をレーンの置き位置に置き、フリッパーを下げた角度（`FLIPPER_REST_DEG`、回転速度 0）にし、溜めを 0 にする。残機とスコアは引き継ぐ。ゲームの開始は、スコア 0・残機 `LIVES`・面 1。
+- 面の始まり（ゲームの開始と、次の面）: 面のブロック・バンパー・弾きを置き、玉をレーンの置き位置に置き、フリッパーを下げた角度（`FLIPPER_REST_DEG`、回転速度 0）にし、溜めを 0 にする。残機とスコアは引き継ぐ。ゲームの開始は、スコア 0・残機 `LIVES`・Title で選んだ面（`START` / `STAGE 1` / Result の `RETRY` は面 1、`▶ STAGE n` は保存した面 n）。
 - 玉が詰まったときの救済: 玉が台に出ていて（`isReady` でない）、どちらのフリッパーも押していない状態で、玉の速さが `STALL_SPEED` 未満のまま `STALL_TIME` 秒続いたら、玉をレーンの置き位置に戻す（残機は減らさない。ブロック・スコアはそのまま）。フリッパーを押した、玉の速さが `STALL_SPEED` 以上になった、玉がレーンに入った、のどれかで数え直す。
 - 玉がバンパーの上で弾み続けるとき: 玉ごとに、フリッパーにもブロックにも触れずにバンパーへ連続して当たった回数（`bumperHits`）を数える。フリッパーかブロックに触れたとき、発射したとき、新しい玉をレーンに置いたとき（面の始まり・落とした玉の置き直し・詰まりの救済）に 0 に戻す。壁・斜面・斜め壁・レーンの壁・弾きとの接触では戻さない。連続ヒットが `BUMPER_LOOP_HITS`（9 回）を超えたヒット（10 回目以降）では、バンパーで反射して速さを `BUMPER_MIN_OUT` 以上にそろえたあと、速度の向きを画面上で時計回りに `BUMPER_LOOP_TURN_DEG`（10°）回す（速さは変えない。乱数は使わない）。時計回りに回すとバンパーの中心から離れる向きの成分が 0 以下になる（バンパーへ向かう）ときは、反時計回りに同じ角度だけ回す。閾値以下のヒットは今までと同じ反射にする。向きを回したあとは、`BUMPER_LOOP_LEAVE_TIME`（2 秒）以内にそのバンパーの中心から 2 ×（`BALL_R` + `BUMPER_R`）より離れ、弾み続けなくなる（他の場所で弾かれて再び当たることはある）。玉が複数あるときは玉ごとに数える。
 - 玉が複数あるとき（スペシャルブロックで増える）: 玉を落とす・詰まりの救済・レーンの玉の扱いは [スペシャルブロックとマルチボール](spec/multiball.md) のとおり。この節と「ルール」の玉・玉を落とす・詰まりの規則は、台に玉が 1 個のときの規則で、複数のときの違いは上のファイルに書く。
@@ -188,7 +192,8 @@ status_publish: done
   - バンパーと弾きの得点（`BUMPER_SCORE` / `SLING_SCORE`）は固定で、倍率は掛けない。面クリアのボーナスは無い。
   - 1 フレームの結果は、崩れたブロックごとに、増えた点（`blockPoints`）と倍率 m（`blockChain`）を `brokenBlocks` と同じ並びで返す（演出の文字・色に使う。`brokenBlocks` と同じく呼び出しごとに使い回す）。
   - 自己ベスト: 保存の形式・キー・規則は変えない。これまでに保存された記録は消さず、そのまま比べる（同じ遊び方なら点は以前以上になるので、記録は自然に更新される）。
-- 自己ベスト: `shared/best-store` の `BestStore('flipbreak')`。Game が終わって Result に入るとき（Result の表示の前）に、Phaser に依存しない関数（`BestStore` を引数で受ける）から `record(スコア, ラベル)` を呼ぶ（スコア 0 でも渡す）。ラベルはゲームオーバーなら `STAGE n`（n = 落としたときの面）、全面クリアなら `STAGE 10`。厳密に超えたときだけ更新（同点では更新しない）。表示は `formatBest`: 記録が無ければ `BEST ---`、ラベルが `STAGE 1` 〜 `STAGE 10` の形なら `BEST <スコア> STAGE <面>`、それ以外のラベル（日本語で保存された古い記録や、面として不正な数字など）はラベルを出さず `BEST <スコア>` だけにする。
+- 自己ベスト: `shared/best-store` の `BestStore('flipbreak')`。Game が終わって Result に入るとき（Result の表示の前）に、Phaser に依存しない関数（`BestStore` を引数で受ける）から `record(スコア, ラベル)` を呼ぶ（スコア 0 でも渡す）。ラベルはゲームオーバーなら `STAGE n`（n = 落としたときの面）、全面クリアなら `STAGE 10`。厳密に超えたときだけ更新（同点では更新しない）。表示は `formatBest`: 記録が無ければ `BEST ---`、ラベルが `STAGE 1` 〜 `STAGE 10` の形なら `BEST <スコア> STAGE <面>`、それ以外のラベル（日本語で保存された古い記録や、面として不正な数字など）はラベルを出さず `BEST <スコア>` だけにする。続きから始めたプレイも今までどおり記録する（保存の形・判定は変えない）。
+- 進行（到達した面）の保存: `shared/progress` の `ProgressStore('flipbreak')`。キーは `flipbreak.progress`、値は `{"reached": n}`（n は 1 以上 `STAGE_COUNT` 以下の整数）。面 N をクリアしたとき（`stageClear` に入ったとき）に、`min(N + 1, STAGE_COUNT)` を `reach` で保存する（面 10 の全面クリアでは 10）。下がらない（`STAGE 1` から始めて面 1 をクリアしても、保存がそれより大きければ書かない）。保存が 2 以上なら Title は `▶ STAGE n` と `STAGE 1` を出す（上の Title）。`Demo` は保存しない。保存が使えない・値が壊れているときは記録なしとして扱い、例外を出さずゲームは止めない（書けないときはそのページの間だけメモリに持つ）。自己ベスト（`flipbreak.best`）とは別キーで、自己ベストの保存の形・判定は変えない。
 
 ## パラメータ表
 
@@ -276,6 +281,8 @@ status_publish: done
 | `RESULT_TITLE_FONT_SIZE` | 36 | Result の見出し |
 | `RESULT_FONT_SIZE` | 24 | Result のスコア・到達面・自己ベスト・ボタンの文字、Title の START の文字 |
 | `BUTTON_W` × `BUTTON_H` | 200 × 56 | ボタンの大きさ（Title の START、Result の RETRY / TITLE）。Result の 2 つは幅 `BUTTON_W` / 2 以上（例: 各 160）で横に並べる。高さ 56 は、SE の縦（縮小率 0.859）で実寸 48 px、スマホ縦 61 px、PC 63 px |
+| `RESUME_BUTTON_W` / `RESUME_BUTTON_H` / `RESUME_BUTTON_GAP` | 164 × 96 / 12 | Title の続きと `STAGE 1` の 2 ボタンの大きさと間隔（中心 y = 470、中心 x = 92 と 268）。高さ 96 は 667 × 310（縮小率 0.484）で実寸 46.5 px（44 px 以上）、SE の縦で 82 px、スマホ縦で 104 px |
+| `SECONDARY_BUTTON_COLOR` | 0x4a5368 | Title の副ボタン `STAGE 1` の塗り |
 
 ## MVP 範囲（初版で作る範囲）
 
@@ -312,6 +319,7 @@ status_publish: done
   - 連鎖の倍率（玉ごとの連鎖数、`chainMultiplier`、連鎖が 0 に戻る条件）、得点の文字（`popText`）と色（`popColor`）
   - 演出に使う 1 フレームの結果（`GameSession.frame` が返す: 崩れたブロックの番号・その点（`blockPoints`）と倍率（`blockChain`）・当たったバンパーの番号・弾いた弾きの番号（`hitSlings`）・落とした玉の数）、HUD の文字（`ballText` と点滅の `ghostBall`）、SCORE の強調の倍率（`scoreBumpScale`）、棒の色（`chargeColor`）、玉の軌跡の記録（`TrailBuffer`）と不透明度（`trailAlpha`）
   - 自己ベストの読み書きは `shared/best-store` の `BestStore`（ストレージは注入できる）を使う。このゲームに置くのは、渡す `score` / `label`（`STAGE n`）の組み立てと、表示の文字（`formatBest`）だけ。`flipbreak/package.json` に `"best-store": "workspace:*"` を宣言する
+  - 進行（到達した面）の保存は `shared/progress` の `ProgressStore`（ストレージは注入できる）を使う。このゲームに置くのは、クリア時に保存する面（`min(n + 1, STAGE_COUNT)`）と、Title の開始ボタンの選択（`titleStart`）だけ。`flipbreak/package.json` に `"progress": "workspace:*"` を宣言する
 - Scene 側（描画・入力の読み取り・Scene の切り替え）は上のロジックを呼ぶだけにする。時間・乱数に頼らない（このゲームに乱数は無い）。
 - Title のデモ（[Title とデモ](spec/title-demo.md)）: `shared/title-demo` の `TitleDemoRunner` を使い、`Demo` は `Game` を継承してボットの入力で動かす。ボットと走りの設定は Phaser に依存しない純粋なロジックで単体テストする。dev 専用の `window.__qa` は `Game` の形のまま、`Demo` の盤面は別の `window.__qaDemo`（読み取り専用）にする。
 - 手の絵（最初の操作の誘導と Title のデモの指）は、共有パッケージ `gesture-guide`（`shared/gesture-guide`）の手を使う。`flipbreak/package.json` に `"gesture-guide": "workspace:*"` を宣言する。
@@ -360,6 +368,7 @@ status_publish: done
 - 1 フレームの結果: 連鎖 0 の玉が 1 フレームに 2 個崩す → `brokenBlocks` が 2 個、`blockPoints` = [100, 200]、`blockChain` = [1, 2]。連鎖 5 以上のときの `blockChain` は 5。結果は呼び出しのたびに空に戻る（前のフレームのものが残らない）
 - 得点の文字 `popText(m)` / `popColor(m)`: m = 1 → 「+100」・白、2 → 「+200 ×2」・白、3 → 「+300 ×3」・黄、4 → 「+400 ×4」・黄、5 → 「+500 ×5」・橙。文字の中心 x の収め方: 幅 80 の文字をブロックの中心 x = 39 に出す → 中心 x が 42 に寄る（左端が 2 px 以上内側）、x = 291 → `FIELD_W` − 42 = 288 に寄る。「+100」（幅が小さい）は h = 26 のままで x = 39 のまま動かない
 - 自己ベスト: 保存済みの記録（例 `{"score":13320,"label":"STAGE 5","date":"2026-11-01"}`）は、新しい遊びのスコアがそれ以下なら更新されず、そのまま Title に `BEST 13320 STAGE 5` と出る。保存の形式・キーは変わらない。日本語のラベルで保存された古い記録は、スコアだけを `BEST 13320` と出し、ラベルを画面に出さない
+- 進行の保存（`resume-stage`）: 面 N のクリアで保存する面は `min(N + 1, STAGE_COUNT)`（面 1 → 2、面 9 → 10、面 10 の全面クリア → 10）。`shared/progress` の約束で `flipbreak.progress` に `{"reached": n}` で保存し、下がらない（`STAGE 1` から面 1 をクリアしても、保存が大きければ書かない）。保存が 2 以上なら `titleStart` は主 `▶ STAGE n`・副 `STAGE 1`、記録なし・保存が 1・壊れた値・storage が例外を投げる・storage が null のときは `START` 1 つ。保存された値が 10 を超えるときは 10 として扱う。Title は progress を読むだけで書かない。面クリアで `Game` が保存し、`Demo` は保存しない（デモの経路のソースに progress の書き込みが無い）。`GameSession` を面 n で始めると、面 n・スコア 0・残機 `LIVES`・レーンの玉（速さ 0）・フリッパー下げた角度・溜め 0 で始まり、面 n のブロックが並ぶ。`?stage=` はこの保存を変えない。2 ボタンは論理 164 × 96・間隔 12 で、667 × 310（縮小率 0.484）でも実寸 44 px 以上（46.5 px）。既存の自己ベスト・物理・ルールのテストは期待値を変えずに通る
 - 変えないものの回帰（ブロックの位置と番号に依存するテストは下の「面」の表に合わせる）: 既存の物理・入力・状態遷移・自己ベスト・案内のテストは、期待値を変えずに通る。面 5 のバンパー連続ヒットは新しい配置のバンパーで確かめる。ただし、1 回の遊びで続けて 2 個以上崩す前提のスコアの期待値は、連鎖の倍率に合わせて書き直す（玉の位置・速度・崩れるブロック・残機・面・玉の数・バンパーの得点は変わらない）。1 個崩すごとに玉がフリッパーに触れる（または連鎖が 0 に戻る）遊びでは、スコアは以前と同じ
 - 面 6〜10（ボットのシミュレーション）: 固定した複数のシードのうち少なくとも 1 回で、その面のすべてのブロックを崩せる（面 6〜10 のどれも）
 - ストッパーのブロック（[ストッパーのブロック](spec/stopper.md)）: 位置・当たり・効果の終わり・複数玉・リセットのテストは、このファイルの「テスト観点」のとおり
@@ -389,6 +398,7 @@ status_publish: done
 - 連鎖の倍率で変えないもの: 玉の物理・跳ね返り、面・バンパーの位置、バンパーの得点、残機、溜め・発射、操作、詰まりの救済、自己ベストの保存形式・キー、Title・Result の構成（自動プレイの測定は PR 本文に載せる）
 - 演出を足しても変えないもの: 玉の動き・跳ね返り・得点・残機・発射・フリッパーの強さと回転の速さ（パラメータ表の既存の値）、入力の反応（演出の間も入力を止めない）、Title → Game → Result の流れ、回転の案内の動き、自己ベストの保存。揺れても、タッチの位置とフリッパーの反応はずれない
 - START ボタンが脈打つ間も、タップ・Enter・Space で Game が始まる。Scene の始まりのフェードの間も、入力を受け付ける（ブラウザで確認）
+- 到達した面の保存（`resume-stage`）: 面クリアで次の面が `flipbreak.progress` に保存され、`STAGE 1` から始めても下がらない（単体テスト）。保存が 2 以上なら Title に `▶ STAGE n` と `STAGE 1` の 2 ボタンが出て、Space / Enter は続き、`STAGE 1` のタップは面 1 から始まる（単体テスト・ブラウザ）。記録がない・保存が使えないときは今までどおり START 1 つ（単体テスト）。続きから始めると指定の面がスコア 0・残機満タン・レーンの玉で始まる（単体テスト）。2 ボタンは 375 × 550・667 × 310・390 × 844 で実寸 44 px 以上で、名前・自己ベスト・デモの指と重ならない（スクリーンショットと配置の計算。667 × 310 は回転の案内が覆うので配置の数値で確かめる）。自己ベストの保存の形と判定は変わらない。flipbreak の lint・test・coverage・build が通る
 
 ## 実装裁量
 

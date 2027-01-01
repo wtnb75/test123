@@ -6,6 +6,10 @@ import {
     BEST_FONT_SIZE,
     BUTTON_W,
     H,
+    RESUME_BUTTON_GAP,
+    RESUME_BUTTON_H,
+    RESUME_BUTTON_W,
+    SECONDARY_BUTTON_COLOR,
     START_PULSE_PERIOD,
     START_PULSE_SCALE,
     TITLE_FONT_SIZE,
@@ -14,6 +18,7 @@ import {
     STAGE_COUNT,
 } from '../params';
 import { formatBest } from '../logic/best';
+import { progressStore, titleStart, type TitleStart } from '../logic/progress';
 import { DEMO_RUN_GAME, DEMO_RUN_OPTIONS } from '../logic/demoRun';
 import type { DemoData } from './DemoGame';
 import { addButton, addLabel, bestStore, fadeInScene, RotateGuard } from './ui';
@@ -43,6 +48,8 @@ export class Title extends Scene {
     private curtain!: GameObjects.Rectangle;
     /** The run the Demo scene plays now (0, 1, 2, ...); it picks the bot's aim from it. */
     private runIndex = 0;
+    /** The start choices from the saved reached stage (START, or the resume and STAGE 1 buttons). */
+    private start: TitleStart = titleStart(null);
 
     constructor() {
         super('Title');
@@ -52,6 +59,8 @@ export class Title extends Scene {
         showGameListLink(this);
         const cx = W / 2;
         fadeInScene(this);
+        // The Title reads the saved reached stage only; it never writes it (docs/spec.md "進行の保存").
+        this.start = titleStart(progressStore.load());
 
         // The demo sits behind this Scene; the veil and the curtain go over it, the texts over both.
         this.add.rectangle(cx, H / 2, W, H, 0x000000, TITLE_VEIL_ALPHA).setDepth(DEPTH_VEIL);
@@ -59,17 +68,8 @@ export class Title extends Scene {
         const outlined = (label: GameObjects.Text) => label.setStroke(STROKE_COLOR, STROKE_WIDTH).setDepth(DEPTH_UI);
         outlined(addLabel(this, cx, NAME_Y, 'フリップブレイク', TITLE_FONT_SIZE));
         outlined(addLabel(this, cx, BEST_Y, formatBest(bestStore.load()), BEST_FONT_SIZE, '#ffe680'));
-        const startButton = addButton(this, cx, START_Y, 'START', () => this.start(), BUTTON_W, DEPTH_UI);
-        // The START button breathes (scale 1 <-> START_PULSE_SCALE, one round trip per START_PULSE_PERIOD).
-        this.tweens.add({
-            targets: [startButton, startButton.getData('label') as GameObjects.Text],
-            scale: START_PULSE_SCALE,
-            duration: (START_PULSE_PERIOD / 2) * 1000,
-            ease: 'Sine.easeInOut',
-            yoyo: true,
-            repeat: -1,
-        });
-        onKeyPress(this, ['ENTER', 'SPACE'], () => this.start());
+        this.buildStartButtons();
+        onKeyPress(this, ['ENTER', 'SPACE'], () => this.startGame(this.start.primary.stage));
         this.guard = new RotateGuard(this);
         this.exit = new SceneExit(this);
         this.events.once('shutdown', () => {
@@ -105,6 +105,8 @@ export class Title extends Scene {
                 clock: runner.clock,
                 curtain: this.curtain.alpha,
                 demoRun: this.runIndex,
+                startStage: this.start.primary.stage,
+                secondaryStage: this.start.secondary?.stage ?? null,
             };
         }
     }
@@ -114,12 +116,45 @@ export class Title extends Scene {
         this.scene.launch('Demo', data);
     }
 
-    private start() {
+    /** START, or (saved reach 2 or more) the resume `▶ STAGE n` and `STAGE 1` buttons (docs/spec.md "Title"). */
+    private buildStartButtons() {
+        const cx = W / 2;
+        const { primary, secondary } = this.start;
+        if (secondary === null) {
+            const startButton = addButton(this, cx, START_Y, primary.label, () => this.startGame(primary.stage), BUTTON_W, DEPTH_UI);
+            this.pulseStartButton(startButton);
+            return;
+        }
+        const dx = (RESUME_BUTTON_W + RESUME_BUTTON_GAP) / 2;
+        const resume = addButton(
+            this, cx - dx, START_Y, primary.label, () => this.startGame(primary.stage),
+            RESUME_BUTTON_W, DEPTH_UI, undefined, RESUME_BUTTON_H,
+        );
+        addButton(
+            this, cx + dx, START_Y, secondary.label, () => this.startGame(secondary.stage),
+            RESUME_BUTTON_W, DEPTH_UI, undefined, RESUME_BUTTON_H, SECONDARY_BUTTON_COLOR,
+        );
+        this.pulseStartButton(resume);
+    }
+
+    /** The main start button breathes (scale 1 <-> START_PULSE_SCALE, one round trip per START_PULSE_PERIOD). */
+    private pulseStartButton(button: GameObjects.Rectangle) {
+        this.tweens.add({
+            targets: [button, button.getData('label') as GameObjects.Text],
+            scale: START_PULSE_SCALE,
+            duration: (START_PULSE_PERIOD / 2) * 1000,
+            ease: 'Sine.easeInOut',
+            yoyo: true,
+            repeat: -1,
+        });
+    }
+
+    private startGame(stage: number) {
         if (this.guard.active) return;
         if (this.runner === null || !this.runner.requestStart()) return;
         this.scene.stop('Demo');
         // Dev only: `?stage=N` picks the first stage (shared/dev-stage).
-        const stage = import.meta.env.DEV ? stageFromQuery(window.location.search, STAGE_COUNT) : null;
-        this.exit.to('Game', stage === null ? {} : { stage });
+        const devStage = import.meta.env.DEV ? stageFromQuery(window.location.search, STAGE_COUNT) : null;
+        this.exit.to('Game', { stage: devStage ?? stage });
     }
 }
