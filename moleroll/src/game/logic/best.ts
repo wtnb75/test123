@@ -90,7 +90,7 @@ export class BestRecords {
 
     /**
      * The self-best lines of Title, split into two lines so up to 10 stages fit (a stage with no record shows `--`):
-     * `自己ベスト 1:13秒 2:-- 3:--\n4:-- 5:-- 6:--`.
+     * `自己ベスト 1:13秒 2:-- 3:-- 4:--\n5:-- 6:-- 7:-- 8:--`.
      */
     titleText(): string {
         const perLine = Math.ceil(STAGE_COUNT / 2);

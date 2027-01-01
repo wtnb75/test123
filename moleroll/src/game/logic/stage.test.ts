@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { OCTA_INITIAL_TILT_X, OCTA_INITIAL_TURN_Y, STAGES, TETRA_INITIAL_TILT_X, TETRA_INITIAL_TURN_Y } from '../params';
+import {
+    DODECA_INITIAL_TILT_X,
+    DODECA_INITIAL_TURN_Y,
+    OCTA_INITIAL_TILT_X,
+    OCTA_INITIAL_TURN_Y,
+    STAGES,
+    TETRA_INITIAL_TILT_X,
+    TETRA_INITIAL_TURN_Y,
+} from '../params';
 import { mul, rotX, rotY, type Mat3 } from './math';
 import { createRun, step } from './run';
 import {
@@ -12,12 +20,12 @@ import {
     stageShape,
     STAGE_COUNT,
 } from './stage';
-import { OCTA, popIn, SHAPE, TETRA, seeded } from './testing';
+import { DODECA, OCTA, popIn, SHAPE, TETRA, seeded } from './testing';
 import { isFacing } from './math';
 
 describe('the stage table', () => {
-    it('has six stages and stage 1 keeps the original values', () => {
-        expect(STAGE_COUNT).toBe(6);
+    it('has eight stages and stage 1 keeps the original values', () => {
+        expect(STAGE_COUNT).toBe(8);
         expect(STAGES[0]).toEqual({ norma: 15, timeLimitSec: 45, catRatio: 0.2, decoyRatio: 0.5, maxActive: 4, comboRatio: 0.2 });
     });
 
@@ -55,9 +63,11 @@ describe('normalizeStage / stageParams', () => {
         [4, 4],
         [5, 5],
         [6, 6],
+        [7, 7],
+        [8, 8],
         [undefined, 1],
         [0, 1],
-        [7, 1],
+        [9, 1],
         [-1, 1],
         [1.5, 1],
         [NaN, 1],
@@ -72,13 +82,15 @@ describe('normalizeStage / stageParams', () => {
         expect(stageParams(4)).toBe(STAGES[3]);
         expect(stageParams(5)).toBe(STAGES[4]);
         expect(stageParams(6)).toBe(STAGES[5]);
+        expect(stageParams(7)).toBe(STAGES[6]);
+        expect(stageParams(8)).toBe(STAGES[7]);
         expect(stageParams(1)).toBe(STAGES[0]);
         expect(stageParams(9)).toBe(STAGES[0]);
     });
 });
 
 describe('stage shapes and poses', () => {
-    it('stages 1 and 2 use the cube, 3 and 4 the tetrahedron, 5 and 6 the octahedron', () => {
+    it('stages 1 and 2 use the cube, 3 and 4 the tetrahedron, 5 and 6 the octahedron, 7 and 8 the dodecahedron', () => {
         expect(stageShape(1).faces).toHaveLength(6);
         expect(stageShape(1).holes).toHaveLength(54);
         expect(stageShape(2)).toBe(stageShape(1));
@@ -92,6 +104,12 @@ describe('stage shapes and poses', () => {
         expect(stageShape(5).faces).toEqual(OCTA.faces);
         expect(stageShape(5).holes).toEqual(OCTA.holes);
         expect(stageShape(6)).toBe(stageShape(5));
+        expect(stageShape(7).faces).toHaveLength(12);
+        expect(stageShape(7).holes).toHaveLength(60);
+        for (const f of stageShape(7).faces) expect(f.corners).toHaveLength(5);
+        expect(stageShape(7).faces).toEqual(DODECA.faces);
+        expect(stageShape(7).holes).toEqual(DODECA.holes);
+        expect(stageShape(8)).toBe(stageShape(7));
     });
 
     it('stage 3 and 4 start with two tetrahedron faces visible (faces 1 and 2)', () => {
@@ -110,7 +128,15 @@ describe('stage shapes and poses', () => {
         }
     });
 
-    it('uses the tetrahedron and octahedron initial rotations and keeps the cube pose for 1 and 2', () => {
+    it('stages 7 and 8 start with four dodecahedron faces visible (faces 1, 5, 7 and 8)', () => {
+        for (const stage of [7, 8]) {
+            const rot = stageInitialRotation(stage);
+            const visible = stageShape(stage).faces.map((f, i) => (isFacing(rot, f) ? i : -1)).filter((i) => i >= 0);
+            expect(visible).toEqual([1, 5, 7, 8]);
+        }
+    });
+
+    it('uses each solid\'s initial rotation and keeps the cube pose for 1, 2 and an invalid stage', () => {
         const cube = stageInitialRotation(1);
         expect(stageInitialRotation(2)).toEqual(cube);
         expect(stageInitialRotation(9)).toEqual(cube);
@@ -121,6 +147,9 @@ describe('stage shapes and poses', () => {
         const octa: Mat3 = mul(rotX(OCTA_INITIAL_TILT_X), rotY(OCTA_INITIAL_TURN_Y));
         expect(stageInitialRotation(5)).toEqual(octa);
         expect(stageInitialRotation(6)).toEqual(octa);
+        const dodeca: Mat3 = mul(rotX(DODECA_INITIAL_TILT_X), rotY(DODECA_INITIAL_TURN_Y));
+        expect(stageInitialRotation(7)).toEqual(dodeca);
+        expect(stageInitialRotation(8)).toEqual(dodeca);
     });
 });
 
@@ -139,17 +168,17 @@ describe('Result transitions', () => {
         expect(PRIMARY_LABEL.retry).toBe('もう一度');
     });
 
-    it('clearing stages 2 to 5 leads to the next stage', () => {
-        for (const stage of [2, 3, 4, 5]) {
+    it('clearing stages 2 to 7 leads to the next stage', () => {
+        for (const stage of [2, 3, 4, 5, 6, 7]) {
             expect(resultKind(stage, 'clear')).toBe('next');
             expect(primaryStage(stage, 'clear')).toBe(stage + 1);
         }
     });
 
-    it('clearing the last stage (6) completes the game and "最初から" starts stage 1', () => {
-        expect(STAGE_COUNT).toBe(6);
-        expect(resultKind(6, 'clear')).toBe('complete');
-        expect(primaryStage(6, 'clear')).toBe(1);
+    it('clearing the last stage (8) completes the game and "最初から" starts stage 1', () => {
+        expect(STAGE_COUNT).toBe(8);
+        expect(resultKind(8, 'clear')).toBe('complete');
+        expect(primaryStage(8, 'clear')).toBe(1);
         expect(PRIMARY_LABEL.complete).toBe('最初から');
     });
 
@@ -181,11 +210,21 @@ describe('a Run of a stage', () => {
         expect(sixth.stage).toBe(6);
         expect(sixth.params).toBe(STAGES[5]);
         expect(sixth.rot).toEqual(stageInitialRotation(6));
+        const seventh = createRun(7);
+        expect(seventh.stage).toBe(7);
+        expect(seventh.timeLeft).toBe(STAGES[6].timeLimitSec);
+        expect(seventh.params).toBe(STAGES[6]);
+        expect(seventh.rot).toEqual(stageInitialRotation(7));
+        const eighth = createRun(8);
+        expect(eighth.stage).toBe(8);
+        expect(eighth.timeLeft).toBe(STAGES[7].timeLimitSec);
+        expect(eighth.params).toBe(STAGES[7]);
+        expect(eighth.rot).toEqual(stageInitialRotation(8));
     });
 
     it('defaults to stage 1 and treats an invalid number as stage 1', () => {
         expect(createRun().stage).toBe(1);
-        expect(createRun(7).stage).toBe(1);
+        expect(createRun(9).stage).toBe(1);
     });
 
     it('clears at the stage norma, not before', () => {
@@ -207,8 +246,8 @@ describe('a Run of a stage', () => {
         expect(run.pops.every((p) => p.hole.id < 12)).toBe(true);
     });
 
-    it('stages 4 to 6 use their stage item order, shape and norma', () => {
-        for (const stage of [4, 5, 6]) {
+    it('stages 4 to 8 use their stage item order, shape and norma', () => {
+        for (const stage of [4, 5, 6, 7, 8]) {
             const run = createRun(stage);
             const shape = stageShape(stage);
             run.progress = STAGES[stage - 1].norma - 1;
