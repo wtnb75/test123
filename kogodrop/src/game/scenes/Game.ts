@@ -1,3 +1,4 @@
+import { onKeyDown } from 'input';
 import { Geom, Input, Scene, type GameObjects } from 'phaser';
 import type { ExampleSentence, GameConfig, KogoEntry, Level } from '../logic/types';
 import {
@@ -470,23 +471,25 @@ export class Game extends Scene {
             this.confirmDrop();
         });
 
-        this.input.keyboard?.on('keydown-LEFT', () => {
-            if (this.isInputBlocked() || this.isEntering || this.isResolving) return;
-            const idx = this.getNearestSlotIndex(this.currentX);
-            this.currentX = this.getSlotCenter(Math.max(0, idx - 1));
-            this.updateHighlight();
-        });
+        this.registerKeyboard();
+    }
 
-        this.input.keyboard?.on('keydown-RIGHT', () => {
-            if (this.isInputBlocked() || this.isEntering || this.isResolving) return;
-            const idx = this.getNearestSlotIndex(this.currentX);
-            this.currentX = this.getSlotCenter(Math.min(this.adaptiveSlotCount - 1, idx + 1));
-            this.updateHighlight();
-        });
+    /** Keys go through shared/input's onKeyDown (docs/spec.md "操作仕様"): a repeated delivery acts once. */
+    private registerKeyboard() {
+        // Auto-repeat is kept only for the arrows (hold to keep moving).
+        onKeyDown(
+            this,
+            (key) => {
+                if (this.isInputBlocked() || this.isEntering || this.isResolving) return;
+                if (key === 'ArrowLeft') this.moveTile(-1);
+                else if (key === 'ArrowRight') this.moveTile(1);
+            },
+            { allowRepeat: true },
+        );
 
         // Auto-repeat is ignored: holding Space/Enter to resume must not drop a tile once it is ready.
-        this.input.keyboard?.on('keydown-SPACE', (event: KeyboardEvent) => {
-            if (event.repeat) return;
+        onKeyDown(this, (key) => {
+            if (key !== ' ' && key !== 'Enter') return;
             if (this.rotateGuard.active) return;
             if (this.paused) {
                 this.resume();
@@ -495,17 +498,13 @@ export class Game extends Scene {
             if (this.isEntering || this.isResolving) return;
             this.confirmDrop();
         });
+    }
 
-        this.input.keyboard?.on('keydown-ENTER', (event: KeyboardEvent) => {
-            if (event.repeat) return;
-            if (this.rotateGuard.active) return;
-            if (this.paused) {
-                this.resume();
-                return;
-            }
-            if (this.isEntering || this.isResolving) return;
-            this.confirmDrop();
-        });
+    private moveTile(delta: -1 | 1) {
+        const idx = this.getNearestSlotIndex(this.currentX);
+        const next = Math.min(this.adaptiveSlotCount - 1, Math.max(0, idx + delta));
+        this.currentX = this.getSlotCenter(next);
+        this.updateHighlight();
     }
 
     update(_time: number, delta: number) {
