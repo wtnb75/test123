@@ -1,4 +1,5 @@
 import { addHand } from 'gesture-guide';
+import { onKeyDown } from 'input';
 import { Scene, type GameObjects, type Input } from 'phaser';
 import { PARAMS } from '../params';
 import type { Deps, Dir, MoveResult, Pt, State } from '../logic/types';
@@ -163,7 +164,7 @@ export class Game extends Scene {
         this.input.on('pointerup', release);
         this.input.on('pointerupoutside', release);
         const keyboard = this.input.keyboard;
-        keyboard?.on('keydown', (e: KeyboardEvent) => this.onKey(e));
+        onKeyDown(this, (_key, e) => this.onKey(e));
         // Captures belong to the KeyboardManager, not the Scene: they must be released on shutdown.
         const captured = 'UP,DOWN,LEFT,RIGHT,SPACE,BACKSPACE';
         keyboard?.addCapture(captured);
@@ -171,7 +172,7 @@ export class Game extends Scene {
     }
 
     private onKey(e: KeyboardEvent) {
-        if (e.repeat || this.flow.phase !== 'playing') return;
+        if (this.flow.phase !== 'playing') return;
         if (e.code === 'KeyZ' || e.code === 'Backspace') this.handle({ kind: 'undo' });
         else if (e.code === 'KeyH') this.handle({ kind: 'hint' });
         else if (e.code === 'KeyR') this.quitNow();

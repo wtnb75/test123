@@ -1,4 +1,4 @@
-import { resultInputReady } from 'input';
+import { onKeyDown, resultInputReady } from 'input';
 import { Input, Scene } from 'phaser';
 
 import { BEST_FONT_PX, RESULT_BEST_Y_RATIO, bestBoard, resultBestText } from '../logic/best';
@@ -133,12 +133,10 @@ export class Result extends Scene
         };
         this.input.on('pointerdown', onTap);
         this.events.once('shutdown', () => this.input.off('pointerdown', onTap));
-        const onKey = (event: KeyboardEvent) => {
+        onKeyDown(this, (_key, event) => {
             const exit = resultKeyExit(event.code);
             if (exit) leave(exit);
-        };
-        this.input.keyboard?.on('keydown', onKey);
-        this.events.once('shutdown', () => this.input.keyboard?.off('keydown', onKey));
+        }, { allowRepeat: true });
     }
 
     update (_time: number, delta: number)

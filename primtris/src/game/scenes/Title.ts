@@ -1,3 +1,4 @@
+import { onKeyDown } from 'input';
 import { Scene, type GameObjects } from 'phaser';
 import { DemoDirector } from 'title-demo';
 
@@ -184,9 +185,15 @@ export class Title extends Scene
         updateDigitText();
         startButton.on('pointerdown', startGame);
         startLabel.on('pointerdown', startGame);
-        this.input.keyboard?.on('keydown-LEFT', () => moveSelection(-1));
-        this.input.keyboard?.on('keydown-RIGHT', () => moveSelection(1));
-        this.input.keyboard?.on('keydown-ENTER', startGame);
+        onKeyDown(this, (_key, event) => {
+            if (event.code === 'ArrowLeft') {
+                moveSelection(-1);
+            } else if (event.code === 'ArrowRight') {
+                moveSelection(1);
+            } else if (event.code === 'Enter' || event.code === 'NumpadEnter') {
+                startGame();
+            }
+        }, { allowRepeat: true });
 
         this.buildDemo(DIGIT_OPTIONS[this.selectedDigitIndex], 0);
         this.drawGuide();

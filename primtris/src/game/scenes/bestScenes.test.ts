@@ -20,10 +20,23 @@ const fakeObject = (text = ''): { text: string } => {
 };
 
 type Tap = (pointer: { x: number; y: number }) => void;
+type KeyHandler = (event: KeyboardEvent) => void;
+
+const key = (code: string, extra: Partial<KeyboardEvent> = {}): KeyboardEvent =>
+    ({
+        key: code,
+        code,
+        repeat: false,
+        ctrlKey: false,
+        metaKey: false,
+        altKey: false,
+        isComposing: false,
+        ...extra,
+    }) as KeyboardEvent;
 
 const fakeScene = () => {
     const texts: { text: string }[] = [];
-    const keys = new Map<string, (event?: { code: string }) => void>();
+    const keys = new Map<string, KeyHandler>();
     const taps = new Map<string, Tap>();
     const start = vi.fn();
     const scene = {
@@ -40,7 +53,7 @@ const fakeScene = () => {
         input: {
             on: (name: string, handler: Tap) => taps.set(name, handler),
             off: () => undefined,
-            keyboard: { on: (name: string, handler: (event?: { code: string }) => void) => keys.set(name, handler), off: () => undefined }
+            keyboard: { on: (name: string, handler: KeyHandler) => keys.set(name, handler), off: () => undefined }
         },
         events: { once: () => undefined },
         time: { delayedCall: () => undefined },
@@ -76,8 +89,26 @@ describe('Result', () => {
         expect(data.get('primtris.2.best')).toBe(saved(7));
         expect(fake.shown()).toContain('NEW BEST!\nBEST 42');
 
-        fake.keys.get('keydown')?.({ code: 'Enter' });
+        fake.keys.get('keydown')?.(key('Enter'));
         expect(setItem).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe('Result keyboard auto-repeat', () => {
+    it('retries on Enter even when it is an auto-repeat after the input guard', async () => {
+        const { Result } = await import('./Result');
+        const fake = fakeScene();
+        const result = Object.assign(new Result(), fake.scene);
+        result.init({ score: 1, digitCount: 2 });
+        result.create();
+        result.update(0, 499);
+
+        fake.keys.get('keydown')?.(key('Enter', { repeat: true }));
+        expect(fake.start).not.toHaveBeenCalled();
+
+        result.update(0, 1);
+        fake.keys.get('keydown')?.(key('Enter', { repeat: true }));
+        expect(fake.start).toHaveBeenCalledExactlyOnceWith('Game', { digitCount: 2 });
     });
 });
 
@@ -91,7 +122,7 @@ describe('Result input guard', () => {
 
         result.update(0, 499);
         fake.taps.get('pointerdown')?.({ x: 0, y: 0 });
-        fake.keys.get('keydown')?.({ code: 'Enter' });
+        fake.keys.get('keydown')?.(key('Enter'));
         expect(fake.start).not.toHaveBeenCalled();
 
         result.update(0, 1);
@@ -112,16 +143,29 @@ describe('Title', () => {
         expect(fake.shown()).toContain('BEST 20');
         expect(fake.shown()).toContain('2 DIGITS');
 
-        fake.keys.get('keydown-RIGHT')?.();
+        fake.keys.get('keydown')?.(key('ArrowRight'));
         expect(fake.shown()).toContain('BEST 30');
         expect(fake.shown()).toContain('3 DIGITS');
 
-        fake.keys.get('keydown-RIGHT')?.();
+        fake.keys.get('keydown')?.(key('ArrowRight'));
         expect(fake.shown()).toContain('BEST --');
 
-        fake.keys.get('keydown-LEFT')?.();
+        fake.keys.get('keydown')?.(key('ArrowLeft'));
         expect(fake.shown()).toContain('BEST 30');
         expect(setItem).not.toHaveBeenCalled();
+    });
+
+    it('keeps auto-repeat switching the digit count and starts on Enter', async () => {
+        const { Title } = await import('./Title');
+        const fake = fakeScene();
+        Object.assign(new Title(), fake.scene).create();
+        expect(fake.shown()).toContain('2 DIGITS');
+
+        fake.keys.get('keydown')?.(key('ArrowRight', { repeat: true }));
+        expect(fake.shown()).toContain('3 DIGITS');
+
+        fake.keys.get('keydown')?.(key('Enter'));
+        expect(fake.start).toHaveBeenCalledExactlyOnceWith('Game', { digitCount: 3 });
     });
 
     it('shows no Japanese on Title or Result when an older version saved Japanese labels', async () => {
