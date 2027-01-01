@@ -3,6 +3,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { PauseState } from 'pause';
 import type { Controls } from '../logic/controls';
+import { createGuide } from '../logic/guide';
 import { createPause } from '../logic/pause';
 import { createState, type State } from '../logic/state';
 import { Game } from './Game';
@@ -44,10 +45,11 @@ function setup() {
         pause: createPause(() => game.state.result !== null && game.state.result !== undefined),
         pauseLayer: veil,
         board: stub(),
-        hintText: stub(),
         scoreText: stub(),
         stageText: stub(),
         bestText: stub(),
+        guide: createGuide(),
+        guideView: { draw: vi.fn(), clear: vi.fn() },
         shards,
         tweens: { getTweens: () => [tween], killTweensOf: vi.fn(), add: vi.fn() },
         cameras: { main: { shakeEffect: { reset: resetShake }, shake: vi.fn(), width: 540, height: 960 } },

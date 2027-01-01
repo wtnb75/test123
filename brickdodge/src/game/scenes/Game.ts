@@ -1,16 +1,19 @@
 import { Math as PhaserMath, Scene } from 'phaser';
 import type { GameObjects } from 'phaser';
 import { bindPauseTriggers, createPauseOverlay, type PauseState } from 'pause';
+import { createGestureGuideView, type GestureGuide, type GestureGuideView } from 'gesture-guide';
 import { loadBest, settle } from '../logic/best';
 import { isStanding, type Block } from '../logic/blocks';
 import { Controls, isControlKey, isForPage, releaseWasLost } from '../logic/controls';
 import { resultVisible, SHARD_EMITTER, takeBroken } from '../logic/effects';
+import { createGuide, GUIDE } from '../logic/guide';
 import {
     clampCenter,
-    HINT_Y,
     HUD,
     inBox,
     MAIN_FONT,
+    RESULT_ICON_SIZE,
+    RESULT_LAYOUT,
     RESULT_PANEL,
     RESULT_TITLE_BUTTON,
     STAGE_BANNER_Y,
@@ -19,21 +22,33 @@ import {
 import { createPause } from '../logic/pause';
 import { keyAction, pressAction } from '../logic/result';
 import { blocksTop, stagePaddleColor, STAGE_COUNT } from '../logic/stages';
-import { createState, type GameEvent, type State } from '../logic/state';
+import { createState, type State } from '../logic/state';
 import { score, step } from '../logic/step';
+import {
+    POPUP_COLORS,
+    RESULT_MARKER_COLORS,
+    RESULT_NEW_BEST,
+    bestText,
+    popupText,
+    resultView,
+    scoreText,
+    stageBannerText,
+    stageText,
+} from '../logic/wordless';
 import {
     BALL_RADIUS,
     BLOCK_BOTTOM,
     BLOCK_H,
     BLOCK_W,
     FIXED_STEP,
+    GUIDE_Y,
+    MISS_SHAKE_INTENSITY,
+    MISS_SHAKE_MS,
     PADDLE_HEIGHT,
     PADDLE_WIDTH,
     PADDLE_Y,
     PLAYER_H,
     PLAYER_W,
-    MISS_SHAKE_INTENSITY,
-    MISS_SHAKE_MS,
     POPUP_MS,
     POPUP_OFFSET,
     POPUP_RISE,
@@ -43,15 +58,14 @@ import {
     SHARD_COUNT,
     SHARD_SIZE,
     STAGE_BANNER_MS,
-    STEP_OVER_POINTS,
     STOMP_RING_MS,
     STOMP_RING_RADIUS,
     STOMP_RING_START_RADIUS,
     STOMP_SHAKE_INTENSITY,
     STOMP_SHAKE_MS,
-    STOMP_POINTS,
 } from '../params';
-import { addLabel, applyScreenSize, listen } from './ui';
+import { drawResultMarker, drawResumeBadge } from './icons';
+import { addLabel, addLeftLabel, applyScreenSize, listen } from './ui';
 
 const ROW_COLORS = [0xe57373, 0xffb74d, 0xfff176, 0x81c784, 0x4fc3f7, 0x7986cb, 0xba68c8, 0x90a4ae, 0xf48fb1, 0x80cbc4];
 const HARD_FILL = 0x455a64;
@@ -66,10 +80,13 @@ const shardFrame = (row: number, block: Block): number =>
 const PAUSE_DIM_ALPHA = 0.6;
 /** Over the board, popups and the result panel. */
 const PAUSE_DEPTH = 10;
-const POPUPS: Partial<Record<GameEvent, { text: string; color: string }>> = {
-    stomp: { text: `踏み +${STOMP_POINTS}`, color: '#ffffff' },
-    stepOver: { text: `またぎ +${STEP_OVER_POINTS}`, color: '#ffeb3b' },
-};
+const PAUSE_TITLE = 'PAUSED';
+const PAUSE_TITLE_SIZE = 64;
+const PAUSE_TITLE_OFFSET = -40;
+/** The resume hint is the play badge below the title (no text). */
+const PAUSE_ICON_OFFSET = 40;
+const PAUSE_ICON_SIZE = 48;
+const PAUSE_ICON_COLOR = 0xffffff;
 
 export class Game extends Scene {
     private state!: State;
@@ -79,13 +96,12 @@ export class Game extends Scene {
     private bestText!: GameObjects.Text;
     private stageText!: GameObjects.Text;
     private stageBanner!: GameObjects.Text;
-    private hintText!: GameObjects.Text;
     private ring!: GameObjects.Arc;
     private shards!: GameObjects.Particles.ParticleEmitter;
     /** The blocks as last shown, to notice the ones that break. */
     private seen: Block[][] = [];
     private readonly popups = new Set<GameObjects.Text>();
-    private readonly resultObjects: (GameObjects.Text | GameObjects.Rectangle)[] = [];
+    private readonly resultObjects: (GameObjects.Text | GameObjects.Rectangle | GameObjects.Graphics)[] = [];
     private pending = 0;
     /** Popups shown in the current frame, to stack them. */
     private popupsThisFrame = 0;
@@ -97,6 +113,9 @@ export class Game extends Scene {
     private pause!: PauseState;
     private pauseLayer!: GameObjects.Container;
     private effectsHeld = false;
+    /** The first-operation guide at the start of stage 1, and its drawing. */
+    private guide!: GestureGuide;
+    private guideView!: GestureGuideView;
 
     constructor() {
         super('Game');
@@ -107,29 +126,26 @@ export class Game extends Scene {
         this.popups.clear();
         this.resultObjects.length = 0;
         this.board = this.add.graphics();
-        this.scoreText = addLabel(this, HUD.margin, HUD.y, '', MAIN_FONT).setOrigin(0, 0.5);
-        this.bestText = addLabel(this, SCREEN_WIDTH - HUD.margin, HUD.y, '', MAIN_FONT).setOrigin(1, 0.5);
-        this.stageText = addLabel(this, SCREEN_WIDTH / 2, HUD.stageY, '', SUB_FONT, '#cccccc');
+        this.scoreText = addLeftLabel(this, HUD.margin, HUD.scoreY, '', MAIN_FONT);
+        this.stageText = addLabel(this, SCREEN_WIDTH - HUD.margin, HUD.stageY, '', SUB_FONT, '#cccccc').setOrigin(1, 0.5);
+        this.bestText = addLeftLabel(this, HUD.margin, HUD.bestY, '', MAIN_FONT);
         this.stageBanner = addLabel(this, SCREEN_WIDTH / 2, STAGE_BANNER_Y, '', MAIN_FONT, '#ffeb3b')
             .setDepth(1)
             .setVisible(false);
-        this.hintText = addLabel(this, SCREEN_WIDTH / 2, HINT_Y, 'ドラッグで移動・タップで跳ぶ', SUB_FONT, '#cccccc');
+        this.guideView = createGestureGuideView(this, GUIDE, { depth: 1 });
         this.createEffects();
         this.createPauseLayer();
         this.listenToInput();
         this.restart();
         if (import.meta.env.DEV) {
-            const state = () => this.state;
+            // QA only: read-only view of the play (docs/spec.md technical requirements).
             const paused = () => this.pause.isPaused;
-            (window as unknown as { __qa: unknown }).__qa = {
-                scene: 'Game',
-                get paused() {
-                    return paused();
-                },
-                get state() {
-                    return state();
-                },
-            };
+            const state = () => this.state;
+            const guide = () => this.guide.visible && this.state.stage === 1 && this.state.result === null && !this.pause.isPaused;
+            Object.defineProperty(window, '__qa', {
+                configurable: true,
+                get: () => ({ scene: 'Game', paused: paused(), state: state(), guide: guide() }),
+            });
         }
     }
 
@@ -144,6 +160,7 @@ export class Game extends Scene {
             if (this.state.result) this.resultAge += FIXED_STEP;
             else this.simulate();
         }
+        this.updateGuide(dt);
         if (resultVisible(this.state.result, this.resultAge)) this.revealResult();
         this.draw();
     }
@@ -154,20 +171,24 @@ export class Game extends Scene {
         this.effectsHeld = false;
         bindPauseTriggers(this, this.pause);
         const height = this.scale.height;
-        const text = (y: number, content: string, size: number) => ({
-            x: SCREEN_WIDTH / 2,
-            y,
-            text: content,
-            style: { fontFamily: 'sans-serif', fontSize: `${size}px`, color: '#ffffff' },
-        });
+        const textStyle = { fontFamily: 'sans-serif', fontSize: `${PAUSE_TITLE_SIZE}px`, color: '#ffffff' };
         this.pauseLayer = createPauseOverlay(this, {
             width: SCREEN_WIDTH,
             height,
             dimAlpha: PAUSE_DIM_ALPHA,
             depth: PAUSE_DEPTH,
-            title: text(height / 2 - 40, 'PAUSED', 64),
-            hint: text(height / 2 + 40, 'タップか Space / Enter で再開', 36),
+            title: { x: SCREEN_WIDTH / 2, y: height / 2 + PAUSE_TITLE_OFFSET, text: PAUSE_TITLE, style: textStyle },
+            // The resume hint is the play badge below (no text); the shared overlay still takes a hint slot.
+            hint: {
+                x: SCREEN_WIDTH / 2,
+                y: height / 2 + PAUSE_ICON_OFFSET,
+                text: '',
+                style: { fontFamily: 'sans-serif', fontSize: '1px', color: '#ffffff' },
+            },
         });
+        const badge = drawResumeBadge(this, PAUSE_ICON_SIZE, PAUSE_ICON_COLOR);
+        badge.setPosition(SCREEN_WIDTH / 2, height / 2 + PAUSE_ICON_OFFSET);
+        this.pauseLayer.add(badge);
     }
 
     /** Holds or releases the effects and drops the held input as the pause begins or ends. */
@@ -187,6 +208,16 @@ export class Game extends Scene {
         this.shards.pause();
         this.cameras.main.shakeEffect.reset();
         this.controls.reset();
+    }
+
+    /** The first-operation guide of a stage 1 play: shown until the player acts or its time runs out. */
+    private updateGuide(dt: number) {
+        if (this.state.stage !== 1 || this.state.result !== null) {
+            this.guideView.clear();
+            return;
+        }
+        this.guide.advance(dt * 1000, true);
+        this.guideView.draw(this.guide, SCREEN_WIDTH / 2, GUIDE_Y);
     }
 
     private createEffects() {
@@ -239,7 +270,7 @@ export class Game extends Scene {
 
     private showStageBanner() {
         this.tweens.killTweensOf(this.stageBanner);
-        this.stageBanner.setText(`面 ${this.state.stage}/${STAGE_COUNT}`).setAlpha(1).setVisible(true);
+        this.stageBanner.setText(stageBannerText(this.state.stage, STAGE_COUNT)).setAlpha(1).setVisible(true);
         this.tweens.add({
             targets: this.stageBanner,
             alpha: 0,
@@ -254,8 +285,9 @@ export class Game extends Scene {
         this.controls.tick(FIXED_STEP);
         for (const event of events) {
             if (event === 'jump') this.controls.consumeJump();
-            const popup = POPUPS[event];
-            if (popup) this.showPopup(popup.text, popup.color, this.popupsThisFrame++);
+            if (event === 'stomp' || event === 'stepOver') {
+                this.showPopup(popupText(event), POPUP_COLORS[event], this.popupsThisFrame++);
+            }
         }
         if (events.includes('stomp')) this.stompEffect();
         if (this.state.stage !== stage) {
@@ -305,6 +337,7 @@ export class Game extends Scene {
         // The resume tap does nothing else.
         if (!this.pause.acceptPointerDown()) return;
         if (!this.state.result) {
+            this.guide.act();
             this.controls.pointerDown(id, x, y, now);
             return;
         }
@@ -333,7 +366,10 @@ export class Game extends Scene {
         // A repeat is a key that was already held, possibly since an earlier screen.
         if (event.repeat) return;
         if (!this.state.result) {
-            if (isControlKey(event.code)) this.controls.keyDown(event.code);
+            if (isControlKey(event.code)) {
+                this.guide.act();
+                this.controls.keyDown(event.code);
+            }
             return;
         }
         const action = keyAction(this.resultAge, event.code);
@@ -356,6 +392,8 @@ export class Game extends Scene {
         this.pending = 0;
         this.resultAge = 0;
         this.titlePointer = null;
+        this.guide = createGuide();
+        this.guideView.clear();
         for (const popup of this.popups) {
             this.tweens.killTweensOf(popup);
             popup.destroy();
@@ -364,7 +402,7 @@ export class Game extends Scene {
         for (const object of this.resultObjects) object.destroy();
         this.resultObjects.length = 0;
         const best = loadBest();
-        this.bestText.setText(`最高 ${best ?? '-'}`);
+        this.bestText.setText(bestText(best));
     }
 
     private showPopup(label: string, color: string, index: number) {
@@ -387,30 +425,35 @@ export class Game extends Scene {
     private showResult() {
         this.resultAge = 0;
         this.controls.reset();
+        this.guideView.clear();
         const { points, isNew } = settle(this.state);
-        const cleared = this.state.result === 'clear';
-        const lines = [
-            cleared ? '全クリア！' : '球に当たった',
-            `生存 ${points.survival} 点`,
-            `またぎ ${points.stepOver} 点`,
-            `踏み ${points.stomp} 点`,
-            ...(points.escape > 0 ? [`脱出 ${points.escape} 点`] : []),
-            `合計 ${points.total} 点`,
-        ];
-        if (isNew) {
-            lines.push('自己ベスト更新');
-            this.bestText.setText(`最高 ${points.total}`);
-        }
+        const view = resultView(this.state.result === 'clear', points, isNew);
+        if (isNew) this.bestText.setText(bestText(points.total));
         const cx = SCREEN_WIDTH / 2;
-        const button = RESULT_TITLE_BUTTON;
         const panel = RESULT_PANEL;
+        const layout = RESULT_LAYOUT;
+        const button = RESULT_TITLE_BUTTON;
+        const panelRect = this.add.rectangle(cx, panel.y, panel.w, panel.h, 0x000000, 0.8).setDepth(2);
+        const heading = addLabel(this, cx, layout.headingY, view.heading, MAIN_FONT).setDepth(2);
+        // Created after the panel, so the markers draw on top of it.
+        const icons = this.add.graphics().setDepth(2);
         this.resultObjects.push(
-            this.add.rectangle(cx, panel.y, panel.w, panel.h, 0x000000, 0.8).setDepth(2),
-            addLabel(this, cx, panel.textY, lines.join('\n'), MAIN_FONT).setDepth(2),
-            addLabel(this, cx, panel.retryY, 'タップ / Space で再挑戦', SUB_FONT, '#cccccc').setDepth(2),
+            panelRect,
+            heading,
+            icons,
+            addLabel(this, cx, layout.totalY, view.total, MAIN_FONT).setDepth(2),
+            addLabel(this, cx, layout.retryY, view.retry, SUB_FONT, '#cccccc').setDepth(2),
             this.add.rectangle(cx, button.y + button.h / 2, button.w, button.h, 0x37474f).setDepth(2),
-            addLabel(this, cx, button.y + button.h / 2, 'タイトルへ', MAIN_FONT).setDepth(2),
+            addLabel(this, cx, button.y + button.h / 2, view.title, MAIN_FONT).setDepth(2),
         );
+        view.rows.forEach((row, index) => {
+            const y = layout.rowStartY + index * layout.rowGap;
+            drawResultMarker(icons, row.marker, layout.iconX, y, RESULT_ICON_SIZE / 2, RESULT_MARKER_COLORS[row.marker]);
+            this.resultObjects.push(addLeftLabel(this, layout.rowTextX, y, row.text, MAIN_FONT).setDepth(2));
+        });
+        if (view.newBest) {
+            this.resultObjects.push(addLabel(this, cx, layout.newBestY, RESULT_NEW_BEST, SUB_FONT, '#ffeb3b').setDepth(2));
+        }
         // Shown by update() once its delay has passed.
         for (const object of this.resultObjects) object.setVisible(resultVisible(this.state.result, 0));
     }
@@ -437,9 +480,8 @@ export class Game extends Scene {
         }
         const { x, y } = state.player;
         board.fillStyle(state.result === 'hit' ? 0xff5252 : 0x00e5ff).fillRect(x - PLAYER_W / 2, y - PLAYER_H / 2, PLAYER_W, PLAYER_H);
-        this.hintText.setVisible(!state.result);
-        this.scoreText.setText(`得点 ${score(state).total}`);
-        this.stageText.setText(`面 ${state.stage}/${STAGE_COUNT}`);
+        this.scoreText.setText(scoreText(score(state).total));
+        this.stageText.setText(stageText(state.stage, STAGE_COUNT));
     }
 
     /** Normal blocks take the row colour; hard blocks a solid frame-centred cell, cracked a crack line; explosive a marker. */

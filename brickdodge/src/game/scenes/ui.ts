@@ -16,6 +16,20 @@ export function addLabel(scene: Scene, x: number, y: number, text: string, size:
         .setOrigin(0.5);
 }
 
+/** A label whose left edge is at `x`, centred vertically on `y`. */
+export function addLeftLabel(
+    scene: Scene,
+    x: number,
+    y: number,
+    text: string,
+    size: number,
+    color = '#ffffff',
+): GameObjects.Text {
+    return scene.add
+        .text(x, y, text, { fontFamily: 'sans-serif', fontSize: `${size}px`, color, align: 'left' })
+        .setOrigin(0, 0.5);
+}
+
 /** Listens on the window until the Scene shuts down. */
 export function listen<K extends keyof WindowEventMap>(
     scene: Scene,
