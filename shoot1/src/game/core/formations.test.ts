@@ -290,7 +290,7 @@ describe('stepField: new formation shapes', () => {
             id: 1, kind: 'formation', x: 240, y: -101.28, vx: 0, vy: 80, phase: 'descend', holdLeft: 0,
             fireTimer: 0, bulletType: 'straight'
         });
-        // fire: next interval r = 0, bullet type r = 0 -> 'straight' (30 s: speed 234)
+        // fire: next interval r = 0, bullet type r = 0 -> 'straight' (30 s: speed 180 * 1.15 = 207)
         const { events } = stepField(s, input({ dt: 0.016, elapsedSec: 30, rand: scripted(0, 0) }));
         expect(events.spawnedBullets).toHaveLength(1);
         expect(events.removedBulletIds).toEqual([events.spawnedBullets[0].id]);
