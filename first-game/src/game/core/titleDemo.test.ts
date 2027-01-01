@@ -241,6 +241,14 @@ describe('title demo flows (DemoDirector)', () => {
     expect(game.play(state, { kind: 'walk' }).moved).toBe(false);
     expect(game.play(state, { kind: 'door', door: 9 }).moved).toBe(false);
     expect(stateSig(state)).toBe(before);
+
+    // A door that exists is refused while the player is not standing on its cell.
+    expect(game.play(state, { kind: 'door', door: 0 })).toEqual({
+      moved: false,
+      roundDone: false,
+      detail: { kind: 'room', changed: [] }
+    });
+    expect(stateSig(state)).toBe(before);
   });
 });
 
