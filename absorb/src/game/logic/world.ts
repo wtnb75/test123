@@ -20,7 +20,10 @@ import {
     type Rng
 } from './geometry';
 import { volleyAngles } from './patterns';
-import { advanceBoost, boostFieldRadius, itemDropPoint, stepItem, type PowerupItem } from './powerup';
+import {
+    advanceBoost, boostFieldRadius, boostReleaseDamage, itemDropPoint, pickPowerupKind, stepItem, type PowerupItem,
+    type PowerupKind, type PowerupPickup
+} from './powerup';
 import type { ScreenSize } from './screen';
 import { releaseScore } from './scoring';
 import { contactPoint, shieldBlocks } from './shield';
@@ -129,9 +132,12 @@ function reportedKind(kind: Exclude<ActorKind, 'boss'>): DefeatKind {
     return kind === 'splitterChild' ? 'splitter' : kind;
 }
 
-/** Bullets still needed to finish an enemy, after those already homing on it. */
-export function shortfall(e: Enemy): number {
-    return Math.max(0, e.hp - e.incoming);
+/**
+ * Bullets still needed to finish an enemy, after those already homing on it, when one bullet deals `damage`
+ * (docs/spec/powerup.md: 2 while the damage boost runs, otherwise 1).
+ */
+export function shortfall(e: Enemy, damage = 1): number {
+    return Math.max(0, Math.ceil(e.hp / damage) - e.incoming);
 }
 
 /** Points a bullet at a new target, keeping both enemies' `incoming` counts in sync. */
@@ -181,6 +187,8 @@ export class World {
     bossAnnounce = 0;
     /** Reward items falling from killed carriers (docs/spec/powerup.md). */
     readonly items: PowerupItem[] = [];
+    /** The kind of the boost that runs (null when there is no boost); taking an item replaces it. */
+    powerupKind: PowerupKind | null = null;
     /** Seconds since an item was taken while the boost lasts (0 on the frame it was taken); null when there is no boost. */
     powerupElapsed: number | null = null;
     /**
@@ -188,6 +196,12 @@ export class World {
      * field from the next frame). Frozen while ending.
      */
     fieldRadius = FIELD_RADIUS;
+    /**
+     * The damage of one release bullet hit, decided at the start of the latest playing frame (2 while the damage
+     * boost runs; an item taken in the frame changes it from the next frame). 1 before the first playing frame and
+     * frozen while ending, when release bullets hit nothing.
+     */
+    releaseDamage = 1;
     /**
      * Where the field swallowed enemy bullets during the latest step, one entry per bullet (for the
      * absorb effect). Consolation stock from being rammed adds nothing here.
@@ -214,8 +228,8 @@ export class World {
     private readonly dropsThisStep: Enemy[] = [];
     /** Carriers that dropped an enemy during the latest step (for the drop flash). */
     private readonly droppersThisStep: Enemy[] = [];
-    /** Where the field swallowed reward items during the latest step (for the pickup ring). */
-    private readonly pickupsThisStep: Point[] = [];
+    /** Where the field swallowed reward items during the latest step (for the pickup ring), with their kinds. */
+    private readonly pickupsThisStep: PowerupPickup[] = [];
     /** Items for carriers release bullets killed this step; like carrier drops they join once the step's collisions are done. */
     private readonly itemDropsThisStep: PowerupItem[] = [];
     /** Stock the leeches took during the latest step (for the stock gauge's red cue). */
@@ -240,7 +254,7 @@ export class World {
      * Reward items the field took during the latest step, one entry per item. Only a playing step takes any; if the
      * run ends in that same step the entry stays, and the scene (which checks the phase) draws no ring for it.
      */
-    get pickups(): readonly Point[] {
+    get pickups(): readonly PowerupPickup[] {
         return this.pickupsThisStep;
     }
 
@@ -355,9 +369,11 @@ export class World {
 
     private stepPlaying(dt: number, input: Input): void {
         this.ctx.elapsed = this.elapsed;
-        // The boost clock runs at the start of the frame, so the radius is fixed for the whole frame.
+        // The boost clock runs at the start of the frame, so the radius and the bullet damage are fixed for the whole frame.
         this.powerupElapsed = advanceBoost(this.powerupElapsed, dt);
-        this.fieldRadius = boostFieldRadius(this.powerupElapsed);
+        if (this.powerupElapsed === null) this.powerupKind = null;
+        this.fieldRadius = boostFieldRadius(this.powerupKind, this.powerupElapsed);
+        this.releaseDamage = boostReleaseDamage(this.powerupKind, this.powerupElapsed);
         this.movePlayer(dt, input);
         if (this.player.invulnerable > 0) this.player.invulnerable = Math.max(0, this.player.invulnerable - dt);
         if (input.release) this.release();
@@ -625,7 +641,8 @@ export class World {
 
     /**
      * Moves the reward items down; while playing, the field takes any item within the absorb radius and (re)starts
-     * the boost from 0. Items fully below the screen are dropped.
+     * the boost of its kind from 0 (an item of the other kind replaces the boost). Items fully below the screen are
+     * dropped.
      */
     private updateItems(dt: number, canTake: boolean): void {
         for (const item of this.items) {
@@ -633,7 +650,8 @@ export class World {
             if (fate === 'falling') continue;
             item.removed = true;
             if (fate === 'taken') {
-                this.pickupsThisStep.push({ x: item.x, y: item.y });
+                this.pickupsThisStep.push({ x: item.x, y: item.y, kind: item.kind });
+                this.powerupKind = item.kind;
                 this.powerupElapsed = 0;
             }
         }
@@ -657,7 +675,7 @@ export class World {
         candidates.sort((a, b) => distanceSq(a.x, a.y, p.x, p.y) - distanceSq(b.x, b.y, p.x, p.y));
         const targets: Enemy[] = [];
         for (const e of candidates) {
-            const take = Math.min(shortfall(e), n - targets.length);
+            const take = Math.min(shortfall(e, this.releaseDamage), n - targets.length);
             for (let i = 0; i < take; i++) targets.push(e);
         }
         for (let i = 0; candidates.length > 0 && targets.length < n; i++) {
@@ -676,7 +694,7 @@ export class World {
         let bestShort = false;
         for (const e of this.enemies) {
             if (!this.isTargetable(e)) continue;
-            const short = shortfall(e) > 0;
+            const short = shortfall(e, this.releaseDamage) > 0;
             const d = distanceSq(e.x, e.y, b.x, b.y);
             if ((short && !bestShort) || (short === bestShort && d < bestD)) {
                 best = e;
@@ -717,11 +735,15 @@ export class World {
             b.removed = true;
             // An armored enemy's shield swallows a bullet that comes in from below.
             if (e.kind === 'armored' && shieldBlocks(e, contactPoint(b, e, e.radius + RELEASE_RADIUS, travel))) return;
-            e.hp--;
+            e.hp -= this.releaseDamage;
             if (e.hp <= 0) {
                 if (e.kind !== 'boss') this.defeatedEnemies.push({ x: e.x, y: e.y, kind: reportedKind(e.kind), heading: b.heading });
                 if (e.kind === 'splitter') this.splitsThisStep.push({ x: e.x, y: e.y, heading: b.heading });
-                if (e.kind === 'carrier') this.itemDropsThisStep.push({ ...itemDropPoint(e, this.screen.width), removed: false });
+                if (e.kind === 'carrier') {
+                    this.itemDropsThisStep.push({
+                        ...itemDropPoint(e, this.screen.width), kind: pickPowerupKind(this.rng), removed: false
+                    });
+                }
                 this.destroy(e);
                 this.recordKill(b.group, e);
             }

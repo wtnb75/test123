@@ -21,7 +21,7 @@ import {
 import { SplitEffects, splitRingProgress, splitRingRadius } from '../logic/splitFx';
 import { DropFlashes } from '../logic/carrierFx';
 import { previewKills } from '../logic/previewFx';
-import { PickupEffects, edgeIsGold, pickupRingProgress, pickupRingRadius } from '../logic/powerup';
+import { PickupEffects, edgeShowsBoost, pickupRingProgress, pickupRingRadius, powerupColor } from '../logic/powerup';
 import { DrainParticles, StockFlash, fieldTint, hasTether, leechDrainRate, particleCoord, tetherWidth } from '../logic/leech';
 import {
     DebrisEffects, debrisColor, debrisPieceX, debrisPieceY, debrisProgress, debrisRadius
@@ -378,7 +378,7 @@ export class Game extends Scene {
         this.input_.dragY = 0;
         this.trackBoss(dt);
         this.absorbFx.update(dt, this.world.absorbed, this.world.phase === 'playing', this.world.fieldRadius);
-        this.pickupFx.update(dt, this.world.pickups.length, this.world.phase === 'playing');
+        this.pickupFx.update(dt, this.world.pickups, this.world.phase === 'playing');
         this.debrisFx.update(dt, this.world.defeated);
         this.releaseFx.update(dt, this.world.releases);
         this.splitFx.update(dt, this.world.splits);
@@ -635,12 +635,12 @@ export class Game extends Scene {
         }
     }
 
-    /** The carriers' reward items (gold diamonds): over the release rings, under the player. Two triangles, so no allocation. */
+    /** The carriers' reward items (diamonds in their kind's colour): over the release rings, under the player. Two triangles, so no allocation. */
     private drawItems() {
         const g = this.gfx;
-        g.fillStyle(COLORS.powerup, 1);
         const r = POWERUP_ITEM_RADIUS;
         for (const item of this.world.items) {
+            g.fillStyle(powerupColor(item.kind), 1);
             g.fillTriangle(item.x, item.y - r, item.x + r, item.y, item.x - r, item.y);
             g.fillTriangle(item.x, item.y + r, item.x + r, item.y, item.x - r, item.y);
         }
@@ -768,8 +768,9 @@ export class Game extends Scene {
             const fx = this.absorbFx;
             // Leeches drawing on the stock pull the field's colour toward theirs.
             const color = lerpColor(COLORS.field, COLORS.leech, fieldTint(w.drainRate));
-            // While boosted the edge is gold (blinking at the end) and the leeches' tint only reaches the fill.
-            const edgeColor = w.powerupElapsed === null ? color : (edgeIsGold(w.powerupElapsed) ? COLORS.powerup : COLORS.field);
+            // While boosted the edge is the kind's colour (blinking at the end) and the leeches' tint only reaches the fill.
+            const edgeColor = w.powerupElapsed === null ? color
+                : (edgeShowsBoost(w.powerupElapsed) ? powerupColor(w.powerupKind) : COLORS.field);
             this.drawFieldCircle(
                 p.x, p.y, w.fieldRadius, FIELD_FILL_REST_ALPHA + FIELD_FILL_STOCK_ALPHA * (w.stock / STOCK_MAX),
                 edgeWidth(fx.pulseAge), edgeAlpha(fx.pulseAge), color, edgeColor
@@ -781,7 +782,7 @@ export class Game extends Scene {
             }
             const pickup = pickupRingProgress(this.pickupFx.ringAge);
             if (pickup >= 0) {
-                g.lineStyle(POWERUP_PICKUP_RING_WIDTH, COLORS.powerup, fadeAlpha(pickup));
+                g.lineStyle(POWERUP_PICKUP_RING_WIDTH, powerupColor(this.pickupFx.ringKind), fadeAlpha(pickup));
                 g.strokeCircle(p.x, p.y, pickupRingRadius(pickup));
             }
             this.drawSucks();

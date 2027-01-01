@@ -37,7 +37,7 @@ export function previewKills(world: World, out: Enemy[], scratch: Enemy[]): Enem
         scratch[i] = e;
     }
     for (const e of scratch) {
-        const need = shortfall(e);
+        const need = shortfall(e, world.releaseDamage);
         if (need === 0) continue;
         if (need > left) break;
         left -= need;
