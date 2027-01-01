@@ -54,6 +54,7 @@ export const RESULT_MARKER_COLORS: Record<ResultMarker, number> = {
     escape: 0xff8a80,
 };
 
+export const PAUSE_TITLE = 'PAUSED';
 export const RESULT_HEADING_CLEAR = 'ALL CLEAR';
 export const RESULT_HEADING_HIT = 'GAME OVER';
 export const RESULT_NEW_BEST = 'NEW BEST!';

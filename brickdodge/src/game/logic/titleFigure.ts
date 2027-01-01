@@ -77,7 +77,7 @@ function stompFrame(u: number): FigureFrame {
             ? lerp(-110, 12, segment(u, 0, 0.55))
             : u <= 0.7
               ? lerp(12, 31, segment(u, 0.55, 0.7))
-              : lerp(31, -30, segment(u, 0.7, 1));
+              : lerp(31, 59, segment(u, 0.7, 1));
     const popup =
         u >= 0.55 && u <= 0.95
             ? { x: 0, y: -59 - 55 * segment(u, 0.55, 0.95), text: `+${STOMP_POINTS}` }

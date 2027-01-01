@@ -6,7 +6,7 @@
 //
 // Look at the shots: no Japanese on any screen; the Title shows the three acts; the guide hand sits
 // clear of the HUD, paddle, player and blocks; nothing is clipped or overlapping.
-import { BASE, launch, newPage, report, shot, sleep, tap, waitForQa } from './lib.mjs';
+import { BASE, launch, newPage, report, setHidden, shot, sleep, tap, waitForQa } from './lib.mjs';
 
 const SIZES = [
     ['375x550', 375, 550],
@@ -47,6 +47,16 @@ try {
         await shot(page, `${name}-02-guide-drag`);
         await sleep(1100);
         await shot(page, `${name}-02-guide-tap`);
+
+        // The page going hidden auto-pauses: the veil shows PAUSED and the play badge, no hint text.
+        await setHidden(page, true);
+        await waitForQa(page, () => window.__qa?.paused === true, undefined, 5000);
+        await sleep(150);
+        await shot(page, `${name}-02b-pause`);
+        await setHidden(page, false);
+        await sleep(100);
+        await page.keyboard.press('Space');
+        await waitForQa(page, () => window.__qa?.paused === false, undefined, 5000);
 
         // Force a hit so that the result panel shows, then photograph it.
         await page.evaluate(() => {

@@ -10,6 +10,7 @@ import {
     HUD,
     inBox,
     MAIN_FONT,
+    PAUSE_LAYOUT,
     RESULT_ICON_SIZE,
     RESULT_LAYOUT,
     RESULT_PANEL,
@@ -354,6 +355,23 @@ describe('layout', () => {
         expect(RESULT_LAYOUT.iconX + RESULT_ICON_SIZE / 2).toBeLessThan(RESULT_LAYOUT.rowTextX);
         // A four-digit value with the plus sign still ends inside the panel.
         expect(RESULT_LAYOUT.rowTextX + estimatedWidth('+1000', MAIN_FONT)).toBeLessThan(right);
+    });
+
+    it.each([
+        [375, 550, 960],
+        [667, 310, 960],
+        [390, 844, 1169],
+        [1280, 720, 960],
+    ])('fits the pause title and play badge on %s x %s (logical height %s) without overlap', (w, h, height) => {
+        const size = computeScreenSize(w, h);
+        expect(size.height).toBe(height);
+        const scale = fitScale(w, h, size);
+        const titleY = size.height / 2 + PAUSE_LAYOUT.titleOffset;
+        const iconY = size.height / 2 + PAUSE_LAYOUT.iconOffset;
+        expect(PAUSE_LAYOUT.titleSize * scale).toBeGreaterThanOrEqual(14);
+        expect(titleY - PAUSE_LAYOUT.titleSize / 2).toBeGreaterThanOrEqual(0);
+        expect(titleY + PAUSE_LAYOUT.titleSize / 2).toBeLessThan(iconY - PAUSE_LAYOUT.iconSize / 2);
+        expect(iconY + PAUSE_LAYOUT.iconSize / 2).toBeLessThanOrEqual(size.height);
     });
 
     it.each([

@@ -12,6 +12,7 @@ import {
     HUD,
     inBox,
     MAIN_FONT,
+    PAUSE_LAYOUT,
     RESULT_ICON_SIZE,
     RESULT_LAYOUT,
     RESULT_PANEL,
@@ -25,6 +26,7 @@ import { blocksTop, stagePaddleColor, STAGE_COUNT } from '../logic/stages';
 import { createState, type State } from '../logic/state';
 import { score, step } from '../logic/step';
 import {
+    PAUSE_TITLE,
     POPUP_COLORS,
     RESULT_MARKER_COLORS,
     RESULT_NEW_BEST,
@@ -80,12 +82,6 @@ const shardFrame = (row: number, block: Block): number =>
 const PAUSE_DIM_ALPHA = 0.6;
 /** Over the board, popups and the result panel. */
 const PAUSE_DEPTH = 10;
-const PAUSE_TITLE = 'PAUSED';
-const PAUSE_TITLE_SIZE = 64;
-const PAUSE_TITLE_OFFSET = -40;
-/** The resume hint is the play badge below the title (no text). */
-const PAUSE_ICON_OFFSET = 40;
-const PAUSE_ICON_SIZE = 48;
 const PAUSE_ICON_COLOR = 0xffffff;
 
 export class Game extends Scene {
@@ -171,23 +167,23 @@ export class Game extends Scene {
         this.effectsHeld = false;
         bindPauseTriggers(this, this.pause);
         const height = this.scale.height;
-        const textStyle = { fontFamily: 'sans-serif', fontSize: `${PAUSE_TITLE_SIZE}px`, color: '#ffffff' };
+        const textStyle = { fontFamily: 'sans-serif', fontSize: `${PAUSE_LAYOUT.titleSize}px`, color: '#ffffff' };
         this.pauseLayer = createPauseOverlay(this, {
             width: SCREEN_WIDTH,
             height,
             dimAlpha: PAUSE_DIM_ALPHA,
             depth: PAUSE_DEPTH,
-            title: { x: SCREEN_WIDTH / 2, y: height / 2 + PAUSE_TITLE_OFFSET, text: PAUSE_TITLE, style: textStyle },
+            title: { x: SCREEN_WIDTH / 2, y: height / 2 + PAUSE_LAYOUT.titleOffset, text: PAUSE_TITLE, style: textStyle },
             // The resume hint is the play badge below (no text); the shared overlay still takes a hint slot.
             hint: {
                 x: SCREEN_WIDTH / 2,
-                y: height / 2 + PAUSE_ICON_OFFSET,
+                y: height / 2 + PAUSE_LAYOUT.iconOffset,
                 text: '',
                 style: { fontFamily: 'sans-serif', fontSize: '1px', color: '#ffffff' },
             },
         });
-        const badge = drawResumeBadge(this, PAUSE_ICON_SIZE, PAUSE_ICON_COLOR);
-        badge.setPosition(SCREEN_WIDTH / 2, height / 2 + PAUSE_ICON_OFFSET);
+        const badge = drawResumeBadge(this, PAUSE_LAYOUT.iconSize, PAUSE_ICON_COLOR);
+        badge.setPosition(SCREEN_WIDTH / 2, height / 2 + PAUSE_LAYOUT.iconOffset);
         this.pauseLayer.add(badge);
     }
 
@@ -358,9 +354,13 @@ export class Game extends Scene {
         const control = isControlKey(event.code);
         if (control || event.code === 'Enter') event.preventDefault();
         // While paused the pause takes the key: a fresh Space or Enter only resumes. A move key newly pressed
-        // meanwhile is still remembered, so holding it through the resume moves the player.
+        // meanwhile is still remembered, so holding it through the resume moves the player; that new press
+        // also dismisses the first-operation guide, like any other move key press.
         if (!this.pause.acceptKeyDown(event.keyCode, event.repeat)) {
-            if (!event.repeat && (event.code === 'ArrowLeft' || event.code === 'ArrowRight')) this.controls.keyDown(event.code);
+            if (!event.repeat && (event.code === 'ArrowLeft' || event.code === 'ArrowRight')) {
+                this.guide.act();
+                this.controls.keyDown(event.code);
+            }
             return;
         }
         // A repeat is a key that was already held, possibly since an earlier screen.

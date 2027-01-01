@@ -5,6 +5,7 @@ import { STAGE_COUNT } from './game/logic/stages';
 import { FIGURE_BOUNDS } from './game/logic/titleFigure';
 import {
     GAME_NAME,
+    PAUSE_TITLE,
     POPUP_COLORS,
     RESULT_HEADING_CLEAR,
     RESULT_HEADING_HIT,
@@ -103,8 +104,10 @@ describe('HUD and banner texts', () => {
             scoreText(99999),
             stageText(1, 3),
             stageBannerText(1, 3),
+            PAUSE_TITLE,
         ];
         for (const text of texts) expect(JAPANESE.test(text)).toBe(false);
+        expect(PAUSE_TITLE).toBe('PAUSED');
     });
 });
 

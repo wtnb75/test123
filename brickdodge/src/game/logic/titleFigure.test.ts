@@ -63,6 +63,17 @@ describe('Title figure', () => {
         expect(after.blocks[0][3]).toBe(true);
         expect(after.popup?.text).toBe('+50');
         expect(start.popup).toBeNull();
+        // The kicked ball keeps going down through the broken block, never back up through the player.
+        const end = at('stomp', 0.999);
+        expect(end.ball!.y).toBeGreaterThan(after.ball!.y);
+        const secondRowTop = FIGURE_BLOCK_TOP + 28;
+        for (let u = 0.7; u < 1; u += 0.005) {
+            const frame = at('stomp', u);
+            const ball = frame.ball!;
+            const boxBottom = frame.player.y + PLAYER_H / 2;
+            expect(ball.y - BALL_RADIUS).toBeGreaterThanOrEqual(boxBottom - 0.001);
+            expect(ball.y + BALL_RADIUS).toBeLessThanOrEqual(secondRowTop + 0.001);
+        }
     });
 
     it('step over: the player jumps over a ball passing under the feet and scores +100', () => {
@@ -118,11 +129,11 @@ describe('Title figure', () => {
                 expect(frame.ball.y + BALL_RADIUS).toBeLessThanOrEqual(FIGURE_BOUNDS.maxY);
             }
             if (frame.popup) {
-                // Popup text at 32 px: about 40 px wide and 18 px tall around its centre.
-                expect(frame.popup.x - 40).toBeGreaterThanOrEqual(FIGURE_BOUNDS.minX);
-                expect(frame.popup.x + 40).toBeLessThanOrEqual(FIGURE_BOUNDS.maxX);
-                expect(frame.popup.y - 18).toBeGreaterThanOrEqual(FIGURE_BOUNDS.minY);
-                expect(frame.popup.y + 18).toBeLessThanOrEqual(FIGURE_BOUNDS.maxY);
+                // Popup text at 36 px: about 46 px wide and 20 px tall around its centre.
+                expect(frame.popup.x - 46).toBeGreaterThanOrEqual(FIGURE_BOUNDS.minX);
+                expect(frame.popup.x + 46).toBeLessThanOrEqual(FIGURE_BOUNDS.maxX);
+                expect(frame.popup.y - 20).toBeGreaterThanOrEqual(FIGURE_BOUNDS.minY);
+                expect(frame.popup.y + 20).toBeLessThanOrEqual(FIGURE_BOUNDS.maxY);
             }
             expect(frame.blocks).toHaveLength(FIGURE_ROWS);
             for (const row of frame.blocks) expect(row).toHaveLength(FIGURE_COLS);

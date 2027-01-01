@@ -3,7 +3,7 @@ import type { GameObjects, Input } from 'phaser';
 import { showGameListLink } from 'game-list-link';
 import { loadBest } from '../logic/best';
 import { isForPage } from '../logic/controls';
-import { MAIN_FONT, TITLE_LAYOUT, titleOffset } from '../logic/layout';
+import { MAIN_FONT, SUB_FONT, TITLE_LAYOUT, titleOffset } from '../logic/layout';
 import {
     FIGURE_BLOCK_BOTTOM,
     FIGURE_BLOCK_H,
@@ -23,7 +23,6 @@ import { BALL_RADIUS, PLAYER_H, PLAYER_W, SCREEN_WIDTH } from '../params';
 import { addLabel, applyScreenSize, listen } from './ui';
 
 const START_FONT_SIZE = 60;
-const POPUP_FONT_SIZE = 32;
 /** The first two row colours of the game's blocks. */
 const FIGURE_ROW_COLORS = [0xe57373, 0xffb74d];
 const EXIT_FILL = 0x3b0d0d;
@@ -48,7 +47,7 @@ export class Title extends Scene {
         const dy = titleOffset(this.scale.height);
         addLabel(this, cx, TITLE_LAYOUT.nameY + dy, GAME_NAME, TITLE_LAYOUT.nameSize, '#00e5ff');
         this.figureGfx = this.add.graphics();
-        this.popupText = addLabel(this, 0, 0, '', POPUP_FONT_SIZE).setVisible(false);
+        this.popupText = addLabel(this, 0, 0, '', SUB_FONT).setVisible(false);
         const best = loadBest();
         if (best !== null) addLabel(this, cx, TITLE_LAYOUT.bestY + dy, bestText(best), MAIN_FONT, '#ffeb3b');
 

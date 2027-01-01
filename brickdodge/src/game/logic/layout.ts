@@ -56,6 +56,9 @@ export const RESULT_LAYOUT = {
 };
 export const RESULT_ICON_SIZE = 36;
 
+/** Pause veil (docs/spec/pause.md): PAUSED above the play badge, centred on the screen height. */
+export const PAUSE_LAYOUT = { titleSize: 64, titleOffset: -40, iconSize: 48, iconOffset: 40 } as const;
+
 /** Title layout on a 960-high logical screen; the whole column moves by `titleOffset(height)`. */
 export const TITLE_LAYOUT = {
     nameY: 160,
