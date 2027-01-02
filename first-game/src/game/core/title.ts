@@ -1,5 +1,6 @@
 // Pure logic of the Title screen (docs/spec/title.md, docs/spec/title-demo.md): which keys start the game and where
 // things go.
+import type { Position } from './types';
 
 export type TitleLayout = {
   /** Horizontal centre of the name and the button (rounded px). */
@@ -118,6 +119,201 @@ export const demoLayout = (width: number, height: number): DemoLayout => {
     regionBottom,
     regionWidth,
     regionHeight
+  };
+};
+
+/** Where a room board goes in the demo area: at the demo's cell when it fits, else smaller so that it fits. */
+export type DemoBoardFit = { cell: number; originX: number; originY: number };
+
+export const demoBoardFit = (d: DemoLayout, cols: number, rows: number): DemoBoardFit => {
+  const cell = Math.max(1, Math.min(d.cell, Math.floor(d.regionWidth / cols), Math.floor(d.regionHeight / rows)));
+  return {
+    cell,
+    originX: Math.round(d.centerX - (cols * cell) / 2),
+    originY: Math.round(d.centerY - (rows * cell) / 2),
+  };
+};
+
+/** A rectangle in screen px (the demo's clip area or a frame's room). */
+export type DemoRect = { x: number; y: number; width: number; height: number };
+
+/** The room the walk came from, in the floor's grid cells (`origin` is its top-left cell). */
+export type DemoCorridorRoom = { origin: Position; width: number; height: number };
+
+/** A room drawn by the floor viewport, in the floor's grid cells (`origin` is its top-left cell). */
+export type DemoFloorRoom = { index: number; origin: Position; width: number; height: number };
+
+/** A room of a floor frame, moved into the frame's normalized content grid. */
+export type DemoFloorRoomFrame = { index: number; x: number; y: number; width: number; height: number };
+
+/** What the floor viewport shows: the rooms entered so far, the corridors walked so far, and where the player is. */
+export type DemoFloorContent = {
+  /** Rooms visited so far (each drawn in the shared floor grid). */
+  rooms: readonly DemoFloorRoom[];
+  /** Walked corridors, each its cells in floor coordinates (including the corridor being walked). */
+  corridors: readonly (readonly Position[])[];
+  /** The player's cell, in floor coordinates. */
+  player: Position;
+  /** Size of the room that sets the cell size (the current room, or the source room while walking). */
+  focus: { width: number; height: number };
+  /**
+   * The floor cell kept in view when an axis scrolls: the current room's centre while in a room, or the player's
+   * cell while walking a corridor.
+   */
+  view: Position;
+  /**
+   * Extra cells of background allowed past either end of the content on a scrolling axis (default 0). While a room
+   * is shown this keeps the room's walls and door frames inside the clip when the room sits at the content's edge.
+   */
+  edgePad?: number;
+};
+
+/**
+ * Where the floor is drawn in the demo area: the visited rooms and walked corridors share the floor's grid; their
+ * combined bounding box is moved to (0, 0) (`cols` x `rows`). The cell fits the focused room like `demoBoardFit`.
+ * An axis whose content fits the window (`floor(region / cell)` cells) is centred as a whole; a longer axis is
+ * shown through a window that keeps `view` in sight. `clip` is the area in px the drawing is visible in: the window
+ * on a long axis, and the centred content plus `DEMO_GAP` on a short axis (room for walls, door frames and '+'
+ * marks around the board). `cells` are the visible corridor cells, `player` and every room are in that normalized
+ * grid.
+ */
+export type DemoFloorFrame = {
+  cell: number;
+  left: number;
+  top: number;
+  originX: number;
+  originY: number;
+  cells: Position[];
+  player: Position;
+  rooms: DemoFloorRoomFrame[];
+  clip: DemoRect;
+};
+
+export const demoFloorFrame = (d: DemoLayout, content: DemoFloorContent): DemoFloorFrame => {
+  const cell = Math.max(1, Math.min(
+    d.cell,
+    Math.floor(d.regionWidth / Math.max(1, content.focus.width)),
+    Math.floor(d.regionHeight / Math.max(1, content.focus.height))
+  ));
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (const room of content.rooms) {
+    xs.push(room.origin.x, room.origin.x + room.width - 1);
+    ys.push(room.origin.y, room.origin.y + room.height - 1);
+  }
+  for (const corridor of content.corridors) {
+    for (const p of corridor) {
+      xs.push(p.x);
+      ys.push(p.y);
+    }
+  }
+  if (xs.length === 0) {
+    xs.push(content.player.x);
+    ys.push(content.player.y);
+  }
+  const minX = Math.min(...xs);
+  const minY = Math.min(...ys);
+  const cols = Math.max(...xs) - minX + 1;
+  const rows = Math.max(...ys) - minY + 1;
+  const normalize = (p: Position): Position => ({ x: p.x - minX, y: p.y - minY });
+  const rooms = content.rooms.map((room): DemoFloorRoomFrame => {
+    const at = normalize(room.origin);
+    return { index: room.index, x: at.x, y: at.y, width: room.width, height: room.height };
+  });
+  const corridorCells = content.corridors.flatMap((corridor) => corridor.map(normalize));
+  const player = normalize(content.player);
+  const view = normalize(content.view);
+  const windowCols = Math.max(1, Math.floor(d.regionWidth / cell));
+  const windowRows = Math.max(1, Math.floor(d.regionHeight / cell));
+
+  const wantPad = Math.max(0, content.edgePad ?? 0);
+  const axis = (
+    size: number,
+    window: number,
+    at: number,
+    center: number,
+    focusSize: number
+  ): { start: number; origin: number; end: number; clipStart: number; clipEnd: number } => {
+    if (size <= window) {
+      const origin = Math.round(center - (size * cell) / 2);
+      return {
+        start: 0,
+        origin,
+        end: size,
+        clipStart: origin - DEMO_GAP,
+        clipEnd: origin + size * cell + DEMO_GAP
+      };
+    }
+    // Only keep the blank edge margin when the window has room for it besides the focused room; otherwise the
+    // spare cell goes to the content side (so the corridor next to the room stays visible).
+    const edgePad = window - focusSize >= 2 ? wantPad : 0;
+    const minStart = edgePad === 0 ? 0 : -edgePad;
+    const start = Math.min(size - window + edgePad, Math.max(minStart, at - Math.floor(window / 2)));
+    const origin = Math.round(center - (window * cell) / 2);
+    return { start, origin, end: start + window, clipStart: origin, clipEnd: origin + window * cell };
+  };
+  const x = axis(cols, windowCols, view.x, d.centerX, content.focus.width);
+  const y = axis(rows, windowRows, view.y, d.centerY, content.focus.height);
+  const visible = corridorCells.filter((p) => p.x >= x.start && p.x < x.end && p.y >= y.start && p.y < y.end);
+  return {
+    cell,
+    left: x.start,
+    top: y.start,
+    originX: x.origin,
+    originY: y.origin,
+    cells: visible,
+    player,
+    rooms,
+    clip: {
+      x: x.clipStart,
+      y: y.clipStart,
+      width: x.clipEnd - x.clipStart,
+      height: y.clipEnd - y.clipStart
+    }
+  };
+};
+
+/**
+ * Where a corridor walk is drawn in the demo area: the corridor cells and the source room share the floor grid.
+ * A convenience wrapper around `demoFloorFrame` for one room and one corridor (the walk).
+ */
+export type DemoCorridorFrame = {
+  cell: number;
+  left: number;
+  top: number;
+  originX: number;
+  originY: number;
+  cells: Position[];
+  player: Position;
+  room: { x: number; y: number; width: number; height: number };
+  clip: DemoRect;
+};
+
+export const demoCorridorFrame = (
+  d: DemoLayout,
+  path: readonly Position[],
+  playerIndex: number,
+  room: DemoCorridorRoom
+): DemoCorridorFrame => {
+  const player = path[playerIndex];
+  const frame = demoFloorFrame(d, {
+    rooms: [{ index: 0, origin: room.origin, width: room.width, height: room.height }],
+    corridors: [path],
+    player,
+    focus: { width: room.width, height: room.height },
+    view: player
+  });
+  const normalizedRoom = frame.rooms[0];
+  return {
+    cell: frame.cell,
+    left: frame.left,
+    top: frame.top,
+    originX: frame.originX,
+    originY: frame.originY,
+    cells: frame.cells,
+    player: frame.player,
+    room: { x: normalizedRoom.x, y: normalizedRoom.y, width: normalizedRoom.width, height: normalizedRoom.height },
+    clip: frame.clip
   };
 };
 

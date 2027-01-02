@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cloneStage, computeHints, indexOf, neighbors8 } from './board';
-import { applyDemoAction, planDemo, type DemoAction } from './demoBot';
+import { applyDemoAction, planDemo, planTo, type DemoAction } from './demoBot';
 import { generateStage } from './generator';
 import { analyzeCurrentState, analyzeSolvability } from './solver';
 import type { Position, Stage } from './types';
@@ -106,6 +106,48 @@ describe('planDemo: hand-worked stages', () => {
     const stage = makeStage(3, 3, [{ x: 2, y: 0 }], [{ x: 0, y: 0 }], { x: 0, y: 0 }, { x: 2, y: 2 });
     const before = JSON.stringify(stage);
     planDemo(stage);
+    expect(JSON.stringify(stage)).toBe(before);
+  });
+});
+
+describe('planTo: an explicit target cell', () => {
+  const openA = (): Position[] => {
+    const open: Position[] = [];
+    for (let y = 0; y < 3; y += 1) {
+      for (let x = 0; x < 3; x += 1) {
+        if (!(x === 2 && y === 0)) {
+          open.push({ x, y });
+        }
+      }
+    }
+    return open;
+  };
+
+  it('walks to a target that is not the goal with the same rules', () => {
+    const stage = makeStage(3, 3, [{ x: 2, y: 0 }], openA(), { x: 0, y: 0 }, { x: 2, y: 2 });
+    expect(planTo(stage, { x: 0, y: 2 })).toEqual([move(1, 1), flag(2, 0), move(0, 2)]);
+  });
+
+  it('returns null when the player already stands on the target', () => {
+    const stage = makeStage(3, 3, [{ x: 2, y: 0 }], openA(), { x: 0, y: 0 }, { x: 2, y: 2 });
+    expect(planTo(stage, { x: 0, y: 0 })).toBeNull();
+  });
+
+  it('returns null for a target outside the board', () => {
+    const stage = makeStage(3, 3, [{ x: 2, y: 0 }], openA(), { x: 0, y: 0 }, { x: 2, y: 2 });
+    expect(planTo(stage, { x: -1, y: 0 })).toBeNull();
+    expect(planTo(stage, { x: 3, y: 0 })).toBeNull();
+  });
+
+  it('returns null for a target that can never be walked on (a certain bomb) and no other cell is left to open', () => {
+    const stage = makeStage(3, 3, [{ x: 2, y: 0 }], openA(), { x: 0, y: 0 }, { x: 2, y: 2 });
+    expect(planTo(stage, { x: 2, y: 0 })).toBeNull();
+  });
+
+  it('does not change the stage it is given', () => {
+    const stage = makeStage(3, 3, [{ x: 2, y: 0 }], [{ x: 0, y: 0 }], { x: 0, y: 0 }, { x: 2, y: 2 });
+    const before = JSON.stringify(stage);
+    planTo(stage, { x: 2, y: 2 });
     expect(JSON.stringify(stage)).toBe(before);
   });
 });
