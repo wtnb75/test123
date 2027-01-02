@@ -46,6 +46,13 @@ export const FLIP_FLASH_MS = 300;
 export const POP_MS = 150;
 export const POP_MOVED_SCALE = 1.15;
 export const POP_FLIP_SCALE = 1.25;
+/** How long after the pop of a flipped piece the next one starts, per cell of distance from the placed cell. */
+export const POP_STAGGER_MS = 60;
+/** The ring and light on a flipped king (docs/spec.md "盤の表示"). */
+export const KING_EFFECT_MS = 420;
+/** Radius of the king's ring, to the middle of the stroke; the outer edge is the radius plus half the width. */
+export const KING_RING_RADIUS = 24;
+export const KING_RING_WIDTH = 4;
 export const RESULT_DELAY_MS = 900;
 
 // Layout (logical px).

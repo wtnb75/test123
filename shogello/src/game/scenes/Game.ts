@@ -1,10 +1,10 @@
-import { type GameObjects, type Input as PhaserInput, Scale, Scene } from 'phaser';
+import { type GameObjects, type Input as PhaserInput, Scale, Scene, type Time } from 'phaser';
 import { onKeyDown } from 'input';
 import { SceneExit } from 'scene';
 import type { Cell } from '../logic/board';
 import { chooseMove } from '../logic/cpu';
 import { dangerOverlay, DANGER_HINT_KEY, isDangerHintKey, parseDangerHint } from '../logic/danger';
-import { popTargets } from '../logic/effects';
+import { beginEffects, type EffectRun, isCurrentRun, type KingEffect, moveEffects, NO_EFFECT_RUN, type PopTarget } from '../logic/effects';
 import { acceptsBoardInput, type Flow, flowAfter, moveCursor, showCursor } from '../logic/flow';
 import { IDLE, type Input, type Interaction, step, stoneEnabled } from '../logic/interaction';
 import { type GameLayout, cellAt, cellOrigin, gameLayout, rectCenter, rectContains, type Rect } from '../logic/layout';
@@ -34,6 +34,9 @@ import {
     FONT_MAIN,
     FONT_PIECE,
     FONT_SUB,
+    KING_EFFECT_MS,
+    KING_RING_RADIUS,
+    KING_RING_WIDTH,
     POP_MS,
     RESULT_DELAY_MS,
 } from '../params';
@@ -66,9 +69,22 @@ interface GameData {
     resume?: Snapshot;
 }
 
-// The pop sits above the pieces and their kanji, below the last-move frames (docs/spec.md "描画の重なり").
+// The pop sits above the pieces and their kanji, with the king's ring and light just above it, below the
+// last-move frames (docs/spec.md "描画の重なり").
 // The hint frames sit above the cursor, below the danger marks ([ヒント](spec/move-hint.md)).
-const DEPTH = { board: 0, kanji: 1, pop: 1.5, frames: 2, flash: 3, top: 4, hint: 4.25, hintBadge: 4.3, danger: 4.5, hud: 5 } as const;
+const DEPTH = {
+    board: 0,
+    kanji: 1,
+    pop: 1.5,
+    king: 1.55,
+    frames: 2,
+    flash: 3,
+    top: 4,
+    hint: 4.25,
+    hintBadge: 4.3,
+    danger: 4.5,
+    hud: 5,
+} as const;
 
 /** One reusable picture of a piece (or a stone) that scales for the pop. */
 interface PopSprite {
@@ -114,6 +130,13 @@ export class Game extends Scene {
     private actions!: GameObjects.Graphics;
     private kanji: GameObjects.Text[][] = [];
     private pops: PopSprite[] = [];
+    /** The king's ring and light: shown only on a move that flipped the king. */
+    private kingRing!: GameObjects.Graphics;
+    private kingLight!: GameObjects.Graphics;
+    /** The effects of the last move; a new move replaces it, so delayed draws of older moves do nothing. */
+    private effects: EffectRun = NO_EFFECT_RUN;
+    /** Timers waiting to start a delayed pop or the king's effect; dropped with the next move. */
+    private effectTimers: Time.TimerEvent[] = [];
     private hud: GameObjects.Text[] = [];
     private stoneLabel!: GameObjects.Text;
     private promoteLabel!: GameObjects.Text;
@@ -229,6 +252,12 @@ export class Game extends Scene {
         this.board = this.add.graphics().setDepth(DEPTH.board);
         this.frames = this.add.graphics().setDepth(DEPTH.frames);
         this.flash = this.add.graphics().setDepth(DEPTH.flash);
+        this.kingLight = this.add.graphics().setDepth(DEPTH.king).setVisible(false);
+        this.kingLight.fillStyle(0xffffff, 0.85);
+        this.kingLight.fillCircle(0, 0, KING_RING_RADIUS);
+        this.kingRing = this.add.graphics().setDepth(DEPTH.king).setVisible(false);
+        this.kingRing.lineStyle(KING_RING_WIDTH, COLOR.accentFrame, 1);
+        this.kingRing.strokeCircle(0, 0, KING_RING_RADIUS);
         this.top = this.add.graphics().setDepth(DEPTH.top);
         this.hintLayer = this.add.graphics().setDepth(DEPTH.hint);
         this.danger = this.add.graphics().setDepth(DEPTH.danger);
@@ -432,10 +461,8 @@ export class Game extends Scene {
         this.promoteFocus = true;
         this.tweens.killTweensOf(this.flash);
         this.flash.clear();
-        for (const sprite of this.pops) {
-            this.tweens.killTweensOf(sprite.box);
-            sprite.box.setVisible(false);
-        }
+        this.stopEffects();
+        this.effects = beginEffects(this.effects, { pops: [], king: null });
         this.afterMove();
     }
 
@@ -488,7 +515,7 @@ export class Game extends Scene {
         this.hint = hintAfterMove(this.hint);
         this.render();
         this.startFlash(result.flips);
-        this.startPop(move.to, result.flips);
+        this.startEffects(move.to, result.flips);
         this.afterMove();
     }
 
@@ -528,29 +555,79 @@ export class Game extends Scene {
         });
     }
 
-    /** The pop of the moved piece and every flipped piece: out to the peak and back over POP_MS. */
-    private startPop(to: Cell, flips: Cell[]) {
-        // A new move cuts the previous pop short.
-        for (const s of this.pops) {
-            this.tweens.killTweensOf(s.box);
-            s.box.setVisible(false);
+    /**
+     * Stops every pop, king effect and waiting timer of the previous move. A delayed callback of that move
+     * checks `isCurrentRun` too, so it cannot draw after a new move has started.
+     */
+    private stopEffects() {
+        for (const timer of this.effectTimers) timer.remove(false);
+        this.effectTimers = [];
+        for (const sprite of this.pops) {
+            this.tweens.killTweensOf(sprite.box);
+            sprite.box.setVisible(false);
         }
-        popTargets(to, flips).forEach((target, i) => {
-            const sprite = this.popSprite(i);
-            const piece = this.state.board[target.cell.y][target.cell.x];
-            if (!piece) return;
-            const o = cellOrigin(this.layout, target.cell);
-            sprite.g.clear();
-            paintPiece(sprite.g, sprite.label, piece, 0, 0);
-            sprite.box.setPosition(o.x + CELL / 2, o.y + CELL / 2).setScale(1).setVisible(true);
-            this.tweens.add({
-                targets: sprite.box,
-                scale: target.scale,
-                duration: POP_MS / 2,
-                yoyo: true,
-                ease: 'Sine.easeOut',
-                onComplete: () => sprite.box.setVisible(false),
-            });
+        this.tweens.killTweensOf([this.kingLight, this.kingRing]);
+        this.kingLight.setVisible(false).setAlpha(0);
+        this.kingRing.setVisible(false).setAlpha(0);
+    }
+
+    /** A confirmed move's effects: staggered pops, and the king's ring and light when the move flipped the king. */
+    private startEffects(to: Cell, flips: Cell[]) {
+        this.stopEffects();
+        const run = beginEffects(this.effects, moveEffects(this.state.board, to, flips));
+        this.effects = run;
+        run.pops.forEach((target, i) => this.afterEffect(run, target.delayMs, () => this.showPop(target, i)));
+        if (run.king) {
+            const king = run.king;
+            this.afterEffect(run, king.delayMs, () => this.showKingEffect(king));
+        }
+    }
+
+    /** Runs `show` after `delayMs` (immediately for 0), unless a newer move has started effects by then. */
+    private afterEffect(run: EffectRun, delayMs: number, show: () => void) {
+        const showIfCurrent = () => {
+            if (isCurrentRun(this.effects, run)) show();
+        };
+        if (delayMs <= 0) showIfCurrent();
+        else this.effectTimers.push(this.time.delayedCall(delayMs, showIfCurrent));
+    }
+
+    /** Pops one piece: out to its peak and back over POP_MS. */
+    private showPop(target: PopTarget, i: number) {
+        const sprite = this.popSprite(i);
+        const piece = this.state.board[target.cell.y][target.cell.x];
+        if (!piece) return;
+        const o = cellOrigin(this.layout, target.cell);
+        sprite.g.clear();
+        paintPiece(sprite.g, sprite.label, piece, 0, 0);
+        sprite.box.setPosition(o.x + CELL / 2, o.y + CELL / 2).setScale(1).setVisible(true);
+        this.tweens.add({
+            targets: sprite.box,
+            scale: target.scale,
+            duration: POP_MS / 2,
+            yoyo: true,
+            ease: 'Sine.easeOut',
+            onComplete: () => sprite.box.setVisible(false),
+        });
+    }
+
+    /** The ring and light on the king this move flipped, growing and fading over KING_EFFECT_MS. */
+    private showKingEffect(king: KingEffect) {
+        const o = cellOrigin(this.layout, king.cell);
+        const cx = o.x + CELL / 2;
+        const cy = o.y + CELL / 2;
+        this.kingLight.setPosition(cx, cy).setScale(0.6).setAlpha(0.85).setVisible(true);
+        this.kingRing.setPosition(cx, cy).setScale(0.6).setAlpha(1).setVisible(true);
+        this.tweens.add({
+            targets: [this.kingLight, this.kingRing],
+            scale: 1,
+            alpha: 0,
+            duration: KING_EFFECT_MS,
+            ease: 'Sine.easeOut',
+            onComplete: () => {
+                this.kingLight.setVisible(false);
+                this.kingRing.setVisible(false);
+            },
         });
     }
 
