@@ -1,7 +1,15 @@
 // The Title's small moving figure (docs/spec.md "Title"): a looping diagram showing the three actions
 // - stomp a ball, step over a ball, drop through the floor - using shapes and score popups only. Pure:
 // the Scene draws each frame; coordinates are relative to the figure's centre in logical px.
-import { FIGURE_ACT_MS, PLAYER_H, STEP_OVER_POINTS, STOMP_POINTS } from '../params';
+import {
+    BALL_RADIUS,
+    FIGURE_ACT_MS,
+    GRAVITY,
+    JUMP_VELOCITY,
+    PLAYER_H,
+    STEP_OVER_POINTS,
+    STOMP_POINTS,
+} from '../params';
 
 export type FigureAct = 'stomp' | 'stepOver' | 'escape';
 export const FIGURE_ACTS: readonly FigureAct[] = ['stomp', 'stepOver', 'escape'];
@@ -23,6 +31,34 @@ export const FIGURE_STAND_Y = FIGURE_BLOCK_TOP - PLAYER_H / 2;
 export const FIGURE_EXIT_BOTTOM = 150;
 /** Box every drawn part stays inside, relative to the figure's centre. */
 export const FIGURE_BOUNDS = { minX: -140, maxX: 140, minY: -160, maxY: 150 } as const;
+
+const ACT_SECONDS = FIGURE_ACT_MS / 1000;
+/** The stomp act: the player jumps at 0.35 and lands with the feet on the ball at 0.55. */
+const STOMP_JUMP_U = 0.35;
+const STOMP_CONTACT_U = 0.55;
+const STOMP_BALL_FALL_SPEED = 120;
+const STOMP_BALL_START_X = 128;
+const STOMP_JUMP_SECONDS = (STOMP_CONTACT_U - STOMP_JUMP_U) * ACT_SECONDS;
+/** Player centre at the stomp: the real jump arc from the standing height. */
+const STOMP_CONTACT_Y =
+    FIGURE_STAND_Y - JUMP_VELOCITY * STOMP_JUMP_SECONDS + 0.5 * GRAVITY * STOMP_JUMP_SECONDS * STOMP_JUMP_SECONDS;
+/** At contact the ball top touches the feet: its centre is one radius below them. */
+const STOMP_BALL_CONTACT_Y = STOMP_CONTACT_Y + PLAYER_H / 2 + BALL_RADIUS;
+const STOMP_BALL_START_Y = STOMP_BALL_CONTACT_Y - STOMP_BALL_FALL_SPEED * STOMP_CONTACT_U * ACT_SECONDS;
+/** After the stomp the player bounces up to this apex, then falls back down to the end of the act. */
+const STOMP_BOUNCE_APEX_U = 0.65;
+const STOMP_BOUNCE_APEX_Y = -40;
+const STOMP_END_Y = 4;
+const SECOND_ROW_TOP = FIGURE_BLOCK_TOP + FIGURE_BLOCK_H;
+const STOMP_BALL_REST_Y = SECOND_ROW_TOP - BALL_RADIUS;
+/** When the kicked ball reaches the top of the top-middle block, and when it rests on the second row. */
+const STOMP_BREAK_U =
+    STOMP_CONTACT_U +
+    (FIGURE_BLOCK_TOP - BALL_RADIUS - STOMP_BALL_CONTACT_Y) / STOMP_BALL_FALL_SPEED / ACT_SECONDS;
+const STOMP_POPUP_START_U = 0.55;
+const STOMP_POPUP_END_U = 0.95;
+const STOMP_POPUP_START_Y = -80;
+const STOMP_POPUP_RISE = 10;
 
 export interface FigurePoint {
     x: number;
@@ -62,31 +98,44 @@ const withHole = (col: number, rows: readonly number[]): boolean[][] => {
     return blocks;
 };
 
-/** The stomp act: a ball falls from above, the player leaps onto it, it is kicked down and breaks a block. */
+/** Player centre during the stomp act: a real jump, a bounce up, then a slower descent. */
+function stompPlayerY(u: number): number {
+    if (u <= STOMP_JUMP_U) return FIGURE_STAND_Y;
+    if (u <= STOMP_CONTACT_U) {
+        const t = (u - STOMP_JUMP_U) * ACT_SECONDS;
+        return FIGURE_STAND_Y - JUMP_VELOCITY * t + 0.5 * GRAVITY * t * t;
+    }
+    if (u <= STOMP_BOUNCE_APEX_U) {
+        const rise = segment(u, STOMP_CONTACT_U, STOMP_BOUNCE_APEX_U);
+        return lerp(STOMP_CONTACT_Y, STOMP_BOUNCE_APEX_Y, 1 - (1 - rise) * (1 - rise));
+    }
+    const fall = segment(u, STOMP_BOUNCE_APEX_U, 1);
+    return lerp(STOMP_BOUNCE_APEX_Y, STOMP_END_Y, fall * fall);
+}
+
+/** Ball position during the stomp act: it falls from the upper right under the rising player, then is kicked down. */
+function stompBall(u: number): FigurePoint {
+    if (u <= STOMP_CONTACT_U) {
+        return {
+            x: lerp(STOMP_BALL_START_X, 0, u / STOMP_CONTACT_U),
+            y: STOMP_BALL_START_Y + STOMP_BALL_FALL_SPEED * u * ACT_SECONDS,
+        };
+    }
+    const dt = (u - STOMP_CONTACT_U) * ACT_SECONDS;
+    return { x: 0, y: Math.min(STOMP_BALL_REST_Y, STOMP_BALL_CONTACT_Y + STOMP_BALL_FALL_SPEED * dt) };
+}
+
+/** The stomp act: an airborne descending player lands with the feet on the ball, kicks it down and bounces up. */
 function stompFrame(u: number): FigureFrame {
-    const playerY =
-        u <= 0.4
-            ? FIGURE_STAND_Y
-            : u <= 0.55
-              ? lerp(FIGURE_STAND_Y, -15, segment(u, 0.4, 0.55))
-              : u <= 0.72
-                ? lerp(-15, -40, segment(u, 0.55, 0.72))
-                : lerp(-40, 4, segment(u, 0.72, 1));
-    const ballY =
-        u <= 0.55
-            ? lerp(-110, 12, segment(u, 0, 0.55))
-            : u <= 0.7
-              ? lerp(12, 31, segment(u, 0.55, 0.7))
-              : lerp(31, 59, segment(u, 0.7, 1));
     const popup =
-        u >= 0.55 && u <= 0.95
-            ? { x: 0, y: -59 - 55 * segment(u, 0.55, 0.95), text: `+${STOMP_POINTS}` }
+        u >= STOMP_POPUP_START_U && u <= STOMP_POPUP_END_U
+            ? { x: 0, y: STOMP_POPUP_START_Y - STOMP_POPUP_RISE * segment(u, STOMP_POPUP_START_U, STOMP_POPUP_END_U), text: `+${STOMP_POINTS}` }
             : null;
     return {
         act: 'stomp',
-        player: { x: 0, y: playerY },
-        ball: { x: 0, y: ballY },
-        blocks: u >= 0.7 ? withHole(2, [0]) : fullBlocks(),
+        player: { x: 0, y: stompPlayerY(u) },
+        ball: stompBall(u),
+        blocks: u >= STOMP_BREAK_U ? withHole(2, [0]) : fullBlocks(),
         popup,
         arrow: false,
     };
