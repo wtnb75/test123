@@ -1,3 +1,4 @@
+import { onKeyDown } from 'input';
 import { Scene, type GameObjects } from 'phaser';
 import type { Difficulty, GameConfig, Lang, PosCategory, QuestionCount } from '../logic/types';
 import { POS_CATEGORY_VALUES } from '../logic/types';
@@ -130,21 +131,9 @@ export class Title extends Scene {
             color: '#222222', fontFamily: FONT, fontSize: '26px', fontStyle: 'bold',
         }).setOrigin(0.5).setInteractive({ useHandCursor: true });
 
-        const startGame = () => {
-            if (this.rotateGuard.active) return;
-            const config: GameConfig = {
-                langMode: { tile: this.selectedTileLang, slot: this.selectedSlotLang },
-                difficulty: this.selectedDifficulty,
-                questionCount: this.selectedCount,
-                categories: [...this.selectedCategories],
-                weakWords: this.weakOn,
-            };
-            this.scene.start('Game', config);
-        };
-
-        this.startButton.on('pointerdown', startGame);
-        this.startLabel.on('pointerdown', startGame);
-        this.input.keyboard?.on('keydown-ENTER', startGame);
+        this.startButton.on('pointerdown', () => this.startGame());
+        this.startLabel.on('pointerdown', () => this.startGame());
+        this.registerKeyboard();
         // The production "back to the game list" link is a fixed HTML overlay above the canvas:
         // hide it while the rotate notice is up so it neither shows over the notice nor stays clickable.
         const listLink = typeof document === 'undefined' ? null : document.getElementById('game-list-link');
@@ -163,6 +152,25 @@ export class Title extends Scene {
                 delete (window as unknown as Record<string, unknown>).__qa;
             });
         }
+    }
+
+    /** Keys go through shared/input's onKeyDown (docs/spec.md "操作仕様"): Enter starts, a repeat does not. */
+    private registerKeyboard() {
+        onKeyDown(this, (key) => {
+            if (key === 'Enter') this.startGame();
+        });
+    }
+
+    private startGame() {
+        if (this.rotateGuard.active) return;
+        const config: GameConfig = {
+            langMode: { tile: this.selectedTileLang, slot: this.selectedSlotLang },
+            difficulty: this.selectedDifficulty,
+            questionCount: this.selectedCount,
+            categories: [...this.selectedCategories],
+            weakWords: this.weakOn,
+        };
+        this.scene.start('Game', config);
     }
 
     /** "出題する品詞（複数選択可）": four multi-select buttons; the last selected one cannot be turned off */
