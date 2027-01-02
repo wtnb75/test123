@@ -1,4 +1,4 @@
-// Every number with gameplay weight (docs/spec.md "パラメータ表").
+// Every number with gameplay weight (docs/spec.md parameter table).
 export const SCREEN_WIDTH = 540;
 export const SCREEN_HEIGHT_MIN = 960;
 export const SCREEN_HEIGHT_MAX = 1170;
@@ -73,3 +73,22 @@ export const SHARD_COUNT = 6;
 export const SHARD_MAX = 60;
 export const SHARD_SIZE = 6;
 export const STAGE_BANNER_MS = 1200;
+
+/** The Title's small moving figure (docs/spec.md "Title"): one act each, in ms. */
+export const FIGURE_ACT_MS = 2200;
+
+/** First-operation guide of a new stage 1 play (docs/spec.md "Game"): drag left/right, then tap to jump. */
+export const GUIDE_Y = 552;
+export const GUIDE_DRAG_MS = 1200;
+export const GUIDE_TAP_MS = 1200;
+export const GUIDE_SHOW_MS = 6000;
+export const GUIDE_FADE_MS = 600;
+export const GUIDE_SLIDE_HALF = 44;
+export const GUIDE_TRACK_HALF = 86;
+export const GUIDE_RING_MIN = 22;
+export const GUIDE_RING_MAX = 46;
+export const GUIDE_FINGER_SIZE = 14;
+export const GUIDE_FINGER_RING = 24;
+export const GUIDE_ARROW_OFFSET = 54;
+export const GUIDE_ARROW_LIFT = 8;
+export const GUIDE_ARROW_HEAD = 14;

@@ -9,9 +9,14 @@ export function loadBest(store: BestStore = bestStore): number | null {
     return store.load()?.score ?? null;
 }
 
+/** The label saved with a new record (shown by the index page); screens build BEST from the score only. */
+export function bestSaveLabel(points: number): string {
+    return `SCORE ${points}`;
+}
+
 /** Saves a finished run; true when it is a new best (or the first record). */
 export function saveBest(points: number, store: BestStore = bestStore): boolean {
-    return store.record(points, `${points} 点`)?.isNew ?? false;
+    return store.record(points, bestSaveLabel(points))?.isNew ?? false;
 }
 
 /** Totals an ended run and saves it, whether it was cleared or missed. */

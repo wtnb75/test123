@@ -26,7 +26,7 @@ function enterStage(state: State, stage: number): void {
     state.balls = Array.from({ length: stageBallCount(stage) }, waitingBall);
 }
 
-/** Advances the run by `dt` seconds (docs/spec.md "1 ステップの順番"). Does nothing once it has ended. */
+/** Advances the run by `dt` seconds (docs/spec.md step order). Does nothing once it has ended. */
 export function step(state: State, input: Input, dt: number, rng: Rng): GameEvent[] {
     const events: GameEvent[] = [];
     if (state.result) return events;
