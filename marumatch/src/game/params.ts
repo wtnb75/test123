@@ -64,13 +64,13 @@ export const TITLE_FONT = 72;
 /** Radius and spacing of the circles in the figure that shows the goal. */
 export const FIGURE_RADIUS = 38;
 export const FIGURE_GAP = 110;
-/** Title: the three CPU strength options, side by side (each a tap target of at least 44px at the smallest view). */
-export const CPU_OPTION_WIDTH = 140;
-export const CPU_OPTION_HEIGHT = 120;
-export const CPU_OPTION_GAP = 20;
-export const CPU_OPTION_MARK_RADIUS = 26;
-export const CPU_OPTION_PIP_SIZE = 16;
-export const CPU_OPTION_PIP_GAP = 22;
+/** Title: the four choices (three CPU strengths and two players), side by side (each a tap target of at least 44px at the smallest view). */
+export const TITLE_OPTION_WIDTH = 120;
+export const TITLE_OPTION_HEIGHT = 120;
+export const TITLE_OPTION_GAP = 16;
+export const TITLE_OPTION_MARK_RADIUS = 26;
+export const TITLE_OPTION_PIP_SIZE = 16;
+export const TITLE_OPTION_PIP_GAP = 22;
 export const RESULT_MARK_RADIUS = 70;
 /** Distance between the two marks of a draw. */
 export const RESULT_MARK_GAP = 180;

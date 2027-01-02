@@ -92,11 +92,17 @@ export const newHintMemory = (): HintMemory => ({ hasSwapped: false, swapHintTur
 
 export const isFirstPlayerTurn = (state: State): boolean => state.turns === (state.first === PLAYER ? 0 : 1);
 
+/** Whether the side to move plays its first turn: both sides in two-player mode, only the player in the CPU game. */
+export const isFirstTurn = (state: State, twoPlayer = false): boolean =>
+    twoPlayer ? state.turns < 2 : isFirstPlayerTurn(state);
+
 export type Finger = { kind: 'tap'; at: number } | { kind: 'drag'; from: number; to: number };
 
-/** The virtual finger to show now, if any. */
-export const fingerFor = (state: State, selected: number | null, memory: HintMemory): Finger | null => {
-    if (state.turn !== PLAYER || state.result || selected !== null) return null;
+/** The virtual finger to show now, if any. The drag hint teaches a CPU-safe swap, so two-player mode never shows it. */
+export const fingerFor = (state: State, selected: number | null, memory: HintMemory, twoPlayer = false): Finger | null => {
+    if (state.result || selected !== null) return null;
+    if (twoPlayer) return isFirstTurn(state, true) ? { kind: 'tap', at: placeHintCell(state) } : null;
+    if (state.turn !== PLAYER) return null;
     if (isFirstPlayerTurn(state)) return { kind: 'tap', at: placeHintCell(state) };
     if (memory.hasSwapped || (memory.swapHintTurn ?? state.turns) !== state.turns) return null;
     const swap = hintSwap(state);

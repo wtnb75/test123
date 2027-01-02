@@ -2,11 +2,12 @@ import { portraitSize, type ScreenSize } from 'screen';
 import {
     BOARD_SIZE, CELL_SIZE, CPU_ROW_Y, PLAYER_ROW_BOTTOM, SCREEN_HEIGHT_MAX, SCREEN_HEIGHT_MIN, SCREEN_WIDTH,
     TURN_BAR_BOTTOM, TURN_BAR_WIDTH, TURN_COUNT_BOTTOM, TURN_LIMIT, WIN_SCORE,
-    PIP_FIRST_X, PIP_SIZE, PIP_STEP, CPU_OPTION_GAP, CPU_OPTION_WIDTH, TITLE_FIGURE_Y, TITLE_LEVEL_Y, TITLE_NAME_Y, TITLE_START_Y,
+    PIP_FIRST_X, PIP_SIZE, PIP_STEP, TITLE_OPTION_GAP, TITLE_OPTION_WIDTH, TITLE_FIGURE_Y, TITLE_LEVEL_Y, TITLE_NAME_Y, TITLE_START_Y,
     RESULT_LABEL_Y, RESULT_MARKS_Y, RESULT_RETRY_Y, RESULT_TITLE_Y,
     BUTTON_WIDTH, RESULT_NEXT_GAP, RESULT_NEXT_MARK_RADIUS,
 } from '../params';
 import { CPU, type Owner } from './rules';
+import { TITLE_CHOICES } from './titleChoice';
 
 export type { ScreenSize };
 
@@ -60,11 +61,12 @@ export const turnBarWidth = (turns: number): number => (TURN_BAR_WIDTH * (TURN_L
 
 export type PlayLayout = ReturnType<typeof playLayout>;
 
-/** Centers of the three CPU strength options on the Title, in the order of `CPU_LEVELS`. */
-export const cpuOptionCenters = (): readonly number[] => {
-    const step = CPU_OPTION_WIDTH + CPU_OPTION_GAP;
-    const first = (SCREEN_WIDTH - (step * 3 - CPU_OPTION_GAP)) / 2 + CPU_OPTION_WIDTH / 2;
-    return [0, 1, 2].map((i) => first + i * step);
+/** Centers of the Title options, in the order of `TITLE_CHOICES`, in one row centered on the screen. */
+export const titleOptionCenters = (): readonly number[] => {
+    const count = TITLE_CHOICES.length;
+    const step = TITLE_OPTION_WIDTH + TITLE_OPTION_GAP;
+    const first = (SCREEN_WIDTH - (step * count - TITLE_OPTION_GAP)) / 2 + TITLE_OPTION_WIDTH / 2;
+    return Array.from({ length: count }, (_, i) => first + i * step);
 };
 
 export const titleLayout = (height: number) => ({
