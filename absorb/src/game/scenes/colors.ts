@@ -1,5 +1,3 @@
-import { POWERUP_COLOR } from '../logic/constants';
-
 /** Body colours of each enemy kind, shared by the play scene and the game-over breakdown. */
 export const KIND_COLORS = {
     grunt: 0x66bb6a,
@@ -34,8 +32,6 @@ export const COLORS = {
     explosion: 0xffcc80,
     /** The armored enemy's shield. */
     shield: 0xeceff1,
-    /** The carrier's reward item, the boosted field's edge and the pickup ring. */
-    powerup: POWERUP_COLOR,
     childOutline: 0xffffff,
     leechEye: 0x1a0f4d,
     /** The stock particles along a leech's tether: lighter than the leech body. */

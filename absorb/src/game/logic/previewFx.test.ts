@@ -192,6 +192,66 @@ describe('previewKills (hand-worked cases: A = HP 3 nearer, B = HP 2 farther)', 
     });
 });
 
+describe('previewKills while the damage boost runs (2 damage per bullet)', () => {
+    /** Fixes the frame's bullet damage at 2, as the start of a playing frame with the damage boost does. */
+    function damageBoost(w: World): void {
+        w.powerupKind = 'damage';
+        w.powerupElapsed = 3;
+        w.step(0, NONE);
+    }
+
+    it('marks an HP 4 enemy with stock 2 (not 4)', () => {
+        const w = playingWorld();
+        damageBoost(w);
+        const a = at(w, 100, 4);
+        w.stock = 2;
+        expect(ids(preview(w))).toEqual([a.id]);
+        w.stock = 1;
+        expect(preview(w)).toEqual([]);
+    });
+
+    it('rounds the shortfall up: HP 3 needs 2 bullets', () => {
+        const w = playingWorld();
+        damageBoost(w);
+        const a = at(w, 100, 3);
+        w.stock = 2;
+        expect(ids(preview(w))).toEqual([a.id]);
+        w.stock = 1;
+        expect(preview(w)).toEqual([]);
+    });
+
+    it('subtracts a homing bullet as 2 damage: HP 3 with one bullet flying is marked at stock 1', () => {
+        const w = playingWorld();
+        damageBoost(w);
+        const a = at(w, 100, 3);
+        bulletAt(w, a);
+        w.stock = 1;
+        expect(ids(preview(w))).toEqual([a.id]);
+    });
+
+    it('frees the stock the old damage needed for the next enemy', () => {
+        const w = playingWorld();
+        damageBoost(w);
+        const a = at(w, 100, 4);
+        const b = at(w, 200, 2);
+        w.stock = 3;
+        expect(ids(preview(w))).toEqual([a.id, b.id]);
+    });
+
+    it('goes back to 1 damage per bullet once the boost is over', () => {
+        const w = playingWorld();
+        damageBoost(w);
+        w.powerupKind = null;
+        w.powerupElapsed = null;
+        w.step(0, NONE);
+        at(w, 100, 4);
+        w.stock = 2;
+        expect(preview(w)).toEqual([]);
+        w.stock = 4;
+        expect(preview(w)).toHaveLength(1);
+    });
+});
+
 describe('previewKills agrees with World.assignTargets', () => {
     it('marks exactly the short enemies that assignTargets fully serves, across stocks and layouts', () => {
         let seed = 12345;
