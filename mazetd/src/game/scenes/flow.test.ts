@@ -435,6 +435,46 @@ describe('Rotate notice', () => {
     });
 });
 
+describe('wordless screens and legacy records', () => {
+    const JAPANESE = /[\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]/u;
+
+    it('shows no Japanese on Title, Game or Result, even with a saved Japanese best record', () => {
+        const legacy = JSON.stringify({ score: 999999, label: '草原 999999', date: '2026-01-01' });
+        const store = new Map<string, string>([
+            ['mazetd.best.meadow', legacy],
+            ['mazetd.best', legacy]
+        ]);
+        vi.stubGlobal('localStorage', {
+            getItem: (key: string) => store.get(key) ?? null,
+            setItem: (key: string, value: string) => store.set(key, value)
+        });
+
+        const titleTexts: string[] = [];
+        const title = new Title();
+        mount(title, titleTexts);
+        title.create({});
+        expect(titleTexts.filter((t) => JAPANESE.test(t))).toEqual([]);
+        expect(titleTexts).toContain('Maze TD');
+        expect(titleTexts).toContain('START');
+
+        const gameTexts: string[] = [];
+        const game = new Game();
+        mount(game, gameTexts);
+        game.create({ mapId: MAPS[0].id });
+        expect(gameTexts.filter((t) => JAPANESE.test(t))).toEqual([]);
+        expect(gameTexts).toContain('PAUSED');
+
+        const resultTexts: string[] = [];
+        const scene = new Result();
+        mount(scene, resultTexts);
+        scene.create({ ...result, mapId: MAPS[0].id, kills: 0 });
+        expect(resultTexts.filter((t) => JAPANESE.test(t))).toEqual([]);
+        expect(resultTexts).toContain('BEST 999999');
+        expect(resultTexts).toContain('RETRY');
+        expect(resultTexts).toContain('TITLE');
+    });
+});
+
 describe('auto-pause', () => {
     function startedWave() {
         const scene = startGame({});

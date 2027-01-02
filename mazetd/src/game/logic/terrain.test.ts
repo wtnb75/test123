@@ -18,10 +18,10 @@ import { CELL, ENEMY_SPEED, GRID_COLS, GRID_ROWS } from './config';
 import { enemyCount } from './wave';
 import {
     createGame,
+    FAILURE_BLOCKED,
+    FAILURE_NO_COINS,
+    failureCue,
     type GameState,
-    messageText,
-    MSG_BLOCKED,
-    MSG_NO_COINS,
     selectTool,
     speedFactor,
     startWave,
@@ -112,7 +112,8 @@ describe('the fastest path with swamps (hand-worked weights: plain-plain 2, plai
         const game = createGame(terrainWith(rocks, []));
         game.coins = 100;
         expect(tapCell(game, 8, 5)).toBe('failed'); // wall on the only gap
-        expect(messageText(game)).toBe(MSG_BLOCKED);
+        expect(game.failure).toBe(FAILURE_BLOCKED);
+        expect(failureCue(game)?.target).toBe('path');
         expect(getCell(game.board, 8, 5)).toBe('empty');
         expect(game.coins).toBe(100);
     });
@@ -236,7 +237,7 @@ describe('placing and selling on terrain', () => {
             const s = game();
             selectTool(s, tool);
             expect(tapCell(s, 4, 5)).toBe('ignored');
-            expect([s.coins, s.message, getCell(s.board, 4, 5)]).toEqual([60, null, 'empty']);
+            expect([s.coins, s.failure, getCell(s.board, 4, 5)]).toEqual([60, null, 'empty']);
         }
     });
 
@@ -244,11 +245,11 @@ describe('placing and selling on terrain', () => {
         const s = game();
         s.coins = 0;
         expect(tapCell(s, 4, 5)).toBe('ignored');
-        expect(s.message).toBeNull();
+        expect(s.failure).toBeNull();
         expect(tapCell(s, 4, 1)).toBe('failed'); // a plain cell does fail on coins
-        expect(s.message).toBe(MSG_NO_COINS);
-        expect(tapCell(s, 4, 5)).toBe('ignored'); // and the failure message stays while a rock is tapped
-        expect(s.message).toBe(MSG_NO_COINS);
+        expect(s.failure).toBe(FAILURE_NO_COINS);
+        expect(tapCell(s, 4, 5)).toBe('ignored'); // and the failure state stays while a rock is tapped
+        expect(s.failure).toBe(FAILURE_NO_COINS);
     });
 
     it('builds a wall on a swamp for the normal cost and gives the swamp back when it is sold', () => {
@@ -276,11 +277,11 @@ describe('placing and selling on terrain', () => {
         expect(s.path.some((p) => p.col === 4 && p.row === 3)).toBe(false);
     });
 
-    it('shows the placement hint while there are no buildings, rocks and swamps notwithstanding', () => {
+    it('starts with no failure cue even with rocks and swamps on the board', () => {
         const s = game();
-        expect(messageText(s)).toBe('マスをタップして建物を置こう（置いたら開始）');
+        expect(failureCue(s)).toBeNull();
         tapCell(s, 4, 3);
-        expect(messageText(s)).toBe('ウェーブ 1 の準備（開始を押す）');
+        expect(failureCue(s)).toBeNull();
     });
 
     it('keeps S and G unbuildable', () => {
@@ -288,7 +289,9 @@ describe('placing and selling on terrain', () => {
         const { board } = s;
         expect(isStart(board, 4, 0) && isGoal(board, 4, 11)).toBe(true);
         expect(tapCell(s, 4, 0)).toBe('failed');
+        expect(failureCue(s)).toMatchObject({ kind: 'ends', target: 'cell', cell: { col: 4, row: 0 } });
         expect(tapCell(s, 4, 11)).toBe('failed');
+        expect(failureCue(s)).toMatchObject({ kind: 'ends', target: 'cell', cell: { col: 4, row: 11 } });
     });
 });
 

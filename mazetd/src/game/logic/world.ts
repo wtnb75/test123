@@ -50,16 +50,48 @@ import {
 } from './board';
 import { cellCenterX, cellCenterY, type Tool } from './layout';
 import { createFlightRoute, type FlightRoute, routePoint } from './flight';
-import { enemyHp, type EnemyKind, enemyKind, isBossWave, killReward, kindSpeedRate, waveSpawnTotal } from './wave';
+import { enemyHp, type EnemyKind, enemyKind, killReward, kindSpeedRate, waveSpawnTotal } from './wave';
 
 export type Phase = 'build' | 'wave' | 'cleared' | 'gameover';
 
 /** The two towers that can be upgraded. */
 export type TowerKind = 'turret' | 'splash';
 
-export const MSG_START_GOAL = 'S と G には置けません';
-export const MSG_NO_COINS = 'コインが足りません';
-export const MSG_BLOCKED = '道をふさぐことはできません';
+/** Why a placement or upgrade was refused: three reasons, each with its own visual cue. */
+export type Failure = 'ends' | 'coins' | 'blocked';
+export const FAILURE_ENDS: Failure = 'ends';
+export const FAILURE_NO_COINS: Failure = 'coins';
+export const FAILURE_BLOCKED: Failure = 'blocked';
+
+/** Where the cue for a failure is drawn, so the three reasons never look alike. */
+export type FailureTarget = 'cell' | 'coins' | 'path';
+
+export interface FailureCue {
+    kind: Failure;
+    target: FailureTarget;
+    /** The tapped S or G cell for `ends`; null otherwise. */
+    cell: CellPos | null;
+    /** The current shortest path without S and G for `blocked`; empty otherwise. */
+    path: CellPos[];
+}
+
+const FAILURE_TARGET: Readonly<Record<Failure, FailureTarget>> = {
+    ends: 'cell',
+    coins: 'coins',
+    blocked: 'path'
+};
+
+/** The visual signal for the current failure, or null when the last action did not fail. */
+export function failureCue(state: GameState): FailureCue | null {
+    if (state.failure === null) return null;
+    const kind = state.failure;
+    return {
+        kind,
+        target: FAILURE_TARGET[kind],
+        cell: kind === 'ends' ? state.failureCell : null,
+        path: kind === 'blocked' ? state.path.filter((p) => !isStart(state.board, p.col, p.row) && !isGoal(state.board, p.col, p.row)) : []
+    };
+}
 
 export function isTowerKind(kind: CellKind): kind is TowerKind {
     return kind === 'turret' || kind === 'splash';
@@ -134,8 +166,10 @@ export interface GameState {
     /** Kills that were the boss (a subset of `kills`). */
     bossKills: number;
     tool: Tool;
-    /** Failure message shown instead of the phase text; null means the normal text. */
-    message: string | null;
+    /** Why the last action failed; null after a success or a clearing action. */
+    failure: Failure | null;
+    /** The S or G cell tapped in the last `ends` failure, for its cue. */
+    failureCell: CellPos | null;
     board: Board;
     /** The tower whose upgrade panel is open in the build phase, or null. */
     selected: CellPos | null;
@@ -179,7 +213,8 @@ export function createGame(terrain?: readonly Terrain[], ends?: Ends): GameState
         kills: 0,
         bossKills: 0,
         tool: 'wall',
-        message: null,
+        failure: null,
+        failureCell: null,
         board,
         selected: null,
         path: [],
@@ -206,25 +241,15 @@ function refreshPath(state: GameState): void {
     state.pathY = state.path.map((p) => cellCenterY(p.row));
 }
 
-export const MSG_BUILD_HINT = 'マスをタップして建物を置こう（置いたら開始）';
-
-export function phaseText(state: GameState): string {
-    if (state.phase !== 'build') return `ウェーブ ${state.wave}`;
-    const empty = state.board.cells.every((c) => c === 'empty');
-    if (empty) return MSG_BUILD_HINT;
-    return isBossWave(state.wave)
-        ? `ウェーブ ${state.wave} の準備（ボスが来る・開始を押す）`
-        : `ウェーブ ${state.wave} の準備（開始を押す）`;
-}
-
-export function messageText(state: GameState): string {
-    return state.message ?? phaseText(state);
+function clearFailure(state: GameState): void {
+    state.failure = null;
+    state.failureCell = null;
 }
 
 export function selectTool(state: GameState, tool: Tool): void {
     state.tool = tool;
     state.selected = null;
-    state.message = null;
+    clearFailure(state);
 }
 
 export function tapCell(state: GameState, col: number, row: number): TapResult {
@@ -232,17 +257,17 @@ export function tapCell(state: GameState, col: number, row: number): TapResult {
     if (state.tool === 'sell') return sellAt(state, col, row);
     if (isTowerKind(getCell(state.board, col, row))) {
         state.selected = { col, row };
-        state.message = null;
+        clearFailure(state);
         return 'selected';
     }
     state.selected = null;
     return placeAt(state, state.tool, col, row);
 }
 
-/** Closes the tower panel (the "とじる" button). */
+/** Closes the tower panel (the close button). */
 export function closeTowerPanel(state: GameState): void {
     state.selected = null;
-    state.message = null;
+    clearFailure(state);
 }
 
 /** Upgrades the selected turret or splash tower one level, paying its cost. */
@@ -254,30 +279,31 @@ export function upgradeSelected(state: GameState): TapResult {
     const level = getTowerLevel(state.board, col, row);
     const cost = upgradeCost(kind, level);
     if (cost === null) return 'ignored';
-    if (state.coins < cost) return fail(state, MSG_NO_COINS);
+    if (state.coins < cost) return fail(state, FAILURE_NO_COINS);
     state.coins -= cost;
     setTowerLevel(state.board, col, row, level + 1);
-    state.message = null;
+    clearFailure(state);
     return 'upgraded';
 }
 
-function fail(state: GameState, message: string): TapResult {
-    state.message = message;
+function fail(state: GameState, failure: Failure, cell: CellPos | null = null): TapResult {
+    state.failure = failure;
+    state.failureCell = cell;
     return 'failed';
 }
 
 function placeAt(state: GameState, kind: Exclude<CellKind, 'empty'>, col: number, row: number): TapResult {
     const { board } = state;
-    if (isStart(board, col, row) || isGoal(board, col, row)) return fail(state, MSG_START_GOAL);
+    if (isStart(board, col, row) || isGoal(board, col, row)) return fail(state, FAILURE_ENDS, { col, row });
     if (getCell(board, col, row) !== 'empty' || getTerrain(board, col, row) === 'rock') return 'ignored';
-    if (state.coins < COST[kind]) return fail(state, MSG_NO_COINS);
+    if (state.coins < COST[kind]) return fail(state, FAILURE_NO_COINS);
     setCell(board, col, row, kind);
     if (!hasPath(board)) {
         setCell(board, col, row, 'empty');
-        return fail(state, MSG_BLOCKED);
+        return fail(state, FAILURE_BLOCKED);
     }
     state.coins -= COST[kind];
-    state.message = null;
+    clearFailure(state);
     refreshPath(state);
     return 'placed';
 }
@@ -297,7 +323,7 @@ function sellAt(state: GameState, col: number, row: number): TapResult {
     const level = getTowerLevel(state.board, col, row);
     setCell(state.board, col, row, 'empty');
     state.coins += Math.floor((COST[kind] + upgradeSpent(kind, level)) * SELL_RATE);
-    state.message = null;
+    clearFailure(state);
     refreshPath(state);
     return 'sold';
 }
@@ -307,7 +333,7 @@ export function startWave(state: GameState): boolean {
     if (state.phase !== 'build') return false;
     refreshPath(state);
     state.phase = 'wave';
-    state.message = null;
+    clearFailure(state);
     state.selected = null;
     state.enemies.length = 0;
     state.speed = 1;
@@ -591,7 +617,7 @@ function endWave(state: GameState): void {
     state.coins += WAVE_BONUS;
     state.wave++;
     state.phase = 'build';
-    state.message = null;
+    clearFailure(state);
     // Turret and slow tower records are rebuilt from the board at the next wave start; drop them so sold ones can't linger.
     state.turrets.length = 0;
     state.slows.length = 0;

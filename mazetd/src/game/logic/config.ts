@@ -4,18 +4,15 @@ export const CANVAS_W = 540;
 export const CANVAS_H = 960;
 // Rotate notice (shared/screen): shown on a landscape viewport whose FIT scale is below ROTATE_PROMPT_SCALE.
 export const ROTATE_PROMPT_SCALE = 0.5;
-export const PROMPT_REAL_FONT_SIZE = 18;
-export const PROMPT_MAX_FONT_SIZE = 72;
 export const HUD_H = 88;
-// Centers (y) and font sizes of the three HUD rows: status, message, next-wave preview (build phase only).
+// Centers (y) and font sizes of the HUD rows: status, failure cue (coin icon / empty), next-wave preview.
 export const HUD_STATUS_Y = 22;
-export const HUD_MESSAGE_Y = 52;
+export const HUD_CUE_Y = 52;
+/** Radius of the coin-shortage cue icon in row 2 (fits between rows 1 and 3). */
+export const HUD_CUE_RADIUS = 10;
 export const HUD_PREVIEW_Y = 74;
 export const HUD_STATUS_FONT = 24;
-export const HUD_MESSAGE_FONT = 20;
 export const HUD_PREVIEW_FONT = 20;
-// The preview may shrink to fit the width, but stays at 14 px on screen at 390 wide (scale 0.72): 14 / 0.72 = 19.44.
-export const HUD_PREVIEW_FONT_MIN = 19.5;
 export const BG_COLOR = 0x070c18;
 
 export const GRID_COLS = 9;
@@ -52,7 +49,6 @@ export const INITIAL_SWAMPS: ReadonlyArray<readonly [number, number]> = [
 export const MAP_DEFS = [
     {
         id: 'meadow',
-        name: '草原',
         start: { col: START_COL, row: 0 },
         goal: { col: GOAL_COL, row: GRID_ROWS - 1 },
         rocks: INITIAL_ROCKS,
@@ -60,7 +56,6 @@ export const MAP_DEFS = [
     },
     {
         id: 'crag',
-        name: '岩場',
         start: { col: 1, row: 0 },
         goal: { col: 7, row: GRID_ROWS - 1 },
         rocks: [[3, 0], [3, 1], [3, 2], [3, 3], [5, 6], [7, 5], [7, 6], [7, 7], [7, 8], [9, 2]],
@@ -68,7 +63,6 @@ export const MAP_DEFS = [
     },
     {
         id: 'marsh',
-        name: '湿地',
         start: { col: 6, row: 0 },
         goal: { col: 2, row: GRID_ROWS - 1 },
         rocks: [[2, 2], [6, 6], [9, 5]],
@@ -158,7 +152,7 @@ export const SPLASH_DAMAGE_BY_LEVEL: readonly number[] = [SPLASH_DAMAGE, 2, 3];
 // Tool bar: five tools in one row, then the Start button.
 export const TOOL_W = 104;
 export const TOOL_GAP = 4;
-export const TOOL_H = 72;
+export const TOOL_H = 78;
 export const START_H = 80;
 export const START_W = 336;
 /** Width of the speed button next to Start (336 + 8 + 160 = the board's 504). */
@@ -173,6 +167,9 @@ export const INVALID_FLASH = 0.3;
 export const DT_MAX = 0.1;
 /** Taps are ignored for this long after the Game starts, so a second tap on Title's START can't reach the board. */
 export const START_INPUT_DELAY = 0.4;
+/** The first-placement finger guide shows for this long (seconds), fading out over PLACE_GUIDE_FADE. */
+export const PLACE_GUIDE_SHOW = 6.0;
+export const PLACE_GUIDE_FADE = 0.4;
 
 // Title and Result buttons (px).
 export const MAP_CARD_W = 160;

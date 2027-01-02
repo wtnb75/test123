@@ -1,4 +1,5 @@
 import { bindPauseTriggers, createPauseOverlay, type PauseState } from 'pause';
+import { createGestureGuideView, type GestureGuide, type GestureGuideView } from 'gesture-guide';
 import { GameObjects, Input, Scene } from 'phaser';
 import {
     BANNER_FADE,
@@ -10,10 +11,9 @@ import {
     CELL,
     ENEMY_RADIUS,
     FADE_TIME,
-    HUD_MESSAGE_FONT,
-    HUD_MESSAGE_Y,
+    HUD_CUE_RADIUS,
+    HUD_CUE_Y,
     HUD_PREVIEW_FONT,
-    HUD_PREVIEW_FONT_MIN,
     HUD_PREVIEW_Y,
     HUD_STATUS_FONT,
     HUD_STATUS_Y,
@@ -38,9 +38,10 @@ import {
     WAVE_BONUS,
     WAVE_MAX
 } from '../logic/config';
-import { getCell, getTerrain, getTowerLevel, indexOf, isGoal, isStart } from '../logic/board';
+import { type CellPos, getCell, getTerrain, getTowerLevel, indexOf, isGoal, isStart } from '../logic/board';
 import { CellTimers, Countdown, PopupPool } from '../logic/effects';
 import { showsFlightLine, visibleRoute } from '../logic/flight';
+import { createPlaceGuide, firstPlaceTarget, PLACE_GUIDE_PARAMS } from '../logic/guide';
 import {
     BOARD_RECT,
     BUTTONS,
@@ -48,7 +49,6 @@ import {
     buttonAt,
     cellCenterX,
     cellCenterY,
-    fittedFontSize,
     hpBarTop,
     pointToCell,
     TOWER_BUTTONS,
@@ -62,9 +62,10 @@ import {
     ageShotLines,
     closeTowerPanel,
     type Enemy,
+    type FailureCue,
+    failureCue,
     type GameState,
     isTowerKind,
-    messageText,
     type Phase,
     runFrame,
     selectTool,
@@ -77,7 +78,8 @@ import {
     upgradeSelected
 } from '../logic/world';
 import { BOARD_COLOR, BUILDING_LOOK, ENEMY_LOOK, TERRAIN_LOOK, UI_COLOR } from './palette';
-import type { BuildingKind } from '../logic/looks';
+import { toolLabel, type BuildingKind, type BuildingLook } from '../logic/looks';
+import type { EnemyKind } from '../logic/wave';
 import { RotateGuard } from './rotateGuard';
 import { createPause } from '../logic/pause';
 import { resolveStage } from 'dev-stage';
@@ -113,19 +115,33 @@ const RANGE_FILL_ALPHA = 0.12;
 const PREVIEW_COLOR = '#b0bec5';
 const LIFE_COLOR = '#ffffff';
 const LIFE_ALERT_COLOR = '#ff5252';
+// Preview enemy shapes are scaled down from their board radii to fit the HUD row (64-84 px).
+const PREVIEW_ICON_RADIUS: Readonly<Record<EnemyKind, number>> = {
+    normal: 8,
+    fast: 5.5,
+    tank: 10,
+    flyer: 8,
+    boss: 10
+};
+const PREVIEW_GAP = 14;
+const PREVIEW_NUMBER_GAP = 4;
+const GUIDE_DEPTH = 400;
+const FAILURE_BLINKS = 4;
+const FAILURE_BLINK_DIM = 0.35;
+const BUILDING_GLYPH_RADIUS = 15;
 
 type AnyButtonId = ButtonId | TowerButtonId;
 const BUTTON_IDS = Object.keys(BUTTONS) as ButtonId[];
 const ALL_BUTTON_IDS: readonly AnyButtonId[] = [...BUTTON_IDS, ...TOWER_BUTTON_ORDER];
-// Tool buttons: the name on the first line, the cost (or the refund rate for sell) on the second.
+// Tool buttons: the pictogram is drawn from the building look, above a short common English word and the cost.
 const BUTTON_LABELS: Readonly<Record<ButtonId, string>> = {
-    wall: `壁\n${WALL_COST}`,
-    turret: `砲台\n${TURRET_COST}`,
-    slow: `減速塔\n${SLOW_TOWER_COST}`,
-    splash: `範囲砲\n${SPLASH_TOWER_COST}`,
-    sell: `売却\n${Math.round(SELL_RATE * 100)}%`,
-    start: '開始',
-    speed: '倍速 ×1'
+    wall: `${toolLabel('wall')} ${WALL_COST}`,
+    turret: `${toolLabel('turret')} ${TURRET_COST}`,
+    slow: `${toolLabel('slow')} ${SLOW_TOWER_COST}`,
+    splash: `${toolLabel('splash')} ${SPLASH_TOWER_COST}`,
+    sell: `${toolLabel('sell')} ${Math.round(SELL_RATE * 100)}%`,
+    start: '',
+    speed: '×1'
 };
 
 const PAUSE_DIM_ALPHA = 0.6;
@@ -143,6 +159,38 @@ function isRangeTool(tool: Tool): tool is RangeTool {
     return tool === 'turret' || tool === 'slow' || tool === 'splash';
 }
 
+/** Blinking alpha of a failure cue: bright and dim alternate FAILURE_BLINKS times over its duration. */
+function blinkAlpha(progress: number): number {
+    return Math.floor(progress * FAILURE_BLINKS) % 2 === 0 ? 1 : FAILURE_BLINK_DIM;
+}
+
+function drawHeart(g: GameObjects.Graphics, x: number, y: number, r: number, color: number): void {
+    g.fillStyle(color);
+    g.fillCircle(x - r * 0.45, y - r * 0.25, r * 0.52);
+    g.fillCircle(x + r * 0.45, y - r * 0.25, r * 0.52);
+    g.fillTriangle(x - r * 0.94, y - r * 0.02, x + r * 0.94, y - r * 0.02, x, y + r * 0.95);
+}
+
+function drawCoin(g: GameObjects.Graphics, x: number, y: number, r: number, color: number, edge: number, alpha = 1): void {
+    g.fillStyle(color, alpha).fillCircle(x, y, r);
+    g.lineStyle(2, edge, alpha).strokeCircle(x, y, r);
+    g.lineStyle(1.5, edge, alpha).strokeCircle(x, y, r * 0.62);
+}
+
+function drawPlayShape(g: GameObjects.Graphics, x: number, y: number, size: number, color: number, alpha = 1): void {
+    g.fillStyle(color, alpha).fillTriangle(x - size * 0.45, y - size * 0.6, x - size * 0.45, y + size * 0.6, x + size * 0.6, y);
+}
+
+function drawSpeedShape(g: GameObjects.Graphics, x: number, y: number, size: number, color: number, alpha = 1): void {
+    drawPlayShape(g, x - size * 0.55, y, size, color, alpha);
+    drawPlayShape(g, x + size * 0.45, y, size, color, alpha);
+}
+
+function drawPlayIcon(g: GameObjects.Graphics, x: number, y: number, radius: number): void {
+    g.lineStyle(4, 0xffffff, 1).strokeCircle(x, y, radius);
+    drawPlayShape(g, x + radius * 0.08, y, radius * 0.9, 0xffffff);
+}
+
 export class Game extends Scene {
     private state!: GameState;
     private mapId!: MapId;
@@ -153,19 +201,21 @@ export class Game extends Scene {
     private actorGfx!: GameObjects.Graphics;
     private goalFlashGfx!: GameObjects.Graphics;
     private buttonGfx!: GameObjects.Graphics;
+    private hudGfx!: GameObjects.Graphics;
+    private hudCueGfx!: GameObjects.Graphics;
+    private previewGfx!: GameObjects.Graphics;
     private hudWave!: GameObjects.Text;
     private hudLives!: GameObjects.Text;
     private hudCoins!: GameObjects.Text;
-    private messageText!: GameObjects.Text;
-    private previewHud!: GameObjects.Text;
+    private previewNumberTexts!: GameObjects.Text[];
+    private previewHpText!: GameObjects.Text;
     private shownPreview = '';
     private bannerText!: GameObjects.Text;
     private buttonTexts!: Record<ButtonId, GameObjects.Text>;
     private towerButtonTexts!: Record<TowerButtonId, GameObjects.Text>;
     private popupTexts!: GameObjects.Text[];
 
-    private invalidCell = { col: 0, row: 0 };
-    private invalidFlash!: Countdown;
+    private failureFlash!: Countdown;
     private leakFlash!: Countdown;
     private lifeFlash!: Countdown;
     private banner!: Countdown;
@@ -173,6 +223,9 @@ export class Game extends Scene {
     private rangePulse!: CellTimers;
     private popups!: PopupPool;
     private guard!: RotateGuard;
+    private guide!: GestureGuide;
+    private guideView!: GestureGuideView;
+    private guideCell: CellPos | null = null;
     /** Auto-pause during a wave (docs/spec/pause.md), and its veil. */
     private pause!: PauseState;
     private pauseLayer!: GameObjects.Container;
@@ -181,6 +234,7 @@ export class Game extends Scene {
     private actorsWereAnimated = false;
     private buttonsWereFlashing = false;
     private lifeWasAlert = false;
+    private hudCoinsAlert = false;
     private shownLives = -1;
     private shownCoins = -1;
 
@@ -216,19 +270,27 @@ export class Game extends Scene {
         this.buttonTexts = {} as Record<ButtonId, GameObjects.Text>;
         for (const id of BUTTON_IDS) {
             const r = BUTTONS[id];
+            const isTool = id !== 'start' && id !== 'speed';
+            const x = id === 'speed' ? r.x + r.w / 2 + 14 : r.x + r.w / 2;
+            const y = isTool ? r.y + r.h - 18 : r.y + r.h / 2;
+            const size = id === 'speed' ? 26 : 20;
             this.buttonTexts[id] = this.add
-                .text(r.x + r.w / 2, r.y + r.h / 2, BUTTON_LABELS[id], { fontFamily: FONT, fontSize: id === 'speed' ? 26 : 20, color: '#ffffff', align: 'center' })
+                .text(x, y, BUTTON_LABELS[id], { fontFamily: FONT, fontSize: size, color: '#ffffff', align: 'center' })
                 .setOrigin(0.5);
         }
         this.towerButtonTexts = {} as Record<TowerButtonId, GameObjects.Text>;
         for (const id of TOWER_BUTTON_ORDER) {
             const r = TOWER_BUTTONS[id];
             this.towerButtonTexts[id] = this.add
-                .text(r.x + r.w / 2, r.y + r.h / 2, '', { fontFamily: FONT, fontSize: 20, color: '#ffffff', align: 'center' })
+                .text(r.x + r.w / 2, r.y + r.h / 2, '', { fontFamily: FONT, fontSize: id === 'close' ? 36 : 20, color: '#ffffff', align: 'center' })
                 .setOrigin(0.5)
                 .setVisible(false);
         }
         this.createEffectTexts();
+
+        this.guide = createPlaceGuide();
+        this.guideCell = firstPlaceTarget(this.state.board);
+        this.guideView = createGestureGuideView(this, PLACE_GUIDE_PARAMS, { depth: GUIDE_DEPTH });
 
         // The rotate notice stops the wave and the timers (docs/spec.md "画面サイズ").
         this.guard = new RotateGuard(this, (active) => {
@@ -251,15 +313,19 @@ export class Game extends Scene {
             dimAlpha: PAUSE_DIM_ALPHA,
             depth: PAUSE_DEPTH,
             title: text(CANVAS_H / 2 - 30, 'PAUSED', 48),
-            hint: text(CANVAS_H / 2 + 30, 'タップで再開', 26)
+            // The resume hint is a play icon (no text); the shared overlay still takes a hint slot.
+            hint: text(CANVAS_H / 2 + 30, '', 1)
         });
+        const playIcon = this.add.graphics();
+        drawPlayIcon(playIcon, CANVAS_W / 2, CANVAS_H / 2 + 30, 26);
+        this.pauseLayer.add(playIcon);
 
         this.redrawStatic();
 
         // Dev-only QA hook (not in the production bundle): read the state and jump to a later wave to reach the boss waves.
         if (import.meta.env.DEV) {
             const state = this.state;
-            const preview = this.previewHud;
+            const guideCell = this.guideCell;
             const mapId = this.mapId;
             const guardActive = () => this.guard.active;
             const pause = this.pause;
@@ -289,7 +355,10 @@ export class Game extends Scene {
                     return state.coins;
                 },
                 get preview() {
-                    return { text: preview.text, width: preview.width, fontSize: preview.style.fontSize };
+                    return previewForPhase(state.phase, state.wave);
+                },
+                get guideTarget() {
+                    return guideCell;
                 },
                 get guard() {
                     return guardActive();
@@ -319,7 +388,7 @@ export class Game extends Scene {
     }
 
     private initEffects() {
-        this.invalidFlash = new Countdown(INVALID_FLASH);
+        this.failureFlash = new Countdown(INVALID_FLASH);
         this.leakFlash = new Countdown(LEAK_FLASH);
         this.lifeFlash = new Countdown(LIFE_FLASH);
         this.banner = new Countdown(BANNER_TIME);
@@ -331,24 +400,29 @@ export class Game extends Scene {
         this.actorsWereAnimated = false;
         this.buttonsWereFlashing = false;
         this.lifeWasAlert = false;
+        this.hudCoinsAlert = false;
         this.shownLives = -1;
         this.shownCoins = -1;
         this.shownPreview = '';
     }
 
     private createHud() {
-        const style = { fontFamily: FONT, fontSize: HUD_STATUS_FONT, color: '#ffffff' };
         const y = HUD_STATUS_Y;
+        this.hudGfx = this.add.graphics();
+        drawHeart(this.hudGfx, 244, y, 11, COLOR.heart);
+        drawCoin(this.hudGfx, 408, y, 11, COLOR.coin, COLOR.coinEdge);
+        const style = { fontFamily: FONT, fontSize: HUD_STATUS_FONT, color: '#ffffff' };
         this.hudWave = this.add.text(CANVAS_W * 0.18, y, '', style).setOrigin(0.5);
-        this.hudLives = this.add.text(CANVAS_W * 0.5, y, '', style).setOrigin(0.5);
-        this.hudCoins = this.add.text(CANVAS_W * 0.82, y, '', style).setOrigin(0.5);
-        this.messageText = this.add
-            .text(CANVAS_W / 2, HUD_MESSAGE_Y, '', { fontFamily: FONT, fontSize: HUD_MESSAGE_FONT, color: '#ffe082' })
-            .setOrigin(0.5);
-        // Calm blue-grey, apart from the yellow message and the red life alert.
-        this.previewHud = this.add
-            .text(CANVAS_W / 2, HUD_PREVIEW_Y, '', { fontFamily: FONT, fontSize: HUD_PREVIEW_FONT, color: PREVIEW_COLOR })
-            .setOrigin(0.5);
+        this.hudLives = this.add.text(260, y, '', style).setOrigin(0, 0.5);
+        this.hudCoins = this.add.text(424, y, '', style).setOrigin(0, 0.5);
+        this.hudCueGfx = this.add.graphics();
+        this.previewGfx = this.add.graphics();
+        const previewStyle = { fontFamily: FONT, fontSize: HUD_PREVIEW_FONT, color: PREVIEW_COLOR };
+        this.previewNumberTexts = [];
+        for (let i = 0; i < 4; i++) {
+            this.previewNumberTexts.push(this.add.text(0, HUD_PREVIEW_Y, '', previewStyle).setOrigin(0, 0.5).setVisible(false));
+        }
+        this.previewHpText = this.add.text(0, HUD_PREVIEW_Y, '', previewStyle).setOrigin(0, 0.5).setVisible(false);
     }
 
     private createEffectTexts() {
@@ -381,7 +455,26 @@ export class Game extends Scene {
         // Logic is frozen while fading out; shot lines still age with the other effects.
         if (this.ending) ageShotLines(this.state, dt);
         else if (this.state.phase === 'wave') this.stepWave(dt);
+        this.updatePlaceGuide(delta);
         this.drawEffectsIfNeeded();
+    }
+
+    /** Advances and draws the first-placement finger guide while the board is still empty in build. */
+    private updatePlaceGuide(deltaMs: number): void {
+        const active = this.state.phase === 'build' && !this.ending;
+        this.guide.advance(deltaMs, active);
+        const cell = this.guideCell;
+        const show =
+            active &&
+            cell !== null &&
+            this.guide.visible &&
+            this.state.selected === null &&
+            getCell(this.state.board, cell.col, cell.row) === 'empty';
+        if (!show || !cell) {
+            this.guideView.clear();
+            return;
+        }
+        this.guideView.draw(this.guide, cellCenterX(cell.col), cellCenterY(cell.row));
     }
 
     /** Covers everything outside the board with the background so range circles stay on the board. */
@@ -421,7 +514,7 @@ export class Game extends Scene {
     }
 
     private tickEffects(dt: number) {
-        this.invalidFlash.tick(dt);
+        this.failureFlash.tick(dt);
         this.leakFlash.tick(dt);
         this.lifeFlash.tick(dt);
         this.banner.tick(dt);
@@ -434,7 +527,7 @@ export class Game extends Scene {
         const animated =
             this.state.phase === 'wave' ||
             this.ending ||
-            this.invalidFlash.active ||
+            this.failureFlash.active ||
             this.leakFlash.active ||
             this.popups.anyActive ||
             (this.rangePulse.size > 0 && this.showsRanges());
@@ -451,8 +544,24 @@ export class Game extends Scene {
         if (alert !== this.lifeWasAlert) this.hudLives.setColor(alert ? LIFE_ALERT_COLOR : LIFE_COLOR);
         this.lifeWasAlert = alert;
 
+        const cue = this.failureFlash.active ? failureCue(this.state) : null;
+        const coinAlert = cue?.target === 'coins';
+        if (coinAlert !== this.hudCoinsAlert) this.hudCoins.setColor(coinAlert ? LIFE_ALERT_COLOR : LIFE_COLOR);
+        this.hudCoinsAlert = coinAlert;
+        this.hudCoins.setAlpha(coinAlert ? blinkAlpha(this.failureFlash.progress) : 1);
+        this.drawFailureHud(cue);
+
         this.updateBanner();
         this.updatePopupTexts();
+    }
+
+    /** The HUD part of a failure cue: the blinking coin icon in row 2 when coins are short. */
+    private drawFailureHud(cue: FailureCue | null): void {
+        const g = this.hudCueGfx;
+        g.clear();
+        if (!cue || cue.target !== 'coins') return;
+        const alpha = blinkAlpha(this.failureFlash.progress);
+        drawCoin(g, CANVAS_W / 2, HUD_CUE_Y, HUD_CUE_RADIUS, COLOR.leak, COLOR.leak, alpha);
     }
 
     private onPointerDown(pointer: Input.Pointer) {
@@ -463,6 +572,7 @@ export class Game extends Scene {
         const button = buttonAt(pointer.x, pointer.y, this.state.selected !== null);
         if (button === 'start') {
             if (!startWave(this.state)) return;
+            this.guide.act();
             this.buttonFlash.start.start();
             this.banner.stop();
             this.redrawStatic();
@@ -477,6 +587,7 @@ export class Game extends Scene {
         if (button === 'upgrade') {
             const result = upgradeSelected(this.state);
             if (result === 'upgraded') this.buttonFlash.upgrade.start();
+            else if (result === 'failed') this.failureFlash.start();
             if (result !== 'ignored') this.redrawStatic();
             return;
         }
@@ -498,10 +609,10 @@ export class Game extends Scene {
         const result = tapCell(this.state, cell.col, cell.row);
         const index = indexOf(this.state.board, cell.col, cell.row);
         if (result === 'failed') {
-            this.invalidCell = cell;
-            this.invalidFlash.start();
-        } else if (result === 'placed' && isRangeTool(this.state.tool)) {
-            this.rangePulse.start(index);
+            this.failureFlash.start();
+        } else if (result === 'placed') {
+            this.guide.act();
+            if (isRangeTool(this.state.tool)) this.rangePulse.start(index);
         } else if (result === 'sold') {
             this.rangePulse.remove(index);
         }
@@ -513,12 +624,14 @@ export class Game extends Scene {
         const { kills, bossKills, lives, wave } = this.state;
         const data: ResultData = { cleared, kills, bossKills, lives, wave, mapId: this.mapId };
         this.ending = true;
+        this.guide.act();
+        this.guideView.clear();
         this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Result', data));
         this.cameras.main.fadeOut(FADE_TIME * 1000, 0, 0, 0);
     }
 
     private showBanner(clearedWave: number) {
-        this.bannerText.setText(`ウェーブ ${clearedWave} クリア！ +${WAVE_BONUS}`);
+        this.bannerText.setText(`WAVE ${clearedWave} CLEAR +${WAVE_BONUS}`);
         this.banner.start();
     }
 
@@ -550,22 +663,57 @@ export class Game extends Scene {
         const s = this.state;
         this.shownLives = s.lives;
         this.shownCoins = s.coins;
-        this.hudWave.setText(`ウェーブ ${s.wave}/${WAVE_MAX}`);
-        this.hudLives.setText(`ライフ ${s.lives}`);
-        this.hudCoins.setText(`コイン ${s.coins}`);
-        this.messageText.setText(messageText(s));
+        this.hudWave.setText(`WAVE ${s.wave}/${WAVE_MAX}`);
+        this.hudLives.setText(`${s.lives}`);
+        this.hudCoins.setText(`${s.coins}`);
         this.refreshPreview();
     }
 
-    /** The next-wave line shows only while building; it is empty in the wave and ending phases. */
+    /** The next-wave preview shows only while building; the row is empty in the wave and ending phases. */
     private refreshPreview() {
-        const text = previewForPhase(this.state.phase, this.state.wave);
-        if (text === this.shownPreview) return;
-        this.shownPreview = text;
-        // Measure at the full size, then shrink (down to the on-screen floor) only if it does not fit the width.
-        this.previewHud.setFontSize(HUD_PREVIEW_FONT).setText(text);
-        const size = fittedFontSize(this.previewHud.width, HUD_PREVIEW_FONT, HUD_PREVIEW_FONT_MIN, CANVAS_W);
-        if (size !== HUD_PREVIEW_FONT) this.previewHud.setFontSize(size);
+        const preview = previewForPhase(this.state.phase, this.state.wave);
+        const key = preview ? `${this.state.wave}` : '';
+        if (key === this.shownPreview) return;
+        this.shownPreview = key;
+        this.previewGfx.clear();
+        for (const text of this.previewNumberTexts) text.setVisible(false);
+        this.previewHpText.setVisible(false);
+        if (!preview) return;
+        const numbers = preview.counts.map((c, i) => {
+            const text = this.previewNumberTexts[i].setText(`${c.count}`);
+            return { text, width: text.width };
+        });
+        const hpWidth = this.previewHpText.setText(`HP ${preview.totalHp}`).width;
+        const widths = preview.counts.map((c, i) => 2 * PREVIEW_ICON_RADIUS[c.kind] + PREVIEW_NUMBER_GAP + numbers[i].width);
+        let total = widths.reduce((sum, w) => sum + w + PREVIEW_GAP, 0) + hpWidth;
+        if (preview.boss) total += PREVIEW_GAP + 2 * PREVIEW_ICON_RADIUS.boss;
+        let x = Math.max(0, (CANVAS_W - total) / 2);
+        preview.counts.forEach((c, i) => {
+            const r = PREVIEW_ICON_RADIUS[c.kind];
+            this.drawPreviewGlyph(this.previewGfx, c.kind, x + r, HUD_PREVIEW_Y, r);
+            numbers[i].text.setPosition(x + 2 * r + PREVIEW_NUMBER_GAP, HUD_PREVIEW_Y).setVisible(true);
+            x += widths[i] + PREVIEW_GAP;
+        });
+        this.previewHpText.setPosition(x, HUD_PREVIEW_Y).setVisible(true);
+        x += hpWidth;
+        if (preview.boss) {
+            const r = PREVIEW_ICON_RADIUS.boss;
+            this.drawPreviewGlyph(this.previewGfx, 'boss', x + PREVIEW_GAP + r, HUD_PREVIEW_Y, r);
+        }
+    }
+
+    /** A small enemy shape in the HUD preview: the same shape and colour as on the board, scaled down. */
+    private drawPreviewGlyph(g: GameObjects.Graphics, kind: EnemyKind, cx: number, cy: number, r: number): void {
+        const look = ENEMY_LOOK[kind];
+        if (look.shape === 'diamond') {
+            this.traceDiamond(g, cx, cy, r);
+            g.fillStyle(look.color, 0.9).fillPath();
+            this.traceDiamond(g, cx, cy, r);
+            g.lineStyle(1.5, look.glow, 0.9).strokePath();
+        } else {
+            g.fillStyle(look.color, 0.9).fillCircle(cx, cy, r);
+            g.lineStyle(1.5, look.glow, 0.9).strokeCircle(cx, cy, r);
+        }
     }
 
     /** Redraws everything that only changes on player actions or phase changes. */
@@ -625,7 +773,7 @@ export class Game extends Scene {
         g.lineStyle(2.5, color).strokeRect(x + 3, y + 3, CELL - 6, CELL - 6);
     }
 
-    /** Neon building: a dark tile with a glowing glyph whose shape says the kind (square/circle/hexagon/diamond). */
+    /** Neon building: a dark tile with the same pictogram as its tool button (bricks, cannon, snowflake or burst). */
     private drawBuilding(g: GameObjects.Graphics, x: number, y: number, kind: BuildingKind, terrain: ReturnType<typeof getTerrain>) {
         const look = BUILDING_LOOK[kind];
         const cx = x + CELL / 2;
@@ -644,35 +792,91 @@ export class Game extends Scene {
             g.lineTo(x + 23, y + 10);
             g.strokePath();
         }
-        if (look.shape === 'square') {
-            g.fillStyle(look.color, 0.24).fillRoundedRect(x + 15, y + 15, CELL - 30, CELL - 30, 3);
-            g.lineStyle(GLOW_W, look.color, 0.22).strokeRoundedRect(x + 12, y + 12, CELL - 24, CELL - 24, 4);
-            g.lineStyle(2.5, look.color).strokeRoundedRect(x + 12, y + 12, CELL - 24, CELL - 24, 4);
-        } else if (look.shape === 'circle') {
-            g.fillStyle(look.color, 0.18).fillCircle(cx, cy, 19);
-            g.lineStyle(GLOW_W, look.glow, 0.65).strokeCircle(cx, cy, 16);
-            g.lineStyle(2.5, look.color).strokeCircle(cx, cy, 16);
-            g.fillStyle(look.color).fillCircle(cx, cy, 9);
-            g.lineStyle(2, look.color).lineBetween(cx, cy - 13, cx, cy - 20);
-            g.lineBetween(cx + 13, cy, cx + 20, cy);
-            g.lineBetween(cx, cy + 13, cx, cy + 20);
-            g.lineBetween(cx - 13, cy, cx - 20, cy);
-        } else if (look.shape === 'hexagon') {
-            this.traceRegularPolygon(g, cx, cy, 17, 6);
-            g.lineStyle(GLOW_W, look.glow, 0.7).strokePath();
-            g.lineStyle(2.5, look.color).strokePath();
-            this.traceRegularPolygon(g, cx, cy, 11, 6);
-            g.lineStyle(1.5, look.color, 0.7).strokePath();
-            g.fillStyle(look.color).fillCircle(cx, cy, 4.5);
-        } else {
-            this.traceDiamond(g, cx, cy, 19);
-            g.fillStyle(look.color, 0.2).fillPath();
-            this.traceDiamond(g, cx, cy, 19);
-            g.lineStyle(GLOW_W, look.glow, 0.7).strokePath();
-            g.lineStyle(2.5, look.color).strokePath();
-            this.traceDiamond(g, cx, cy, 9);
-            g.fillStyle(look.color).fillPath();
+        this.drawBuildingGlyph(g, look, cx, cy, BUILDING_GLYPH_RADIUS);
+    }
+
+    /** Shared by the board buildings and the tool buttons; the shape (frame and pictogram) says the kind. */
+    private drawBuildingGlyph(g: GameObjects.Graphics, look: BuildingLook, cx: number, cy: number, r: number): void {
+        if (look.shape === 'bricks') this.drawBricksIcon(g, look, cx, cy, r);
+        else if (look.shape === 'cannon') this.drawCannonIcon(g, look, cx, cy, r);
+        else if (look.shape === 'snowflake') this.drawSnowflakeIcon(g, look, cx, cy, r);
+        else this.drawBurstIcon(g, look, cx, cy, r);
+    }
+
+    /** Wall icon: a square frame filled with staggered brick courses. */
+    private drawBricksIcon(g: GameObjects.Graphics, look: BuildingLook, cx: number, cy: number, r: number): void {
+        const x = cx - r;
+        const y = cy - r;
+        const size = 2 * r;
+        const row = size / 3;
+        g.fillStyle(look.color, 0.2).fillRoundedRect(x, y, size, size, 4);
+        g.lineStyle(GLOW_W, look.color, 0.22).strokeRoundedRect(x, y, size, size, 4);
+        g.lineStyle(2.5, look.color).strokeRoundedRect(x, y, size, size, 4);
+        g.lineStyle(2, look.color, 0.95);
+        g.lineBetween(x + 1.5, y + row, x + size - 1.5, y + row);
+        g.lineBetween(x + 1.5, y + 2 * row, x + size - 1.5, y + 2 * row);
+        g.lineBetween(cx, y + 1.5, cx, y + row - 1);
+        g.lineBetween(cx - r / 2, y + row + 1, cx - r / 2, y + 2 * row - 1);
+        g.lineBetween(cx + r / 2, y + row + 1, cx + r / 2, y + 2 * row - 1);
+        g.lineBetween(cx, y + 2 * row + 1, cx, y + size - 1.5);
+    }
+
+    /** Turret icon: a circular frame with a cannon barrel on a round mount. */
+    private drawCannonIcon(g: GameObjects.Graphics, look: BuildingLook, cx: number, cy: number, r: number): void {
+        g.fillStyle(look.color, 0.14).fillCircle(cx, cy, r + 1);
+        g.lineStyle(GLOW_W, look.glow, 0.65).strokeCircle(cx, cy, r + 1);
+        g.lineStyle(2.5, look.color).strokeCircle(cx, cy, r + 1);
+        g.fillStyle(look.color).fillRoundedRect(cx - r * 0.3, cy - r * 1.05, r * 0.6, r * 1.15, 2);
+        g.fillStyle(look.color).fillCircle(cx, cy + r * 0.3, r * 0.52);
+        g.fillStyle(look.glow).fillCircle(cx, cy + r * 0.3, r * 0.2);
+    }
+
+    /** Slow tower icon: a hexagonal frame with a six-armed snowflake. */
+    private drawSnowflakeIcon(g: GameObjects.Graphics, look: BuildingLook, cx: number, cy: number, r: number): void {
+        const frame = r + 2;
+        this.traceRegularPolygon(g, cx, cy, frame, 6);
+        g.fillStyle(look.color, 0.14).fillPath();
+        this.traceRegularPolygon(g, cx, cy, frame, 6);
+        g.lineStyle(GLOW_W, look.glow, 0.7).strokePath();
+        this.traceRegularPolygon(g, cx, cy, frame, 6);
+        g.lineStyle(2.5, look.color).strokePath();
+        const arm = r * 0.68;
+        g.lineStyle(2, look.color);
+        for (let k = 0; k < 6; k++) {
+            const a = -Math.PI / 2 + (k * Math.PI) / 3;
+            g.lineBetween(cx, cy, cx + Math.cos(a) * arm, cy + Math.sin(a) * arm);
+            const bx = cx + Math.cos(a) * arm * 0.62;
+            const by = cy + Math.sin(a) * arm * 0.62;
+            for (const sign of [-1, 1]) {
+                const ba = a + (sign * Math.PI) / 3;
+                g.lineBetween(bx, by, bx + Math.cos(ba) * arm * 0.38, by + Math.sin(ba) * arm * 0.38);
+            }
         }
+        g.fillStyle(look.color).fillCircle(cx, cy, r * 0.17);
+    }
+
+    /** Splash tower icon: a diamond frame around an eight-point burst. */
+    private drawBurstIcon(g: GameObjects.Graphics, look: BuildingLook, cx: number, cy: number, r: number): void {
+        this.traceDiamond(g, cx, cy, r + 2);
+        g.fillStyle(look.color, 0.14).fillPath();
+        this.traceDiamond(g, cx, cy, r + 2);
+        g.lineStyle(GLOW_W, look.glow, 0.7).strokePath();
+        this.traceDiamond(g, cx, cy, r + 2);
+        g.lineStyle(2.5, look.color).strokePath();
+        const outer = r * 0.78;
+        const inner = r * 0.34;
+        g.beginPath();
+        for (let i = 0; i < 16; i++) {
+            const a = -Math.PI / 2 + (i * Math.PI) / 8;
+            const rr = i % 2 === 0 ? outer : inner;
+            const px = cx + Math.cos(a) * rr;
+            const py = cy + Math.sin(a) * rr;
+            if (i === 0) g.moveTo(px, py);
+            else g.lineTo(px, py);
+        }
+        g.closePath();
+        g.fillStyle(look.color).fillPath();
+        g.fillStyle(0xfff3d0).fillCircle(cx, cy, r * 0.18);
     }
 
     /** Low-alpha glow line under the bright grid lines. */
@@ -871,8 +1075,17 @@ export class Game extends Scene {
                 border = COLOR.buttonSelectedBorder;
             }
             this.drawButton(g, r, color, border, borderWidth);
-            this.buttonTexts[id].setVisible(true).setAlpha(disabled ? 0.4 : 1);
-            if (id === 'speed') this.buttonTexts[id].setText(`倍速 ×${s.speed}`);
+            const alpha = disabled ? 0.4 : 1;
+            this.buttonTexts[id].setVisible(true).setAlpha(alpha);
+            const glyphColor = disabled ? COLOR.buttonDisabledBorder : 0xffffff;
+            if (id === 'start') {
+                drawPlayShape(g, r.x + r.w / 2, r.y + r.h / 2, 36, glyphColor, alpha);
+            } else if (id === 'speed') {
+                this.buttonTexts[id].setText(`×${s.speed}`).setAlpha(alpha);
+                drawSpeedShape(g, r.x + r.w / 2 - 38, r.y + r.h / 2, 16, glyphColor, alpha);
+            } else {
+                this.drawToolGlyph(g, id, r.x + r.w / 2, r.y + r.h / 2 - 10);
+            }
         }
         if (!tower) {
             for (const id of TOWER_BUTTON_ORDER) this.towerButtonTexts[id].setVisible(false);
@@ -880,15 +1093,12 @@ export class Game extends Scene {
         }
         for (const id of TOWER_BUTTON_ORDER) {
             const r = TOWER_BUTTONS[id];
-            let label = 'とじる';
+            let label = '×';
             let disabled = false;
             if (id === 'upgrade') {
                 const cost = upgradeCost(tower.kind, tower.level);
                 disabled = cost === null;
-                label =
-                    cost === null
-                        ? `強化\nLv.${tower.level} MAX`
-                        : `強化 ${cost}\nLv.${tower.level} → Lv.${tower.level + 1}`;
+                label = cost === null ? `▲\nLv.${tower.level} MAX` : `▲ ${cost}\nLv.${tower.level}→${tower.level + 1}`;
             }
             let color: number = COLOR.button;
             let border: number = COLOR.buttonBorder;
@@ -906,10 +1116,40 @@ export class Game extends Scene {
         }
     }
 
+    /** A tool button's pictogram, the same bricks / cannon / snowflake / burst as the building on the board. */
+    private drawToolGlyph(g: GameObjects.Graphics, id: Exclude<ButtonId, 'start' | 'speed'>, cx: number, cy: number): void {
+        if (id === 'sell') {
+            drawCoin(g, cx + 6, cy, 11, COLOR.coin, COLOR.coinEdge);
+            g.lineStyle(3, 0xffffff, 0.9).lineBetween(cx - 4, cy, cx - 18, cy);
+            g.fillStyle(0xffffff, 0.9).fillTriangle(cx - 24, cy, cx - 16, cy - 6, cx - 16, cy + 6);
+            return;
+        }
+        this.drawBuildingGlyph(g, BUILDING_LOOK[id as BuildingKind], cx, cy, BUILDING_GLYPH_RADIUS);
+    }
+
     /** Rounded button with a neon outline; only the look changes, the rect stays as laid out in logic/layout. */
     private drawButton(g: GameObjects.Graphics, r: { x: number; y: number; w: number; h: number }, fill: number, border: number, borderWidth: number) {
         g.fillStyle(fill).fillRoundedRect(r.x, r.y, r.w, r.h, 10);
         g.lineStyle(borderWidth, border).strokeRoundedRect(r.x, r.y, r.w, r.h, 10);
+    }
+
+    /** The board part of a failure cue: a single end cell (S/G) or every path cell, never the same place. */
+    private drawFailureBoard(g: GameObjects.Graphics, cue: FailureCue | null): void {
+        if (!cue) return;
+        const alpha = blinkAlpha(this.failureFlash.progress);
+        if (cue.target === 'cell' && cue.cell) {
+            const x = BOARD_RECT.x + cue.cell.col * CELL;
+            const y = BOARD_RECT.y + cue.cell.row * CELL;
+            g.fillStyle(COLOR.invalid, 0.35 * alpha).fillRect(x, y, CELL, CELL);
+            g.lineStyle(4, COLOR.invalid, alpha).strokeRect(x + 3, y + 3, CELL - 6, CELL - 6);
+        } else if (cue.target === 'path') {
+            for (const p of cue.path) {
+                const x = BOARD_RECT.x + p.col * CELL;
+                const y = BOARD_RECT.y + p.row * CELL;
+                g.fillStyle(COLOR.invalid, 0.32 * alpha).fillRect(x, y, CELL, CELL);
+                g.lineStyle(2, COLOR.invalid, alpha).strokeRect(x + 4, y + 4, CELL - 8, CELL - 8);
+            }
+        }
     }
 
     private drawGoalFlash() {
@@ -925,10 +1165,7 @@ export class Game extends Scene {
         this.drawGoalFlash();
         const g = this.actorGfx;
         g.clear();
-        if (this.invalidFlash.active) {
-            const { col, row } = this.invalidCell;
-            g.fillStyle(COLOR.invalid, 0.6).fillRect(BOARD_RECT.x + col * CELL, BOARD_RECT.y + row * CELL, CELL, CELL);
-        }
+        if (this.failureFlash.active) this.drawFailureBoard(g, failureCue(this.state));
         if (this.showsRanges()) this.drawRangePulses(g);
         for (const t of this.state.turrets) {
             if (t.flash <= 0) continue;

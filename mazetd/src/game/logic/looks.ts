@@ -9,7 +9,7 @@ import type { EnemyKind } from './wave';
 export type BuildingKind = Exclude<CellKind, 'empty'>;
 
 export type TerrainShape = 'plain' | 'rock' | 'swamp';
-export type BuildingShape = 'square' | 'circle' | 'hexagon' | 'diamond';
+export type BuildingShape = 'bricks' | 'cannon' | 'snowflake' | 'burst';
 export type EnemyShape = 'circle' | 'diamond';
 
 export interface KindLook<Shape extends string> {
@@ -19,6 +19,11 @@ export interface KindLook<Shape extends string> {
     readonly color: number;
     /** Secondary glow or outline colour. */
     readonly glow: number;
+}
+
+export interface BuildingLook extends KindLook<BuildingShape> {
+    /** Short common English word on the tool button (docs/spec.md 画面の文字). */
+    readonly label: string;
 }
 
 export interface EnemyLook extends KindLook<EnemyShape> {
@@ -32,12 +37,22 @@ export const TERRAIN_LOOK: Readonly<Record<Terrain, KindLook<TerrainShape>>> = {
     swamp: { shape: 'swamp', color: 0x0a3f54, glow: 0x3ff0e0 }
 };
 
-export const BUILDING_LOOK: Readonly<Record<BuildingKind, KindLook<BuildingShape>>> = {
-    wall: { shape: 'square', color: 0x6ea8ff, glow: 0x1c3f7a },
-    turret: { shape: 'circle', color: 0x3ff5ff, glow: 0x0d5870 },
-    slow: { shape: 'hexagon', color: 0xc08cff, glow: 0x42256e },
-    splash: { shape: 'diamond', color: 0xffb347, glow: 0x6a3a08 }
+export const BUILDING_LOOK: Readonly<Record<BuildingKind, BuildingLook>> = {
+    wall: { shape: 'bricks', color: 0x6ea8ff, glow: 0x1c3f7a, label: 'WALL' },
+    turret: { shape: 'cannon', color: 0x3ff5ff, glow: 0x0d5870, label: 'SHOT' },
+    slow: { shape: 'snowflake', color: 0xc08cff, glow: 0x42256e, label: 'SLOW' },
+    splash: { shape: 'burst', color: 0xffb347, glow: 0x6a3a08, label: 'BLAST' }
 };
+
+export type ToolKind = BuildingKind | 'sell';
+
+/** Label of the sell tool; the four buildings take their labels from BUILDING_LOOK. */
+export const SELL_LABEL = 'SELL';
+
+/** The short common English word shown on a tool button next to its cost. */
+export function toolLabel(kind: ToolKind): string {
+    return kind === 'sell' ? SELL_LABEL : BUILDING_LOOK[kind].label;
+}
 
 export const ENEMY_LOOK: Readonly<Record<EnemyKind, EnemyLook>> = {
     normal: { shape: 'circle', radius: ENEMY_RADIUS, color: 0xff8a50, glow: 0xffc09a },
@@ -90,5 +105,8 @@ export const UI_COLOR = {
     buttonFlashBorder: 0x9ff7ff,
     buttonSelectedBorder: 0x6ff6ff,
     selected: 0xffe066,
-    levelPip: 0xfff176
+    levelPip: 0xfff176,
+    heart: 0xff7592,
+    coin: 0xffe066,
+    coinEdge: 0xb8860b
 } as const;
