@@ -7,6 +7,7 @@ import { browserStore } from '../core/highScore';
 import { padToggleVisual } from '../core/padToggle';
 import { readPadHidden, writePadHidden } from '../core/padSetting';
 import {
+    DEMO_GAP,
     REFERENCE_CELL,
     demoBoardFit,
     demoCorridorFrame,
@@ -15,7 +16,9 @@ import {
     padToggleIconLayout,
     titleLayout,
     titleSettingsLayout,
-    type DemoLayout
+    type DemoCorridorFrame,
+    type DemoLayout,
+    type DemoRect
 } from '../core/title';
 import {
     TITLE_DEMO_OPTIONS,
@@ -25,7 +28,6 @@ import {
     type TitleDemoDetail,
     type TitleDemoState
 } from '../core/titleDemo';
-import type { Stage } from '../core/types';
 import { BoardView } from './boardView';
 import { showGameListLink } from 'game-list-link';
 import { stageFromQuery } from 'dev-stage';
@@ -36,6 +38,10 @@ const GAME_NAME = 'Minefield Rogue';
 const BUTTON_FILL = 0x1e3a5f;
 const BUTTON_STROKE = 0x60a5fa;
 const BUTTON_LABEL_SIZE = 24;
+/** Depths: the demo sits under the background-coloured covers that clip it, and the UI sits above them. */
+const CORRIDOR_MARK_DEPTH = 4;
+const DEMO_COVER_DEPTH = 8;
+const TITLE_UI_DEPTH = 10;
 
 type Demo = DemoDirector<TitleDemoState, TitleDemoAction, TitleDemoDetail>;
 
@@ -67,6 +73,8 @@ export class Title extends Scene
     private corridorMarks: Phaser.GameObjects.Text[] = [];
     /** Opacity last applied to the corridor marks (the demo's fade). */
     private corridorAlpha = 1;
+    /** Background-coloured rectangles that mask the demo outside its current clip rect (top, bottom, left, right). */
+    private covers: Phaser.GameObjects.Rectangle[] = [];
 
     constructor ()
     {
@@ -85,29 +93,35 @@ export class Title extends Scene
         this.corridorAlpha = 1;
         this.cameras.main.setBackgroundColor(BACKGROUND_COLOR);
         this.view = new BoardView(this, { originX: 0, originY: 0, cell: REFERENCE_CELL });
+        this.covers = Array.from({ length: 4 }, () => this.add.rectangle(0, 0, 1, 1, BACKGROUND_COLOR, 1)
+            .setOrigin(0)
+            .setDepth(DEMO_COVER_DEPTH)
+            .setVisible(false));
 
         this.nameText = this.add.text(0, 0, GAME_NAME, {
             fontFamily: 'monospace',
             fontStyle: 'bold',
             color: '#ffffff'
-        }).setOrigin(0.5);
+        }).setOrigin(0.5).setDepth(TITLE_UI_DEPTH);
         // Phaser's own hit test: Rectangle.setSize keeps the hit area in step with the drawn button.
         this.buttonBg = this.add.rectangle(0, 0, 1, 1, BUTTON_FILL, 0.95)
             .setStrokeStyle(2, BUTTON_STROKE)
-            .setInteractive({ useHandCursor: true });
+            .setInteractive({ useHandCursor: true })
+            .setDepth(TITLE_UI_DEPTH);
         this.buttonLabel = this.add.text(0, 0, 'Start', {
             fontFamily: 'monospace',
             fontSize: BUTTON_LABEL_SIZE,
             fontStyle: 'bold',
             color: '#93c5fd'
-        }).setOrigin(0.5);
+        }).setOrigin(0.5).setDepth(TITLE_UI_DEPTH);
 
         this.padHidden = readPadHidden(browserStore());
         this.padPressId = null;
         this.padBg = this.add.rectangle(0, 0, 1, 1, BUTTON_FILL, 0.95)
             .setStrokeStyle(2, BUTTON_STROKE)
-            .setInteractive({ useHandCursor: true });
-        this.padIcon = this.add.graphics().setScrollFactor(0);
+            .setInteractive({ useHandCursor: true })
+            .setDepth(TITLE_UI_DEPTH);
+        this.padIcon = this.add.graphics().setScrollFactor(0).setDepth(TITLE_UI_DEPTH);
 
         this.buttonBg.on('pointerup', this.onButtonUp, this);
         this.padBg.on('pointerdown', this.onPadDown, this);
@@ -207,6 +221,7 @@ export class Title extends Scene
             this.demo = undefined;
             this.drawnKey = '';
             this.clearCorridorMarks();
+            this.hideCovers();
             this.view.destroy();
             return;
         }
@@ -217,16 +232,27 @@ export class Title extends Scene
         this.applyDemoAlpha(this.demo);
     }
 
+    /** The frame of a corridor walk: the walk cells and the room it came from share the floor's cell coordinates. */
+    private corridorFrame (d: DemoLayout, state: TitleDemoState, walk: DemoWalk): DemoCorridorFrame
+    {
+        const room = state.floorState.current;
+        const origin = state.floor.layout.roomOrigin[state.floorState.roomIndex];
+        return demoCorridorFrame(d, walk.cells, walk.index, { origin, width: room.width, height: room.height });
+    }
+
     /** The key of the piece on screen (room or corridor, where and how big): unchanged means nothing to redraw. */
     private displayKey (d: DemoLayout, state: TitleDemoState): string
     {
+        const area = `${d.centerX}:${d.regionTop}:${d.regionWidth}:${d.regionHeight}`;
         if (state.mode === 'corridor' && state.walk) {
-            const frame = demoCorridorFrame(d, state.walk.cells, state.walk.index);
-            return `c:${state.floor.stageNo}:${state.walk.corridor}:${state.walk.index}:${frame.cell}:${frame.originX}:${frame.originY}:${frame.left}:${frame.top}`;
+            const frame = this.corridorFrame(d, state, state.walk);
+            const r = frame.room;
+            const c = frame.clip;
+            return `c:${area}:${state.floor.stageNo}:${state.floorState.roomIndex}:${state.walk.corridor}:${state.walk.index}:${frame.cell}:${frame.originX}:${frame.originY}:${frame.left}:${frame.top}:${r.x},${r.y},${r.width},${r.height}:${c.x},${c.y},${c.width},${c.height}`;
         }
         const stage = state.floorState.current;
         const fit = demoBoardFit(d, stage.width, stage.height);
-        return `r:${state.floor.stageNo}:${state.floorState.roomIndex}:${stage.width}:${stage.height}:${fit.cell}:${fit.originX}:${fit.originY}`;
+        return `r:${area}:${state.floor.stageNo}:${state.floorState.roomIndex}:${stage.width}:${stage.height}:${fit.cell}:${fit.originX}:${fit.originY}`;
     }
 
     /** Draws the demo's current piece (a room or the corridor walk), centred in the area between the name and the button. */
@@ -247,19 +273,35 @@ export class Title extends Scene
         this.drawnKey = key;
         this.clearCorridorMarks();
         if (state.mode === 'corridor' && state.walk) {
-            this.drawCorridor(d, state.walk);
+            const frame = this.corridorFrame(d, state, state.walk);
+            this.drawCorridor(state, frame);
+            this.showCovers(frame.clip);
         } else {
             const stage = state.floorState.current;
             const fit = demoBoardFit(d, stage.width, stage.height);
             this.view.setLayout({ originX: fit.originX, originY: fit.originY, cell: fit.cell });
             this.view.render(stage);
+            this.showCovers(this.roomClip(d));
         }
     }
 
-    /** Draws the corridor walk: the "#" of the visible cells and the player's highlight and mark on the walk cell. */
-    private drawCorridor (d: DemoLayout, walk: DemoWalk): void
+    /** The area the demo may draw in while a room is shown: the region plus the gap kept for walls and door marks. */
+    private roomClip (d: DemoLayout): DemoRect
     {
-        const frame = demoCorridorFrame(d, walk.cells, walk.index);
+        return {
+            x: d.centerX - d.regionWidth / 2 - DEMO_GAP,
+            y: d.regionTop - DEMO_GAP,
+            width: d.regionWidth + DEMO_GAP * 2,
+            height: d.regionHeight + DEMO_GAP * 2
+        };
+    }
+
+    /**
+     * Draws the corridor walk in the floor's coordinates: the source room's board (cells, walls and doors), the "#"
+     * of the visible corridor cells and the player's highlight and mark on the walk cell.
+     */
+    private drawCorridor (state: TitleDemoState, frame: DemoCorridorFrame): void
+    {
         const style: Phaser.Types.GameObjects.Text.TextStyle = {
             fontFamily: 'monospace',
             fontSize: scaledFont(CORRIDOR_GLYPH.size, frame.cell),
@@ -271,12 +313,41 @@ export class Title extends Scene
         for (const cell of frame.cells) {
             const x = frame.originX + (cell.x - frame.left) * frame.cell + frame.cell / 2;
             const y = frame.originY + (cell.y - frame.top) * frame.cell + frame.cell / 2;
-            this.corridorMarks.push(this.add.text(x, y, '#', style).setOrigin(0.5).setAlpha(this.corridorAlpha));
+            this.corridorMarks.push(
+                this.add.text(x, y, '#', style).setOrigin(0.5).setDepth(CORRIDOR_MARK_DEPTH).setAlpha(this.corridorAlpha)
+            );
         }
-        this.view.setLayout({ originX: frame.originX, originY: frame.originY, cell: frame.cell });
+        const stage = state.floorState.current;
+        const roomLeft = frame.originX + (frame.room.x - frame.left) * frame.cell;
+        const roomTop = frame.originY + (frame.room.y - frame.top) * frame.cell;
+        this.view.setLayout({ originX: roomLeft, originY: roomTop, cell: frame.cell });
+        this.view.render(stage);
         this.view.updatePlayer({
-            player: { x: frame.player.x - frame.left, y: frame.player.y - frame.top }
-        } as Stage);
+            ...stage,
+            player: { x: frame.player.x - frame.room.x, y: frame.player.y - frame.room.y }
+        });
+    }
+
+    /** Covers everything outside `clip` with the background colour, so the scrolled room and corridor stay in their area. */
+    private showCovers (clip: DemoRect): void
+    {
+        const { width, height } = this.scale.gameSize;
+        const x1 = Math.max(0, Math.min(width, clip.x));
+        const y1 = Math.max(0, Math.min(height, clip.y));
+        const x2 = Math.max(x1, Math.min(width, clip.x + clip.width));
+        const y2 = Math.max(y1, Math.min(height, clip.y + clip.height));
+        const [top, bottom, left, right] = this.covers;
+        top.setPosition(0, 0).setSize(width, y1).setVisible(y1 > 0);
+        bottom.setPosition(0, y2).setSize(width, height - y2).setVisible(height - y2 > 0);
+        left.setPosition(0, y1).setSize(x1, y2 - y1).setVisible(x1 > 0);
+        right.setPosition(x2, y1).setSize(width - x2, y2 - y1).setVisible(width - x2 > 0);
+    }
+
+    private hideCovers (): void
+    {
+        for (const cover of this.covers) {
+            cover.setVisible(false);
+        }
     }
 
     private clearCorridorMarks (): void

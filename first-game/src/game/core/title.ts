@@ -134,11 +134,20 @@ export const demoBoardFit = (d: DemoLayout, cols: number, rows: number): DemoBoa
   };
 };
 
+/** A rectangle in screen px (the demo's clip area or a frame's room). */
+export type DemoRect = { x: number; y: number; width: number; height: number };
+
+/** The room the walk came from, in the floor's grid cells (`origin` is its top-left cell). */
+export type DemoCorridorRoom = { origin: Position; width: number; height: number };
+
 /**
- * Where a corridor is drawn in the demo area: its cells moved so that the bounding box starts at (0, 0) (`cells`
- * are the visible ones, `player` is where the player stands), the cell size and the origin of the window, and how
- * far the window is shifted (`left`, `top`). An axis whose bounding box fits the window is centred as a whole;
- * a longer axis is shown through a window of `floor(region / cell)` cells that follows the player.
+ * Where a corridor walk is drawn in the demo area: the corridor cells and the source room are moved together so
+ * that their combined bounding box starts at (0, 0) (`cells` are the visible ones, `player` is where the player
+ * stands and `room` is the source room's top-left and size in that grid), the cell size and the origin of the
+ * window, and how far the window is shifted (`left`, `top`). An axis whose bounding box fits the window is centred
+ * as a whole; a longer axis is shown through a window of `floor(region / cell)` cells that follows the player.
+ * `clip` is the area in px the drawing is visible in: the window on a long axis, and the centred content plus
+ * `DEMO_GAP` on a short axis (room for walls, door frames and '+' marks around the board).
  */
 export type DemoCorridorFrame = {
   cell: number;
@@ -148,32 +157,73 @@ export type DemoCorridorFrame = {
   originY: number;
   cells: Position[];
   player: Position;
+  room: { x: number; y: number; width: number; height: number };
+  clip: DemoRect;
 };
 
-export const demoCorridorFrame = (d: DemoLayout, path: readonly Position[], playerIndex: number): DemoCorridorFrame => {
-  const cell = d.cell;
-  const xs = path.map((p) => p.x);
-  const ys = path.map((p) => p.y);
+export const demoCorridorFrame = (
+  d: DemoLayout,
+  path: readonly Position[],
+  playerIndex: number,
+  room: DemoCorridorRoom
+): DemoCorridorFrame => {
+  // The source room is fitted at the size it has when shown alone, so it fits the demo window along with the walk.
+  const cell = Math.max(1, Math.min(
+    d.cell,
+    Math.floor(d.regionWidth / room.width),
+    Math.floor(d.regionHeight / room.height)
+  ));
+  const xs = [...path.map((p) => p.x), room.origin.x, room.origin.x + room.width - 1];
+  const ys = [...path.map((p) => p.y), room.origin.y, room.origin.y + room.height - 1];
   const minX = Math.min(...xs);
   const minY = Math.min(...ys);
   const cols = Math.max(...xs) - minX + 1;
   const rows = Math.max(...ys) - minY + 1;
   const normalized = path.map((p) => ({ x: p.x - minX, y: p.y - minY }));
+  const roomAt = { x: room.origin.x - minX, y: room.origin.y - minY };
   const player = normalized[playerIndex];
   const windowCols = Math.max(1, Math.floor(d.regionWidth / cell));
   const windowRows = Math.max(1, Math.floor(d.regionHeight / cell));
 
-  const axis = (size: number, window: number, at: number, center: number): { start: number; origin: number; end: number } => {
+  const axis = (
+    size: number,
+    window: number,
+    at: number,
+    center: number
+  ): { start: number; origin: number; end: number; clipStart: number; clipEnd: number } => {
     if (size <= window) {
-      return { start: 0, origin: Math.round(center - (size * cell) / 2), end: size };
+      const origin = Math.round(center - (size * cell) / 2);
+      return {
+        start: 0,
+        origin,
+        end: size,
+        clipStart: origin - DEMO_GAP,
+        clipEnd: origin + size * cell + DEMO_GAP
+      };
     }
     const start = Math.min(size - window, Math.max(0, at - Math.floor(window / 2)));
-    return { start, origin: Math.round(center - (window * cell) / 2), end: start + window };
+    const origin = Math.round(center - (window * cell) / 2);
+    return { start, origin, end: start + window, clipStart: origin, clipEnd: origin + window * cell };
   };
   const x = axis(cols, windowCols, player.x, d.centerX);
   const y = axis(rows, windowRows, player.y, d.centerY);
   const visible = normalized.filter((p) => p.x >= x.start && p.x < x.end && p.y >= y.start && p.y < y.end);
-  return { cell, left: x.start, top: y.start, originX: x.origin, originY: y.origin, cells: visible, player };
+  return {
+    cell,
+    left: x.start,
+    top: y.start,
+    originX: x.origin,
+    originY: y.origin,
+    cells: visible,
+    player,
+    room: { ...roomAt, width: room.width, height: room.height },
+    clip: {
+      x: x.clipStart,
+      y: y.clipStart,
+      width: x.clipEnd - x.clipStart,
+      height: y.clipEnd - y.clipStart
+    }
+  };
 };
 
 /** Enter and Space start the game (by `KeyboardEvent.code`); a held key (auto-repeat) does not. */

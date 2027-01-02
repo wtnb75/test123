@@ -227,64 +227,142 @@ describe('demoBoardFit', () => {
   });
 });
 
-const straight = (length: number): { x: number; y: number }[] =>
-  Array.from({ length }, (_, i) => ({ x: i, y: 0 }));
+const room8 = { origin: { x: 0, y: 0 }, width: 8, height: 8 };
+const rightPath = (length: number, y = 3): { x: number; y: number }[] =>
+  Array.from({ length }, (_, i) => ({ x: 8 + i, y }));
 
-// Hand-worked from docs/spec/title-demo.md ("レイアウト" and "テスト観点"): the corridor window.
+const corridorPath = (width: number, height: number, side: 'E' | 'S' | 'W' | 'N', length: number): { x: number; y: number }[] => {
+  const col = Math.floor(width / 2);
+  const row = Math.floor(height / 2);
+  return Array.from({ length }, (_, i) => {
+    if (side === 'E') return { x: width + i, y: row };
+    if (side === 'W') return { x: -1 - i, y: row };
+    if (side === 'S') return { x: col, y: height + i };
+    return { x: col, y: -1 - i };
+  });
+};
+
+// Hand-worked from docs/spec/title-demo.md ("レイアウト" and "テスト観点"): the corridor walk with its source room.
 describe('demoCorridorFrame', () => {
-  it('390x844: a 6-cell straight corridor fits and is centred (cell 30, origin (105, 423))', () => {
-    const frame = demoCorridorFrame(demoLayout(390, 844), straight(6), 0);
-    expect(frame.cell).toBe(30);
-    expect(frame.left).toBe(0);
-    expect(frame.top).toBe(0);
-    expect(frame.originX).toBe(105);
-    expect(frame.originY).toBe(423);
-    expect(frame.cells).toEqual(straight(6));
-    expect(frame.player).toEqual({ x: 0, y: 0 });
+  it('390x844: the source room (8x8) and a 6-cell right corridor share the floor grid (cell 30, left 3)', () => {
+    const frame = demoCorridorFrame(demoLayout(390, 844), rightPath(6), 0, room8);
+    expect(frame).toMatchObject({
+      cell: 30,
+      left: 3,
+      top: 0,
+      originX: 30,
+      originY: 318,
+      player: { x: 8, y: 3 },
+      room: { x: 0, y: 0, width: 8, height: 8 },
+      clip: { x: 30, y: 306, width: 330, height: 264 }
+    });
+    expect(frame.cells).toEqual(rightPath(6));
+    expect(demoCorridorFrame(demoLayout(390, 844), rightPath(6), 5, room8).player).toEqual({ x: 13, y: 3 });
   });
 
-  it('390x844: a 26-cell straight corridor scrolls a window of 11 columns around the player', () => {
+  it('390x844: a 26-cell corridor scrolls an 11-column window around the player while keeping the room in the grid', () => {
     const d = demoLayout(390, 844);
-    const middle = demoCorridorFrame(d, straight(26), 10);
-    expect(middle).toMatchObject({ cell: 30, left: 5, top: 0, originX: 30, originY: 423, player: { x: 10, y: 0 } });
-    expect(middle.cells).toEqual(straight(26).slice(5, 16));
+    const middle = demoCorridorFrame(d, rightPath(26), 10, room8);
+    expect(middle).toMatchObject({
+      cell: 30,
+      left: 13,
+      top: 0,
+      originX: 30,
+      originY: 318,
+      player: { x: 18, y: 3 },
+      room: { x: 0, y: 0, width: 8, height: 8 },
+      clip: { x: 30, y: 306, width: 330, height: 264 }
+    });
+    expect(middle.cells).toEqual(Array.from({ length: 11 }, (_, i) => ({ x: 13 + i, y: 3 })));
 
-    const start = demoCorridorFrame(d, straight(26), 0);
-    expect(start).toMatchObject({ left: 0, originX: 30 });
-    expect(start.cells).toEqual(straight(26).slice(0, 11));
+    const start = demoCorridorFrame(d, rightPath(26), 0, room8);
+    expect(start).toMatchObject({ left: 3, originX: 30 });
+    expect(start.cells).toEqual(rightPath(6));
 
-    const end = demoCorridorFrame(d, straight(26), 25);
-    expect(end).toMatchObject({ left: 15, originX: 30 });
-    expect(end.cells).toEqual(straight(26).slice(15, 26));
+    const end = demoCorridorFrame(d, rightPath(26), 25, room8);
+    expect(end).toMatchObject({ left: 23, originX: 30, player: { x: 33, y: 3 } });
+    expect(end.cells).toEqual(Array.from({ length: 11 }, (_, i) => ({ x: 23 + i, y: 3 })));
   });
 
-  it('390x844: a 26x23 bent corridor uses the window (11 x 20) in both axes and drops the cells outside it', () => {
+  it('390x844: a 26x23 bent corridor clips to the window in both axes and drops the cells outside it', () => {
     const d = demoLayout(390, 844);
-    const bent = [{ x: 0, y: 0 }, { x: 25, y: 22 }];
-    const first = demoCorridorFrame(d, bent, 0);
-    expect(first).toMatchObject({ cell: 30, left: 0, top: 0, originX: 30, originY: 138, player: { x: 0, y: 0 } });
-    expect(first.cells).toEqual([{ x: 0, y: 0 }]);
+    const bent = [{ x: 8, y: 3 }, { x: 33, y: 25 }];
+    const bentRoom = { origin: { x: 0, y: 0 }, width: 8, height: 8 };
+    const first = demoCorridorFrame(d, bent, 0, bentRoom);
+    // Content is 34 x 26 cells (room x0..7, path x8..33/y3..25); cell 30, window 11 x 20.
+    expect(first).toMatchObject({
+      cell: 30,
+      left: 3,
+      top: 0,
+      originX: 30,
+      originY: 138,
+      player: { x: 8, y: 3 },
+      clip: { x: 30, y: 138, width: 330, height: 600 }
+    });
+    expect(first.cells).toEqual([{ x: 8, y: 3 }]);
 
-    const last = demoCorridorFrame(d, bent, 1);
-    expect(last).toMatchObject({ left: 15, top: 3, originX: 30, originY: 138, player: { x: 25, y: 22 } });
-    expect(last.cells).toEqual([{ x: 25, y: 22 }]);
+    const last = demoCorridorFrame(d, bent, 1, bentRoom);
+    expect(last).toMatchObject({ left: 23, top: 6, originX: 30, originY: 138, player: { x: 33, y: 25 } });
+    expect(last.cells).toEqual([{ x: 33, y: 25 }]);
   });
 
-  it('240x400: a 6-cell straight corridor is centred (cell 20, origin (60, 198))', () => {
-    const frame = demoCorridorFrame(demoLayout(240, 400), straight(6), 0);
-    expect(frame).toMatchObject({ cell: 20, left: 0, top: 0, originX: 60, originY: 198 });
-    expect(frame.cells).toEqual(straight(6));
+  it('1280x720: when the room and corridor fit, the whole content is centred with the gap around it', () => {
+    const frame = demoCorridorFrame(demoLayout(1280, 720), rightPath(6), 0, room8);
+    expect(frame).toMatchObject({
+      cell: 30,
+      left: 0,
+      top: 0,
+      originX: 430,
+      originY: 260,
+      player: { x: 8, y: 3 },
+      room: { x: 0, y: 0, width: 8, height: 8 },
+      clip: { x: 418, y: 248, width: 444, height: 264 }
+    });
+    expect(frame.cells).toEqual(rightPath(6));
   });
 
-  it('240x400: a 12-cell straight corridor scrolls a window of 10 columns (player at 6 -> left 1)', () => {
-    const frame = demoCorridorFrame(demoLayout(240, 400), straight(12), 6);
-    expect(frame).toMatchObject({ cell: 20, left: 1, top: 0, originX: 20, originY: 198, player: { x: 6, y: 0 } });
-    expect(frame.cells).toEqual(straight(12).slice(1, 11));
+  it('375x550: a 13x13 source room shrinks the cell to 25 and fits inside the 13-cell window', () => {
+    const room = { origin: { x: 0, y: 0 }, width: 13, height: 13 };
+    const path = Array.from({ length: 6 }, (_, i) => ({ x: 13 + i, y: 6 }));
+    const frame = demoCorridorFrame(demoLayout(375, 550), path, 0, room);
+    expect(frame).toMatchObject({
+      cell: 25,
+      left: 6,
+      top: 0,
+      originX: 26,
+      originY: 128,
+      player: { x: 13, y: 6 },
+      room: { x: 0, y: 0, width: 13, height: 13 },
+      clip: { x: 26, y: 116, width: 325, height: 349 }
+    });
+    expect(frame.cells).toEqual(path);
   });
 
-  it('moves the bounding box to (0, 0): a corridor far from the origin draws the same', () => {
-    const shifted = straight(6).map((cell) => ({ x: cell.x + 30, y: cell.y + 40 }));
-    expect(demoCorridorFrame(demoLayout(390, 844), shifted, 0)).toEqual(demoCorridorFrame(demoLayout(390, 844), straight(6), 0));
+  it('240x400: a 6-cell right corridor shows 5 cells (window 10) and a 12-cell one scrolls from player cell 6', () => {
+    const d = demoLayout(240, 400);
+    const six = demoCorridorFrame(d, rightPath(6), 0, room8);
+    expect(six).toMatchObject({
+      cell: 20,
+      left: 3,
+      top: 0,
+      originX: 20,
+      originY: 128,
+      player: { x: 8, y: 3 },
+      room: { x: 0, y: 0, width: 8, height: 8 },
+      clip: { x: 20, y: 116, width: 200, height: 184 }
+    });
+    expect(six.cells).toEqual(Array.from({ length: 5 }, (_, i) => ({ x: 8 + i, y: 3 })));
+
+    const twelve = demoCorridorFrame(d, rightPath(12), 6, room8);
+    expect(twelve).toMatchObject({ cell: 20, left: 9, top: 0, originX: 20, originY: 128, player: { x: 14, y: 3 } });
+    expect(twelve.cells).toEqual(Array.from({ length: 10 }, (_, i) => ({ x: 9 + i, y: 3 })));
+  });
+
+  it('moves the source room and the corridor together to (0, 0): a far pair draws the same', () => {
+    const shiftedRoom = { origin: { x: 30, y: 40 }, width: 8, height: 8 };
+    const shiftedPath = rightPath(6).map((cell) => ({ x: cell.x + 30, y: cell.y + 40 }));
+    expect(demoCorridorFrame(demoLayout(390, 844), shiftedPath, 0, shiftedRoom))
+      .toEqual(demoCorridorFrame(demoLayout(390, 844), rightPath(6), 0, room8));
   });
 });
 
@@ -315,23 +393,58 @@ describe('the demo pieces stay inside the demo region on the checked screens', (
     }
   });
 
-  it('a corridor window stays inside the region for any length (6..26) and any player cell', () => {
+  it('a corridor walk with its source room stays inside the region and clip, and shows the room at the start', () => {
+    const roomSizes: [number, number][] = [[8, 8], [10, 10], [13, 9], [9, 13], [13, 13], [12, 8]];
     for (const [width, height] of screens) {
       const d = demoLayout(width, height);
       if (!d.visible) {
         continue;
       }
-      for (const length of [6, 13, 26]) {
-        for (const playerIndex of [0, Math.floor(length / 2), length - 1]) {
-          const frame = demoCorridorFrame(d, straight(length), playerIndex);
-          expect(frame.cells.some((c) => c.x === frame.player.x && c.y === frame.player.y)).toBe(true);
-          for (const c of frame.cells) {
-            const left = frame.originX + (c.x - frame.left) * frame.cell;
-            const top = frame.originY + (c.y - frame.top) * frame.cell;
-            expect(left).toBeGreaterThanOrEqual(d.centerX - d.regionWidth / 2 - 0.5);
-            expect(left + frame.cell).toBeLessThanOrEqual(d.centerX + d.regionWidth / 2 + 0.5);
-            expect(top).toBeGreaterThanOrEqual(d.regionTop - 0.5);
-            expect(top + frame.cell).toBeLessThanOrEqual(d.regionBottom + 0.5);
+      const t = titleLayout(width, height);
+      const settings = titleSettingsLayout(width);
+      const settingsBottom = settings.centerY + settings.height / 2;
+      const buttonTop = t.buttonY - t.buttonHeight / 2;
+      for (const [cols, rows] of roomSizes) {
+        const room = { origin: { x: 0, y: 0 }, width: cols, height: rows };
+        for (const side of ['E', 'S', 'W', 'N'] as const) {
+          for (const length of [6, 26]) {
+            const path = corridorPath(cols, rows, side, length);
+            for (const playerIndex of [0, Math.floor(length / 2), length - 1]) {
+              const frame = demoCorridorFrame(d, path, playerIndex, room);
+              expect(frame.cell).toBeGreaterThanOrEqual(1);
+              expect(frame.cell).toBeLessThanOrEqual(d.cell);
+              expect(frame.cells.some((c) => c.x === frame.player.x && c.y === frame.player.y)).toBe(true);
+              for (const c of frame.cells) {
+                const left = frame.originX + (c.x - frame.left) * frame.cell;
+                const top = frame.originY + (c.y - frame.top) * frame.cell;
+                expect(left).toBeGreaterThanOrEqual(d.centerX - d.regionWidth / 2 - 0.5);
+                expect(left + frame.cell).toBeLessThanOrEqual(d.centerX + d.regionWidth / 2 + 0.5);
+                expect(top).toBeGreaterThanOrEqual(d.regionTop - 0.5);
+                expect(top + frame.cell).toBeLessThanOrEqual(d.regionBottom + 0.5);
+              }
+              // What is drawn is clipped to the clip rect, which stays on the screen and clear of the UI.
+              expect(frame.clip.x).toBeGreaterThanOrEqual(0);
+              expect(frame.clip.y).toBeGreaterThanOrEqual(settingsBottom - 0.5);
+              expect(frame.clip.x + frame.clip.width).toBeLessThanOrEqual(width + 0.5);
+              expect(frame.clip.y + frame.clip.height).toBeLessThanOrEqual(buttonTop + 0.5);
+
+              if (playerIndex === 0) {
+                const roomLeft = frame.originX + (frame.room.x - frame.left) * frame.cell;
+                const roomTop = frame.originY + (frame.room.y - frame.top) * frame.cell;
+                let visibleRoomCells = 0;
+                for (let ry = 0; ry < rows; ry += 1) {
+                  for (let rx = 0; rx < cols; rx += 1) {
+                    const cx = roomLeft + (rx + 0.5) * frame.cell;
+                    const cy = roomTop + (ry + 0.5) * frame.cell;
+                    if (cx >= frame.clip.x && cx <= frame.clip.x + frame.clip.width &&
+                      cy >= frame.clip.y && cy <= frame.clip.y + frame.clip.height) {
+                      visibleRoomCells += 1;
+                    }
+                  }
+                }
+                expect(visibleRoomCells, `${width}x${height} ${cols}x${rows} ${side} ${length}`).toBeGreaterThan(0);
+              }
+            }
           }
         }
       }

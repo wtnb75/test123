@@ -4,7 +4,7 @@ import { indexOf } from './board';
 import { generateFloor, generateStage } from './generator';
 import type { Floor } from './generator';
 import { createRng } from './random';
-import { DEMO_STAGES } from './title';
+import { DEMO_STAGES, demoCorridorFrame, demoLayout } from './title';
 import {
   DEMO_STEP_MS,
   DEMO_WAIT_MS,
@@ -578,6 +578,56 @@ describe('title demo plan and play edge cases', () => {
     expect(game.play(state, { kind: 'door', door: 0 }).moved).toBe(false);
     expect(stateSig(state)).toBe(inCorridor);
     // A walk refuses only when there is no walk at all (there always is one while walking).
+  });
+});
+
+describe('the corridor walk keeps its source room for the demo frame', () => {
+  it('keeps the source room in the floor layout while walking, so the frame shows it with the corridor', () => {
+    const game = createTitleDemoGame(() => seedValue(7));
+    const state = game.start();
+    let doorFound = false;
+    while (!doorFound) {
+      const plan = game.plan(state);
+      if (plan === null || plan === 'pending') {
+        break;
+      }
+      for (const action of plan) {
+        const out = game.play(state, action);
+        if (out.detail.kind === 'door') {
+          doorFound = true;
+          break;
+        }
+      }
+    }
+    expect(doorFound).toBe(true);
+    expect(state.mode).toBe('corridor');
+    expect(state.walk).toBeDefined();
+    const walk = state.walk as NonNullable<typeof state.walk>;
+    const sourceRoom = state.floorState.roomIndex;
+    const stage = state.floorState.current;
+    const origin = state.floor.layout.roomOrigin[sourceRoom];
+    expect(state.floor.layout.corridors[walk.corridor][0]).toEqual(walk.cells[0]);
+
+    for (const [width, height] of [[375, 550], [390, 844], [1280, 720]]) {
+      const frame = demoCorridorFrame(demoLayout(width, height), walk.cells, walk.index, {
+        origin,
+        width: stage.width,
+        height: stage.height
+      });
+      expect(frame.room).toMatchObject({ width: stage.width, height: stage.height });
+      expect(frame.cells).toContainEqual(frame.player);
+      const roomLeft = frame.originX + (frame.room.x - frame.left) * frame.cell;
+      const roomTop = frame.originY + (frame.room.y - frame.top) * frame.cell;
+      const roomVisible = Array.from({ length: stage.height }, (_, ry) => ry).some((ry) =>
+        Array.from({ length: stage.width }, (_, rx) => rx).some((rx) => {
+          const cx = roomLeft + (rx + 0.5) * frame.cell;
+          const cy = roomTop + (ry + 0.5) * frame.cell;
+          return cx >= frame.clip.x && cx <= frame.clip.x + frame.clip.width &&
+            cy >= frame.clip.y && cy <= frame.clip.y + frame.clip.height;
+        })
+      );
+      expect(roomVisible, `${width}x${height}`).toBe(true);
+    }
   });
 });
 
