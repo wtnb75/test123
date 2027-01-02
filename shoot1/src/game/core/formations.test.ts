@@ -290,14 +290,14 @@ describe('stepField: new formation shapes', () => {
             id: 1, kind: 'formation', x: 240, y: -101.28, vx: 0, vy: 80, phase: 'descend', holdLeft: 0,
             fireTimer: 0, bulletType: 'straight'
         });
-        // fire: next interval r = 0, bullet type r = 0 -> 'straight' (30 s: speed 234)
+        // fire: next interval r = 0, bullet type r = 0 -> 'straight' (30 s: speed 180 * 1.15 = 207)
         const { events } = stepField(s, input({ dt: 0.016, elapsedSec: 30, rand: scripted(0, 0) }));
         expect(events.spawnedBullets).toHaveLength(1);
         expect(events.removedBulletIds).toEqual([events.spawnedBullets[0].id]);
         expect(s.bullets).toEqual([]);
     });
 
-    it('y = -22 の機が撃った真下弾は、その更新で 1 回分動いて y ≈ -18.3 になり、残る', () => {
+    it('y = -22 の機が撃った真下弾は、その更新で 1 回分動いて y ≈ -18.7 になり、残る', () => {
         const s = firstFormationState();
         s.formationTimer = 0;
         s.enemies.push({
@@ -307,6 +307,6 @@ describe('stepField: new formation shapes', () => {
         const { events } = stepField(s, input({ dt: 0.016, elapsedSec: 30, rand: scripted(0, 0) }));
         expect(events.removedBulletIds).toEqual([]);
         expect(s.bullets).toHaveLength(1);
-        expect(s.bullets[0].y).toBeCloseTo(-22 + 234 * 0.016, 9);
+        expect(s.bullets[0].y).toBeCloseTo(-22 + 180 * 1.15 * 0.016, 9);
     });
 });
