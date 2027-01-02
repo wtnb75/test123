@@ -1,4 +1,6 @@
 import {
+    DT_MAX,
+    FIXED_DT,
     type GameMode,
     GOAL_H,
     GOAL_VIEW_MARGIN,
@@ -67,6 +69,10 @@ export interface Sim {
     /** What caused the last hit (the fatal one is passed to Result). */
     hitCause: HitCause | null;
     outcome: Outcome | null;
+    /** Seconds received but not yet spent in FIXED_DT steps (carried to the next frame). */
+    stepAcc: number;
+    /** Button presses received but not yet applied (kept over frames that run no step). */
+    pendingActions: number;
 }
 
 /** World y of the start ground's top surface for a screen height. */
@@ -101,6 +107,8 @@ export function createSim(height: number, stage: StageDef = FIRST_STAGE, mode: G
         invuln: 0,
         hitCause: null,
         outcome: null,
+        stepAcc: 0,
+        pendingActions: 0,
     };
 }
 
@@ -179,12 +187,11 @@ export function judge(s: Sim, fatalHit = false): Outcome | null {
 }
 
 /**
- * One frame of play in the spec's order: actions, timers, scroll, player, highest point, enemies,
- * bullets, hits, end check. `dir` is the move direction (-1..1), `actions` the button presses since
- * the last frame. No-op after the end.
+ * One fixed step in the spec's order: actions, timers, scroll, player, highest point, enemies,
+ * bullets, hits, end check. `actions` are the button presses applied at the start of this step.
  */
-export function stepSim(s: Sim, dir: number, actions: number, dt: number, rng: () => number): void {
-    if (s.outcome) return;
+function stepOnce(s: Sim, dir: number, actions: number, rng: () => number): void {
+    const dt = FIXED_DT;
     for (let i = 0; i < actions; i++) pressAction(s.player, s.platforms, s.walls);
     tickTimers(s.player, s.platforms, dt);
     s.invuln = Math.max(0, s.invuln - dt);
@@ -195,4 +202,45 @@ export function stepSim(s: Sim, dir: number, actions: number, dt: number, rng: (
     stepBullets(s.field, dt, s.viewTop, s.height, simMeters(s), rng, s.stage, s.player, s.walls);
     stepItems(s);
     s.outcome = judge(s, resolveHits(s));
+}
+
+/** Most fixed steps one frame runs (`dt` is cut to DT_MAX by the caller). */
+const MAX_STEPS_PER_FRAME = Math.round(DT_MAX / FIXED_DT);
+
+/**
+ * Fixed steps `stepAcc` seconds of accumulated time run for a frame of `dt`. The tiny epsilon keeps frame
+ * times that are exact multiples of FIXED_DT (1/60, 0.1 s, ...) from losing a step to the rounding of the
+ * carried remainder. For a frame `dt` cut to DT_MAX (the spec's precondition), the cap keeps the bound of
+ * `floor(DT_MAX / FIXED_DT)` steps per frame even when the carried remainder sits at the edge of that
+ * tolerance; a larger `dt` (only passed directly by tests) still advances in full.
+ */
+const stepCount = (stepAcc: number, dt: number): number => {
+    const steps = Math.floor(stepAcc / FIXED_DT + 1e-9);
+    return dt <= DT_MAX ? Math.min(steps, MAX_STEPS_PER_FRAME) : steps;
+};
+
+/** Whether a frame with `dt` runs at least one fixed step from the carried remainder (does not advance `s`). */
+export function willRunStep(s: Sim, dt: number): boolean {
+    return stepCount(s.stepAcc + Math.max(dt, 0), dt) > 0;
+}
+
+/**
+ * One frame of play, advanced in fixed FIXED_DT (1/120 s) steps (docs/spec.md "Game の 1 フレームの進め方").
+ * `dir` is the move direction (-1..1), `actions` the button presses since the last frame. `dt` (already cut
+ * to DT_MAX by the caller) is added to the carried remainder; one step runs per FIXED_DT that has accumulated
+ * and the rest carries over to the next frame. The actions are applied once, on the first step that runs in
+ * this frame; on a frame that runs no step they wait for the next one. No-op after the end.
+ */
+export function stepSim(s: Sim, dir: number, actions: number, dt: number, rng: () => number): void {
+    if (s.outcome) return;
+    s.pendingActions += actions;
+    s.stepAcc += Math.max(dt, 0);
+    const steps = stepCount(s.stepAcc, dt);
+    if (steps <= 0) return;
+    s.stepAcc = Math.max(0, s.stepAcc - steps * FIXED_DT);
+    for (let i = 0; i < steps && !s.outcome; i++) {
+        const presses = s.pendingActions;
+        s.pendingActions = 0;
+        stepOnce(s, dir, presses, rng);
+    }
 }

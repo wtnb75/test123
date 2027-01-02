@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { BAR_TOP, FONT_LIVES, INVULN_BLINK_ALPHA, INVULN_BLINK_S, INVULN_SEC, LIVES, LIVES_Y, PLAYER_H } from '../params';
+import {
+    BAR_TOP,
+    FIXED_DT,
+    FONT_LIVES,
+    INVULN_BLINK_ALPHA,
+    INVULN_BLINK_S,
+    INVULN_SEC,
+    LIVES,
+    LIVES_Y,
+    PLAYER_H,
+} from '../params';
 import { type Bullet, warnTilt } from './bullets';
 import { invulnAlpha, pulsedWarnTriangle, shouldHitShake } from './effects';
 import { livesDisplay } from './layout';
@@ -77,10 +87,10 @@ describe('stepSim with lives', () => {
     it('keeps playing after a hit that leaves lives (outcome stays null)', () => {
         const s = quiet(createSim(528));
         s.field.bullets.push(bulletOn(s));
-        frame(s);
+        frame(s); // two fixed steps: the hit in the first one, the invulnerability ticks from the second
         expect(s.outcome).toBeNull();
         expect(s.lives).toBe(2);
-        expect(s.invuln).toBe(INVULN_SEC);
+        expect(s.invuln).toBeCloseTo(INVULN_SEC - FIXED_DT, 10);
     });
 
     it('ends with hit on the third hit, each separated by the invulnerability', () => {
@@ -103,19 +113,19 @@ describe('stepSim with lives', () => {
         expect(s.invuln).toBe(0);
     });
 
-    it('does not count a hit on the frame the invulnerability runs out at exactly 0 as invulnerable', () => {
+    it('does not count a hit on the step the invulnerability runs out at exactly 0 as invulnerable', () => {
         const s = quiet(createSim(528));
-        s.invuln = 0.001;
+        s.invuln = FIXED_DT;
         s.field.bullets.push(bulletOn(s));
-        frame(s, 0.001);
-        expect(s.lives).toBe(2); // invuln hit 0 in step 2, so this frame's hit counts
+        frame(s, FIXED_DT);
+        expect(s.lives).toBe(2); // invuln hit 0 in step 2, so this step's hit counts
     });
 
     it('is still invulnerable when a little time remains after the countdown', () => {
         const s = quiet(createSim(528));
-        s.invuln = 0.002;
+        s.invuln = FIXED_DT * 2;
         s.field.bullets.push(bulletOn(s));
-        frame(s, 0.001);
+        frame(s, FIXED_DT);
         expect(s.lives).toBe(3);
         expect(s.field.bullets).toHaveLength(1);
     });
@@ -123,12 +133,12 @@ describe('stepSim with lives', () => {
     it('lets the next frames bullet pass through after a hit: still 2 lives, the bullet stays', () => {
         const s = quiet(createSim(528));
         s.field.bullets.push(bulletOn(s));
-        frame(s);
+        frame(s); // the hit in the first step; the invulnerability ticks down in three steps by now
         s.field.bullets.push(bulletOn(s));
         frame(s);
         expect(s.lives).toBe(2);
         expect(s.field.bullets).toHaveLength(1);
-        expect(s.invuln).toBeCloseTo(INVULN_SEC - 1 / 60, 10);
+        expect(s.invuln).toBeCloseTo(INVULN_SEC - 3 * FIXED_DT, 10);
     });
 
     it('is a clear when a non-fatal hit and reaching the goal height come in the same frame', () => {

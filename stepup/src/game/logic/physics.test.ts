@@ -149,17 +149,17 @@ describe('platformAlpha', () => {
 });
 
 describe('stepPlayer: jump', () => {
-    it('reaches a peak of 99-101 px at dt = 1/60 (semi-implicit Euler; the continuous 104.5 px is 4.6 px higher)', () => {
+    it('reaches a peak of about 102.2 px at dt = 1/120 (semi-implicit Euler; the continuous 104.5 px is 2.3 px higher)', () => {
         const ground = plat(180, 300, { kind: 'ground', w: 720 });
         const p = player({ y: 300, onGround: true });
         pressAction(p, [ground]);
         let top = p.y;
-        for (let i = 0; i < 200 && !p.onGround; i++) {
-            stepPlayer(p, 0, 1 / 60, [ground], -10000);
+        for (let i = 0; i < 400 && !p.onGround; i++) {
+            stepPlayer(p, 0, 1 / 120, [ground], -10000);
             top = Math.min(top, p.y);
         }
-        expect(300 - top).toBeGreaterThanOrEqual(99);
-        expect(300 - top).toBeLessThanOrEqual(101);
+        expect(300 - top).toBeGreaterThanOrEqual(102);
+        expect(300 - top).toBeLessThanOrEqual(102.5);
         expect(p.onGround).toBe(true);
         expect(p.y).toBe(300);
     });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+    FIXED_DT,
     INVULN_SEC,
     ITEM_OFFSCREEN,
     ITEM_R,
@@ -28,14 +29,20 @@ const quiet = (s: Sim): Sim => {
     return s;
 };
 
-/** Puts the view at `viewTop` with the player safely inside it, then steps one frame. */
-const frameAt = (s: Sim, viewTop: number, dt = 0) => {
+/**
+ * Puts the view at `viewTop` with the player safely inside it, then runs one fixed step (the view
+ * scrolls a little during the step, so the spawn/drop boundary is tested with a 1 px margin).
+ */
+const frameAt = (s: Sim, viewTop: number, dt = FIXED_DT) => {
     s.viewTop = viewTop;
     s.player.y = viewTop + 300;
     s.player.x = SCREEN_WIDTH / 2;
     s.player.vy = 0;
     stepSim(s, 0, 0, dt, idle);
 };
+
+/** Runs exactly one fixed step with no input (the pickup and barrier tests below). */
+const step = (s: Sim) => stepSim(s, 0, 0, FIXED_DT, idle);
 
 const bulletOn = (s: Sim): Bullet => ({ x: s.player.x, y: s.player.y - 10, vx: 0, vy: 0 });
 
@@ -111,7 +118,7 @@ describe('item spawning', () => {
         s.lives = 2; // a heal slot only appears while a life is missing
         const y = itemY(s.startY, stageItems(TWO)[0]); // 264 - 450 = -186
         expect(y).toBe(-186);
-        frameAt(s, y + 0.01); // the centre is still just above the top edge
+        frameAt(s, y + 1); // the centre is still above the top edge after the step's scroll
         expect(s.items).toEqual([]);
         expect(s.nextItem).toBe(0);
         frameAt(s, y);
@@ -144,9 +151,9 @@ describe('item spawning', () => {
         s.nextItem = stageItems(TWO).length;
         const item: Item = { kind: 'barrier', x: 100, y: -200 };
         s.items.push(item);
-        frameAt(s, -200 - 528 - ITEM_OFFSCREEN); // centre exactly at the bottom edge + ITEM_OFFSCREEN: kept
+        frameAt(s, -200 - 528 - ITEM_OFFSCREEN + 1); // centre still within the bottom edge + ITEM_OFFSCREEN after the scroll
         expect(s.items).toHaveLength(1);
-        frameAt(s, -200 - 528 - ITEM_OFFSCREEN - 0.01);
+        frameAt(s, -200 - 528 - ITEM_OFFSCREEN - 1);
         expect(s.items).toEqual([]);
     });
 });
@@ -163,7 +170,7 @@ describe('item pickup', () => {
         const s = quiet(createSim(528, TWO));
         s.lives = 2;
         placeItem(s, 'heal');
-        stepSim(s, 0, 0, 0, idle);
+        step(s);
         expect(s.lives).toBe(3);
         expect(s.items).toEqual([]);
     });
@@ -171,7 +178,7 @@ describe('item pickup', () => {
     it('heal never goes above LIVES', () => {
         const s = quiet(createSim(528, TWO));
         placeItem(s, 'heal');
-        stepSim(s, 0, 0, 0, idle);
+        step(s);
         expect(s.lives).toBe(LIVES);
         expect(s.items).toEqual([]);
     });
@@ -179,7 +186,7 @@ describe('item pickup', () => {
     it('barrier sets the barrier flag and removes the item', () => {
         const s = quiet(createSim(528, THREE));
         placeItem(s, 'barrier');
-        stepSim(s, 0, 0, 0, idle);
+        step(s);
         expect(s.barrier).toBe(true);
         expect(s.items).toEqual([]);
     });
@@ -220,7 +227,7 @@ describe('barrier', () => {
         s.lives = 1;
         s.barrier = true;
         s.field.bullets.push(bulletOn(s));
-        stepSim(s, 0, 0, 0, idle);
+        step(s);
         expect(s.outcome).toBeNull();
         expect(s.lives).toBe(1);
         expect(s.barrier).toBe(false);
@@ -252,14 +259,14 @@ describe('barrier', () => {
         s.player.x = spike.x + spike.w / 2;
         s.player.y = spike.y + spike.h + 10; // the box overlaps the spike
         s.barrier = true;
-        stepSim(s, 0, 0, 0, idle);
+        step(s);
         expect(s.lives).toBe(3);
         expect(s.barrier).toBe(false);
         expect(s.invuln).toBe(INVULN_SEC);
         expect(s.spikes).toHaveLength(3);
         expect(s.outcome).toBeNull();
         s.invuln = 0;
-        stepSim(s, 0, 0, 0, idle);
+        step(s);
         expect(s.lives).toBe(2);
         expect(s.hitCause).toBe('spike');
     });
@@ -269,7 +276,7 @@ describe('barrier', () => {
         s.nextItem = stageItems(TWO).length;
         s.items.push({ kind: 'barrier', x: s.player.x, y: s.player.y - PLAYER_H / 2 });
         s.barrier = true;
-        stepSim(s, 0, 0, 0, idle);
+        step(s);
         expect(s.barrier).toBe(true);
         s.invuln = 0;
         s.field.bullets.push(bulletOn(s));
@@ -286,7 +293,7 @@ describe('barrier', () => {
         s.nextItem = stageItems(TWO).length;
         s.items.push({ kind: 'barrier', x: s.player.x, y: s.player.y - PLAYER_H / 2 });
         s.field.bullets.push(bulletOn(s));
-        stepSim(s, 0, 0, 0, idle);
+        step(s);
         expect(s.lives).toBe(3);
         expect(s.barrier).toBe(false);
         expect(s.invuln).toBe(INVULN_SEC);
@@ -299,7 +306,7 @@ describe('barrier', () => {
         s.nextItem = stageItems(TWO).length;
         s.items.push({ kind: 'heal', x: s.player.x, y: s.player.y - PLAYER_H / 2 });
         s.field.bullets.push(bulletOn(s));
-        stepSim(s, 0, 0, 0, idle);
+        step(s);
         expect(s.lives).toBe(2); // 2 -> 3 (heal) -> 2 (hit)
         expect(s.outcome).toBeNull();
         expect(s.invuln).toBe(INVULN_SEC);
@@ -338,12 +345,12 @@ describe('stage 1 regression with a fixed rng column', () => {
         expect(s.outcome).toBeNull();
         expect(s.items).toEqual([]);
         expect(spawned).toEqual([
-            [59, 17.886, 0, 200, false, false, false],
-            [131, 246.0775, 0, 200, false, false, false],
-            [203, 168.7892, 0, 200, false, false, false],
-            [275, 256.3009, 0, 200, false, false, false],
-            [347, 267.6778, 0, 200, false, false, false],
-            [419, 136.1623, 0, 200, false, false, false],
+            [60, 17.886, 0, 200, false, false, false],
+            [132, 246.0775, 0, 200, false, false, false],
+            [205, 168.7892, 0, 200, false, false, false],
+            [277, 256.3009, 0, 200, false, false, false],
+            [350, 267.6778, 0, 200, false, false, false],
+            [422, 136.1623, 0, 200, false, false, false],
         ]);
         expect(calls).toBe(18); // 3 draws per warning, none for items
     });

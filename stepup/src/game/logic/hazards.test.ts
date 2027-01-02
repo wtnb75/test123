@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
     ENEMY_H,
     ENEMY_W,
+    FIXED_DT,
     INVULN_SEC,
     LIVES,
     PLATFORM_H,
@@ -362,9 +363,9 @@ describe('resolveHits with hazards', () => {
 describe('stepSim with hazards', () => {
     it('reduces lives while still overlapping a spike after the invulnerability ends, up to hit', () => {
         const s = standOnStage2WallSpike();
-        stepSim(s, 0, 0, 1 / 60, idle);
+        stepSim(s, 0, 0, 1 / 60, idle); // two fixed steps: the hit in the first, one tick of invulnerability in the second
         expect(s.lives).toBe(2);
-        expect(s.invuln).toBe(INVULN_SEC);
+        expect(s.invuln).toBeCloseTo(INVULN_SEC - FIXED_DT, 10);
         expect(s.outcome).toBeNull();
         let frames = 0;
         while (s.lives === 2 && frames < 300) {
@@ -374,7 +375,9 @@ describe('stepSim with hazards', () => {
         expect(frames).toBeGreaterThan(60); // invulnerability held for about 1.5 s
         expect(frames).toBeLessThan(120);
         expect(s.lives).toBe(1);
-        expect(s.invuln).toBe(INVULN_SEC);
+        // the invulnerability restarted: at most one tick of the rest of its frame has gone by
+        expect(s.invuln).toBeGreaterThanOrEqual(INVULN_SEC - FIXED_DT);
+        expect(s.invuln).toBeLessThanOrEqual(INVULN_SEC);
         expect(s.outcome).toBeNull();
         frames = 0;
         while (s.lives === 1 && frames < 300) {
@@ -391,7 +394,7 @@ describe('stepSim with hazards', () => {
         const s = holdStage3EnemyOnPlayer();
         stepSim(s, 0, 0, 1 / 60, idle);
         expect(s.lives).toBe(2);
-        expect(s.invuln).toBe(INVULN_SEC);
+        expect(s.invuln).toBeCloseTo(INVULN_SEC - FIXED_DT, 10);
         let frames = 0;
         while (s.lives === 2 && frames < 300) {
             s.enemies[0].x = s.player.x; // keep the enemy overlapping the player

@@ -9,6 +9,8 @@ export const PROMPT_REAL_FONT_SIZE = 18;
 export const PROMPT_MAX_FONT_SIZE = 53;
 export const START_Y_RATIO = 0.5;
 export const DT_MAX = 1 / 30;
+// Fixed physics step: a frame's dt is split into these and the rest carries over to the next frame.
+export const FIXED_DT = 1 / 120;
 
 // Player
 export const PLAYER_W = 20;
