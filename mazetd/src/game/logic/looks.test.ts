@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BOSS_RADIUS, ENEMY_RADIUS, FAST_RADIUS, FLYER_RADIUS, TANK_RADIUS } from './config';
-import { BUILDING_LOOK, ENEMY_LOOK, TERRAIN_LOOK } from './looks';
+import { BUILDING_LOOK, ENEMY_LOOK, SELL_LABEL, TERRAIN_LOOK, toolLabel } from './looks';
 
 describe('neon terrain looks', () => {
     it('defines a look for every terrain kind', () => {
@@ -25,6 +25,33 @@ describe('neon building looks', () => {
         expect(new Set(looks.map((l) => l.shape)).size).toBe(looks.length);
         expect(new Set(looks.map((l) => l.color)).size).toBe(looks.length);
         expect(new Set(looks.map((l) => `${l.shape}:${l.color}`)).size).toBe(looks.length);
+    });
+
+    it('draws a clear pictogram for each building kind', () => {
+        expect(Object.fromEntries(Object.entries(BUILDING_LOOK).map(([kind, look]) => [kind, look.shape]))).toEqual({
+            wall: 'bricks',
+            turret: 'cannon',
+            slow: 'snowflake',
+            splash: 'burst'
+        });
+    });
+
+    it('gives every tool its documented short English label, distinct from the others', () => {
+        expect(Object.fromEntries(Object.entries(BUILDING_LOOK).map(([kind, look]) => [kind, look.label]))).toEqual({
+            wall: 'WALL',
+            turret: 'SHOT',
+            slow: 'SLOW',
+            splash: 'BLAST'
+        });
+        expect(SELL_LABEL).toBe('SELL');
+        expect(toolLabel('wall')).toBe('WALL');
+        expect(toolLabel('turret')).toBe('SHOT');
+        expect(toolLabel('slow')).toBe('SLOW');
+        expect(toolLabel('splash')).toBe('BLAST');
+        expect(toolLabel('sell')).toBe('SELL');
+        const labels = ['wall', 'turret', 'slow', 'splash', 'sell'].map((kind) => toolLabel(kind as Parameters<typeof toolLabel>[0]));
+        expect(new Set(labels).size).toBe(labels.length);
+        expect(labels.every((label) => /^[A-Z]+$/.test(label))).toBe(true);
     });
 });
 

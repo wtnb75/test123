@@ -78,7 +78,7 @@ import {
     upgradeSelected
 } from '../logic/world';
 import { BOARD_COLOR, BUILDING_LOOK, ENEMY_LOOK, TERRAIN_LOOK, UI_COLOR } from './palette';
-import type { BuildingKind } from '../logic/looks';
+import { toolLabel, type BuildingKind, type BuildingLook } from '../logic/looks';
 import type { EnemyKind } from '../logic/wave';
 import { RotateGuard } from './rotateGuard';
 import { createPause } from '../logic/pause';
@@ -128,18 +128,18 @@ const PREVIEW_NUMBER_GAP = 4;
 const GUIDE_DEPTH = 400;
 const FAILURE_BLINKS = 4;
 const FAILURE_BLINK_DIM = 0.35;
-const TOOL_GLYPH_RADIUS = 15;
+const BUILDING_GLYPH_RADIUS = 15;
 
 type AnyButtonId = ButtonId | TowerButtonId;
 const BUTTON_IDS = Object.keys(BUTTONS) as ButtonId[];
 const ALL_BUTTON_IDS: readonly AnyButtonId[] = [...BUTTON_IDS, ...TOWER_BUTTON_ORDER];
-// Tool buttons: the icon is drawn from the building look; these are the cost (or refund rate) texts below it.
+// Tool buttons: the pictogram is drawn from the building look, above a short common English word and the cost.
 const BUTTON_LABELS: Readonly<Record<ButtonId, string>> = {
-    wall: `${WALL_COST}`,
-    turret: `${TURRET_COST}`,
-    slow: `${SLOW_TOWER_COST}`,
-    splash: `${SPLASH_TOWER_COST}`,
-    sell: `${Math.round(SELL_RATE * 100)}%`,
+    wall: `${toolLabel('wall')} ${WALL_COST}`,
+    turret: `${toolLabel('turret')} ${TURRET_COST}`,
+    slow: `${toolLabel('slow')} ${SLOW_TOWER_COST}`,
+    splash: `${toolLabel('splash')} ${SPLASH_TOWER_COST}`,
+    sell: `${toolLabel('sell')} ${Math.round(SELL_RATE * 100)}%`,
     start: '',
     speed: '×1'
 };
@@ -773,7 +773,7 @@ export class Game extends Scene {
         g.lineStyle(2.5, color).strokeRect(x + 3, y + 3, CELL - 6, CELL - 6);
     }
 
-    /** Neon building: a dark tile with a glowing glyph whose shape says the kind (square/circle/hexagon/diamond). */
+    /** Neon building: a dark tile with the same pictogram as its tool button (bricks, cannon, snowflake or burst). */
     private drawBuilding(g: GameObjects.Graphics, x: number, y: number, kind: BuildingKind, terrain: ReturnType<typeof getTerrain>) {
         const look = BUILDING_LOOK[kind];
         const cx = x + CELL / 2;
@@ -792,35 +792,91 @@ export class Game extends Scene {
             g.lineTo(x + 23, y + 10);
             g.strokePath();
         }
-        if (look.shape === 'square') {
-            g.fillStyle(look.color, 0.24).fillRoundedRect(x + 15, y + 15, CELL - 30, CELL - 30, 3);
-            g.lineStyle(GLOW_W, look.color, 0.22).strokeRoundedRect(x + 12, y + 12, CELL - 24, CELL - 24, 4);
-            g.lineStyle(2.5, look.color).strokeRoundedRect(x + 12, y + 12, CELL - 24, CELL - 24, 4);
-        } else if (look.shape === 'circle') {
-            g.fillStyle(look.color, 0.18).fillCircle(cx, cy, 19);
-            g.lineStyle(GLOW_W, look.glow, 0.65).strokeCircle(cx, cy, 16);
-            g.lineStyle(2.5, look.color).strokeCircle(cx, cy, 16);
-            g.fillStyle(look.color).fillCircle(cx, cy, 9);
-            g.lineStyle(2, look.color).lineBetween(cx, cy - 13, cx, cy - 20);
-            g.lineBetween(cx + 13, cy, cx + 20, cy);
-            g.lineBetween(cx, cy + 13, cx, cy + 20);
-            g.lineBetween(cx - 13, cy, cx - 20, cy);
-        } else if (look.shape === 'hexagon') {
-            this.traceRegularPolygon(g, cx, cy, 17, 6);
-            g.lineStyle(GLOW_W, look.glow, 0.7).strokePath();
-            g.lineStyle(2.5, look.color).strokePath();
-            this.traceRegularPolygon(g, cx, cy, 11, 6);
-            g.lineStyle(1.5, look.color, 0.7).strokePath();
-            g.fillStyle(look.color).fillCircle(cx, cy, 4.5);
-        } else {
-            this.traceDiamond(g, cx, cy, 19);
-            g.fillStyle(look.color, 0.2).fillPath();
-            this.traceDiamond(g, cx, cy, 19);
-            g.lineStyle(GLOW_W, look.glow, 0.7).strokePath();
-            g.lineStyle(2.5, look.color).strokePath();
-            this.traceDiamond(g, cx, cy, 9);
-            g.fillStyle(look.color).fillPath();
+        this.drawBuildingGlyph(g, look, cx, cy, BUILDING_GLYPH_RADIUS);
+    }
+
+    /** Shared by the board buildings and the tool buttons; the shape (frame and pictogram) says the kind. */
+    private drawBuildingGlyph(g: GameObjects.Graphics, look: BuildingLook, cx: number, cy: number, r: number): void {
+        if (look.shape === 'bricks') this.drawBricksIcon(g, look, cx, cy, r);
+        else if (look.shape === 'cannon') this.drawCannonIcon(g, look, cx, cy, r);
+        else if (look.shape === 'snowflake') this.drawSnowflakeIcon(g, look, cx, cy, r);
+        else this.drawBurstIcon(g, look, cx, cy, r);
+    }
+
+    /** Wall icon: a square frame filled with staggered brick courses. */
+    private drawBricksIcon(g: GameObjects.Graphics, look: BuildingLook, cx: number, cy: number, r: number): void {
+        const x = cx - r;
+        const y = cy - r;
+        const size = 2 * r;
+        const row = size / 3;
+        g.fillStyle(look.color, 0.2).fillRoundedRect(x, y, size, size, 4);
+        g.lineStyle(GLOW_W, look.color, 0.22).strokeRoundedRect(x, y, size, size, 4);
+        g.lineStyle(2.5, look.color).strokeRoundedRect(x, y, size, size, 4);
+        g.lineStyle(2, look.color, 0.95);
+        g.lineBetween(x + 1.5, y + row, x + size - 1.5, y + row);
+        g.lineBetween(x + 1.5, y + 2 * row, x + size - 1.5, y + 2 * row);
+        g.lineBetween(cx, y + 1.5, cx, y + row - 1);
+        g.lineBetween(cx - r / 2, y + row + 1, cx - r / 2, y + 2 * row - 1);
+        g.lineBetween(cx + r / 2, y + row + 1, cx + r / 2, y + 2 * row - 1);
+        g.lineBetween(cx, y + 2 * row + 1, cx, y + size - 1.5);
+    }
+
+    /** Turret icon: a circular frame with a cannon barrel on a round mount. */
+    private drawCannonIcon(g: GameObjects.Graphics, look: BuildingLook, cx: number, cy: number, r: number): void {
+        g.fillStyle(look.color, 0.14).fillCircle(cx, cy, r + 1);
+        g.lineStyle(GLOW_W, look.glow, 0.65).strokeCircle(cx, cy, r + 1);
+        g.lineStyle(2.5, look.color).strokeCircle(cx, cy, r + 1);
+        g.fillStyle(look.color).fillRoundedRect(cx - r * 0.3, cy - r * 1.05, r * 0.6, r * 1.15, 2);
+        g.fillStyle(look.color).fillCircle(cx, cy + r * 0.3, r * 0.52);
+        g.fillStyle(look.glow).fillCircle(cx, cy + r * 0.3, r * 0.2);
+    }
+
+    /** Slow tower icon: a hexagonal frame with a six-armed snowflake. */
+    private drawSnowflakeIcon(g: GameObjects.Graphics, look: BuildingLook, cx: number, cy: number, r: number): void {
+        const frame = r + 2;
+        this.traceRegularPolygon(g, cx, cy, frame, 6);
+        g.fillStyle(look.color, 0.14).fillPath();
+        this.traceRegularPolygon(g, cx, cy, frame, 6);
+        g.lineStyle(GLOW_W, look.glow, 0.7).strokePath();
+        this.traceRegularPolygon(g, cx, cy, frame, 6);
+        g.lineStyle(2.5, look.color).strokePath();
+        const arm = r * 0.68;
+        g.lineStyle(2, look.color);
+        for (let k = 0; k < 6; k++) {
+            const a = -Math.PI / 2 + (k * Math.PI) / 3;
+            g.lineBetween(cx, cy, cx + Math.cos(a) * arm, cy + Math.sin(a) * arm);
+            const bx = cx + Math.cos(a) * arm * 0.62;
+            const by = cy + Math.sin(a) * arm * 0.62;
+            for (const sign of [-1, 1]) {
+                const ba = a + (sign * Math.PI) / 3;
+                g.lineBetween(bx, by, bx + Math.cos(ba) * arm * 0.38, by + Math.sin(ba) * arm * 0.38);
+            }
         }
+        g.fillStyle(look.color).fillCircle(cx, cy, r * 0.17);
+    }
+
+    /** Splash tower icon: a diamond frame around an eight-point burst. */
+    private drawBurstIcon(g: GameObjects.Graphics, look: BuildingLook, cx: number, cy: number, r: number): void {
+        this.traceDiamond(g, cx, cy, r + 2);
+        g.fillStyle(look.color, 0.14).fillPath();
+        this.traceDiamond(g, cx, cy, r + 2);
+        g.lineStyle(GLOW_W, look.glow, 0.7).strokePath();
+        this.traceDiamond(g, cx, cy, r + 2);
+        g.lineStyle(2.5, look.color).strokePath();
+        const outer = r * 0.78;
+        const inner = r * 0.34;
+        g.beginPath();
+        for (let i = 0; i < 16; i++) {
+            const a = -Math.PI / 2 + (i * Math.PI) / 8;
+            const rr = i % 2 === 0 ? outer : inner;
+            const px = cx + Math.cos(a) * rr;
+            const py = cy + Math.sin(a) * rr;
+            if (i === 0) g.moveTo(px, py);
+            else g.lineTo(px, py);
+        }
+        g.closePath();
+        g.fillStyle(look.color).fillPath();
+        g.fillStyle(0xfff3d0).fillCircle(cx, cy, r * 0.18);
     }
 
     /** Low-alpha glow line under the bright grid lines. */
@@ -1060,7 +1116,7 @@ export class Game extends Scene {
         }
     }
 
-    /** A tool button's pictogram, using the same shape and colour as the building on the board. */
+    /** A tool button's pictogram, the same bricks / cannon / snowflake / burst as the building on the board. */
     private drawToolGlyph(g: GameObjects.Graphics, id: Exclude<ButtonId, 'start' | 'speed'>, cx: number, cy: number): void {
         if (id === 'sell') {
             drawCoin(g, cx + 6, cy, 11, COLOR.coin, COLOR.coinEdge);
@@ -1068,26 +1124,7 @@ export class Game extends Scene {
             g.fillStyle(0xffffff, 0.9).fillTriangle(cx - 24, cy, cx - 16, cy - 6, cx - 16, cy + 6);
             return;
         }
-        const look = BUILDING_LOOK[id as BuildingKind];
-        const r = TOOL_GLYPH_RADIUS;
-        if (look.shape === 'square') {
-            g.fillStyle(look.color, 0.22).fillRoundedRect(cx - r + 2, cy - r + 2, 2 * r - 4, 2 * r - 4, 4);
-            g.lineStyle(3, look.color).strokeRoundedRect(cx - r, cy - r, 2 * r, 2 * r, 5);
-        } else if (look.shape === 'circle') {
-            g.fillStyle(look.color, 0.22).fillCircle(cx, cy, r);
-            g.lineStyle(3, look.color).strokeCircle(cx, cy, r);
-            g.fillStyle(look.color).fillCircle(cx, cy, r * 0.45);
-        } else if (look.shape === 'hexagon') {
-            this.traceRegularPolygon(g, cx, cy, r, 6);
-            g.fillStyle(look.color, 0.22).fillPath();
-            this.traceRegularPolygon(g, cx, cy, r, 6);
-            g.lineStyle(3, look.color).strokePath();
-        } else {
-            this.traceDiamond(g, cx, cy, r);
-            g.fillStyle(look.color, 0.22).fillPath();
-            this.traceDiamond(g, cx, cy, r);
-            g.lineStyle(3, look.color).strokePath();
-        }
+        this.drawBuildingGlyph(g, BUILDING_LOOK[id as BuildingKind], cx, cy, BUILDING_GLYPH_RADIUS);
     }
 
     /** Rounded button with a neon outline; only the look changes, the rect stays as laid out in logic/layout. */

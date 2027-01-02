@@ -1,12 +1,15 @@
-// mazetd's wordless screens (AGENTS.md 4.7, B-253): Title cards, the first-placement finger guide,
-// the failure cues (S/G cell, coin HUD, path), the icon tool buttons and start/speed buttons, the
-// next-wave preview with enemy shapes, the pause play icon, the rotate notice icon, and the Result
-// screen with English words. Run on the portrait phone, iPhone SE and PC sizes, plus SE landscape.
+// mazetd's screen text (AGENTS.md 4.7, B-253): Title cards, the first-placement finger guide,
+// the failure cues (S/G cell, coin HUD, path), the tool buttons with pictograms and short English
+// labels (WALL / SHOT / SLOW / BLAST / SELL) plus start/speed buttons, the four building icons on
+// the board, the next-wave preview with enemy shapes, the pause play icon, the rotate notice icon,
+// and the Result screen with English words. Run on the portrait phone, iPhone SE and PC sizes, plus
+// SE landscape.
 //
 //   scripts/qa/up.sh mazetd
 //   scripts/qa/run.sh mazetd scripts/qa/mazetd-wordless.mjs /tmp/mazetd-wordless
 //
-// Look at the shots: no Japanese on any screen, the guide points at a cell, the three failure cues
+// Look at the shots: no Japanese on any screen, the tool labels and costs fit inside their buttons,
+// the board buildings match the tool pictograms, the guide points at a cell, the three failure cues
 // differ, and no icon or text is clipped or overlapping.
 import { BASE, launch, newPage, report, setHidden, shot, sleep, tap, waitForQa } from './lib.mjs';
 
@@ -20,6 +23,8 @@ const POINTS = {
     speedButton: [442, 910],
     wallButton: [54, 823],
     turretButton: [162, 823],
+    slowButton: [270, 823],
+    splashButton: [378, 823],
     sellButton: [486, 823]
 };
 
@@ -109,6 +114,17 @@ try {
         await tap(page, GAME, POINTS.speedButton[0], POINTS.speedButton[1]);
         await sleep(100);
         await shot(page, `${name}-08e-tower-closed`);
+        await page.evaluate(() => window.__qa.setup(1, 10, 200));
+
+        // Place a slow tower and a splash tower so all four building icons show on the board next to the tool buttons.
+        await tap(page, GAME, POINTS.slowButton[0], POINTS.slowButton[1]);
+        await tap(page, GAME, ...cell(0, 3));
+        await waitForQa(page, () => window.__qa?.coins === 180, undefined, 3000);
+        await tap(page, GAME, POINTS.splashButton[0], POINTS.splashButton[1]);
+        await tap(page, GAME, ...cell(1, 3));
+        await waitForQa(page, () => window.__qa?.coins === 140, undefined, 3000);
+        await sleep(100);
+        await shot(page, `${name}-08f-all-buildings`);
         await page.evaluate(() => window.__qa.setup(1, 10, 60));
 
         // Start the wave, pause it with the play icon, then let the single life go to reach Result.
@@ -163,7 +179,8 @@ try {
     await shot(rotate, 'se-landscape-02-title-portrait-again');
     await tap(rotate, GAME, POINTS.start[0], POINTS.start[1]);
     await waitForQa(rotate, () => window.__qa?.scene === 'Game', undefined, 5000);
-    await sleep(500);
+    // Wait out START_INPUT_DELAY with some margin after the resize + scene switch.
+    await sleep(750);
     await tap(rotate, GAME, POINTS.startButton[0], POINTS.startButton[1]);
     await waitForQa(rotate, () => window.__qa?.phase === 'wave', undefined, 3000);
     await rotate.evaluate(() => window.__qa.setup(1, 1, 60));

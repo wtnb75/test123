@@ -107,4 +107,12 @@ describe('mazetd screens are wordless', () => {
         expect(game).toContain('PAUSED');
         expect(game).toContain('WAVE');
     });
+
+    it('uses the documented short tool labels next to the building pictograms on the tool buttons', () => {
+        const looks = files.find(([path]) => path.endsWith('looks.ts'))![1];
+        const game = files.find(([path]) => path.endsWith('Game.ts'))![1];
+        for (const label of ['WALL', 'SHOT', 'SLOW', 'BLAST', 'SELL']) expect(looks).toContain(`'${label}'`);
+        expect(game).toContain('toolLabel(');
+        expect(game).toContain('drawBuildingGlyph(');
+    });
 });
