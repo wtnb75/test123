@@ -1,6 +1,6 @@
 import { GameObjects, Input, Scene, Types } from 'phaser';
 import { bindPauseTriggers, createPauseOverlay } from 'pause';
-import { FreshPressGate } from 'input';
+import { FreshPressGate, onKeyDown } from 'input';
 import { PARAMS } from '../params';
 import { arrowFor, arrowPulse, type View } from '../logic/arrow';
 import { sweepBomb } from '../logic/bomb';
@@ -469,8 +469,7 @@ export class Game extends Scene {
         this.input.on('pointerup', this.onPointerUp, this);
         this.input.on('gameout', this.onGameOut, this);
         this.input.keyboard!.on('keydown', this.noteKey, this);
-        this.input.keyboard!.on('keydown-SPACE', this.onSpace, this);
-        this.input.keyboard!.on('keydown-ENTER', this.onEnter, this);
+        onKeyDown(this, (key, event) => this.onKey(key, event));
     }
 
     private unbindInput() {
@@ -479,8 +478,6 @@ export class Game extends Scene {
         this.input.off('pointerup', this.onPointerUp, this);
         this.input.off('gameout', this.onGameOut, this);
         this.input.keyboard?.off('keydown', this.noteKey, this);
-        this.input.keyboard?.off('keydown-SPACE', this.onSpace, this);
-        this.input.keyboard?.off('keydown-ENTER', this.onEnter, this);
     }
 
     private noteKey(event: KeyboardEvent) {
@@ -517,6 +514,12 @@ export class Game extends Scene {
 
     private onGameOut() {
         this.mouse = null;
+    }
+
+    /** Fresh Space and Enter go through shared/input's onKeyDown, so one press acts once. */
+    private onKey(key: string, event: KeyboardEvent) {
+        if (key === ' ') this.onSpace(event);
+        else if (key === 'Enter') this.onEnter(event);
     }
 
     /** Enter only drives the auto-pause: a fresh press resumes a paused run; the game itself has no Enter action. */

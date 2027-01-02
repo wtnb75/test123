@@ -1,4 +1,4 @@
-import { resultInputReady } from 'input';
+import { onKeyDown, resultInputReady } from 'input';
 import { BestStore } from 'best-store';
 import { Scene } from 'phaser';
 import { GAME_ID, recordScore } from '../logic/best';
@@ -16,6 +16,8 @@ export class Result extends Scene {
     private result: ResultData = { stage: 1, score: 0, allClear: false };
     /** Milliseconds since this screen came up, summed from the frame deltas. */
     private shownMs = 0;
+    /** Set once the next screen is on its way, so a retry or Title starts only once. */
+    private leaving = false;
     // A field, not created in create(): without storage the best lives in this instance across retries.
     private readonly bestStore = new BestStore(GAME_ID);
 
@@ -34,6 +36,7 @@ export class Result extends Scene {
         const dy = verticalOffset(layout);
         // Ignore buttons and keys right after arriving, so the last whack does not trigger a retry.
         this.shownMs = 0;
+        this.leaving = false;
         fadeInScene(this);
         drawBackdrop(this, layout);
         addLabel(this, cx, pos.title + dy, this.result.allClear ? 'ALL CLEAR!' : 'TIME UP!', 64);
@@ -44,33 +47,30 @@ export class Result extends Scene {
         addLabel(this, cx, pos.best + dy, best.text, 40, best.isNew ? '#ffb74d' : '#ffffff');
         addButton(this, cx, pos.retry + dy, 'RETRY', () => this.retry());
         addButton(this, cx, pos.toTitle + dy, 'TITLE', () => this.toTitle());
-        this.input.keyboard?.on('keydown-ENTER', this.onRetryKey, this);
-        this.input.keyboard?.on('keydown-SPACE', this.onRetryKey, this);
-        this.input.keyboard?.on('keydown-ESC', this.onTitleKey, this);
-        this.events.once('shutdown', () => {
-            this.input.keyboard?.off('keydown-ENTER', this.onRetryKey, this);
-            this.input.keyboard?.off('keydown-SPACE', this.onRetryKey, this);
-            this.input.keyboard?.off('keydown-ESC', this.onTitleKey, this);
-        });
+        this.bindKeys();
     }
 
     update(_time: number, delta: number) {
         this.shownMs += delta;
     }
 
-    private onRetryKey(event: KeyboardEvent) {
-        if (!event.repeat) this.retry();
-    }
-
-    private onTitleKey(event: KeyboardEvent) {
-        if (!event.repeat) this.toTitle();
+    /** Fresh Enter / Space retry, fresh Escape goes to Title; onKeyDown drops repeats, re-deliveries and shortcuts. */
+    private bindKeys() {
+        onKeyDown(this, (key) => {
+            if (key === 'Enter' || key === ' ') this.retry();
+            else if (key === 'Escape') this.toTitle();
+        });
     }
 
     private retry() {
-        if (resultInputReady(this.shownMs)) this.scene.start('Game', newRun());
+        if (this.leaving || !resultInputReady(this.shownMs)) return;
+        this.leaving = true;
+        this.scene.start('Game', newRun());
     }
 
     private toTitle() {
-        if (resultInputReady(this.shownMs)) this.scene.start('Title');
+        if (this.leaving || !resultInputReady(this.shownMs)) return;
+        this.leaving = true;
+        this.scene.start('Title');
     }
 }
