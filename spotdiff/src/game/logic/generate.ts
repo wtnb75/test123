@@ -235,9 +235,11 @@ const propose = (si: number, index: number, src: Shape, rng: Rng, rotate = false
         return { dst: { ...src, light }, diff: { kind, index, x: src.x, y: src.y, r: src.size + margin } };
     }
     if (kind === 'sat') {
-        // only the saturation moves; hue, lightness and everything else stay (docs/spec/saturation-diff.md)
+        // the saturation and lightness move, each with its own sign; hue and everything else stay
+        // (docs/spec/saturation-diff.md)
         const nextSat = shiftSat(src.sat, PARAMS.satDelta[si], sign(rng));
-        return { dst: { ...src, sat: nextSat }, diff: { kind, index, x: src.x, y: src.y, r: src.size + margin } };
+        const dst: Shape = { ...src, sat: nextSat, light: src.light + PARAMS.satLightDelta * sign(rng) };
+        return { dst, diff: { kind, index, x: src.x, y: src.y, r: src.size + margin } };
     }
     if (kind === 'move') {
         const dist = PARAMS.moveDist[si];

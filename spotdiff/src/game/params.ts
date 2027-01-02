@@ -74,13 +74,16 @@ export const PARAMS = {
     toneLightMin: 0.2,
     toneLightMax: 0.8,
     // Saturation difference (docs/spec/saturation-diff.md): still sets dated on or after `satFromDate` (YYYYMMDD) add it
-    // from `satFromStage` on. Hue and lightness stay, the saturation moves by `satDelta` (indexed by stage - 1; 0 = not
-    // used); the shifted saturation must stay in `shapeSat`, so the other direction is taken when it would leave it.
+    // from `satFromStage` on. Hue stays, the saturation moves by `satDelta` (indexed by stage - 1; 0 = not used); the
+    // shifted saturation must stay in `shapeSat`, so the other direction is taken when it would leave it.
     // `satDelta` must stay <= (shapeSat.max - shapeSat.min) / 2 (0.175) so that one direction always fits; it is the
     // largest such delta because the colour difference it makes is already smaller than the tone difference's.
+    // The saturation difference also moves the lightness by `satLightDelta` (its own ± sign; the shape lightness
+    // 0.4-0.6 stays inside 0.28-0.72 without a range check).
     satFromDate: 20261231,
     satFromStage: 3,
     satDelta: [0, 0, 0.175, 0.175, 0.175],
+    satLightDelta: 0.12,
     moveDist: [60, 44, 32, 24, 18],
     scaleDelta: [0.6, 0.45, 0.35, 0.28, 0.22],
     missPenalty: 5,

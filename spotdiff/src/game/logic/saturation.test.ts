@@ -52,6 +52,18 @@ describe('saturation parameters', () => {
         expect(SAT.min).toBe(0.55);
         expect(SAT.max).toBe(0.9);
     });
+
+    it('shifts the lightness with a small delta that keeps shape lightness in range', () => {
+        expect(PARAMS.satLightDelta).toBe(0.12);
+        expect(PARAMS.satLightDelta).toBe(PARAMS.colorLightShift);
+        // 0.4-0.6 shifted by ±0.12 stays in 0.28-0.72 (inside the 0.2-0.8 range the spec promises)
+        const lo = PARAMS.shapeLight.min - PARAMS.satLightDelta;
+        const hi = PARAMS.shapeLight.max + PARAMS.satLightDelta;
+        expect(lo).toBeCloseTo(0.28, 12);
+        expect(hi).toBeCloseTo(0.72, 12);
+        expect(lo).toBeGreaterThanOrEqual(0.2);
+        expect(hi).toBeLessThanOrEqual(0.8);
+    });
 });
 
 describe('shiftSat (spec/saturation-diff.md, hand-worked values)', () => {
@@ -165,9 +177,10 @@ describe('saturation: stages, dates, motion mode and the demo', () => {
 });
 
 describe('saturation: difference content', () => {
-    it('changes only the saturation of the right shape, by satDelta, stays in 0.55-0.9 and uses the colour hit circle', () => {
+    it('changes only the saturation and lightness of the right shape, by satDelta and satLightDelta, and uses the colour hit circle', () => {
         const seen = { up: 0, down: 0, edgeOnly: 0 };
         const deltas = new Set<number>();
+        const pairs = new Set<string>();
         for (const date of [SAT_DATE, 20270101]) {
             for (let setNo = 1; setNo <= 80; setNo++) {
                 const make = makeStageFor(date, setNo);
@@ -185,17 +198,23 @@ describe('saturation: difference content', () => {
                         const r = right as Shape;
                         const src = s.shapes[d.index];
                         if (JSON.stringify(l) !== JSON.stringify(src)) expect.fail(`left picture changed by sat: ${tag}`);
-                        // hue, lightness, position, size, kind, angle and stripes stay; only sat changes
-                        expect({ ...r, sat: l.sat }, tag).toEqual(l);
+                        // hue, position, size, kind, angle and stripes stay; only sat and light change
+                        expect(r.hue, tag).toBe(l.hue);
+                        expect({ ...r, sat: l.sat, light: l.light }, tag).toEqual(l);
                         if (Math.abs(Math.abs(r.sat - l.sat) - PARAMS.satDelta[si]) > EPS) expect.fail(`sat shift wrong: ${tag}`);
+                        if (Math.abs(Math.abs(r.light - l.light) - PARAMS.satLightDelta) > EPS) expect.fail(`light shift wrong: ${tag}`);
                         if (r.sat < SAT.min - EPS || r.sat > SAT.max + EPS) expect.fail(`right sat out of range: ${tag}`);
                         if (l.sat < SAT.min - EPS || l.sat > SAT.max + EPS) expect.fail(`left sat out of range: ${tag}`);
+                        const lo = PARAMS.shapeLight.min - PARAMS.satLightDelta - EPS;
+                        const hi = PARAMS.shapeLight.max + PARAMS.satLightDelta + EPS;
+                        if (r.light < lo || r.light > hi) expect.fail(`right light out of range: ${tag}`);
                         deltas.add(Number(PARAMS.satDelta[si].toFixed(6)));
                         if (r.sat > l.sat) seen.up++;
                         else seen.down++;
                         const delta = PARAMS.satDelta[si];
                         if (l.sat - delta < SAT.min - EPS && r.sat > l.sat) seen.edgeOnly++;
                         if (l.sat + delta > SAT.max + EPS && r.sat < l.sat) seen.edgeOnly++;
+                        pairs.add(`${r.sat > l.sat ? 'up' : 'down'}/${r.light > l.light ? 'up' : 'down'}`);
                         // hit circle: shape centre, size + hitMargin
                         if (Math.abs(d.x - l.x) > EPS || Math.abs(d.y - l.y) > EPS) expect.fail(`hit centre wrong: ${tag}`);
                         if (Math.abs(d.r - (l.size + PARAMS.hitMargin)) > EPS) expect.fail(`hit radius wrong: ${tag}`);
@@ -208,6 +227,7 @@ describe('saturation: difference content', () => {
         expect(seen.down).toBeGreaterThan(0);
         expect(seen.edgeOnly).toBeGreaterThan(0);
         expect([...deltas].sort()).toEqual([0.175]);
+        expect([...pairs].sort()).toEqual(['down/down', 'down/up', 'up/down', 'up/up']);
     });
 
     it('leaves every shape without a difference as it was on both pictures', () => {
@@ -357,6 +377,32 @@ describe('saturation: colour difference under normal, P, D and T vision (spec/sa
         for (const kind of CVD_KINDS) {
             const tone = medDe(kind, (s) => [s.hue, s.sat, toneLight(s.light, 0.22, s.sign)]);
             expect(tone, `${kind} tone 0.22`).toBeGreaterThan(14);
+        }
+    });
+
+    it('meets the cvd-check target (median >= 8, hard to see <= 25%) when the lightness shift is combined', () => {
+        const rng2 = mulberry32(2);
+        const between2 = (lo: number, hi: number) => lo + rng2() * (hi - lo);
+        const combined = Array.from({ length: N }, () => ({
+            hue: Math.floor(rng2() * 360),
+            sat: between2(SAT.min, SAT.max),
+            light: between2(PARAMS.shapeLight.min, PARAMS.shapeLight.max),
+            satSign: rng2() < 0.5 ? -1 : 1,
+            lightSign: rng2() < 0.5 ? -1 : 1,
+        }));
+        const satDelta = PARAMS.satDelta[PARAMS.stageCount - 1];
+        const lightDelta = PARAMS.satLightDelta;
+        for (const kind of CVD_KINDS) {
+            const des = combined.map((s) =>
+                deltaE2000(
+                    hslToLab(s.hue, s.sat, s.light, kind),
+                    hslToLab(s.hue, satShift(s.sat, satDelta, s.satSign), s.light + lightDelta * s.lightSign, kind),
+                ),
+            );
+            const med = median(des);
+            const hard = des.filter((v) => v < 5).length / des.length;
+            expect(med, `${kind} combined median`).toBeGreaterThanOrEqual(8);
+            expect(hard, `${kind} combined hard to see`).toBeLessThanOrEqual(0.25);
         }
     });
 
