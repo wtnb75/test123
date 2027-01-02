@@ -10,15 +10,14 @@ import { makeStageFor } from './set';
 
 const STAGES = [1, 2, 3, 4, 5];
 const SAT_DATE = PARAMS.satFromDate;
-const SAT_LIGHT_DATE = PARAMS.satLightFromDate;
 const SAT_FROM_STAGE = PARAMS.satFromStage;
 const SEEDS = Array.from({ length: 300 }, (_, i) => i + 1);
 const SAT = PARAMS.shapeSat;
 const EPS = 1e-9;
 
 /** Same flags as a still set of `SAT_DATE` and later (rotate, background, ring, stripe are all on by then). */
-const stillAt = (date: number, setNo: number, sat: boolean, satLight = false) => (stage: number): Stage =>
-    generateStage(stage, mulberry32(seedFor(date, setNo, stage)), false, true, true, true, true, sat, satLight);
+const stillAt = (date: number, setNo: number, sat: boolean) => (stage: number): Stage =>
+    generateStage(stage, mulberry32(seedFor(date, setNo, stage)), false, true, true, true, true, sat);
 
 /** 64-bit FNV-1a of a generated stage (same digest as stripes.test.ts / ring.test.ts / rotate.test.ts). */
 const digest = (value: unknown): string => {
@@ -38,25 +37,6 @@ const LEGACY_DIGESTS_20261230: Record<number, string[]> = {
     7: ['16cbedd976c31dcd', '927c6537f21c7394', '19bdb33634c66047', 'd4874faf6ae3a434', '8e0f3d0f3026b61e'],
 };
 
-/** Digests captured with the generator just before the satLightFromDate lightness shift was added. */
-const LEGACY_DIGESTS_BEFORE_SAT_LIGHT: Record<number, Record<number, string[]>> = {
-    20261231: {
-        1: ['82bf9c7f141f7dbd', 'aab839a79faccbcc', 'f09c96c56bd3f6ec', '94c580e50c1ed782', '783f5c9b17571ba5'],
-        2: ['0672a931e8a7f3f9', '34fc68409756a83b', 'db2ae40b56c3b450', 'afa3ba3bc53b8f67', 'f1398cbb627607f1'],
-        7: ['b237bc35a75ceb97', '24a79893ffb204b3', '1b2006f1f81c9cf4', 'aa5c1bae865107de', '2367fa01d7f11c2f'],
-    },
-    20270101: {
-        1: ['f5bc0aab525a9346', '034f302acd136772', '79b9f5588340bd85', '44dc7348bec6a168', '03cb62a5f3938335'],
-        2: ['ed519202b20f2fe4', '1e244569faf4438d', 'be38a3f44eee5ed5', '8fd5aabf32def66a', 'f54f6830ef3e1439'],
-        7: ['ac05d0341e9a57d1', '81d0a677ab7dc2cd', '92b675dda4a5fb5e', '13fc2e3832bf42e6', 'f124b372160602ce'],
-    },
-    20270109: {
-        1: ['0608d7d8e96c76ba', '037f7672949a5920', '87377fc9bdf130e8', '4cc8c7a9ae4e3974', '4035efef88d9a957'],
-        2: ['a63b29ef548d5d83', '7b707f3c81b00f37', '95c62a2751060645', '27240289350f79c2', '0fce8508d9f1b49d'],
-        7: ['9869beed5af4fe2d', 'b0992b2d112e96d3', '2ba05c63bf7880de', '2db32cac476498e2', '8a79d1fb29014875'],
-    },
-};
-
 describe('saturation parameters', () => {
     it('starts on 2026-12-31 from stage 3, with a delta that always keeps one direction in the shape saturation range', () => {
         expect(PARAMS.satFromDate).toBe(20261231);
@@ -73,9 +53,7 @@ describe('saturation parameters', () => {
         expect(SAT.max).toBe(0.9);
     });
 
-    it('adds the lightness shift from 2027-01-10 with a small delta that keeps shape lightness in range', () => {
-        expect(SAT_LIGHT_DATE).toBe(20270110);
-        expect(SAT_LIGHT_DATE).toBeGreaterThan(SAT_DATE);
+    it('shifts the lightness with a small delta that keeps shape lightness in range', () => {
         expect(PARAMS.satLightDelta).toBe(0.12);
         expect(PARAMS.satLightDelta).toBe(PARAMS.colorLightShift);
         // 0.4-0.6 shifted by ±0.12 stays in 0.28-0.72 (inside the 0.2-0.8 range the spec promises)
@@ -157,29 +135,6 @@ describe('saturation: stages, dates, motion mode and the demo', () => {
         }
     });
 
-    it('keeps sets before satLightFromDate byte-for-byte identical and without the lightness shift', () => {
-        for (const dateKey of Object.keys(LEGACY_DIGESTS_BEFORE_SAT_LIGHT)) {
-            const date = Number(dateKey);
-            const bySet = LEGACY_DIGESTS_BEFORE_SAT_LIGHT[date];
-            for (const setKey of Object.keys(bySet)) {
-                const setNo = Number(setKey);
-                const make = makeStageFor(date, setNo);
-                const withoutLight = stillAt(date, setNo, true, false);
-                STAGES.forEach((stage, i) => {
-                    const s = make(stage);
-                    expect(s, `date ${date} set ${setNo} stage ${stage}`).toEqual(withoutLight(stage));
-                    expect(digest(s), `${date}-${setNo} stage ${stage}`).toBe(bySet[setNo][i]);
-                    for (const d of s.diffs) {
-                        if (d.kind !== 'sat') continue;
-                        const l = s.left[d.index] as Shape;
-                        const r = s.right[d.index] as Shape;
-                        if (r.light !== l.light) expect.fail(`date ${date} set ${setNo} stage ${stage} #${d.index} changed light`);
-                    }
-                });
-            }
-        }
-    });
-
     it('keeps stages 1-2 of satFromDate identical to the generator without saturation', () => {
         for (const setNo of [1, 2, 7, 42]) {
             const make = makeStageFor(SAT_DATE, setNo);
@@ -190,23 +145,11 @@ describe('saturation: stages, dates, motion mode and the demo', () => {
         }
     });
 
-    it('keeps stages 1-2 of satLightFromDate identical to the generator without saturation', () => {
-        for (const setNo of [1, 2, 7, 42]) {
-            const make = makeStageFor(SAT_LIGHT_DATE, setNo);
-            for (const stage of [1, 2]) {
-                expect(make(stage), `set ${setNo} stage ${stage}`).toEqual(stillAt(SAT_LIGHT_DATE, setNo, false)(stage));
-                expect(make(stage).diffs.some((d) => d.kind === 'sat')).toBe(false);
-            }
-        }
-    });
-
     it('never uses the saturation difference in motion mode or the default generator', () => {
-        for (const date of [SAT_DATE, SAT_LIGHT_DATE]) {
-            for (let setNo = 1; setNo <= 40; setNo++) {
-                for (const stage of STAGES) {
-                    const m = makeStageFor(date, setNo, 'motion')(stage);
-                    if (m.diffs.some((d) => d.kind === 'sat')) expect.fail(`motion date ${date} set ${setNo} stage ${stage} had sat`);
-                }
+        for (let setNo = 1; setNo <= 40; setNo++) {
+            for (const stage of STAGES) {
+                const m = makeStageFor(SAT_DATE, setNo, 'motion')(stage);
+                if (m.diffs.some((d) => d.kind === 'sat')) expect.fail(`motion set ${setNo} stage ${stage} had sat`);
             }
         }
         for (const seed of SEEDS.slice(0, 60)) {
@@ -219,7 +162,7 @@ describe('saturation: stages, dates, motion mode and the demo', () => {
 
     it('adds the saturation difference to stages 3-5 of sets from satFromDate on, never at stages 1-2', () => {
         let total = 0;
-        for (const date of [SAT_DATE, 20270101, SAT_LIGHT_DATE]) {
+        for (const date of [SAT_DATE, 20270101]) {
             for (let setNo = 1; setNo <= 60; setNo++) {
                 const make = makeStageFor(date, setNo);
                 for (const stage of STAGES) {
@@ -234,9 +177,10 @@ describe('saturation: stages, dates, motion mode and the demo', () => {
 });
 
 describe('saturation: difference content', () => {
-    it('changes only the saturation of the right shape, by satDelta, stays in 0.55-0.9 and uses the colour hit circle', () => {
+    it('changes only the saturation and lightness of the right shape, by satDelta and satLightDelta, and uses the colour hit circle', () => {
         const seen = { up: 0, down: 0, edgeOnly: 0 };
         const deltas = new Set<number>();
+        const pairs = new Set<string>();
         for (const date of [SAT_DATE, 20270101]) {
             for (let setNo = 1; setNo <= 80; setNo++) {
                 const make = makeStageFor(date, setNo);
@@ -254,17 +198,23 @@ describe('saturation: difference content', () => {
                         const r = right as Shape;
                         const src = s.shapes[d.index];
                         if (JSON.stringify(l) !== JSON.stringify(src)) expect.fail(`left picture changed by sat: ${tag}`);
-                        // hue, lightness, position, size, kind, angle and stripes stay; only sat changes
-                        expect({ ...r, sat: l.sat }, tag).toEqual(l);
+                        // hue, position, size, kind, angle and stripes stay; only sat and light change
+                        expect(r.hue, tag).toBe(l.hue);
+                        expect({ ...r, sat: l.sat, light: l.light }, tag).toEqual(l);
                         if (Math.abs(Math.abs(r.sat - l.sat) - PARAMS.satDelta[si]) > EPS) expect.fail(`sat shift wrong: ${tag}`);
+                        if (Math.abs(Math.abs(r.light - l.light) - PARAMS.satLightDelta) > EPS) expect.fail(`light shift wrong: ${tag}`);
                         if (r.sat < SAT.min - EPS || r.sat > SAT.max + EPS) expect.fail(`right sat out of range: ${tag}`);
                         if (l.sat < SAT.min - EPS || l.sat > SAT.max + EPS) expect.fail(`left sat out of range: ${tag}`);
+                        const lo = PARAMS.shapeLight.min - PARAMS.satLightDelta - EPS;
+                        const hi = PARAMS.shapeLight.max + PARAMS.satLightDelta + EPS;
+                        if (r.light < lo || r.light > hi) expect.fail(`right light out of range: ${tag}`);
                         deltas.add(Number(PARAMS.satDelta[si].toFixed(6)));
                         if (r.sat > l.sat) seen.up++;
                         else seen.down++;
                         const delta = PARAMS.satDelta[si];
                         if (l.sat - delta < SAT.min - EPS && r.sat > l.sat) seen.edgeOnly++;
                         if (l.sat + delta > SAT.max + EPS && r.sat < l.sat) seen.edgeOnly++;
+                        pairs.add(`${r.sat > l.sat ? 'up' : 'down'}/${r.light > l.light ? 'up' : 'down'}`);
                         // hit circle: shape centre, size + hitMargin
                         if (Math.abs(d.x - l.x) > EPS || Math.abs(d.y - l.y) > EPS) expect.fail(`hit centre wrong: ${tag}`);
                         if (Math.abs(d.r - (l.size + PARAMS.hitMargin)) > EPS) expect.fail(`hit radius wrong: ${tag}`);
@@ -277,44 +227,6 @@ describe('saturation: difference content', () => {
         expect(seen.down).toBeGreaterThan(0);
         expect(seen.edgeOnly).toBeGreaterThan(0);
         expect([...deltas].sort()).toEqual([0.175]);
-    });
-
-    it('shifts saturation and lightness together from satLightFromDate on, with independent signs and no hue change', () => {
-        const pairs = new Set<string>();
-        for (const date of [SAT_LIGHT_DATE, 20270111]) {
-            for (let setNo = 1; setNo <= 80; setNo++) {
-                const make = makeStageFor(date, setNo);
-                for (const stage of STAGES) {
-                    const s = make(stage);
-                    const si = stage - 1;
-                    for (const d of s.diffs) {
-                        if (d.kind !== 'sat') continue;
-                        const tag = `date ${date} set ${setNo} stage ${stage} #${d.index}`;
-                        if (stage < SAT_FROM_STAGE) expect.fail(`sat before stage ${SAT_FROM_STAGE}: ${tag}`);
-                        const left = s.left[d.index];
-                        const right = s.right[d.index];
-                        if (!left || !right) expect.fail(`sat shape missing a side: ${tag}`);
-                        const l = left as Shape;
-                        const r = right as Shape;
-                        if (JSON.stringify(l) !== JSON.stringify(s.shapes[d.index])) expect.fail(`left picture changed by sat: ${tag}`);
-                        // hue, position, size, kind, angle and stripes stay; only sat and light change
-                        expect(r.hue, tag).toBe(l.hue);
-                        expect({ ...r, sat: l.sat, light: l.light }, tag).toEqual(l);
-                        if (Math.abs(Math.abs(r.sat - l.sat) - PARAMS.satDelta[si]) > EPS) expect.fail(`sat shift wrong: ${tag}`);
-                        if (Math.abs(Math.abs(r.light - l.light) - PARAMS.satLightDelta) > EPS) expect.fail(`light shift wrong: ${tag}`);
-                        if (r.sat < SAT.min - EPS || r.sat > SAT.max + EPS) expect.fail(`right sat out of range: ${tag}`);
-                        const lo = PARAMS.shapeLight.min - PARAMS.satLightDelta - EPS;
-                        const hi = PARAMS.shapeLight.max + PARAMS.satLightDelta + EPS;
-                        if (r.light < lo || r.light > hi) expect.fail(`right light out of range: ${tag}`);
-                        // hit circle: shape centre, size + hitMargin (same as colour)
-                        if (Math.abs(d.x - l.x) > EPS || Math.abs(d.y - l.y) > EPS) expect.fail(`hit centre wrong: ${tag}`);
-                        if (Math.abs(d.r - (l.size + PARAMS.hitMargin)) > EPS) expect.fail(`hit radius wrong: ${tag}`);
-                        if (judgeClick(s.diffs, new Set(), d.x, d.y) !== s.diffs.indexOf(d)) expect.fail(`centre tap missed: ${tag}`);
-                        pairs.add(`${r.sat > l.sat ? 'up' : 'down'}/${r.light > l.light ? 'up' : 'down'}`);
-                    }
-                }
-            }
-        }
         expect([...pairs].sort()).toEqual(['down/down', 'down/up', 'up/down', 'up/up']);
     });
 
@@ -368,7 +280,6 @@ describe('saturation: shares of the difference kinds', () => {
             [SAT_DATE, 1],
             [SAT_DATE, 301],
             [20270101, 1],
-            [SAT_LIGHT_DATE, 1],
         ];
         for (const [date, firstSet] of corpora) {
             const counts: Record<string, number> = {};

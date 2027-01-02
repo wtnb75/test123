@@ -203,7 +203,7 @@ const moveTarget = (src: Shape, dist: number, rng: Rng): Point => {
     return { x: src.x + Math.cos(ang) * dist, y: src.y + Math.sin(ang) * dist };
 };
 
-const propose = (si: number, index: number, src: Shape, rng: Rng, rotate = false, ring = false, stripe = false, sat = false, satLight = false): Proposal => {
+const propose = (si: number, index: number, src: Shape, rng: Rng, rotate = false, ring = false, stripe = false, sat = false): Proposal => {
     // a circle or a ring looks the same at every angle, so it never gets the rotate kind (it keeps the six / seven ordinary kinds)
     const canRotate = rotate && src.kind !== 'circle' && src.kind !== 'ring';
     // only a striped candidate can take the stripe-direction kind; without stripes no random number is drawn
@@ -235,11 +235,10 @@ const propose = (si: number, index: number, src: Shape, rng: Rng, rotate = false
         return { dst: { ...src, light }, diff: { kind, index, x: src.x, y: src.y, r: src.size + margin } };
     }
     if (kind === 'sat') {
-        // the saturation moves; hue and everything else stay. From `satLightFromDate` on the lightness moves too, with
-        // its own independent sign; earlier sets draw no extra random number (docs/spec/saturation-diff.md)
+        // the saturation and lightness move, each with its own sign; hue and everything else stay
+        // (docs/spec/saturation-diff.md)
         const nextSat = shiftSat(src.sat, PARAMS.satDelta[si], sign(rng));
-        const dst: Shape = { ...src, sat: nextSat };
-        if (satLight) dst.light = src.light + PARAMS.satLightDelta * sign(rng);
+        const dst: Shape = { ...src, sat: nextSat, light: src.light + PARAMS.satLightDelta * sign(rng) };
         return { dst, diff: { kind, index, x: src.x, y: src.y, r: src.size + margin } };
     }
     if (kind === 'move') {
@@ -326,7 +325,7 @@ const chooseBgDot = (dots: readonly Dot[], shapes: readonly Shape[], rng: Rng): 
     return candidates[Math.floor(rng() * candidates.length)];
 };
 
-const buildPicture = (stage: number, rng: Rng, rotate = false, background = false, ring = false, stripe = false, sat = false, satLight = false): Stage => {
+const buildPicture = (stage: number, rng: Rng, rotate = false, background = false, ring = false, stripe = false, sat = false): Stage => {
     const si = stage - 1;
     // stripes stay out of stages before `stripeFromStage` (and out of everything when the flag is off)
     const stripeOn = stripe && stage >= PARAMS.stripeFromStage;
@@ -352,7 +351,7 @@ const buildPicture = (stage: number, rng: Rng, rotate = false, background = fals
     const shapeWant = want - (bgDiff ? 1 : 0);
     for (const index of shuffle(shapes.map((_, i) => i), rng)) {
         if (diffs.length >= shapeWant) break;
-        const p = propose(si, index, shapes[index], rng, rotate, ring, stripeOn, satOn, satOn && satLight);
+        const p = propose(si, index, shapes[index], rng, rotate, ring, stripeOn, satOn);
         if (bgDiff && !apart(bgDiff, p.diff)) continue;
         if (!diffs.every((d) => apart(d, p.diff))) continue;
         right[index] = p.dst;
@@ -409,9 +408,8 @@ const buildMotionPicture = (stage: number, rng: Rng): Stage => {
  * `rotate` enables the rotation kind on still pictures (sets dated on or after `rotateFromDate`), `background`
  * allows one background difference (dated on or after `bgDiffFromDate`), `ring` mixes in the ring shape from
  * `ringFromStage` on (dated on or after `ringFromDate`), `stripe` adds stripes and the stripe-direction kind
- * from `stripeFromStage` on (dated on or after `stripeFromDate`), `sat` adds the saturation kind from
- * `satFromStage` on (dated on or after `satFromDate`), and `satLight` also shifts the lightness of a saturation
- * difference (dated on or after `satLightFromDate`); motion mode ignores any of them.
+ * from `stripeFromStage` on (dated on or after `stripeFromDate`), and `sat` adds the saturation kind from
+ * `satFromStage` on (dated on or after `satFromDate`); motion mode ignores any of them.
  */
 export const generateStage = (
     stage: number,
@@ -422,12 +420,11 @@ export const generateStage = (
     ring = false,
     stripe = false,
     sat = false,
-    satLight = false,
 ): Stage => {
     const s = clampStage(stage);
     const build = motion
         ? buildMotionPicture
-        : (stageNo: number, source: Rng) => buildPicture(stageNo, source, rotate, background, ring, stripe, sat, satLight);
+        : (stageNo: number, source: Rng) => buildPicture(stageNo, source, rotate, background, ring, stripe, sat);
     let best = build(s, rng);
     for (let i = 1; i <= PARAMS.regenMax && best.diffs.length < wantedDiffs(s - 1, best.left.length); i++) {
         const next = build(s, rng);

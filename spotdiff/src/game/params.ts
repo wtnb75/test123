@@ -78,13 +78,11 @@ export const PARAMS = {
     // shifted saturation must stay in `shapeSat`, so the other direction is taken when it would leave it.
     // `satDelta` must stay <= (shapeSat.max - shapeSat.min) / 2 (0.175) so that one direction always fits; it is the
     // largest such delta because the colour difference it makes is already smaller than the tone difference's.
-    // From `satLightFromDate` (YYYYMMDD) on, the saturation difference also moves the lightness by `satLightDelta`
-    // (its own ± sign; the shape lightness 0.4-0.6 stays inside 0.28-0.72 without a range check). Earlier sets keep
-    // their exact old pictures (no extra random number is drawn).
+    // The saturation difference also moves the lightness by `satLightDelta` (its own ± sign; the shape lightness
+    // 0.4-0.6 stays inside 0.28-0.72 without a range check).
     satFromDate: 20261231,
     satFromStage: 3,
     satDelta: [0, 0, 0.175, 0.175, 0.175],
-    satLightFromDate: 20270110,
     satLightDelta: 0.12,
     moveDist: [60, 44, 32, 24, 18],
     scaleDelta: [0.6, 0.45, 0.35, 0.28, 0.22],
