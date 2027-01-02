@@ -149,10 +149,10 @@ describe('the Title demo follows the selected mode (docs/spec/title-demo.md "モ
     });
 
     it.each([
-        { when: 'before the start date', now: new Date(2027, 0, 20, 12, 0, 0), partners: swapPartners },
-        { when: 'on the start date', now: new Date(2027, 1, 1, 12, 0, 0), partners: swapPartners },
-        { when: 'the day after the start date', now: new Date(2027, 1, 2, 12, 0, 0), partners: diagonalPartners },
-        { when: 'two days after the start date', now: new Date(2027, 1, 3, 12, 0, 0), partners: knightPartners },
+        { when: 'on an earlier diagonal day', now: new Date(2026, 11, 31, 12, 0, 0), partners: diagonalPartners },
+        { when: 'on a basic day', now: new Date(2027, 1, 1, 12, 0, 0), partners: swapPartners },
+        { when: 'on a diagonal day', now: new Date(2027, 1, 2, 12, 0, 0), partners: diagonalPartners },
+        { when: 'on a knight day', now: new Date(2027, 1, 3, 12, 0, 0), partners: knightPartners },
     ])('starts the demo with the day rule when Title opens in DAILY $when', ({ now, partners }) => {
         vi.useFakeTimers();
         vi.setSystemTime(now);

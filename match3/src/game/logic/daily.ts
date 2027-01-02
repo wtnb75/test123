@@ -19,10 +19,8 @@ export const DAILY_STAGE: StageDef = { goal: Number.POSITIVE_INFINITY, moves: MO
 
 /** How the stones of a daily day may swap (docs/spec/daily-board.md "日付と交換ルール"). */
 export type DailyRule = 'basic' | 'diagonal' | 'knight';
-/** The three rules in the order the days take them from `DAILY_RULE_FROM_DATE` on. */
+/** The three rules in the order the days take them (by day number modulo 3). */
 export const DAILY_RULES: readonly DailyRule[] = ['basic', 'diagonal', 'knight'];
-/** Dates before this one (`YYYY-MM-DD`) keep the basic rule and the board they had (a day not yet delivered). */
-export const DAILY_RULE_FROM_DATE = '2027-02-01';
 
 const DAY_MS = 86400000;
 const RULE_PARTNERS: Record<DailyRule, Partners> = {
@@ -37,12 +35,8 @@ function dayNumber(dateKey: string): number {
     return Math.floor(Date.UTC(year, month - 1, day) / DAY_MS);
 }
 
-/** The swap rule of a day: basic before the start date, then basic, diagonal and knight day by day. */
-export const dailyRule = (dateKey: string): DailyRule => {
-    if (dateKey < DAILY_RULE_FROM_DATE) return 'basic';
-    const offset = dayNumber(dateKey) - dayNumber(DAILY_RULE_FROM_DATE);
-    return DAILY_RULES[((offset % 3) + 3) % 3];
-};
+/** The swap rule of a day: basic, diagonal and knight cycle by the day number (days since 1970-01-01, UTC). */
+export const dailyRule = (dateKey: string): DailyRule => DAILY_RULES[((dayNumber(dateKey) % 3) + 3) % 3];
 
 /** Who may swap with whom on that day (docs/spec/daily-board.md). */
 export const dailyPartners = (dateKey: string): Partners => RULE_PARTNERS[dailyRule(dateKey)];

@@ -79,9 +79,7 @@
 2. `diagonal`: ナナメの 4 マス（右下・左下・左上・右上。`diagonalPartners`。[ステージ](stages.md) の 4〜6 面と同じ）。
 3. `knight`: 桂馬の位置の最大 8 マス（下 2・右 1、下 2・左 1、下 1・右 2、下 1・左 2、上 1・右 2、上 1・左 2、上 2・右 1、上 2・左 1。`knightPartners`。[ステージ](stages.md) の 7〜9 面と同じ）。
 
-- `dateKey` が `DAILY_RULE_FROM_DATE`（`2027-02-01`）より前の日付は、すべて `basic`。初期盤面も今までと同じ（日付が同じなら、これまでどおりの盤面・補充になる）。
-- `DAILY_RULE_FROM_DATE` 以降の日付は、開始日からの日数（`dateKey` を UTC の日番号にして引いた差）を 3 で割った余りで、`DAILY_RULES` の順に割り当てる（開始日が `basic`、翌日が `diagonal`、翌々日が `knight`、その翌日は `basic` …）。3 つのルールはどれも同じ割合で出る（例: 開始日から 90 日で 30 日ずつ）。
-- 開始日は、この変更の PR がマージされる時点でまだ配信されていない日付にする。マージがその日以降になるなら、開始日を後ろへ直す。
+- 日付の日番号（`dateKey` を UTC の日番号にした値）を 3 で割った余りで、`DAILY_RULES` の順に割り当てる（余り 0 が `basic`、1 が `diagonal`、2 が `knight`）。どの日付でも 3 日周期で変わり、3 つのルールはどれも同じ割合で出る（例: 90 日で 30 日ずつ）。
 
 ### 乱数を引く順
 
@@ -120,7 +118,6 @@
 | `DAILY_STAGE` | `{ goal: Infinity, moves: MOVES }` | 日替わりの 1 プレイの面データの基本（目標なし・30 手。交換のルールは `dailyStage(dateKey)` が足す） |
 | `DAILY_SEED_PREFIX` | `match3-daily:` | シード文字列の接頭辞 |
 | `DAILY_RULES` | `['basic', 'diagonal', 'knight']` | 日付に割り当てる交換ルールの順 |
-| `DAILY_RULE_FROM_DATE` | `2027-02-01` | 交換ルールが日付で変わり始める日（`YYYY-MM-DD`。この日より前は基本ルールのまま） |
 | `TITLE_MODE_FROM_BOTTOM` | 204 | Title のモード行の中心 y = H − この値 |
 | `TITLE_MODE_W` / `TITLE_MODE_H` / `TITLE_MODE_GAP` | 108 / 44 / 12 | モードボタンの幅・高さ（タップの的）・間 |
 | 保存キー | `match3.best.daily` | その日のベストの保存キー |
@@ -131,8 +128,8 @@
 
 ## 技術要件（追加分）
 
-- 純ロジックは `src/game/logic/daily.ts` に置く: `modeOf`・`dailyDateKey`・`fnv1a32`・`dailySeed`・`mulberry32`・`dailyRng`・`DAILY_STAGE`・`DAILY_RULES`・`DAILY_RULE_FROM_DATE`・`dailyRule`・`dailyPartners`・`dailyStage`・`createDailyRound`・`createDailyBestStore`・`recordDailyBest`・`dailyBestLabel`・`formatDailyBest`・`pageDailyBest`。
-- `dailyRule(dateKey)` は `dateKey` が `DAILY_RULE_FROM_DATE` より前なら `'basic'`、それ以外は `dateKey` の日番号（`Date.UTC` を 86400000 で割った値）と `DAILY_RULE_FROM_DATE` の日番号の差を 3 で割った余りで `DAILY_RULES` から選ぶ（`basic` は `swapPartners`、`diagonal` は `diagonalPartners`、`knight` は `knightPartners`）。`dailyPartners(dateKey)` はその `Partners` を返し、`dailyStage(dateKey)` は `{ ...DAILY_STAGE, swapPartners: dailyPartners(dateKey) }` を返す。
+- 純ロジックは `src/game/logic/daily.ts` に置く: `modeOf`・`dailyDateKey`・`fnv1a32`・`dailySeed`・`mulberry32`・`dailyRng`・`DAILY_STAGE`・`DAILY_RULES`・`dailyRule`・`dailyPartners`・`dailyStage`・`createDailyRound`・`createDailyBestStore`・`recordDailyBest`・`dailyBestLabel`・`formatDailyBest`・`pageDailyBest`。
+- `dailyRule(dateKey)` は `dateKey` の日番号（`Date.UTC` を 86400000 で割った値）を 3 で割った余りで `DAILY_RULES` から選ぶ（0 が `'basic'`、1 が `'diagonal'`、2 が `'knight'`。`basic` は `swapPartners`、`diagonal` は `diagonalPartners`、`knight` は `knightPartners`）。`dailyPartners(dateKey)` はその `Partners` を返し、`dailyStage(dateKey)` は `{ ...DAILY_STAGE, swapPartners: dailyPartners(dateKey) }` を返す。
 - `createDailyRound(dateKey)` は `new Round(dailyRng(dateKey), { stages: [dailyStage(dateKey)], index: 0, score: 0 })`。`Round` は変えない。
 - `Title` のデモは `demoPartners(mode, dateKey)`（`daily` は `dailyPartners(dateKey)`、それ以外は `swapPartners`。[Title とデモ](title-demo.md)）を `createDemoGame` に渡す。モードを切り替えると、古いデモを片付けて（`DemoView.destroy`）新しいルールでデモを作り直す。
 - `createDailyBestStore(dateKey, { storage })` は `BestStore('match3', { mode: 'daily', ... })` に、`date === dateKey` の値だけを返す `getItem` の包みを渡す。`today` は `dateKey` を返す。`recordDailyBest(store, score)` は新記録の判定（`isNewBest`）と、新記録のときだけ `DAILY <score>` での保存を行う。
@@ -144,9 +141,9 @@
 - 日付キー: ローカルの `2026-12-31 23:59:59` → `2026-12-31`、`2027-01-01 00:00:00` → `2027-01-01`、`2026-01-05 12:00:00` → `2026-01-05`。
 - 種と乱数: `fnv1a32('match3-daily:2026-12-31')` = 2948218206、`dailySeed('2027-01-01')` = 1891076570、mulberry32 の最初の 3 値が手計算の表と一致する。同じ日付は同じ列、別の日付は別の列。
 - 同じ日付: 初期盤面（盤面と石の種類）が一致する。同じ手順（同じ交換を 6 回）で、各手の結果（`steps`）・盤面・スコアが一致する。盤面は 8 × 8・6 色・そろい無し・手あり。ナナメの日・桂馬の日も同じ（交換ルール・初期盤面・同じ手順の補充が一致する）。
-- 日付が違うと初期盤面が違う。開始日から 3 日で 3 つの交換ルールとそれぞれの盤面になる。
-- 日付と交換ルール: `DAILY_RULES` が `['basic', 'diagonal', 'knight']`、`DAILY_RULE_FROM_DATE` が `2027-02-01`。開始日より前の日付（`2026-12-31`・`2027-01-01`・`2027-01-31`）はすべて `basic` で、`dailyPartners` が `swapPartners`。開始日は `basic`、翌日は `diagonal`、翌々日は `knight`、その翌日は `basic`。開始日から 90 日で 3 つがそれぞれ 30 日。`dailyPartners` はルールどおりに `swapPartners` / `diagonalPartners` / `knightPartners` を返す。
-- 開始日より前の日付の盤面は今までと同じ（`2026-12-31` の盤面が固定した期待値と一致し、`2027-01-31` の盤面が `new Round(dailyRng(date), { stages: [DAILY_STAGE], index: 0 })` の盤面と一致する）。`dailyStage(date)` は `DAILY_STAGE` と同じ `goal`（無限大）・`moves`（30）で、`swapPartners` がその日のルール、`slide` は無い。
+- 日付が違うと初期盤面が違う。続く 3 日で 3 つの交換ルールとそれぞれの盤面になる。
+- 日付と交換ルール: `DAILY_RULES` が `['basic', 'diagonal', 'knight']`。`2027-02-01` は `basic`、翌日は `diagonal`、翌々日は `knight`、その翌日は `basic` で、それより前の日付（`2026-12-31` は `diagonal`、`2027-01-01` は `knight`）も同じ 3 日周期で決まる。90 日で 3 つがそれぞれ 30 日。`dailyPartners` はルールどおりに `swapPartners` / `diagonalPartners` / `knightPartners` を返す。
+- `dailyStage(date)` は `DAILY_STAGE` と同じ `goal`（無限大）・`moves`（30）で、`swapPartners` がその日のルール、`slide` は無い。
 - ナナメの日: `createDailyRound` の `partners` が `diagonalPartners`（`isDiagonalRule` で true）、`hasMove` がそのルールで真、`findHint` の 2 マスがナナメの隣（`|dr| = |dc| = 1`）、その手を `swap` が受け付け、上下左右の隣の交換は受け付けない。
 - 桂馬の日: `partners` が `knightPartners`（`isKnightRule` で true）、`findHint` の 2 マスが桂馬の位置（`|dr| × |dc| = 2`）、その手を `swap` が受け付け、上下左右の隣の交換は受け付けない。
 - 基本ルール: 手数 `MOVES`（30）・スコア 0・面 1・スライドでない。手数を 1 にした Round で成立する交換をすると `next` が `ending`（`stageClear` / `allClear` にならない）。`afterTurn([DAILY_STAGE], 0, 10 億, 5)` は `continue`、手数 0 で `fail`。
@@ -160,7 +157,7 @@
 
 - Title に `STAGE` / `DAILY` のモード選択が出て、`DAILY` を選んで START すると、その日の盤面（8 × 8・6 色・30 手）が始まる。別の端末でも同じ日付なら同じ初期盤面と交換ルール。
 - 同じ日付・同じ打ち方なら、補充も同じ順になる。日付が変わると盤面（と交換ルール）が変わる。
-- DAILY の交換・ヒント・手詰まりのシャッフルは、その日の交換ルール（基本・ナナメ・桂馬）で動く。開始日より前の日付は今までどおり基本ルールと今までの盤面。
+- DAILY の交換・ヒント・手詰まりのシャッフルは、その日の交換ルール（基本・ナナメ・桂馬。日付の日番号を 3 で割った余りで 3 日周期に決まる）で動く。
 - Title のデモは、`STAGE` では今までどおり、`DAILY` ではその日の交換ルールで流れる（文を使わず、交換の仕方が見て分かる）。
 - DAILY の Result では `DAILY  SCORE` とその日のベスト（新記録なら `NEW BEST!`）が出る。通常の自己ベスト・ステージの記録には影響しない。日付が変わると前の日のベストは出ない。
 - `STAGE` は今までどおり 12 面を遊べ、`?stage=`・`__qa.gotoStage`・既存のテストが期待値のまま通る（Title のデモ窓の寸法は [Title とデモ](title-demo.md) の更新値）。

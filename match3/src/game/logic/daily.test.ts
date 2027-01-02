@@ -11,7 +11,6 @@ import {
     swapPartners,
 } from './board';
 import {
-    DAILY_RULE_FROM_DATE,
     DAILY_RULES,
     DAILY_STAGE,
     createDailyBestStore,
@@ -31,7 +30,6 @@ import {
     recordDailyBest,
 } from './daily';
 import { findHint } from './hint';
-import { Round } from './round';
 import { afterTurn } from './stages';
 
 function memory(initial: Record<string, string> = {}): KeyValueStorage & { data: Record<string, string> } {
@@ -56,9 +54,9 @@ function addDays(dateKey: string, days: number): string {
     return `${at.getUTCFullYear()}-${pad(at.getUTCMonth() + 1)}-${pad(at.getUTCDate())}`;
 }
 
-const BASIC_DAY = DAILY_RULE_FROM_DATE;
-const DIAGONAL_DAY = addDays(DAILY_RULE_FROM_DATE, 1);
-const KNIGHT_DAY = addDays(DAILY_RULE_FROM_DATE, 2);
+const BASIC_DAY = '2027-02-01';
+const DIAGONAL_DAY = addDays(BASIC_DAY, 1);
+const KNIGHT_DAY = addDays(BASIC_DAY, 2);
 
 describe('dailyDateKey', () => {
     it('formats the local calendar date as YYYY-MM-DD', () => {
@@ -93,7 +91,8 @@ describe('dailySeed / dailyRng (docs/spec/daily-board.md "種")', () => {
 
 describe('createDailyRound', () => {
     it('plays the basic rules: 8 x 8, 6 colours, MOVES moves, neighbour swaps, no stage goal', () => {
-        const round = createDailyRound(TODAY);
+        const round = createDailyRound(BASIC_DAY);
+        expect(round.partners).toBe(swapPartners);
         expect(round.moves).toBe(MOVES);
         expect(round.score).toBe(0);
         expect(round.board).toHaveLength(8);
@@ -146,19 +145,8 @@ describe('createDailyRound', () => {
 });
 
 describe("the day's swap rule (docs/spec/daily-board.md)", () => {
-    it('starts on a date not yet delivered when the change ships, with the three rules in order', () => {
-        expect(DAILY_RULE_FROM_DATE).toBe('2027-02-01');
+    it('cycles basic, diagonal and knight by day number, evenly over 90 days', () => {
         expect(DAILY_RULES).toEqual(['basic', 'diagonal', 'knight']);
-    });
-
-    it('keeps every date before the start date on the basic rule', () => {
-        for (const date of ['2026-12-31', '2027-01-01', '2027-01-31', addDays(DAILY_RULE_FROM_DATE, -1)]) {
-            expect(dailyRule(date)).toBe('basic');
-            expect(dailyPartners(date)).toBe(swapPartners);
-        }
-    });
-
-    it('rotates basic, diagonal and knight from the start date, evenly over 90 days', () => {
         expect(dailyRule(BASIC_DAY)).toBe('basic');
         expect(dailyRule(DIAGONAL_DAY)).toBe('diagonal');
         expect(dailyRule(KNIGHT_DAY)).toBe('knight');
@@ -167,31 +155,20 @@ describe("the day's swap rule (docs/spec/daily-board.md)", () => {
         expect(dailyPartners(DIAGONAL_DAY)).toBe(diagonalPartners);
         expect(dailyPartners(KNIGHT_DAY)).toBe(knightPartners);
         const counts: Record<string, number> = { basic: 0, diagonal: 0, knight: 0 };
-        for (let i = 0; i < 90; i++) counts[dailyRule(addDays(DAILY_RULE_FROM_DATE, i))] += 1;
+        for (let i = 0; i < 90; i++) counts[dailyRule(addDays(BASIC_DAY, i))] += 1;
         expect(counts).toEqual({ basic: 30, diagonal: 30, knight: 30 });
     });
 
-    it('keeps the rule and the board of dates before the start date exactly as they were', () => {
-        const round = createDailyRound('2026-12-31');
-        expect(round.partners).toBe(swapPartners);
-        expect(round.board.map((row) => row.join(''))).toEqual([
-            '15504004',
-            '42524200',
-            '30212320',
-            '13344324',
-            '21005405',
-            '35445050',
-            '33533122',
-            '53224153',
-        ]);
-        const before = '2027-01-31';
-        const old = new Round(dailyRng(before), { stages: [DAILY_STAGE], index: 0 });
-        expect(createDailyRound(before).board).toEqual(old.board);
-        expect(createDailyRound(before).partners).toBe(swapPartners);
+    it('uses the day rule for every date, including earlier dates', () => {
+        expect(dailyRule('2026-12-31')).toBe('diagonal');
+        expect(dailyRule('2027-01-01')).toBe('knight');
+        expect(createDailyRound('2026-12-31').partners).toBe(diagonalPartners);
+        expect(createDailyRound('2027-01-01').partners).toBe(knightPartners);
+        expect(createDailyRound('2026-12-31').board).not.toEqual(createDailyRound(BASIC_DAY).board);
     });
 
     it("builds the day's stage from DAILY_STAGE with the day's partners", () => {
-        for (const date of ['2026-12-31', DIAGONAL_DAY, KNIGHT_DAY]) {
+        for (const date of [BASIC_DAY, DIAGONAL_DAY, KNIGHT_DAY]) {
             const stage = dailyStage(date);
             expect(stage.goal).toBe(DAILY_STAGE.goal);
             expect(stage.moves).toBe(MOVES);
@@ -254,7 +231,7 @@ describe("the day's swap rule (docs/spec/daily-board.md)", () => {
         }
     });
 
-    it('gives three different rules and boards on the three days from the start date', () => {
+    it('gives three different rules and boards on three consecutive days', () => {
         const days = [BASIC_DAY, DIAGONAL_DAY, KNIGHT_DAY];
         expect(new Set(days.map(dailyRule)).size).toBe(3);
         const boards = days.map((date) => JSON.stringify(createDailyRound(date).board));
