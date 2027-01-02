@@ -2,6 +2,7 @@
 // device's local date, and that day's own best record. Pure: the date, the storage and the rng are injected.
 import { BestStore, browserStorage, localDateString, parseBest, type Best, type KeyValueStorage } from 'best-store';
 import { GAME_ID, MOVES } from '../params';
+import { type Partners, diagonalPartners, knightPartners, swapPartners } from './board';
 import { Round } from './round';
 import { isNewBest } from './score';
 import type { StageDef } from './stages';
@@ -15,6 +16,33 @@ export const modeOf = (data?: { mode?: unknown }): Mode => (data?.mode === 'dail
 export const DAILY_SEED_PREFIX = 'match3-daily:';
 /** The daily play's one stage: the basic rules, 30 moves and no goal (it ends when the moves run out). */
 export const DAILY_STAGE: StageDef = { goal: Number.POSITIVE_INFINITY, moves: MOVES };
+
+/** How the stones of a daily day may swap (docs/spec/daily-board.md "日付と交換ルール"). */
+export type DailyRule = 'basic' | 'diagonal' | 'knight';
+/** The three rules in the order the days take them (by day number modulo 3). */
+export const DAILY_RULES: readonly DailyRule[] = ['basic', 'diagonal', 'knight'];
+
+const DAY_MS = 86400000;
+const RULE_PARTNERS: Record<DailyRule, Partners> = {
+    basic: swapPartners,
+    diagonal: diagonalPartners,
+    knight: knightPartners,
+};
+
+/** The day's number (days since 1970-01-01, UTC so no time zone or DST shift). */
+function dayNumber(dateKey: string): number {
+    const [year, month, day] = dateKey.split('-').map(Number);
+    return Math.floor(Date.UTC(year, month - 1, day) / DAY_MS);
+}
+
+/** The swap rule of a day: basic, diagonal and knight cycle by the day number (days since 1970-01-01, UTC). */
+export const dailyRule = (dateKey: string): DailyRule => DAILY_RULES[((dayNumber(dateKey) % 3) + 3) % 3];
+
+/** Who may swap with whom on that day (docs/spec/daily-board.md). */
+export const dailyPartners = (dateKey: string): Partners => RULE_PARTNERS[dailyRule(dateKey)];
+
+/** The day's single stage: no goal, `MOVES` moves and the day's swap rule. */
+export const dailyStage = (dateKey: string): StageDef => ({ ...DAILY_STAGE, swapPartners: dailyPartners(dateKey) });
 
 const FNV_OFFSET = 0x811c9dc5;
 const FNV_PRIME = 0x01000193;
@@ -48,9 +76,9 @@ export const mulberry32 = (seed: number): (() => number) => {
 
 export const dailyRng = (dateKey: string): (() => number) => mulberry32(dailySeed(dateKey));
 
-/** A daily play: the basic rules (8 x 8, 6 colours, MOVES moves, neighbour swaps) with no stage goal. */
+/** A daily play: 8 x 8, 6 colours, `MOVES` moves, the day's swap rule and no stage goal. */
 export const createDailyRound = (dateKey: string): Round =>
-    new Round(dailyRng(dateKey), { stages: [DAILY_STAGE], index: 0, score: 0 });
+    new Round(dailyRng(dateKey), { stages: [dailyStage(dateKey)], index: 0, score: 0 });
 
 /** The label saved with a daily best (never shown on the index page, which reads `match3.best`). */
 export const dailyBestLabel = (score: number): string => `DAILY ${score}`;

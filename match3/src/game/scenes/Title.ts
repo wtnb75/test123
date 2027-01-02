@@ -4,9 +4,9 @@ import { TitleDemoRunner } from 'title-demo';
 import { onKeyDown } from 'input';
 import { SceneExit } from 'scene';
 import { FONT_HELP, FONT_RESULT, FONT_TITLE, FONT_TITLE_SUB, MOVES, TITLE_MODE_H, TITLE_MODE_W } from '../params';
-import { dailyDateKey, formatDailyBest, modeOf, pageDailyBest, type Mode } from '../logic/daily';
-import { createDemoGame, DEMO_OPTIONS, type DemoDetail, type DemoState, type Move } from '../logic/demo';
-import { titleLayout } from '../logic/layout';
+import { dailyDateKey, dailyRule, formatDailyBest, modeOf, pageDailyBest, type Mode } from '../logic/daily';
+import { createDemoGame, DEMO_OPTIONS, demoPartners, type DemoDetail, type DemoState, type Move } from '../logic/demo';
+import { titleLayout, type DemoWindow } from '../logic/layout';
 import { STAGES } from '../logic/stages';
 import { formatBest } from '../logic/score';
 import {
@@ -37,6 +37,8 @@ export class Title extends Scene {
     /** The demo (docs/spec/title-demo.md); null when the window does not fit. */
     private view: DemoView | null = null;
     private runner: TitleDemoRunner<DemoState, Move, DemoDetail> | null = null;
+    /** Where the demo window sits at this height (replaced when the Scene is rebuilt). */
+    private demoWin: DemoWindow | null = null;
     /** The selected mode (docs/spec/daily-board.md); kept when Title is rebuilt for a resize. */
     private mode: Mode = 'stage';
     private modeButtons: ButtonHandle[] = [];
@@ -62,7 +64,11 @@ export class Title extends Scene {
         HELP_LINES.forEach((line, i) => addLabel(this, cx, layout.helpY[i], line, FONT_HELP, COLOR.sub));
         this.bestText = addLabel(this, cx, layout.bestY, '', FONT_RESULT, COLOR.accent);
         this.refreshBest();
-        this.buildDemo(layout.demo);
+        this.demoWin = layout.demo;
+        // The previous Scene's demo objects went with its shutdown; start clean (only setMode must destroy).
+        this.view = null;
+        this.runner = null;
+        this.buildDemo();
         // The notice first: it reports to the buttons below when it appears or goes away.
         const buttons: ButtonHandle[] = [];
         this.guard = new RotateGuard(this, (active) => {
@@ -100,6 +106,7 @@ export class Title extends Scene {
                 size: { get: () => ({ w: this.scale.gameSize.width, h: this.scale.gameSize.height }), enumerable: true },
                 guard: { get: () => this.guard.active, enumerable: true },
                 mode: { get: () => this.mode, enumerable: true },
+                demoRule: { get: () => (this.mode === 'daily' ? dailyRule(dailyDateKey(new Date())) : 'basic'), enumerable: true },
                 demoVisible: { get: () => this.view !== null, enumerable: true },
                 demoPhase: { get: () => this.runner?.director.phase ?? null, enumerable: true },
                 demoRounds: { get: () => this.runner?.director.rounds ?? 0, enumerable: true },
@@ -117,14 +124,17 @@ export class Title extends Scene {
         view.setOpacity(runner.opacity());
     }
 
-    private buildDemo(win: ReturnType<typeof titleLayout>['demo']) {
+    private buildDemo() {
+        this.view?.destroy();
         this.view = null;
         this.runner = null;
+        const win = this.demoWin;
         if (!win) return;
         const view = new DemoView(this, win);
         this.view = view;
-        // The demo has its own random numbers, apart from the Game's.
-        this.runner = new TitleDemoRunner(createDemoGame(Math.random, () => view.busy), DEMO_OPTIONS);
+        // The demo has its own random numbers, apart from the Game's. DAILY shows that day's swap rule.
+        const partners = demoPartners(this.mode, dailyDateKey(new Date()));
+        this.runner = new TitleDemoRunner(createDemoGame(Math.random, () => view.busy, partners), DEMO_OPTIONS);
         view.redraw(this.runner.state.round);
     }
 
@@ -132,12 +142,13 @@ export class Title extends Scene {
         if (screenSizeChanged(this)) this.exit.to('Title', { mode: this.mode });
     }
 
-    /** Switches the mode row and the best line without starting a play. */
+    /** Switches the mode row, the best line and the demo's swap rule without starting a play. */
     private setMode(mode: Mode) {
         if (this.mode === mode) return;
         this.mode = mode;
         this.modeButtons.forEach((b) => b.refresh());
         this.refreshBest();
+        this.buildDemo();
     }
 
     /** The best line shows the selected mode's best: the all-time best, or today's daily best. */

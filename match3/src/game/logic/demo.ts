@@ -3,27 +3,46 @@
 // being replayed" check come in as arguments.
 import type { DemoGame, DemoOptions } from 'title-demo';
 import { COLS, DEMO_DECOYS, DEMO_FADE_MS, DEMO_MOVES_PER_RUN, DEMO_THINK_MS, DEMO_WAIT_MS, MOVES, ROWS } from '../params';
-import { canSwap, samePos, swapCells, swapPartners, type Board, type Kinds, type Pos, type Rng } from './board';
+import {
+    type Board,
+    type Kinds,
+    type Partners,
+    type Pos,
+    type Rng,
+    canSwap,
+    samePos,
+    swapCells,
+    swapPartners,
+} from './board';
+import { DAILY_STAGE, dailyPartners, type Mode } from './daily';
 import { Round, type Step } from './round';
 import { planClear } from './special';
+import type { StageDef } from './stages';
 
 /** Measuring a move only needs the count, so the colour swept by a caught colour stone is fixed. */
 const measureRng = () => 0;
 
-/** A move: two neighbouring stones; `a` is the one first in the search order (left or upper). */
+/** A move: two stones the swap rule joins; `a` is the one first in the search order (left or upper). */
 export type Move = [Pos, Pos];
+
+/** The demo's swap rule: DAILY shows that day's rule, STAGE the basic one (docs/spec/title-demo.md). */
+export const demoPartners = (mode: Mode, dateKey: string): Partners =>
+    mode === 'daily' ? dailyPartners(dateKey) : swapPartners;
 
 const sameMove = (x: Move, y: Move): boolean =>
     (samePos(x[0], y[0]) && samePos(x[1], y[1])) || (samePos(x[0], y[1]) && samePos(x[1], y[0]));
 
-/** Every neighbouring pair once, row by row from the top, left to right, the right neighbour before the lower one. */
-export function candidateMoves(): Move[] {
+/**
+ * Every pair the rule joins once, row by row from the top, left to right, in the order of the rule's partners
+ * (basic: the right neighbour before the lower one; diagonal: down-right before down-left; knight: the rule order).
+ */
+export function candidateMoves(partners: Partners = swapPartners): Move[] {
     const out: Move[] = [];
     for (let r = 0; r < ROWS; r++) {
         for (let c = 0; c < COLS; c++) {
             const a = { r, c };
-            for (const b of swapPartners(a, ROWS, COLS)) {
-                if ((b.r > a.r || (b.r === a.r && b.c > a.c)) && canSwap(a, b, ROWS, COLS)) out.push([a, b]);
+            for (const b of partners(a, ROWS, COLS)) {
+                if ((b.r > a.r || (b.r === a.r && b.c > a.c)) && canSwap(a, b, ROWS, COLS, partners)) out.push([a, b]);
             }
         }
     }
@@ -44,9 +63,14 @@ function firstClearCount(board: Board, kinds: Kinds, [a, b]: Move): number | nul
  * on a tie. The previous move is left out, unless it is the only one. Refills are not looked ahead (they depend on
  * the random numbers). The first one is the bot's move.
  */
-export function rankMoves(board: Board, kinds: Kinds, last: Move | null): Move[] {
+export function rankMoves(
+    board: Board,
+    kinds: Kinds,
+    last: Move | null,
+    partners: Partners = swapPartners,
+): Move[] {
     const scored: { move: Move; count: number }[] = [];
-    for (const move of candidateMoves()) {
+    for (const move of candidateMoves(partners)) {
         const count = firstClearCount(board, kinds, move);
         if (count !== null) scored.push({ move, count });
     }
@@ -57,8 +81,13 @@ export function rankMoves(board: Board, kinds: Kinds, last: Move | null): Move[]
 }
 
 /** The bot's move: the best of `rankMoves`; null when no swap makes a clear. */
-export function chooseMove(board: Board, kinds: Kinds, last: Move | null): Move | null {
-    return rankMoves(board, kinds, last)[0] ?? null;
+export function chooseMove(
+    board: Board,
+    kinds: Kinds,
+    last: Move | null,
+    partners: Partners = swapPartners,
+): Move | null {
+    return rankMoves(board, kinds, last, partners)[0] ?? null;
 }
 
 /**
@@ -111,22 +140,27 @@ export const DEMO_OPTIONS: DemoOptions = {
 };
 
 /**
- * One run is `DEMO_MOVES_PER_RUN` moves of a fresh Round (its own random numbers, not the Game's). While the
- * last move is still being replayed (`isBusy`), the next move waits.
+ * One run is `DEMO_MOVES_PER_RUN` moves of a fresh Round (its own random numbers, not the Game's) with the swap
+ * rule `partners` (basic when left out). While the last move is still being replayed (`isBusy`), the next move waits.
  */
-export function createDemoGame(rng: Rng, isBusy: () => boolean): DemoGame<DemoState, Move, DemoDetail> {
+export function createDemoGame(
+    rng: Rng,
+    isBusy: () => boolean,
+    partners: Partners = swapPartners,
+): DemoGame<DemoState, Move, DemoDetail> {
+    const stage: StageDef = { ...DAILY_STAGE, swapPartners: partners };
     return {
-        start: () => ({ round: new Round(rng), lastMove: null }),
+        start: () => ({ round: new Round(rng, { stages: [stage], index: 0 }), lastMove: null }),
         plan: (s) => {
             if (isBusy()) return 'pending';
             const done = s.round.moves <= MOVES - DEMO_MOVES_PER_RUN;
-            const move = done ? null : chooseMove(s.round.board, s.round.kinds, s.lastMove);
+            const move = done ? null : chooseMove(s.round.board, s.round.kinds, s.lastMove, partners);
             return move ? [move] : null;
         },
         play: (s, move) => {
             const [a, b] = move;
             // The decoys come from the board and the previous move the plan was made from (before the swap).
-            const decoys = pickDecoys(rankMoves(s.round.board, s.round.kinds, s.lastMove), move);
+            const decoys = pickDecoys(rankMoves(s.round.board, s.round.kinds, s.lastMove, partners), move);
             const out = s.round.swap(a, b);
             s.lastMove = move;
             if (!out.accepted) return { moved: false, roundDone: false, detail: { a, b, decoys, steps: [], shuffled: false } };

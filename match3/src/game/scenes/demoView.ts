@@ -17,6 +17,8 @@ export const DEMO_DEPTH = { panel: 0, gems: 1, frame: 2, cover: 3 } as const;
 export const TITLE_TEXT_DEPTH = 4;
 
 export class DemoView {
+    private readonly panel: GameObjects.Graphics;
+    private readonly cover: GameObjects.Rectangle;
     private readonly layer: GameObjects.Container;
     private readonly frame: GameObjects.Rectangle;
     private gems: (Gem | null)[][] = [];
@@ -31,7 +33,7 @@ export class DemoView {
         private readonly win: DemoWindow,
     ) {
         this.scale = win.cell / CELL;
-        scene.add
+        this.panel = scene.add
             .graphics()
             .fillStyle(COLOR.panel, 1)
             .fillRoundedRect(win.x, win.y, win.side, win.side, PANEL_RADIUS)
@@ -44,7 +46,7 @@ export class DemoView {
             .setVisible(false)
             .setDepth(DEMO_DEPTH.frame);
         // Refills fall in from above the window: this cover (the Title's background) hides them above its top edge.
-        scene.add
+        this.cover = scene.add
             .rectangle(0, 0, scene.scale.gameSize.width, win.y, BG_COLOR)
             .setOrigin(0, 0)
             .setDepth(DEMO_DEPTH.cover);
@@ -68,6 +70,15 @@ export class DemoView {
         this.rest?.remove(false);
         this.rest = null;
         this.scene.tweens.killTweensOf(this.layer.list);
+    }
+
+    /** Removes the window and its stones (the Title switched the demo's rule or is leaving). */
+    destroy(): void {
+        this.cancel();
+        this.layer.destroy(true);
+        this.frame.destroy();
+        this.panel.destroy();
+        this.cover.destroy();
     }
 
     /** Draws the board of `round` as it is now (a new run, a rebuilt run, or the end of a cut-off replay). */
