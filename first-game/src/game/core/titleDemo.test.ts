@@ -43,6 +43,7 @@ const stateSig = (state: TitleDemoState): string => JSON.stringify({
   mode: state.mode,
   room: state.floorState.roomIndex,
   visited: state.visited,
+  walked: state.walked,
   stage: {
     ...state.floorState.current,
     generation: {
@@ -63,6 +64,7 @@ type LogEntry = {
   mode: 'room' | 'corridor';
   player: { x: number; y: number };
   visited: boolean[];
+  walked: boolean[];
   corridor: number | null;
   forward: boolean | null;
   cells: number | null;
@@ -89,6 +91,7 @@ const playFloor = (game: Type, state: TitleDemoState, limit = 3000): { log: LogE
         mode: state.mode,
         player: { ...state.floorState.current.player },
         visited: [...state.visited],
+        walked: [...state.walked],
         corridor: state.walk?.corridor ?? null,
         forward: state.walk?.forward ?? null,
         cells: state.walk?.cells.length ?? null,
@@ -264,6 +267,9 @@ describe('the demo bot crosses rooms (door, corridor, next room)', () => {
 
     const doorAt = log.findIndex((e) => e.detail.kind === 'door');
     expect(doorAt).toBeGreaterThan(0);
+    // Corridors are only marked once walked: nothing before the door, corridor 0 from the door on.
+    expect(log[doorAt - 1].walked.every((w) => !w)).toBe(true);
+    expect(log[doorAt].walked[0]).toBe(true);
     const roomA = floor.rooms[0];
     expect(log[doorAt].action).toEqual({ kind: 'door', door: 0 });
     expect(log[doorAt - 1].action).toEqual({ kind: 'move', pos: roomA.doors?.[0].cell });
@@ -297,6 +303,9 @@ describe('the demo bot crosses rooms (door, corridor, next room)', () => {
     expect(enter.mode).toBe('room');
     expect(enter.room).toBe(1);
     expect(enter.visited[1]).toBe(true);
+    // Entering the next room keeps the previous room and the walked corridor (they stay on the floor map).
+    expect(enter.walked[0]).toBe(true);
+    expect(enter.visited[0]).toBe(true);
     expect(enter.player).toEqual(floor.rooms[1].doors?.[0].cell);
     expect(enter.walkIndex).toBeNull();
   });
@@ -370,6 +379,10 @@ describe('the demo bot crosses rooms (door, corridor, next room)', () => {
     const backDoor = floor.graph.corridors[backCorridor].from;
     expect(backDoor.room).toBe(parentRoom.room);
     expect((parentEnter as LogEntry).player).toEqual(parent.doors?.[backDoor.door].cell);
+    // Walking back keeps both the dead-end room and the corridor (walked both ways) on the floor map.
+    expect((parentEnter as LogEntry).walked[backCorridor]).toBe(true);
+    expect((parentEnter as LogEntry).visited[deadRoom]).toBe(true);
+    expect((parentEnter as LogEntry).visited[parentRoom.room]).toBe(true);
   });
 
   it('never walks a loop corridor, even on floors that have loops', () => {
@@ -390,6 +403,8 @@ describe('the demo bot crosses rooms (door, corridor, next room)', () => {
           if (entry.detail.kind === 'door' || entry.detail.kind === 'walk') {
             expect(entry.corridor === null || entry.corridor < treeCorridorCount(floor)).toBe(true);
           }
+          // Loop corridors are never marked as walked either.
+          expect(entry.walked.slice(treeCorridorCount(floor)).every((w) => !w)).toBe(true);
           const action = entry.action;
           if (action.kind === 'door') {
             const tree = floor.graph.corridors.slice(0, treeCorridorCount(floor));
@@ -401,6 +416,9 @@ describe('the demo bot crosses rooms (door, corridor, next room)', () => {
         }
         if (floorNo < 3) {
           game.advance?.(state);
+          // A new floor starts with no corridor walked and only room A visited.
+          expect(state.walked.every((w) => !w)).toBe(true);
+          expect(state.visited.filter((v) => v).length).toBe(1);
         }
       }
     }

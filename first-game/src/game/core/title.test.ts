@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { StartGate } from 'title-demo';
-import { demoBoardFit, demoCorridorFrame, demoLayout, isStartKey, padToggleIconLayout, titleLayout, titleSettingsLayout } from './title';
+import { demoBoardFit, demoCorridorFrame, demoFloorFrame, demoLayout, isStartKey, padToggleIconLayout, titleLayout, titleSettingsLayout } from './title';
 
 // Expected values are worked by hand from docs/spec/title.md ("パラメータ表" and "テスト観点").
 
@@ -230,6 +230,214 @@ describe('demoBoardFit', () => {
 const room8 = { origin: { x: 0, y: 0 }, width: 8, height: 8 };
 const rightPath = (length: number, y = 3): { x: number; y: number }[] =>
   Array.from({ length }, (_, i) => ({ x: 8 + i, y }));
+
+// Hand-worked from docs/spec/title-demo.md ("レイアウト" and "テスト観点"): the floor viewport (visited rooms and
+// walked corridors in the shared floor grid).
+describe('demoFloorFrame', () => {
+  it('a room alone fits and centres exactly like demoBoardFit, with no corridor cells', () => {
+    const d = demoLayout(390, 844);
+    const frame = demoFloorFrame(d, {
+      rooms: [{ index: 0, origin: { x: 0, y: 0 }, width: 8, height: 8 }],
+      corridors: [],
+      player: { x: 1, y: 1 },
+      focus: { width: 8, height: 8 },
+      view: { x: 4, y: 4 }
+    });
+    const fit = demoBoardFit(d, 8, 8);
+    expect(frame).toMatchObject({
+      cell: fit.cell,
+      originX: fit.originX,
+      originY: fit.originY,
+      left: 0,
+      top: 0,
+      cells: [],
+      player: { x: 1, y: 1 },
+      rooms: [{ index: 0, x: 0, y: 0, width: 8, height: 8 }],
+      clip: { x: 63, y: 306, width: 264, height: 264 }
+    });
+    expect(frame.cell).toBe(30);
+  });
+
+  it('1280x720: all visited rooms and walked corridors fit, stay drawn together and are centred as one floor', () => {
+    const d = demoLayout(1280, 720);
+    const corridor = rightPath(6);
+    const frame = demoFloorFrame(d, {
+      rooms: [
+        { index: 0, origin: { x: 0, y: 0 }, width: 8, height: 8 },
+        { index: 1, origin: { x: 14, y: 0 }, width: 9, height: 7 }
+      ],
+      corridors: [corridor],
+      player: { x: 18, y: 3 },
+      focus: { width: 9, height: 7 },
+      view: { x: 18, y: 3 }
+    });
+    // 23 x 8 cells (room x0..22), cell 30, window 41 x 16: both axes fit.
+    expect(frame).toMatchObject({
+      cell: 30,
+      left: 0,
+      top: 0,
+      originX: 295,
+      originY: 260,
+      player: { x: 18, y: 3 },
+      rooms: [
+        { index: 0, x: 0, y: 0, width: 8, height: 8 },
+        { index: 1, x: 14, y: 0, width: 9, height: 7 }
+      ],
+      clip: { x: 283, y: 248, width: 714, height: 264 }
+    });
+    expect(frame.cells).toEqual(corridor);
+  });
+
+  it('390x844: after entering the next room the previous room and corridor stay in the frame, clipped around the current room', () => {
+    const d = demoLayout(390, 844);
+    const corridor = rightPath(6);
+    const frame = demoFloorFrame(d, {
+      rooms: [
+        { index: 0, origin: { x: 0, y: 0 }, width: 8, height: 8 },
+        { index: 1, origin: { x: 14, y: 0 }, width: 9, height: 7 }
+      ],
+      corridors: [corridor],
+      player: { x: 14, y: 0 },
+      focus: { width: 9, height: 7 },
+      view: { x: 18, y: 3 },
+      edgePad: 1
+    });
+    // Content 23 x 8, cell 30, window 11 x 20: the x axis scrolls to keep room 1 (x14..22) centred.
+    expect(frame).toMatchObject({
+      cell: 30,
+      left: 13,
+      top: 0,
+      originX: 30,
+      originY: 318,
+      player: { x: 14, y: 0 },
+      clip: { x: 30, y: 306, width: 330, height: 264 }
+    });
+    expect(frame.rooms).toEqual([
+      { index: 0, x: 0, y: 0, width: 8, height: 8 },
+      { index: 1, x: 14, y: 0, width: 9, height: 7 }
+    ]);
+    // The last corridor cell, next to the room just entered, is still drawn at the left of the room.
+    expect(frame.cells).toEqual([{ x: 13, y: 3 }]);
+    // Room 1 is fully inside the clip (and clear of the name, the pad toggle and Start).
+    const roomLeft = frame.originX + (frame.rooms[1].x - frame.left) * frame.cell;
+    const roomTop = frame.originY + (frame.rooms[1].y - frame.top) * frame.cell;
+    expect(roomLeft).toBeGreaterThanOrEqual(frame.clip.x);
+    expect(roomLeft + 9 * frame.cell).toBeLessThanOrEqual(frame.clip.x + frame.clip.width);
+    expect(roomTop).toBeGreaterThanOrEqual(frame.clip.y);
+    expect(roomTop + 7 * frame.cell).toBeLessThanOrEqual(frame.clip.y + frame.clip.height);
+  });
+
+  it('375x550: a 10-wide room leaves one spare column in the window, so it goes to the walked corridor side', () => {
+    const d = demoLayout(375, 550);
+    const corridor = rightPath(6);
+    const frame = demoFloorFrame(d, {
+      rooms: [
+        { index: 0, origin: { x: 0, y: 0 }, width: 8, height: 8 },
+        { index: 1, origin: { x: 14, y: 0 }, width: 10, height: 7 }
+      ],
+      corridors: [corridor],
+      player: { x: 14, y: 0 },
+      focus: { width: 10, height: 7 },
+      view: { x: 19, y: 3 },
+      edgePad: 1
+    });
+    // Content 24 x 8, window 11 x 11, cell 30: the spare x column stays on the corridor side (no blank edge pad).
+    expect(frame).toMatchObject({
+      cell: 30,
+      left: 13,
+      top: 0,
+      originX: 23,
+      originY: 170,
+      clip: { x: 23, y: 158, width: 330, height: 264 }
+    });
+    // The last corridor cell (x13) is still visible just left of the room, and the current room fills the rest.
+    expect(frame.cells).toEqual([{ x: 13, y: 3 }]);
+    const room = frame.rooms[1];
+    const roomLeft = frame.originX + (room.x - frame.left) * frame.cell;
+    expect(roomLeft).toBe(53);
+    expect(roomLeft + room.width * frame.cell).toBeLessThanOrEqual(frame.clip.x + frame.clip.width);
+  });
+
+  it('390x844: a walking player scrolls the floor viewport while all visited rooms stay in the frame', () => {
+    const d = demoLayout(390, 844);
+    const corridor = rightPath(6);
+    // Walking back from room 1 (already visited) to room 0: the player is the view cell, the focus is the source room 1.
+    const frame = demoFloorFrame(d, {
+      rooms: [
+        { index: 0, origin: { x: 0, y: 0 }, width: 8, height: 8 },
+        { index: 1, origin: { x: 14, y: 0 }, width: 9, height: 7 }
+      ],
+      corridors: [corridor],
+      player: { x: 8, y: 3 },
+      focus: { width: 9, height: 7 },
+      view: { x: 8, y: 3 }
+    });
+    expect(frame).toMatchObject({
+      cell: 30,
+      left: 3,
+      top: 0,
+      originX: 30,
+      originY: 318,
+      player: { x: 8, y: 3 },
+      clip: { x: 30, y: 306, width: 330, height: 264 }
+    });
+    expect(frame.rooms.map((room) => room.index)).toEqual([0, 1]);
+    expect(frame.cells).toEqual(corridor);
+  });
+
+  it('keeps the window clear of the UI on every checked screen for a floor with several visited rooms', () => {
+    const screens: [number, number][] = [[240, 400], [240, 320], [320, 480], [375, 550], [390, 844], [667, 310], [1280, 720]];
+    for (const [width, height] of screens) {
+      const d = demoLayout(width, height);
+      if (!d.visible) {
+        continue;
+      }
+      const t = titleLayout(width, height);
+      const settings = titleSettingsLayout(width);
+      const settingsBottom = settings.centerY + settings.height / 2;
+      const buttonTop = t.buttonY - t.buttonHeight / 2;
+      const frame = demoFloorFrame(d, {
+        rooms: [
+          { index: 0, origin: { x: 0, y: 0 }, width: 8, height: 8 },
+          { index: 1, origin: { x: 14, y: 0 }, width: 9, height: 7 },
+          { index: 2, origin: { x: 14, y: 12 }, width: 9, height: 7 }
+        ],
+        corridors: [rightPath(6), Array.from({ length: 5 }, (_, i) => ({ x: 18, y: 7 + i }))],
+        player: { x: 18, y: 3 },
+        focus: { width: 9, height: 7 },
+        view: { x: 18, y: 3 },
+        edgePad: 1
+      });
+      expect(frame.clip.x).toBeGreaterThanOrEqual(0);
+      expect(frame.clip.y).toBeGreaterThanOrEqual(settingsBottom - 0.5);
+      expect(frame.clip.x + frame.clip.width).toBeLessThanOrEqual(width + 0.5);
+      expect(frame.clip.y + frame.clip.height).toBeLessThanOrEqual(buttonTop + 0.5);
+      // The current room (room 1) is inside the visible window.
+      const roomOne = frame.rooms[1];
+      const roomLeft = frame.originX + (roomOne.x - frame.left) * frame.cell;
+      const roomTop = frame.originY + (roomOne.y - frame.top) * frame.cell;
+      expect(roomLeft).toBeGreaterThanOrEqual(frame.clip.x - frame.cell);
+      expect(roomLeft + roomOne.width * frame.cell).toBeLessThanOrEqual(frame.clip.x + frame.clip.width + frame.cell);
+      expect(roomTop).toBeGreaterThanOrEqual(frame.clip.y - frame.cell);
+      expect(roomTop + roomOne.height * frame.cell).toBeLessThanOrEqual(frame.clip.y + frame.clip.height + frame.cell);
+    }
+  });
+
+  it('falls back to the player cell when the content has no rooms or corridors', () => {
+    const d = demoLayout(390, 844);
+    const frame = demoFloorFrame(d, {
+      rooms: [],
+      corridors: [],
+      player: { x: 5, y: 5 },
+      focus: { width: 8, height: 8 },
+      view: { x: 5, y: 5 }
+    });
+    expect(frame.rooms).toEqual([]);
+    expect(frame.cells).toEqual([]);
+    expect(frame.player).toEqual({ x: 0, y: 0 });
+    expect(frame.clip).toEqual({ x: 168, y: 411, width: 54, height: 54 });
+  });
+});
 
 const corridorPath = (width: number, height: number, side: 'E' | 'S' | 'W' | 'N', length: number): { x: number; y: number }[] => {
   const col = Math.floor(width / 2);

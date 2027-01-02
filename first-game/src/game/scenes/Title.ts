@@ -7,23 +7,20 @@ import { browserStore } from '../core/highScore';
 import { padToggleVisual } from '../core/padToggle';
 import { readPadHidden, writePadHidden } from '../core/padSetting';
 import {
-    DEMO_GAP,
-    REFERENCE_CELL,
-    demoBoardFit,
-    demoCorridorFrame,
+    demoFloorFrame,
     demoLayout,
     isStartKey,
     padToggleIconLayout,
     titleLayout,
     titleSettingsLayout,
-    type DemoCorridorFrame,
+    type DemoFloorContent,
+    type DemoFloorFrame,
     type DemoLayout,
     type DemoRect
 } from '../core/title';
 import {
     TITLE_DEMO_OPTIONS,
     createTitleDemoGame,
-    type DemoWalk,
     type TitleDemoAction,
     type TitleDemoDetail,
     type TitleDemoState
@@ -63,13 +60,16 @@ export class Title extends Scene
     private padHidden = false;
     /** The pointer whose press started on the 「パッド」button (a release switches the setting only for it). */
     private padPressId: number | null = null;
-    private view!: BoardView;
+    /** One board per visited room of the floor shown now (rooms stay drawn once entered, as in `Game`). */
+    private views: Array<BoardView | undefined> = [];
+    /** The floor the views belong to: a new floor drops all boards. */
+    private viewFloor?: unknown;
     private demo?: Demo;
     /** Elapsed time of this Scene (ms), counted from `update`'s delta. */
     private clock = 0;
-    /** What is drawn now (room or corridor, its place and cell): a resize that changes none of it keeps the drawing. */
+    /** What is drawn now (floor viewport and contents): a resize that changes none of it keeps the drawing. */
     private drawnKey = '';
-    /** The "#" marks of the corridor shown now (none while a room is shown). */
+    /** The "#" marks of every corridor walked on the floor shown now. */
     private corridorMarks: Phaser.GameObjects.Text[] = [];
     /** Opacity last applied to the corridor marks (the demo's fade). */
     private corridorAlpha = 1;
@@ -87,12 +87,13 @@ export class Title extends Scene
         // Phaser reuses Scene instances: everything is (re)built here, not in field initialisers.
         this.gate = new StartGate();
         this.demo = undefined;
+        this.views = [];
+        this.viewFloor = undefined;
         this.drawnKey = '';
         this.clock = 0;
         this.corridorMarks = [];
         this.corridorAlpha = 1;
         this.cameras.main.setBackgroundColor(BACKGROUND_COLOR);
-        this.view = new BoardView(this, { originX: 0, originY: 0, cell: REFERENCE_CELL });
         this.covers = Array.from({ length: 4 }, () => this.add.rectangle(0, 0, 1, 1, BACKGROUND_COLOR, 1)
             .setOrigin(0)
             .setDepth(DEMO_COVER_DEPTH)
@@ -139,7 +140,7 @@ export class Title extends Scene
             this.input.keyboard?.removeCapture('SPACE');
             this.scale.off('resize', this.place, this);
             this.clearCorridorMarks();
-            this.view.destroy();
+            this.clearViews();
             this.demo = undefined;
         });
 
@@ -183,7 +184,9 @@ export class Title extends Scene
     private applyDemoAlpha (demo: Demo): void
     {
         const alpha = demo.opacity(this.clock);
-        this.view.setAlpha(alpha);
+        for (const view of this.views) {
+            view?.setAlpha(alpha);
+        }
         if (alpha === this.corridorAlpha) {
             return;
         }
@@ -197,10 +200,14 @@ export class Title extends Scene
     private playDetail (detail: TitleDemoDetail, demo: Demo): void
     {
         if (detail.kind === 'room') {
+            const index = demo.state.floorState.roomIndex;
             const stage = demo.state.floorState.current;
-            this.view.renderChanged(stage, detail.changed);
-            this.view.updatePlayer(stage);
-            return;
+            const view = this.views[index];
+            if (view) {
+                view.renderChanged(stage, detail.changed);
+                view.updatePlayer(stage);
+                return;
+            }
         }
         this.drawDemo();
     }
@@ -221,8 +228,8 @@ export class Title extends Scene
             this.demo = undefined;
             this.drawnKey = '';
             this.clearCorridorMarks();
+            this.clearViews();
             this.hideCovers();
-            this.view.destroy();
             return;
         }
         if (!this.demo) {
@@ -232,30 +239,54 @@ export class Title extends Scene
         this.applyDemoAlpha(this.demo);
     }
 
-    /** The frame of a corridor walk: the walk cells and the room it came from share the floor's cell coordinates. */
-    private corridorFrame (d: DemoLayout, state: TitleDemoState, walk: DemoWalk): DemoCorridorFrame
+    /**
+     * The floor viewport of the demo (docs/spec/title-demo.md "レイアウト"): every visited room and every walked
+     * corridor shares the floor's grid; the cell fits the current (or source) room, the window is centred on the
+     * current room's centre (or follows the player while walking a corridor) with the content clipped around it.
+     */
+    private floorFrame (d: DemoLayout, state: TitleDemoState): DemoFloorFrame
     {
-        const room = state.floorState.current;
-        const origin = state.floor.layout.roomOrigin[state.floorState.roomIndex];
-        return demoCorridorFrame(d, walk.cells, walk.index, { origin, width: room.width, height: room.height });
+        const floor = state.floor;
+        const activeIndex = state.floorState.roomIndex;
+        const stage = state.floorState.current;
+        const origin = floor.layout.roomOrigin[activeIndex];
+        const walking = state.mode === 'corridor' && state.walk !== undefined;
+        const player = walking && state.walk
+            ? state.walk.cells[state.walk.index]
+            : { x: origin.x + stage.player.x, y: origin.y + stage.player.y };
+        const view = walking
+            ? player
+            : { x: origin.x + Math.floor(stage.width / 2), y: origin.y + Math.floor(stage.height / 2) };
+        const content: DemoFloorContent = {
+            rooms: floor.rooms.flatMap((_, index) => {
+                if (!state.visited[index]) {
+                    return [];
+                }
+                const room = state.floorState.roomAt(index);
+                return [{ index, origin: floor.layout.roomOrigin[index], width: room.width, height: room.height }];
+            }),
+            corridors: floor.layout.corridors.filter((_, index) => state.walked[index]),
+            player,
+            focus: { width: stage.width, height: stage.height },
+            view,
+            edgePad: walking ? 0 : 1
+        };
+        return demoFloorFrame(d, content);
     }
 
-    /** The key of the piece on screen (room or corridor, where and how big): unchanged means nothing to redraw. */
-    private displayKey (d: DemoLayout, state: TitleDemoState): string
+    /** The key of the floor on screen (viewport, rooms and visible corridor cells): unchanged means nothing to redraw. */
+    private displayKey (d: DemoLayout, state: TitleDemoState, frame: DemoFloorFrame): string
     {
         const area = `${d.centerX}:${d.regionTop}:${d.regionWidth}:${d.regionHeight}`;
-        if (state.mode === 'corridor' && state.walk) {
-            const frame = this.corridorFrame(d, state, state.walk);
-            const r = frame.room;
-            const c = frame.clip;
-            return `c:${area}:${state.floor.stageNo}:${state.floorState.roomIndex}:${state.walk.corridor}:${state.walk.index}:${frame.cell}:${frame.originX}:${frame.originY}:${frame.left}:${frame.top}:${r.x},${r.y},${r.width},${r.height}:${c.x},${c.y},${c.width},${c.height}`;
-        }
-        const stage = state.floorState.current;
-        const fit = demoBoardFit(d, stage.width, stage.height);
-        return `r:${area}:${state.floor.stageNo}:${state.floorState.roomIndex}:${stage.width}:${stage.height}:${fit.cell}:${fit.originX}:${fit.originY}`;
+        const rooms = frame.rooms
+            .map((room) => `${room.index}:${room.x},${room.y},${room.width},${room.height}`)
+            .join(';');
+        const cells = frame.cells.map((cell) => `${cell.x},${cell.y}`).join(';');
+        const c = frame.clip;
+        return `f:${area}:${state.floor.stageNo}:${state.floorState.roomIndex}:${state.mode}:${state.walk?.index ?? -1}:${frame.cell}:${frame.originX}:${frame.originY}:${frame.left}:${frame.top}:${rooms}:${cells}:${frame.player.x},${frame.player.y}:${c.x},${c.y},${c.width},${c.height}`;
     }
 
-    /** Draws the demo's current piece (a room or the corridor walk), centred in the area between the name and the button. */
+    /** Draws the demo's floor viewport: every visited room, every walked corridor and the player, between the name and the button. */
     private drawDemo (force = true): void
     {
         const demo = this.demo;
@@ -265,51 +296,42 @@ export class Title extends Scene
         const { width, height } = this.scale.gameSize;
         const d = demoLayout(width, height);
         const state = demo.state;
-        // The same piece at the same place and size is already on screen (a resize that moved nothing): keep it.
-        const key = this.displayKey(d, state);
+        const frame = this.floorFrame(d, state);
+        // The same floor at the same place and size is already on screen (a resize that moved nothing): keep it.
+        const key = this.displayKey(d, state, frame);
         if (force === false && key === this.drawnKey) {
             return;
         }
         this.drawnKey = key;
-        this.clearCorridorMarks();
-        if (state.mode === 'corridor' && state.walk) {
-            const frame = this.corridorFrame(d, state, state.walk);
-            this.drawCorridor(state, frame);
-            this.showCovers(frame.clip);
-        } else {
-            const stage = state.floorState.current;
-            const fit = demoBoardFit(d, stage.width, stage.height);
-            this.view.setLayout({ originX: fit.originX, originY: fit.originY, cell: fit.cell });
-            this.view.render(stage);
-            this.showCovers(this.roomClip(d));
+        if (this.viewFloor !== state.floor) {
+            this.clearViews();
+            this.viewFloor = state.floor;
         }
+        this.clearCorridorMarks();
+        this.drawFloor(state, frame);
+        this.showCovers(frame.clip);
     }
 
-    /** The area the demo may draw in while a room is shown: the region plus the gap kept for walls and door marks. */
-    private roomClip (d: DemoLayout): DemoRect
+    /** The style of a corridor's "#" at the given cell size. */
+    private corridorMarkStyle (cell: number): Phaser.Types.GameObjects.Text.TextStyle
     {
         return {
-            x: d.centerX - d.regionWidth / 2 - DEMO_GAP,
-            y: d.regionTop - DEMO_GAP,
-            width: d.regionWidth + DEMO_GAP * 2,
-            height: d.regionHeight + DEMO_GAP * 2
+            fontFamily: 'monospace',
+            fontSize: scaledFont(CORRIDOR_GLYPH.size, cell),
+            fontStyle: 'bold',
+            color: CORRIDOR_GLYPH.color,
+            stroke: GLYPH_OUTLINE_COLOR,
+            strokeThickness: scaledDimension(CORRIDOR_GLYPH.stroke, cell)
         };
     }
 
     /**
-     * Draws the corridor walk in the floor's coordinates: the source room's board (cells, walls and doors), the "#"
-     * of the visible corridor cells and the player's highlight and mark on the walk cell.
+     * Draws the floor in the shared grid: the visited rooms' boards (cells, walls and doors), the "#" of all walked
+     * corridors, and the player's highlight and mark on the walk cell or in the room the player is in.
      */
-    private drawCorridor (state: TitleDemoState, frame: DemoCorridorFrame): void
+    private drawFloor (state: TitleDemoState, frame: DemoFloorFrame): void
     {
-        const style: Phaser.Types.GameObjects.Text.TextStyle = {
-            fontFamily: 'monospace',
-            fontSize: scaledFont(CORRIDOR_GLYPH.size, frame.cell),
-            fontStyle: 'bold',
-            color: CORRIDOR_GLYPH.color,
-            stroke: GLYPH_OUTLINE_COLOR,
-            strokeThickness: scaledDimension(CORRIDOR_GLYPH.stroke, frame.cell)
-        };
+        const style = this.corridorMarkStyle(frame.cell);
         for (const cell of frame.cells) {
             const x = frame.originX + (cell.x - frame.left) * frame.cell + frame.cell / 2;
             const y = frame.originY + (cell.y - frame.top) * frame.cell + frame.cell / 2;
@@ -317,15 +339,44 @@ export class Title extends Scene
                 this.add.text(x, y, '#', style).setOrigin(0.5).setDepth(CORRIDOR_MARK_DEPTH).setAlpha(this.corridorAlpha)
             );
         }
-        const stage = state.floorState.current;
-        const roomLeft = frame.originX + (frame.room.x - frame.left) * frame.cell;
-        const roomTop = frame.originY + (frame.room.y - frame.top) * frame.cell;
-        this.view.setLayout({ originX: roomLeft, originY: roomTop, cell: frame.cell });
-        this.view.render(stage);
-        this.view.updatePlayer({
-            ...stage,
-            player: { x: frame.player.x - frame.room.x, y: frame.player.y - frame.room.y }
-        });
+        const activeIndex = state.floorState.roomIndex;
+        let active: { view: BoardView; room: DemoFloorFrame['rooms'][number] } | undefined;
+        for (const room of frame.rooms) {
+            const layout = {
+                originX: frame.originX + (room.x - frame.left) * frame.cell,
+                originY: frame.originY + (room.y - frame.top) * frame.cell,
+                cell: frame.cell
+            };
+            let view = this.views[room.index];
+            if (!view) {
+                view = new BoardView(this, layout);
+                this.views[room.index] = view;
+            } else {
+                view.setLayout(layout);
+            }
+            view.setAlpha(this.corridorAlpha);
+            view.render(state.floorState.roomAt(room.index));
+            view.setPlayerVisible(room.index === activeIndex);
+            if (room.index === activeIndex) {
+                active = { view, room };
+            }
+        }
+        if (state.mode === 'corridor' && state.walk && active) {
+            const stage = state.floorState.current;
+            active.view.updatePlayer({
+                ...stage,
+                player: { x: frame.player.x - active.room.x, y: frame.player.y - active.room.y }
+            });
+        }
+    }
+
+    private clearViews (): void
+    {
+        for (const view of this.views) {
+            view?.destroy();
+        }
+        this.views = [];
+        this.viewFloor = undefined;
     }
 
     /** Covers everything outside `clip` with the background colour, so the scrolled room and corridor stay in their area. */

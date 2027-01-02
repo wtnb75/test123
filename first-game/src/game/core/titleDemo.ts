@@ -37,6 +37,8 @@ export type TitleDemoState = {
   floorState: FloorState;
   /** Rooms entered so far (room A from the start). */
   visited: boolean[];
+  /** Corridors walked so far (a corridor is marked from its first walk; loop corridors stay false). */
+  walked: boolean[];
   mode: 'room' | 'corridor';
   walk?: DemoWalk;
 };
@@ -58,6 +60,7 @@ const makeRun = (floor: Floor): TitleDemoState => ({
   floor,
   floorState: new FloorState(floor.rooms, floor.graph),
   visited: floor.rooms.map((_, room) => room === floor.graph.startRoom),
+  walked: floor.layout.corridors.map(() => false),
   mode: 'room'
 });
 
@@ -125,6 +128,7 @@ const playDoor = (state: TitleDemoState, doorIndex: number): PlayOut => {
     cells: ordered.map((cell) => ({ ...cell })),
     index: 0
   };
+  state.walked[route.corridor] = true;
   state.mode = 'corridor';
   return { moved: true, roundDone: false, detail: { kind: 'door' } };
 };
@@ -189,6 +193,7 @@ export const createTitleDemoGame = (rng: () => number = Math.random): DemoGame<T
       state.floor = next.floor;
       state.floorState = next.floorState;
       state.visited = next.visited;
+      state.walked = next.walked;
       state.mode = next.mode;
       state.walk = next.walk;
     }
