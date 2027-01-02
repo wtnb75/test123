@@ -52,7 +52,7 @@ describe('recording a clear', () => {
         expect(stored(storage, 'moleroll.best.stage1')).toEqual(expected);
         expect(stored(storage, 'moleroll.best')).toEqual(expected);
         expect(records.stageBest(1)).toBe(13);
-        expect(records.titleText()).toBe('自己ベスト 1:13秒 2:-- 3:--\n4:-- 5:-- 6:--');
+        expect(records.titleText()).toBe('自己ベスト 1:13秒 2:-- 3:-- 4:--\n5:-- 6:-- 7:-- 8:--');
     });
 
     it('records a clear with no seconds left as zero', () => {
@@ -119,19 +119,24 @@ describe('recording a clear', () => {
         expect(records.finish(3, 'clear', 7.9)).toEqual({ text: 'NEW BEST! のこり 8秒', isNew: true });
         expect(records.stageBest(3)).toBe(8);
         expect(stored(storage, 'moleroll.best')).toMatchObject({ score: 8, label: 'STAGE 3 のこり 8秒' });
-        expect(records.titleText()).toBe('自己ベスト 1:10秒 2:6秒 3:8秒\n4:-- 5:-- 6:--');
+        expect(records.titleText()).toBe('自己ベスト 1:10秒 2:6秒 3:8秒 4:--\n5:-- 6:-- 7:-- 8:--');
     });
 
-    it('saves stages 4 to 6 under their own keys and shows them on the second Title line', () => {
+    it('saves stages 4 to 8 under their own keys and shows them on the two Title lines', () => {
         const storage = memoryStorage();
         const records = recordsOf(() => storage);
         expect(records.finish(4, 'clear', 5.2)).toEqual({ text: 'NEW BEST! のこり 6秒', isNew: true });
+        expect(records.titleText()).toBe('自己ベスト 1:-- 2:-- 3:-- 4:6秒\n5:-- 6:-- 7:-- 8:--');
         expect(records.finish(5, 'clear', 4.9)).toEqual({ text: 'NEW BEST! のこり 5秒', isNew: true });
         expect(records.finish(6, 'clear', 3.1)).toEqual({ text: 'NEW BEST! のこり 4秒', isNew: true });
+        expect(records.finish(7, 'clear', 2.2)).toEqual({ text: 'NEW BEST! のこり 3秒', isNew: true });
+        expect(records.finish(8, 'clear', 1.1)).toEqual({ text: 'NEW BEST! のこり 2秒', isNew: true });
         expect(stored(storage, 'moleroll.best.stage4')).toMatchObject({ score: 6, label: 'STAGE 4 のこり 6秒' });
         expect(stored(storage, 'moleroll.best.stage5')).toMatchObject({ score: 5, label: 'STAGE 5 のこり 5秒' });
         expect(stored(storage, 'moleroll.best.stage6')).toMatchObject({ score: 4, label: 'STAGE 6 のこり 4秒' });
-        expect(records.titleText()).toBe('自己ベスト 1:-- 2:-- 3:--\n4:6秒 5:5秒 6:4秒');
+        expect(stored(storage, 'moleroll.best.stage7')).toMatchObject({ score: 3, label: 'STAGE 7 のこり 3秒' });
+        expect(stored(storage, 'moleroll.best.stage8')).toMatchObject({ score: 2, label: 'STAGE 8 のこり 2秒' });
+        expect(records.titleText()).toBe('自己ベスト 1:-- 2:-- 3:-- 4:6秒\n5:5秒 6:4秒 7:3秒 8:2秒');
     });
 
     it('treats an invalid stage number as stage 1', () => {
@@ -147,7 +152,7 @@ describe('recording a clear', () => {
             'moleroll.best.stage1': '{"score":20,"label":"STAGE 1 のこり 20秒"}',
         });
         const records = recordsOf(() => storage);
-        expect(records.titleText()).toBe('自己ベスト 1:20秒 2:-- 3:--\n4:-- 5:-- 6:--');
+        expect(records.titleText()).toBe('自己ベスト 1:20秒 2:-- 3:-- 4:--\n5:-- 6:-- 7:-- 8:--');
         expect(records.finish(1, 'clear', 12)).toEqual({ text: '自己ベスト のこり 20秒', isNew: false });
         expect(records.finish(1, 'clear', 21)).toEqual({ text: 'NEW BEST! のこり 21秒', isNew: true });
     });
@@ -181,7 +186,7 @@ describe('legacy stage records (moleroll-stage<n>.best)', () => {
         const storage = memoryStorage({ 'moleroll-stage1.best': legacy });
         const records = recordsOf(() => storage);
         expect(records.stageBest(1)).toBe(20);
-        expect(records.titleText()).toBe('自己ベスト 1:20秒 2:-- 3:--\n4:-- 5:-- 6:--');
+        expect(records.titleText()).toBe('自己ベスト 1:20秒 2:-- 3:-- 4:--\n5:-- 6:-- 7:-- 8:--');
 
         expect(records.finish(1, 'clear', 12)).toEqual({ text: '自己ベスト のこり 20秒', isNew: false });
         expect(storage.data['moleroll.best.stage1']).toBeUndefined();
@@ -237,7 +242,7 @@ describe('legacy stage records (moleroll-stage<n>.best)', () => {
             const storage = memoryStorage({ 'moleroll-stage1.best': raw });
             const records = recordsOf(() => storage);
             expect(records.stageBest(1)).toBeNull();
-            expect(records.titleText()).toBe('自己ベスト 1:-- 2:-- 3:--\n4:-- 5:-- 6:--');
+            expect(records.titleText()).toBe('自己ベスト 1:-- 2:-- 3:-- 4:--\n5:-- 6:-- 7:-- 8:--');
             expect(records.finish(1, 'clear', 9)).toEqual({ text: 'NEW BEST! のこり 9秒', isNew: true });
             expect(stored(storage, 'moleroll.best.stage1')).toMatchObject({ score: 9 });
         }
@@ -256,13 +261,13 @@ describe('a storage that fails', () => {
 
     it('still returns the Result row and the Title text and keeps the record in memory', () => {
         const records = recordsOf(() => throwing);
-        expect(records.titleText()).toBe('自己ベスト 1:-- 2:-- 3:--\n4:-- 5:-- 6:--');
+        expect(records.titleText()).toBe('自己ベスト 1:-- 2:-- 3:-- 4:--\n5:-- 6:-- 7:-- 8:--');
         expect(records.finish(1, 'fail', 30)).toEqual({ text: '自己ベスト ---', isNew: false });
         expect(records.finish(1, 'clear', 12.2)).toEqual({ text: 'NEW BEST! のこり 13秒', isNew: true });
-        expect(records.titleText()).toBe('自己ベスト 1:13秒 2:-- 3:--\n4:-- 5:-- 6:--');
+        expect(records.titleText()).toBe('自己ベスト 1:13秒 2:-- 3:-- 4:--\n5:-- 6:-- 7:-- 8:--');
         expect(records.finish(1, 'clear', 11)).toEqual({ text: '自己ベスト のこり 13秒', isNew: false });
         expect(records.finish(1, 'clear', 14)).toEqual({ text: 'NEW BEST! のこり 14秒', isNew: true });
-        expect(records.titleText()).toBe('自己ベスト 1:14秒 2:-- 3:--\n4:-- 5:-- 6:--');
+        expect(records.titleText()).toBe('自己ベスト 1:14秒 2:-- 3:-- 4:--\n5:-- 6:-- 7:-- 8:--');
     });
 
     it('handles a storage accessor that throws', () => {
@@ -270,13 +275,13 @@ describe('a storage that fails', () => {
             throw new Error('SecurityError');
         });
         expect(records.finish(1, 'clear', 3)).toEqual({ text: 'NEW BEST! のこり 3秒', isNew: true });
-        expect(records.titleText()).toBe('自己ベスト 1:3秒 2:-- 3:--\n4:-- 5:-- 6:--');
+        expect(records.titleText()).toBe('自己ベスト 1:3秒 2:-- 3:-- 4:--\n5:-- 6:-- 7:-- 8:--');
     });
 
     it('works without any storage, keeping the records in memory', () => {
         const records = recordsOf(() => null);
         expect(records.finish(2, 'clear', 9.2)).toEqual({ text: 'NEW BEST! のこり 10秒', isNew: true });
-        expect(records.titleText()).toBe('自己ベスト 1:-- 2:10秒 3:--\n4:-- 5:-- 6:--');
+        expect(records.titleText()).toBe('自己ベスト 1:-- 2:10秒 3:-- 4:--\n5:-- 6:-- 7:-- 8:--');
         expect(records.finish(2, 'fail', 0)).toEqual({ text: '自己ベスト のこり 10秒', isNew: false });
     });
 });

@@ -16,8 +16,9 @@ export const CLOCK_BONUS_SEC = 3;
 /** Moles that come out together in a combo (pickCombo builds triples). */
 export const COMBO_SIZE = 3;
 
-// Stages (docs/spec/stages.md, docs/spec/tetrahedron.md, docs/spec/octahedron.md). Index 0 is stage 1.
-// Stages 1 and 2 use the cube, 3 and 4 the regular tetrahedron, 5 and 6 the regular octahedron (stageShape).
+// Stages (docs/spec/stages.md, docs/spec/tetrahedron.md, docs/spec/octahedron.md, docs/spec/dodecahedron.md).
+// Index 0 is stage 1. Stages 1 and 2 use the cube, 3 and 4 the regular tetrahedron, 5 and 6 the regular
+// octahedron, 7 and 8 the regular dodecahedron (stageShape).
 export interface StageParams {
     /** Progress needed to clear. */
     norma: number;
@@ -39,9 +40,11 @@ export const STAGES: readonly StageParams[] = [
     { norma: 23, timeLimitSec: 38, catRatio: 0.41, decoyRatio: 0.8, maxActive: 5, comboRatio: 0.2 },
     { norma: 23, timeLimitSec: 38, catRatio: 0.42, decoyRatio: 0.8, maxActive: 5, comboRatio: 0.2 },
     { norma: 23, timeLimitSec: 37, catRatio: 0.43, decoyRatio: 0.8, maxActive: 5, comboRatio: 0.2 },
+    { norma: 24, timeLimitSec: 38, catRatio: 0.43, decoyRatio: 0.8, maxActive: 5, comboRatio: 0.2 },
+    { norma: 24, timeLimitSec: 36, catRatio: 0.44, decoyRatio: 0.8, maxActive: 5, comboRatio: 0.2 },
 ];
 
-// Solid and holes (lengths in solid units: the cube's half edge is 1; the tetrahedron and octahedron have circumradius √3)
+// Solid and holes (lengths in solid units: the cube's half edge is 1; the other solids have circumradius √3)
 export const HOLES_PER_SIDE = 3;
 export const HOLE_SPACING = 0.62;
 export const HOLE_RADIUS = 0.2;
@@ -72,6 +75,9 @@ export const TETRA_INITIAL_TURN_Y = 0.6;
 /** Initial pose of the regular octahedron (docs/spec/octahedron.md: three faces visible). */
 export const OCTA_INITIAL_TILT_X = 0.25;
 export const OCTA_INITIAL_TURN_Y = 0.6;
+/** Initial pose of the regular dodecahedron (docs/spec/dodecahedron.md: four faces visible). */
+export const DODECA_INITIAL_TILT_X = 0.45;
+export const DODECA_INITIAL_TURN_Y = 0.4;
 export const HIDDEN_NORMAL_Z = 0.25;
 
 // Input
