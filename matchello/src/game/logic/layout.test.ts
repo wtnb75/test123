@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-    BOARD_LEFT, BOARD_PIXELS, cellAt, cellCenter, cellScaleOf, cellSizeOf, computeScreenSize, COUNT_BUMP_SCALE, HINTS, levelChoiceCenters,
+    BOARD_LEFT, BOARD_PIXELS, cellAt, cellCenter, cellScaleOf, cellSizeOf, computeScreenSize, COUNT_BUMP_SCALE, HINTS, opponentChoiceCenters,
     PLAYERS, PULSE_SCALE, sizeChoiceCenters, TURN_RING, USED_SLASH, FINGER_LIFT, HUD, needsRotate, PASS, playLayout, RESULT, TITLE,
     TITLE_ARROW_RADIUS, titleLayout, titleNeedsRebuild, USED_MARK_INSET,
 } from './layout';
-import { BOARD_SIZES, CELL_SIZE, DEFAULT_BOARD_SIZE, SCREEN_WIDTH } from '../params';
+import { BOARD_SIZES, CELL_SIZE, DEFAULT_BOARD_SIZE, OPPONENT_CHOICES, SCREEN_WIDTH, TWO_PLAYERS } from '../params';
 
 describe('computeScreenSize', () => {
     it.each([
@@ -261,23 +261,35 @@ describe('Title board size choice', () => {
     });
 });
 
-describe('Title CPU level choice', () => {
-    it('places the weak, normal and strong buttons around the centre', () => {
+describe('Title opponent choice', () => {
+    it('offers weak, normal, strong and two people in that order', () => {
+        expect([...OPPONENT_CHOICES]).toEqual(['weak', 'normal', 'strong', TWO_PLAYERS]);
+    });
+
+    it('places the weak, normal, strong and two-player buttons around the centre', () => {
         expect(TITLE.levelButton).toEqual({ size: 64, gap: 16 });
-        expect(levelChoiceCenters(270)).toEqual([190, 270, 350]);
+        expect(opponentChoiceCenters(270)).toEqual([150, 230, 310, 390]);
     });
 
     it('fits the buttons on screen and apart', () => {
-        const centers = levelChoiceCenters(270);
+        const centers = opponentChoiceCenters(270);
         const half = TITLE.levelButton.size / 2;
         expect(centers[0] - half).toBeGreaterThan(0);
-        expect(centers[2] + half).toBeLessThan(SCREEN_WIDTH);
+        expect(centers[centers.length - 1] + half).toBeLessThan(SCREEN_WIDTH);
         for (let i = 1; i < centers.length; i++) {
             expect(centers[i - 1] + half).toBeLessThan(centers[i] - half);
         }
     });
 
-    it.each([720, 792, 1169, 1170])('fits the level row between the name and the figure at height %i', (height) => {
+    it('keeps the chip left of the row on screen', () => {
+        const centers = opponentChoiceCenters(270);
+        const half = TITLE.levelButton.size / 2;
+        const chipX = centers[0] - half - 32;
+        expect(chipX - 16).toBeGreaterThan(0);
+        expect(chipX + 16).toBeLessThan(centers[0] - half);
+    });
+
+    it.each([720, 792, 1169, 1170])('fits the choice row between the name and the figure at height %i', (height) => {
         const { nameY, figureY, levelY } = titleLayout(height);
         const half = TITLE.levelButton.size / 2;
         expect(nameY + TITLE.nameFont / 2).toBeLessThan(levelY - half);
@@ -287,6 +299,27 @@ describe('Title CPU level choice', () => {
     it('leaves a tap target of at least 44px on a 375x550 viewport', () => {
         const scale = Math.min(375 / SCREEN_WIDTH, 550 / computeScreenSize(375, 550).height);
         expect(TITLE.levelButton.size * scale).toBeGreaterThanOrEqual(44);
+    });
+});
+
+describe('result stone', () => {
+    // "WIN" is three bold glyphs, each about 0.6 of the font size wide.
+    const winHalf = (3 * 0.6 * RESULT.font) / 2;
+    const ringOuter = RESULT.ringRadius + RESULT.ringWidth / 2;
+
+    it('places the ringed winner stone and WIN in the result text area', () => {
+        expect(RESULT.stoneRadius).toBe(30);
+        expect([RESULT.stoneX, RESULT.ringRadius, RESULT.ringWidth, RESULT.winX]).toEqual([78, 36, 4, 164]);
+        expect(RESULT.stoneX - ringOuter).toBeGreaterThanOrEqual(BOARD_LEFT);
+        expect(RESULT.stoneX + ringOuter).toBeLessThan(RESULT.winX - winHalf);
+        expect(RESULT.winX + winHalf).toBeLessThanOrEqual(RESULT.labelRight);
+        expect(RESULT.winX + winHalf).toBeLessThan(RESULT.titleX - RESULT.buttonWidth / 2);
+    });
+
+    it.each([720, 792, 1169, 1170])('keeps the ring and stone between the board and the screen bottom at height %i', (height) => {
+        const { boardTop, resultY } = playLayout(height);
+        expect(resultY - ringOuter).toBeGreaterThan(boardTop + BOARD_PIXELS);
+        expect(resultY + ringOuter).toBeLessThanOrEqual(height);
     });
 });
 

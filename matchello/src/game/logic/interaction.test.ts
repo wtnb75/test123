@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { acceptsInput, fingerFor, fingerTiming, inSwap, resolveRelease, swapBetween } from './interaction';
-import { BLACK, Move, State, WHITE } from './rules';
+import { at, board, stateOf } from './fixtures';
+import { acceptsInput, cpuToMove, fingerFor, fingerTiming, inSwap, resolveRelease, swapBetween } from './interaction';
+import { applyMove, BLACK, initialState, legalMoves, Move, State, WHITE } from './rules';
 
 const place: Move = { type: 'place', at: 20 };
 const swap: Move = { type: 'swap', from: 1, to: 2 };
@@ -83,6 +84,43 @@ describe('acceptsInput', () => {
         ['the game is drawn', { turn: BLACK, result: 'draw' }, false, false],
     ])('refuses while %s', (_name, state, busy, covered) => {
         expect(acceptsInput(state, busy, covered)).toBe(false);
+    });
+
+    it('accepts both turns in two-player mode', () => {
+        expect(acceptsInput(mine, false, false, true)).toBe(true);
+        expect(acceptsInput({ turn: WHITE, result: null }, false, false, true)).toBe(true);
+        expect(acceptsInput({ turn: BLACK, result: BLACK }, false, false, true)).toBe(false);
+        expect(acceptsInput({ turn: WHITE, result: null }, true, false, true)).toBe(false);
+        expect(acceptsInput({ turn: WHITE, result: null }, false, true, true)).toBe(false);
+    });
+});
+
+describe('cpuToMove', () => {
+    it('lets the CPU play only White in a CPU game', () => {
+        expect([cpuToMove(BLACK, false), cpuToMove(WHITE, false)]).toEqual([false, true]);
+    });
+
+    it('never lets the CPU play when two people share the device', () => {
+        expect([cpuToMove(BLACK, true), cpuToMove(WHITE, true)]).toEqual([false, false]);
+    });
+});
+
+describe('a two-player game', () => {
+    it('lets both sides act until the result and never hands a turn to the CPU', () => {
+        let state = initialState(4);
+        for (let guard = 0; !state.result && guard < 100; guard++) {
+            expect(cpuToMove(state.turn, true)).toBe(false);
+            const moves = legalMoves(state.board, state.turn, state.used);
+            const { state: next } = applyMove(state, moves[0]);
+            state = next;
+        }
+        expect(state.result).not.toBeNull();
+    });
+
+    it('passes the turn back to the same side under the same rules as the CPU game', () => {
+        const cells = board('BW', '', 'BW');
+        const { state } = applyMove(stateOf(cells), { type: 'place', at: at(2, 0) });
+        expect(state).toMatchObject({ turn: BLACK, passed: WHITE, result: null });
     });
 });
 

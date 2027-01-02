@@ -10,6 +10,11 @@ export const DEFAULT_BOARD_SIZE: BoardSize = 8;
 export const CPU_LEVELS = ['weak', 'normal', 'strong'] as const;
 export type CpuLevel = (typeof CPU_LEVELS)[number];
 export const DEFAULT_CPU_LEVEL: CpuLevel = 'normal';
+/** The two-player choice at the end of the Title's opponent row. */
+export const TWO_PLAYERS = 'two';
+/** The Title opponent row, in order: the three CPU strengths and two people. */
+export const OPPONENT_CHOICES = [...CPU_LEVELS, TWO_PLAYERS] as const;
+export type OpponentChoice = (typeof OPPONENT_CHOICES)[number];
 /** With this chance the weak CPU picks any legal move instead of the scored one. */
 export const CPU_WEAK_RANDOM_RATE = 0.5;
 /** The 8x8 side and cell size: the board's pixel square stays 512 for every size. */

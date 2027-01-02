@@ -4,14 +4,16 @@ import { SceneExit } from 'scene';
 import { isBoardSize, readBoardSize } from '../logic/boardSize';
 import { chooseCpuMove } from '../logic/cpu';
 import { isCpuLevel, readCpuLevel } from '../logic/cpuLevel';
-import { acceptsInput, fingerFor, fingerTiming, Guided, resolveRelease } from '../logic/interaction';
+import { acceptsInput, cpuToMove, fingerFor, fingerTiming, Guided, resolveRelease } from '../logic/interaction';
 import {
     BOARD_LEFT, BOARD_PIXELS, cellAt, cellCenter, cellScaleOf, cellSizeOf, COUNT_BUMP_SCALE, FINGER_LIFT, HINTS, HUD, PASS, PLAYERS, playLayout,
     PULSE_SCALE, PlayLayout, RESULT, TURN_RING, USED_MARK_INSET, USED_SLASH,
 } from '../logic/layout';
+import { resultFor } from '../logic/result';
 import {
     applyMove, BLACK, Board, changedCounts, Color, count, EMPTY, initialState, legalMoves, Move, Outcome, State, WHITE,
 } from '../logic/rules';
+import { readTwoPlayers } from '../logic/twoPlayers';
 import {
     type BoardSize, COUNT_BUMP_MS, CPU_DELAY_MS, type CpuLevel, FINGER_MS, FINGER_REPEAT_DELAY_MS, FLIP_MS, MOVE_MS, PASS_FADE_MS,
     PASS_HOLD_MS, PULSE_MS, RESULT_FADE_MS, RETRY_KEY_GUARD_MS, SCREEN_WIDTH, STONE_POP_MS,
@@ -29,6 +31,7 @@ export class Play extends Scene {
     private state!: State;
     private size!: BoardSize;
     private level!: CpuLevel;
+    private twoPlayers = false;
     private cellSize = 0;
     private cellScale = 1;
     private moves: Move[] = [];
@@ -54,11 +57,12 @@ export class Play extends Scene {
         super('Play');
     }
 
-    create(data: { size?: unknown; level?: unknown } = {}) {
+    create(data: { size?: unknown; level?: unknown; two?: unknown } = {}) {
         const screen = applyScreenSize(this);
         this.layout = playLayout(screen.height);
         this.size = isBoardSize(data.size) ? data.size : readBoardSize();
         this.level = isCpuLevel(data.level) ? data.level : readCpuLevel();
+        this.twoPlayers = typeof data.two === 'boolean' ? data.two : readTwoPlayers();
         this.cellSize = cellSizeOf(this.size);
         this.cellScale = cellScaleOf(this.size);
         this.state = initialState(this.size);
@@ -103,7 +107,8 @@ export class Play extends Scene {
         this.turnRing = this.add.graphics();
         const players = this.add.graphics();
         drawPerson(players, PLAYERS.personX, y, PLAYERS.size);
-        drawChip(players, PLAYERS.cpuX, y, PLAYERS.size);
+        if (this.twoPlayers) drawPerson(players, PLAYERS.cpuX, y, PLAYERS.size);
+        else drawChip(players, PLAYERS.cpuX, y, PLAYERS.size);
         this.icons = {
             [BLACK]: addStone(this, HUD.blackIconX, y, HUD.iconRadius, BLACK),
             [WHITE]: addStone(this, HUD.whiteIconX, y, HUD.iconRadius, WHITE),
@@ -134,7 +139,7 @@ export class Play extends Scene {
     }
 
     private canAct() {
-        return acceptsInput(this.state, this.busy, this.overlay.visible);
+        return acceptsInput(this.state, this.busy, this.overlay.visible, this.twoPlayers);
     }
 
     private onDown(pointer: Input.Pointer) {
@@ -179,7 +184,7 @@ export class Play extends Scene {
             return;
         }
         if (passed) this.showPass(passed);
-        if (turn === WHITE) {
+        if (cpuToMove(turn, this.twoPlayers)) {
             this.busy = true;
             this.time.delayedCall(CPU_DELAY_MS, () => this.play(chooseCpuMove(this.state, Math.random, this.level)));
         } else {
@@ -366,14 +371,21 @@ export class Play extends Scene {
 
     private showResult(result: Color | 'draw') {
         const y = this.layout.resultY;
-        const title = result === 'draw' ? 'DRAW' : result === BLACK ? 'YOU WIN' : 'YOU LOSE';
-        const label = addLabel(this, RESULT.labelRight, y, title, RESULT.font).setOrigin(1, 0.5);
+        const shown = resultFor(result, this.twoPlayers);
+        const label = shown.kind === 'stone'
+            ? [
+                addStone(this, RESULT.stoneX, y, RESULT.stoneRadius, shown.color),
+                this.add.graphics().lineStyle(RESULT.ringWidth, ACCENT, 1)
+                    .strokeCircle(RESULT.stoneX, y, RESULT.ringRadius),
+                addLabel(this, RESULT.winX, y, shown.text, RESULT.font, '#ffc933'),
+            ]
+            : [addLabel(this, RESULT.labelRight, y, shown.text, RESULT.font).setOrigin(1, 0.5)];
         const shownAt = this.time.now;
-        const retry = () => this.exit.to('Play', { size: this.size, level: this.level });
+        const retry = () => this.exit.to('Play', { size: this.size, level: this.level, two: this.twoPlayers });
         const toTitle = () => this.exit.to('Title');
         const button = { width: RESULT.buttonWidth, height: RESULT.buttonHeight, font: RESULT.font };
         const targets = [
-            label,
+            ...label,
             ...addButton(this, RESULT.titleX, y, button, 'TITLE', toTitle),
             ...addButton(this, RESULT.retryX, y, button, 'RETRY', retry),
         ];

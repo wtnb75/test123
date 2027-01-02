@@ -2,7 +2,7 @@
 import { GameObjects, Input, Scale, Scene } from 'phaser';
 import { computeScreenSize, needsRotate, TITLE, type ScreenSize } from '../logic/layout';
 import { BLACK, Color, WHITE } from '../logic/rules';
-import { CPU_LEVELS, type BoardSize, type CpuLevel } from '../params';
+import { CPU_LEVELS, TWO_PLAYERS, type BoardSize, type OpponentChoice } from '../params';
 
 export const BG_COLOR = 0x1b1f2a;
 export const ACCENT = 0xffc933;
@@ -62,10 +62,10 @@ export function drawSwapArrows(g: GameObjects.Graphics, x: number, y: number, ra
     }
 }
 
-/** A head and shoulders in a `size` square centred on (x, y): the player. */
-export function drawPerson(g: GameObjects.Graphics, x: number, y: number, size: number) {
+/** A head and shoulders in a `size` square centred on (x, y): a person. */
+export function drawPerson(g: GameObjects.Graphics, x: number, y: number, size: number, color = 0xffffff) {
     const u = size / 32;
-    g.fillStyle(0xffffff, 1).fillCircle(x, y - 8 * u, 7 * u);
+    g.fillStyle(color, 1).fillCircle(x, y - 8 * u, 7 * u);
     g.fillRoundedRect(x - 13 * u, y + 2 * u, 26 * u, 14 * u, { tl: 10 * u, tr: 10 * u, bl: 0, br: 0 });
 }
 
@@ -187,31 +187,31 @@ export function addSizeOption(
     };
 }
 
-export interface LevelOption {
-    readonly level: CpuLevel;
+export interface OpponentOption {
+    readonly choice: OpponentChoice;
     setSelected(selected: boolean): void;
 }
 
 /**
- * A square weak / normal / strong choice: 1, 2 or 3 rising bars.
+ * A square opponent choice: 1, 2 or 3 rising bars for the CPU strengths, or two people.
  * The chosen one is shown like the chosen board size, by its accent border and lit ground.
  */
-export function addLevelOption(
+export function addOpponentOption(
     scene: Scene,
     x: number,
     y: number,
-    level: CpuLevel,
+    choice: OpponentChoice,
     onPress: () => void,
-): LevelOption {
+): OpponentOption {
     const { size: side } = TITLE.levelButton;
     const g = scene.add.graphics();
     addPressZone(scene, x, y, side, side, onPress);
-    const bars = CPU_LEVELS.indexOf(level) + 1;
+    const bars = choice === TWO_PLAYERS ? 0 : CPU_LEVELS.indexOf(choice) + 1;
     const barWidth = 9;
     const barGap = 6;
     const barHeights = [14, 22, 30];
     const bottom = y + barHeights[barHeights.length - 1] / 2;
-    const totalWidth = bars * barWidth + (bars - 1) * barGap;
+    const totalWidth = bars * barWidth + Math.max(0, bars - 1) * barGap;
 
     const draw = (selected: boolean) => {
         const look = selected ? OPTION_LOOK.selected : OPTION_LOOK.idle;
@@ -221,6 +221,11 @@ export function addLevelOption(
             .fillRoundedRect(x - half, y - half, side, side, 12)
             .lineStyle(look.borderWidth, look.border, 1)
             .strokeRoundedRect(x - half, y - half, side, side, 12);
+        if (choice === TWO_PLAYERS) {
+            drawPerson(g, x - 9, y, 20, look.grid);
+            drawPerson(g, x + 9, y, 20, look.grid);
+            return;
+        }
         const left = x - totalWidth / 2;
         g.fillStyle(look.grid, 1);
         for (let i = 0; i < bars; i++) {
@@ -230,7 +235,7 @@ export function addLevelOption(
     };
     draw(false);
     return {
-        level,
+        choice,
         setSelected(selected: boolean) {
             draw(selected);
         },
