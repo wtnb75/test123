@@ -76,8 +76,8 @@ beforeEach(() => {
 
 describe('Result', () => {
     it('records the run once on entering and announces the new record', async () => {
-        data.set('primtris.3.best', saved(10));
-        data.set('primtris.2.best', saved(7));
+        data.set('primtris.best.3', saved(10));
+        data.set('primtris.best.2', saved(7));
         const { Result } = await import('./Result');
         const fake = fakeScene();
         const result = Object.assign(new Result(), fake.scene);
@@ -85,8 +85,8 @@ describe('Result', () => {
 
         result.create();
 
-        expect(setItem.mock.calls.map(([key]) => key)).toEqual(['primtris.3.best', 'primtris.best']);
-        expect(data.get('primtris.2.best')).toBe(saved(7));
+        expect(setItem.mock.calls.map(([key]) => key)).toEqual(['primtris.best.3', 'primtris.best']);
+        expect(data.get('primtris.best.2')).toBe(saved(7));
         expect(fake.shown()).toContain('NEW BEST!\nBEST 42');
 
         fake.keys.get('keydown')?.(key('Enter'));
@@ -133,8 +133,8 @@ describe('Result input guard', () => {
 
 describe('Title', () => {
     it('shows the best of the selected digit count when it is switched', async () => {
-        data.set('primtris.2.best', saved(20));
-        data.set('primtris.3.best', saved(30));
+        data.set('primtris.best.2', saved(20));
+        data.set('primtris.best.3', saved(30));
         const { Title } = await import('./Title');
         const fake = fakeScene();
         const title = Object.assign(new Title(), fake.scene);
@@ -170,8 +170,8 @@ describe('Title', () => {
 
     it('shows no Japanese on Title or Result when an older version saved Japanese labels', async () => {
         const legacy = JSON.stringify({ score: 50, label: '3桁 50' });
-        data.set('primtris.2.best', legacy);
-        data.set('primtris.3.best', legacy);
+        data.set('primtris.best.2', legacy);
+        data.set('primtris.best.3', legacy);
         data.set('primtris.best', legacy);
         const japanese = /[\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]/u;
         const { Title } = await import('./Title');

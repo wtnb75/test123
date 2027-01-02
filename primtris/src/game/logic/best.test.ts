@@ -24,14 +24,24 @@ const stored = (score: number) => JSON.stringify({ score, label: String(score) }
 
 describe('BestBoard.record', () => {
     it('saves the digit count best and the overall best once each, leaving other digit counts alone', () => {
-        const fake = fakeStorage({ 'primtris.2.best': stored(10) });
+        const fake = fakeStorage({ 'primtris.best.2': stored(10) });
         const board = createBestBoard(() => fake.storage);
 
         board.record(3, 42);
 
-        expect(fake.writes).toEqual(['primtris.3.best', 'primtris.best']);
-        expect(fake.read('primtris.3.best')?.score).toBe(42);
-        expect(fake.read('primtris.2.best')?.score).toBe(10);
+        expect(fake.writes).toEqual(['primtris.best.3', 'primtris.best']);
+        expect(fake.read('primtris.best.3')?.score).toBe(42);
+        expect(fake.read('primtris.best.2')?.score).toBe(10);
+    });
+
+    it('does not read the old per-digit key and leaves it alone', () => {
+        const fake = fakeStorage({ 'primtris.2.best': stored(99) });
+        const board = createBestBoard(() => fake.storage);
+
+        expect(board.load(2)).toBeNull();
+        expect(board.record(2, 5)).toEqual({ best: 5, isNew: false });
+        expect(fake.read('primtris.best.2')?.score).toBe(5);
+        expect(fake.read('primtris.2.best')?.score).toBe(99);
     });
 
     it('writes the overall best with the digit count in its label', () => {
@@ -48,7 +58,7 @@ describe('BestBoard.record', () => {
         board.record(2, 30);
 
         expect(fake.read('primtris.best')).toMatchObject({ score: 42, label: '3 DIGITS 42' });
-        expect(fake.read('primtris.2.best')?.score).toBe(30);
+        expect(fake.read('primtris.best.2')?.score).toBe(30);
     });
 
     it('announces a new record only when a saved best is exceeded', () => {
@@ -62,7 +72,7 @@ describe('BestBoard.record', () => {
     });
 
     it('judges a new record by the digit count, not by the overall best', () => {
-        const fake = fakeStorage({ 'primtris.2.best': stored(10), 'primtris.best': stored(100) });
+        const fake = fakeStorage({ 'primtris.best.2': stored(10), 'primtris.best': stored(100) });
         const board = createBestBoard(() => fake.storage);
 
         expect(board.record(2, 11)).toEqual({ best: 11, isNew: true });
@@ -96,12 +106,12 @@ describe('BestBoard.record', () => {
     });
 
     it('treats a broken saved value as no record and overwrites it', () => {
-        const fake = fakeStorage({ 'primtris.2.best': '{oops', 'primtris.best': '"x"' });
+        const fake = fakeStorage({ 'primtris.best.2': '{oops', 'primtris.best': '"x"' });
         const board = createBestBoard(() => fake.storage);
 
         expect(board.load(2)).toBeNull();
         expect(board.record(2, 5)).toEqual({ best: 5, isNew: false });
-        expect(fake.read('primtris.2.best')?.score).toBe(5);
+        expect(fake.read('primtris.best.2')?.score).toBe(5);
         expect(fake.read('primtris.best')?.score).toBe(5);
     });
 
@@ -131,7 +141,7 @@ describe('best texts', () => {
 
     it('shows no Japanese even when an older version saved a Japanese label', () => {
         const legacy = JSON.stringify({ score: 50, label: '3桁 50' });
-        const fake = fakeStorage({ 'primtris.3.best': legacy, 'primtris.best': legacy });
+        const fake = fakeStorage({ 'primtris.best.3': legacy, 'primtris.best': legacy });
         const board = createBestBoard(() => fake.storage);
         const japanese = /[\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]/u;
 
