@@ -373,14 +373,19 @@ export class Play extends Scene {
         const y = this.layout.resultY;
         const shown = resultFor(result, this.twoPlayers);
         const label = shown.kind === 'stone'
-            ? addStone(this, RESULT.stoneX, y, RESULT.stoneRadius, shown.color)
-            : addLabel(this, RESULT.labelRight, y, shown.text, RESULT.font).setOrigin(1, 0.5);
+            ? [
+                addStone(this, RESULT.stoneX, y, RESULT.stoneRadius, shown.color),
+                this.add.graphics().lineStyle(RESULT.ringWidth, ACCENT, 1)
+                    .strokeCircle(RESULT.stoneX, y, RESULT.ringRadius),
+                addLabel(this, RESULT.winX, y, shown.text, RESULT.font, '#ffc933'),
+            ]
+            : [addLabel(this, RESULT.labelRight, y, shown.text, RESULT.font).setOrigin(1, 0.5)];
         const shownAt = this.time.now;
         const retry = () => this.exit.to('Play', { size: this.size, level: this.level, two: this.twoPlayers });
         const toTitle = () => this.exit.to('Title');
         const button = { width: RESULT.buttonWidth, height: RESULT.buttonHeight, font: RESULT.font };
         const targets = [
-            label,
+            ...label,
             ...addButton(this, RESULT.titleX, y, button, 'TITLE', toTitle),
             ...addButton(this, RESULT.retryX, y, button, 'RETRY', retry),
         ];

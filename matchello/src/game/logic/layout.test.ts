@@ -303,17 +303,23 @@ describe('Title opponent choice', () => {
 });
 
 describe('result stone', () => {
-    it('places the winner stone in the result text area', () => {
+    // "WIN" is three bold glyphs, each about 0.6 of the font size wide.
+    const winHalf = (3 * 0.6 * RESULT.font) / 2;
+    const ringOuter = RESULT.ringRadius + RESULT.ringWidth / 2;
+
+    it('places the ringed winner stone and WIN in the result text area', () => {
         expect(RESULT.stoneRadius).toBe(30);
-        expect(RESULT.stoneX).toBe(RESULT.labelRight - RESULT.stoneRadius);
-        expect(RESULT.stoneX - RESULT.stoneRadius).toBeGreaterThanOrEqual(BOARD_LEFT);
-        expect(RESULT.stoneX + RESULT.stoneRadius).toBeLessThanOrEqual(RESULT.titleX - RESULT.buttonWidth / 2);
+        expect([RESULT.stoneX, RESULT.ringRadius, RESULT.ringWidth, RESULT.winX]).toEqual([78, 36, 4, 164]);
+        expect(RESULT.stoneX - ringOuter).toBeGreaterThanOrEqual(BOARD_LEFT);
+        expect(RESULT.stoneX + ringOuter).toBeLessThan(RESULT.winX - winHalf);
+        expect(RESULT.winX + winHalf).toBeLessThanOrEqual(RESULT.labelRight);
+        expect(RESULT.winX + winHalf).toBeLessThan(RESULT.titleX - RESULT.buttonWidth / 2);
     });
 
-    it.each([720, 792, 1169, 1170])('keeps the stone between the board and the screen bottom at height %i', (height) => {
+    it.each([720, 792, 1169, 1170])('keeps the ring and stone between the board and the screen bottom at height %i', (height) => {
         const { boardTop, resultY } = playLayout(height);
-        expect(resultY - RESULT.stoneRadius).toBeGreaterThan(boardTop + BOARD_PIXELS);
-        expect(resultY + RESULT.stoneRadius).toBeLessThanOrEqual(height);
+        expect(resultY - ringOuter).toBeGreaterThan(boardTop + BOARD_PIXELS);
+        expect(resultY + ringOuter).toBeLessThanOrEqual(height);
     });
 });
 

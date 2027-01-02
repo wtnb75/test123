@@ -10,8 +10,8 @@ describe('resultFor', () => {
     });
 
     it('shows the winner stone colour for two people', () => {
-        expect(resultFor(BLACK, true)).toEqual({ kind: 'stone', color: BLACK });
-        expect(resultFor(WHITE, true)).toEqual({ kind: 'stone', color: WHITE });
+        expect(resultFor(BLACK, true)).toEqual({ kind: 'stone', color: BLACK, text: 'WIN' });
+        expect(resultFor(WHITE, true)).toEqual({ kind: 'stone', color: WHITE, text: 'WIN' });
     });
 
     it('shows DRAW for a two-player draw', () => {
